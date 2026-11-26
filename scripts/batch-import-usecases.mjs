@@ -251,8 +251,9 @@ try {
     }
 
     if (integrations.includes("slack") || integrations.includes("teams") || integrations.includes("notification") || integrations.includes("collaboration")) {
-      tools.push({ id: "post_message", gate: "auto" });
-      tools.push({ id: "post_teams_message", gate: "auto" });
+      // Medium risk: posting needs approval, as publish and the runtime require.
+      tools.push({ id: "post_message", gate: "approval" });
+      tools.push({ id: "post_teams_message", gate: "approval" });
       if (connectionMap.has("teams")) sourceConnIds.add(connectionMap.get("teams"));
     }
 

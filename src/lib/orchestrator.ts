@@ -7,6 +7,7 @@ import { checkLimits, recordUsage } from "./metering";
 import { STORAGE_ROOT } from "./storage";
 import { notify, approverEmails } from "./notify";
 import { TOOLS, toolById, modelTools, type ConnRow, type ToolContext } from "./tools";
+import { effectiveGate, raisedByFloor } from "./gates";
 import { skillsFor } from "./skills";
 import { normaliseInputs, specSkillIds, type AgentSpec } from "./types";
 import { maskPII, checkRateLimit } from "./guardrails";
@@ -372,12 +373,12 @@ export async function advance(
     ...(takesFile && !spec.tools.some((t) => t.id === "sql_query") ? ["query_files"] : []),
   ];
   const tools = modelTools(spec.tools, runtimeTools);
-  // Unlisted tools default to needing approval, which is the right instinct for
-  // anything the spec did not grant. An implicit tool reaches nothing outside
-  // the workspace's own writing, so it is exempt rather than permanently stuck;
-  // a reader granted for a file input only reads, so it runs on its own too.
-  const gateOf = (id: string) =>
-    toolById(id)?.implicit || runtimeTools.includes(id) ? "auto" : spec.tools.find((t) => t.id === id)?.gate ?? "approval";
+  // Whether each call runs on its own or waits for a person (lib/gates.ts): a
+  // medium- or high-risk action always waits, whatever this spec says; a low-risk
+  // tool the runtime grants runs on its own; otherwise the spec decides, and a
+  // tool it did not grant waits. Rehearsal, pausing and the held list all use it.
+  const specGateOf = (id: string) => spec.tools.find((t) => t.id === id)?.gate;
+  const gateOf = (id: string) => effectiveGate(toolById(id), specGateOf(id), runtimeTools.includes(id));
 
   const messages: any[] = [...run.state.messages];
   let steps = run.state.steps || 0;
@@ -572,7 +573,11 @@ export async function advance(
             input: use.input,
             status: "pending",
           });
-          await audit(run.org_id, { name: "agent" }, "Requested approval", "approval", runId, { tool: use.name });
+          await audit(run.org_id, { name: "agent" }, "Requested approval", "approval", runId, {
+            tool: use.name,
+            // The spec said "auto"; the approval floor made it wait.
+            ...(raisedByFloor(def, specGateOf(use.name)) ? { enforcedByFloor: true } : {}),
+          });
           paused = true;
           continue;
         }
