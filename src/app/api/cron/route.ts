@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash, timingSafeEqual } from "crypto";
 import { pool, one } from "@/lib/db";
 import { getUser } from "@/lib/auth";
 import { startRun } from "@/lib/orchestrator";
@@ -24,7 +25,20 @@ type Claimed = {
 };
 
 /**
- * Fires every agent that has come due.
+ * Whether the presented secret is CRON_SECRET, compared in constant time. Both are
+ * hashed first so the comparison never depends on, or reveals, the secret's length.
+ */
+function secretMatches(presented: string | null, secret: string): boolean {
+  if (!presented) return false;
+  const a = createHash("sha256").update(presented).digest();
+  const b = createHash("sha256").update(secret).digest();
+  return timingSafeEqual(a, b);
+}
+
+/**
+ * Fires every agent that has come due, in every workspace. Only the scheduler may
+ * call it (scripts/scheduler.mjs sends CRON_SECRET as x-cron-secret): a signed-in
+ * person, owner or not, cannot fire other workspaces' schedules or see their names.
  *
  * Claiming happens in one transaction with `for update skip locked`, and the
  * next firing is written before any run starts. Two schedulers racing therefore
@@ -33,15 +47,13 @@ type Claimed = {
  */
 export async function POST(req: Request) {
   const secret = process.env.CRON_SECRET;
-  const presented = req.headers.get("x-cron-secret");
-  let actor = "scheduler";
-
-  if (!secret || presented !== secret) {
-    // A workspace owner may also tick manually from the UI.
-    const u = await getUser();
-    if (!u?.isOwner) return NextResponse.json({ error: "Not authorised." }, { status: 401 });
-    actor = u.name;
+  if (!secret) {
+    return NextResponse.json({ error: "Scheduling is not configured: CRON_SECRET is not set." }, { status: 503 });
   }
+  if (!secretMatches(req.headers.get("x-cron-secret"), secret)) {
+    return NextResponse.json({ error: "Not authorised." }, { status: 401 });
+  }
+  const actor = "scheduler";
 
   const client = await pool.connect();
   let claimed: Claimed[] = [];
