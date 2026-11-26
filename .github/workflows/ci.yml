@@ -1,0 +1,44 @@
+# Checks every push and pull request: a clean install from the lockfile, unit tests,
+# a production build and a full type check. Nothing is deployed from here.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (exactly as locked)
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      # The build needs no database or secrets: every page and API route is
+      # rendered on request, so nothing touches Postgres at build time.
+      - name: Production build
+        run: npm run build
+
+      # After the build, which writes next-env.d.ts (it is gitignored).
+      - name: Type check
+        run: npm run typecheck
