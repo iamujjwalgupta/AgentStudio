@@ -25,3 +25,7 @@
 /* The count is a flex row, which drops the leading space of " of 531" and " · page 2"
    (the same happens in the Next.js app); keep it. */
 .al-count .dim { white-space: pre; }
+
+/* The row menu's way to the actions that have not moved yet. */
+.al-menu .al-menu-link { display: block; padding: 6px 10px; font-size: 12px; color: var(--muted); text-decoration: none; border-radius: 7px; }
+.al-menu .al-menu-link:hover { background: #f2f5fa; color: var(--ink); }

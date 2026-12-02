@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { AgentListParams, AgentRow } from "@/api/client";
-import { useAgentList, useAgentListMeta } from "@/api/queries";
-import { LEGACY_APP_URL } from "@/app/AppShell";
+import type { AgentListParams, AgentRow, Me } from "@/api/client";
+import { useAgentList, useAgentListMeta, useSetRetired } from "@/api/queries";
 import { useCurrentUser } from "@/app/RequireAuth";
-import { ChatIcon, GridIcon, LayersIcon, ListIcon, OpenIcon } from "@/components/icons";
+import { AgentQuickLook } from "@/components/AgentQuickLook";
+import { ArchiveIcon, ChatIcon, EyeIcon, GridIcon, LayersIcon, ListIcon, MoreIcon, RestoreIcon } from "@/components/icons";
 import { Pagination } from "@/components/Pagination";
+import { cap, legacy, RUN_STATE, statusOf } from "@/lib/agents";
 import { DomainTags, pc } from "@/lib/domain";
 import { formatWhen } from "@/lib/format";
 
@@ -14,8 +15,9 @@ import { formatWhen } from "@/lib/format";
  * and paging, as in the Next.js app, with the filters kept in the address so the
  * back button, refresh and shared links keep them.
  *
- * Opening an agent, chatting with it and its other actions still happen in the
- * current app (the builder has not moved yet); the links go there.
+ * A row opens a quick look; the row menu retires or restores the agent. Opening
+ * the builder, chatting and the other row actions (export, share, delete) still
+ * happen in the current app, which has not moved yet; the links go there.
  */
 
 const TYPES = ["analyst", "author", "operator", "sentinel"];
@@ -33,24 +35,6 @@ const DEFAULTS: AgentListParams = {
 };
 type View = "list" | "grid" | "process";
 const VIEW_KEY = "agent-studio.agents.view";
-
-const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
-const legacy = (path: string) => `${LEGACY_APP_URL}${path}`;
-
-const statusOf = (a: { status: string; published_ver: number | null }) =>
-  a.status === "retired"
-    ? { cls: "grey", label: "Retired" }
-    : a.status === "published"
-      ? { cls: "green", label: `v${a.published_ver} live` }
-      : { cls: "grey", label: "Draft" };
-
-const RUN_STATE: Record<string, { label: string; cls: string }> = {
-  completed: { label: "Succeeded", cls: "ok" },
-  failed: { label: "Failed", cls: "bad" },
-  rejected: { label: "Finished without a rejected action", cls: "bad" },
-  running: { label: "Running", cls: "live" },
-  awaiting_approval: { label: "Waiting for approval", cls: "wait" },
-};
 
 const FLAG_LABEL: Record<string, string> = { scheduled: "Scheduled", recent: "Ran this week", awaiting: "Waiting for approval" };
 const STATUS_LABEL: Record<string, string> = { published: "Live", draft: "Drafts", retired: "Retired" };
@@ -87,6 +71,11 @@ export function AgentsPage() {
   const meta = useAgentListMeta();
   const list = useAgentList(params);
   const [term, setTerm] = useState(params.q);
+  const [peekId, setPeekId] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<AgentRow | null>(null);
+  const [notice, setNotice] = useState("");
+  const setRetired = useSetRetired();
   const [view, setView] = useState<View>(() => {
     try {
       const saved = localStorage.getItem(VIEW_KEY);
@@ -106,6 +95,70 @@ export function AgentsPage() {
   }, [term]);
   // The address can change the search too (back button).
   useEffect(() => setTerm(params.q), [params.q]);
+
+  // A click anywhere else closes the row menu.
+  useEffect(() => {
+    if (!menuFor) return;
+    const close = () => setMenuFor(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [menuFor]);
+
+  // Escape closes the innermost thing that is open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (confirming) setConfirming(null);
+      else if (menuFor) setMenuFor(null);
+      else if (peekId) setPeekId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  /** Retire (after the confirm dialog) or restore. The outcome is shown above the list. */
+  const runRetire = (a: AgentRow, action: "retire" | "restore") => {
+    setMenuFor(null);
+    setNotice("");
+    setRetired.reset();
+    setRetired.mutate(
+      { id: a.id, name: a.name, action },
+      {
+        onSuccess: (r) => {
+          setConfirming(null);
+          if (action === "retire") {
+            setNotice(`Retired “${a.name}”. It no longer runs; its versions, runs and approvals are kept.`);
+            return;
+          }
+          const back = r.status === "published" ? "is live again" : "is back as a draft";
+          const sched = r.schedule?.next
+            ? ` Next run ${formatWhen(r.schedule.next, me.timezone)} (${r.schedule.description}).`
+            : "";
+          const caveat = r.schedule?.caveat ? ` Note: ${r.schedule.caveat}.` : "";
+          setNotice(`Restored “${a.name}”: it ${back}.${sched}${caveat}`);
+        },
+      },
+    );
+  };
+  const askRetire = (a: AgentRow) => {
+    setMenuFor(null);
+    setRetired.reset();
+    setConfirming(a);
+  };
+  // Clicks on links and buttons inside a row keep their own meaning.
+  const openPeek = (e: React.MouseEvent, a: AgentRow) => {
+    if ((e.target as HTMLElement).closest("a, button")) return;
+    setPeekId(a.id);
+  };
+  const actionProps = {
+    me,
+    menuFor,
+    working: setRetired.isPending ? setRetired.variables?.id : undefined,
+    onPeek: (a: AgentRow) => setPeekId(a.id),
+    onMenu: (a: AgentRow) => setMenuFor(menuFor === a.id ? null : a.id),
+    onRetire: askRetire,
+    onRestore: (a: AgentRow) => runRetire(a, "restore"),
+  };
 
   const choose = (v: View) => {
     setView(v);
@@ -224,6 +277,20 @@ export function AgentsPage() {
   return (
     <div className="page">
       {header}
+
+      {notice && (
+        <div className="ok-note" role="status" style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ flex: 1 }}>{notice}</span>
+          <button className="link-btn" onClick={() => setNotice("")}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {setRetired.isError && !confirming && (
+        <div className="error" role="alert" style={{ marginBottom: 12 }}>
+          {setRetired.error.message}
+        </div>
+      )}
 
       <div className="al-summary" role="group" aria-label="Agent summary">
         {shortcuts.map((s) => (
@@ -422,7 +489,12 @@ export function AgentsPage() {
           {data.agents.map((a) => {
             const s = statusOf(a);
             return (
-              <div key={a.id} className={`al-row ${a.status === "retired" ? "is-retired" : ""}`} role="row">
+              <div
+                key={a.id}
+                className={`al-row ${a.status === "retired" ? "is-retired" : ""} ${peekId === a.id ? "peeked" : ""}`}
+                role="row"
+                onClick={(e) => openPeek(e, a)}
+              >
                 <div className="al-main">
                   <a href={legacy(`/agents/${a.id}`)} className="al-name" title={a.name}>
                     {a.name}
@@ -449,7 +521,7 @@ export function AgentsPage() {
                 <div>
                   <LastRun a={a} tz={me.timezone} />
                 </div>
-                <Actions a={a} />
+                <Actions a={a} {...actionProps} />
               </div>
             );
           })}
@@ -459,7 +531,12 @@ export function AgentsPage() {
           {data.agents.map((a) => {
             const s = statusOf(a);
             return (
-              <div key={a.id} className={`al-card ${a.status === "retired" ? "is-retired" : ""}`} style={pc(a.process)}>
+              <div
+                key={a.id}
+                className={`al-card ${a.status === "retired" ? "is-retired" : ""}`}
+                style={pc(a.process)}
+                onClick={(e) => openPeek(e, a)}
+              >
                 <div className="al-card-head">
                   <DomainTags a={a} />
                   <span className={`pill ${s.cls}`}>{s.label}</span>
@@ -482,7 +559,7 @@ export function AgentsPage() {
                   ) : (
                     <span />
                   )}
-                  <Actions a={a} />
+                  <Actions a={a} {...actionProps} />
                 </div>
               </div>
             );
@@ -501,6 +578,47 @@ export function AgentsPage() {
           itemLabel="agent"
           itemLabelPlural="agents"
         />
+      )}
+
+      {peekId && <AgentQuickLook id={peekId} timezone={me.timezone} onClose={() => setPeekId(null)} />}
+
+      {confirming && (
+        <div className="modal-back" onMouseDown={() => !setRetired.isPending && setConfirming(null)}>
+          <div
+            className="panel modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="retire-title"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="eyebrow">Confirm</div>
+            <h2 id="retire-title" style={{ margin: "2px 0 6px", fontSize: 17 }}>
+              Retire “{confirming.name}”?
+            </h2>
+            <p className="help" style={{ marginTop: 0 }}>
+              It stops running, on a schedule or by hand. Every version, run and approval it produced is kept, and
+              you can restore it at any time.
+            </p>
+            {setRetired.isError && (
+              <div className="error" style={{ marginTop: 12 }}>
+                {setRetired.error.message}
+              </div>
+            )}
+            <div className="panel-foot">
+              <button className="btn" onClick={() => setConfirming(null)} disabled={setRetired.isPending}>
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                autoFocus
+                onClick={() => runRetire(confirming, "retire")}
+                disabled={setRetired.isPending}
+              >
+                {setRetired.isPending ? "Retiring…" : "Retire agent"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -539,18 +657,78 @@ function LastRun({ a, tz }: { a: AgentRow; tz: string }) {
   );
 }
 
-/** Chat and open: both in the current app for now. */
-function Actions({ a }: { a: AgentRow }) {
+type ActionProps = {
+  a: AgentRow;
+  me: Me;
+  menuFor: string | null;
+  working: string | undefined;
+  onPeek: (a: AgentRow) => void;
+  onMenu: (a: AgentRow) => void;
+  onRetire: (a: AgentRow) => void;
+  onRestore: (a: AgentRow) => void;
+};
+
+/**
+ * Chat (in the current app), quick look, and the menu with retire / restore.
+ * Restoring puts an agent live again, so only owners and admins may (the server
+ * enforces the same rule); others see it disabled, with the reason.
+ */
+function Actions({ a, me, menuFor, working, onPeek, onMenu, onRetire, onRestore }: ActionProps) {
+  const open = menuFor === a.id;
+  const retired = a.status === "retired";
+  const mayRestore = me.can_publish;
   return (
     <div className="al-actions">
-      {a.status !== "retired" && (
+      {!retired && (
         <a href={legacy(`/agents/${a.id}/chat`)} className="btn sm al-run" title={`Talk to ${a.name}`}>
           <ChatIcon /> Chat
         </a>
       )}
-      <a href={legacy(`/agents/${a.id}`)} className="icon-act" aria-label={`Open ${a.name}`} title="Open in the builder (current app)">
-        <OpenIcon />
-      </a>
+      <button className="icon-act" onClick={() => onPeek(a)} aria-label={`Quick look at ${a.name}`} title="Quick look">
+        <EyeIcon />
+      </button>
+      <div className="al-menu-wrap">
+        <button
+          className="icon-act"
+          aria-label={`More actions for ${a.name}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          title="More actions"
+          onClick={(e) => {
+            e.stopPropagation();
+            onMenu(a);
+          }}
+        >
+          <MoreIcon />
+        </button>
+        {open && (
+          <div className="al-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+            {retired ? (
+              <>
+                <button
+                  role="menuitem"
+                  onClick={() => onRestore(a)}
+                  disabled={working === a.id || !mayRestore}
+                  title={mayRestore ? "Put it back as it was before it was retired" : undefined}
+                >
+                  <RestoreIcon /> Restore
+                </button>
+                {!mayRestore && (
+                  <div className="al-menu-note">Only the owner or an admin can restore, as it goes live again</div>
+                )}
+              </>
+            ) : (
+              <button role="menuitem" onClick={() => onRetire(a)} disabled={working === a.id}>
+                <ArchiveIcon /> Retire
+              </button>
+            )}
+            <div className="al-menu-sep" />
+            <a role="menuitem" className="al-menu-link" href={legacy("/agents")}>
+              Export, share or delete in the current app
+            </a>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

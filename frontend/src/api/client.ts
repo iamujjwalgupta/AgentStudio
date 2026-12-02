@@ -109,3 +109,38 @@ export type AgentListParams = {
   page: number;
   pageSize: number;
 };
+
+// ---- One agent: the quick look and retire / restore ------------------------------
+
+/** GET /api/agents/{id}/summary: the live version (or the draft) and recent runs. */
+export type AgentSummary = {
+  agent: {
+    id: string;
+    name: string;
+    description: string;
+    archetype: string;
+    status: string;
+    published_ver: number | null;
+    next_run_at: string | null;
+    schedule_caveat: string;
+    owner_name: string | null;
+    updated_at: string;
+    domain: string | null;
+    trigger: { type?: string; schedule?: string } | null;
+    steps: number;
+    inputs: string[];
+  };
+  /** gate is what actually happens: medium- and high-risk tools always wait for approval. */
+  tools: { id: string; label: string; risk: string; gate: string }[];
+  sources: { name: string; kind: string }[];
+  skills: { label: string; status: string }[];
+  runs: { id: string; status: string; trigger: string; started_at: string; ended_at: string | null; cost: number }[];
+  runCount: number;
+};
+
+/** POST /api/agents/{id}/retire. A restore also says how its schedule was re-armed. */
+export type RetireResult = {
+  ok: boolean;
+  status: string;
+  schedule?: { schedule: unknown; caveat: string; next: string | null; description: string };
+};

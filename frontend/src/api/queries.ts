@@ -4,10 +4,12 @@ import {
   ApiError,
   type AgentListPage,
   type AgentListParams,
+  type AgentSummary,
   type GraphSmoke,
   type Health,
   type Me,
   type NavCounts,
+  type RetireResult,
 } from "./client";
 
 export const ME_KEY = ["me"] as const;
@@ -116,5 +118,24 @@ export function useAgentListMeta() {
     queryKey: ["agents", "meta"],
     queryFn: () => api<AgentListPage>("/agents/list?pageSize=10"),
     staleTime: 30_000,
+  });
+}
+
+/** What the quick look shows for one agent; fetched when it opens. */
+export function useAgentSummary(id: string | null) {
+  return useQuery({
+    queryKey: ["agents", "summary", id],
+    queryFn: () => api<AgentSummary>(`/agents/${id}/summary`),
+    enabled: !!id,
+  });
+}
+
+/** Retire an agent, or restore it. The list, its counts and any open quick look are re-read. */
+export function useSetRetired() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; name: string; action: "retire" | "restore" }) =>
+      api<RetireResult>(`/agents/${id}/retire`, { method: "POST", body: JSON.stringify({ action }) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["agents"] }),
   });
 }
