@@ -1,0 +1,9 @@
+/* Small additions for the new app. The design system itself is globals.css and
+   rail.css, copied from the Next.js app (see design.md); keep using its classes. */
+
+.panel h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.status-list { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px 16px; margin: 14px 0 0; font-size: 13px; }
+.status-list dt { color: var(--muted); }
+.status-list dd { margin: 0; }
+.row-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.row-form .input { flex: 1; min-width: 240px; }

@@ -1,0 +1,27 @@
+import { fileURLToPath } from "node:url";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+// The API runs separately (backend/, FastAPI). In development Vite forwards /api to
+// it, so the browser sees one origin, exactly as it will in production.
+const apiTarget = process.env.API_URL ?? "http://127.0.0.1:8010";
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
+  server: {
+    // Not 5173 (Vite's default) or 3000 (the Next.js app), which are often taken.
+    // Override with PORT=... if 5190 is in use too.
+    port: Number(process.env.PORT ?? 5190),
+    strictPort: true,
+    proxy: { "/api": { target: apiTarget, changeOrigin: false } },
+  },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: ["src/test/setup.ts"],
+  },
+});
