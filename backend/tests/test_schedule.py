@@ -10,14 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.schedule import describe_schedule, next_run, parse_schedule, unattended_notes
+from app.domain.schedule import describe_schedule, next_run, parse_schedule, to_iso_string, unattended_notes
 
 V = json.loads((Path(__file__).parent / "fixtures" / "schedule_vectors.json").read_text(encoding="utf-8"))
 
 
 def iso(d: datetime | None) -> str | None:
-    """As JavaScript's toISOString(): UTC, milliseconds, Z."""
-    return d.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{d.microsecond // 1000:03d}Z" if d else None
+    return to_iso_string(d) if d else None
 
 
 @pytest.mark.parametrize("case", V["parse"], ids=lambda c: c["text"] or "<empty>")
@@ -55,3 +54,9 @@ def test_unattended_notes_match_nextjs(case):
 
 def test_a_bad_time_never_fires():
     assert next_run({"freq": "daily", "time": "soon"}, "UTC") is None
+
+
+def test_iso_strings_are_javascripts():
+    assert to_iso_string(datetime(2026, 12, 3, 7, 30, 0, 123456, tzinfo=UTC)) == "2026-12-03T07:30:00.123Z"
+    ist = datetime.fromisoformat("2026-12-03T13:00:00+05:30")
+    assert to_iso_string(ist) == "2026-12-03T07:30:00.000Z"

@@ -150,7 +150,9 @@ async def test_restore_puts_it_back_live_and_rearms_the_schedule(ws, seed):
     audit = await seed.sql(
         "select detail from audit_events where action = 'Restored agent' and entity_id = :a", a=agent
     )
-    assert audit[0][0]["status"] == "published" and audit[0][0]["nextRun"]
+    assert audit[0][0]["status"] == "published"
+    # Written as the Next.js app writes it (Date.toISOString()), since both read the trail.
+    assert audit[0][0]["nextRun"] == next_run_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
 async def test_restore_warns_when_a_scheduled_run_would_lack_inputs(ws, seed):

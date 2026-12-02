@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, Session
+from app.domain.schedule import to_iso_string
 from app.repositories import agent_detail as detail
 from app.repositories.agents import ListQuery, list_agents_page
 from app.repositories.identity import write_audit
@@ -123,7 +124,7 @@ async def retire_agent(agent_id: str, body: RetireIn, user: CurrentUser, session
     sched = await detail.sync_schedule(session, agent["id"])
     audit_detail = {"name": agent["name"], "status": back}
     if sched["next"]:
-        audit_detail["nextRun"] = sched["next"].isoformat()
+        audit_detail["nextRun"] = to_iso_string(sched["next"])
     await write_audit(session, user.org_id, user.id, user.name, "Restored agent", "agent", agent["id"], audit_detail)
     await session.commit()
     return {"ok": True, "status": back, "schedule": sched}

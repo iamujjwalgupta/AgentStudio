@@ -189,6 +189,13 @@ def _day_for_month(y: int, m: int, day: int, working: bool) -> int | None:
     return None
 
 
+def to_iso_string(d: datetime) -> str:
+    """As JavaScript's Date.toISOString(): UTC, milliseconds, Z. For values stored as
+    text that the Next.js app also writes and reads (the audit trail)."""
+    u = d.astimezone(UTC)
+    return u.strftime("%Y-%m-%dT%H:%M:%S.") + f"{u.microsecond // 1000:03d}Z"
+
+
 # ── the next occurrence ─────────────────────────────────────────────────────
 
 

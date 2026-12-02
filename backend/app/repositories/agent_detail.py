@@ -62,7 +62,9 @@ async def summary(session: AsyncSession, org_id: str, agent: dict[str, Any]) -> 
     spec = draft
     if agent["published_ver"]:
         # The live version is what actually runs; a draft-only agent shows its draft.
-        spec = await _version_spec(session, agent["id"], agent["published_ver"]) or draft
+        # As in Next (`if (v?.spec)`): an empty version spec still wins over the draft.
+        live = await _version_spec(session, agent["id"], agent["published_ver"])
+        spec = live if live is not None else draft
 
     tools = []
     raw_tools = spec.get("tools")
@@ -145,7 +147,8 @@ async def summary(session: AsyncSession, org_id: str, agent: dict[str, Any]) -> 
             "schedule_caveat": agent["schedule_caveat"],
             "owner_name": agent["owner_name"],
             "updated_at": agent["updated_at"],
-            "domain": spec.get("domain") or draft.get("domain"),
+            # `spec.domain ?? draft.domain`: only a missing domain falls back.
+            "domain": spec["domain"] if spec.get("domain") is not None else draft.get("domain"),
             "trigger": spec.get("trigger"),
             "steps": len(spec["steps"]) if isinstance(spec.get("steps"), list) else 0,
             "inputs": [i.get("label") for i in inputs if isinstance(i, dict) and i.get("label")],
@@ -200,7 +203,8 @@ async def sync_schedule(session: AsyncSession, agent_id: str, now: datetime | No
 
     spec = _as_dict(row["draft_spec"])
     if row["status"] == "published" and row["published_ver"]:
-        spec = await _version_spec(session, agent_id, row["published_ver"]) or spec
+        live = await _version_spec(session, agent_id, row["published_ver"])
+        spec = live if live is not None else spec
     raw_trigger = spec.get("trigger")
     trigger: dict[str, Any] = raw_trigger if isinstance(raw_trigger, dict) else {}
 
