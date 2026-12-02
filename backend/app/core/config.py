@@ -1,0 +1,54 @@
+"""Settings, read from the environment (and backend/.env locally).
+
+The app refuses to start without the values it cannot work without, rather than
+falling back to a default that would only fail later.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Environment = Literal["local", "test", "staging", "production"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    env: Environment = "local"
+    log_level: str = "INFO"
+
+    # Async driver for the app, e.g. postgresql+asyncpg://user:pass@localhost:5432/agent_studio_v2
+    database_url: str
+    # Sync driver for Alembic. Derived from database_url when not set.
+    migration_database_url: str | None = None
+
+    # Shared with the current Next.js app: the same value lets both read the same
+    # session cookie while features move across.
+    auth_secret: SecretStr
+
+    # LLM tracing (Langfuse Cloud by default). Off unless both keys are set.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+
+    @property
+    def migration_url(self) -> str:
+        if self.migration_database_url:
+            return self.migration_database_url
+        return self.database_url.replace("+asyncpg", "+psycopg", 1)
+
+    @property
+    def langfuse_enabled(self) -> bool:
+        return bool(self.langfuse_public_key and self.langfuse_secret_key)
+
+    @property
+    def dev_routes_enabled(self) -> bool:
+        """Developer-only endpoints exist locally and in tests, never in staging or production."""
+        return self.env in ("local", "test")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]  # values come from the environment

@@ -1,0 +1,69 @@
+"""The FastAPI application: `uvicorn app.main:create_app --factory`.
+
+A factory, so importing this module reads no settings and opens no connections.
+
+Everything is under /api, matching the paths the frontend already uses, so routes
+can move from Next.js to here one at a time.
+"""
+
+import json
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import structlog
+from fastapi import FastAPI
+
+from app.api import dev, health
+from app.core.config import Settings, get_settings
+from app.core.logging import RequestIdMiddleware, configure_logging
+from app.db.session import build_engine, build_sessionmaker
+from app.observability.langfuse import Tracing
+
+log = structlog.get_logger(__name__)
+
+
+def _build_fingerprint() -> str:
+    """The source fingerprint written into the image at build time, else "local"."""
+    for candidate in (Path(".build-info.json"), Path(__file__).resolve().parents[2] / ".build-info.json"):
+        try:
+            return json.loads(candidate.read_text())["fingerprint"]
+        except (OSError, ValueError, KeyError):
+            continue
+    return "local"
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.env, settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        app.state.settings = settings
+        app.state.build = _build_fingerprint()
+        app.state.engine = build_engine(settings.database_url)
+        app.state.sessionmaker = build_sessionmaker(app.state.engine)
+        app.state.tracing = Tracing(settings)
+        app.state.tracing.start()
+        log.info("app.started", env=settings.env, build=app.state.build)
+        try:
+            yield
+        finally:
+            await app.state.tracing.stop()
+            await app.state.engine.dispose()
+            log.info("app.stopped")
+
+    app = FastAPI(
+        title="Agent Studio API",
+        version="0.1.0",
+        lifespan=lifespan,
+        # API docs only where developers work.
+        docs_url="/api/docs" if settings.dev_routes_enabled else None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json" if settings.dev_routes_enabled else None,
+    )
+    app.add_middleware(RequestIdMiddleware)
+    app.include_router(health.router, prefix="/api")
+    if settings.dev_routes_enabled:
+        app.include_router(dev.router, prefix="/api")
+    return app

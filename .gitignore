@@ -22,3 +22,13 @@ deploy/admin-grants*
 
 # Written into the image by the Docker build (scripts/fingerprint.mjs)
 .build-info.json
+
+# Python backend (backend/): virtual environment and tool caches
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# React frontend (frontend/): build output
+frontend/dist/
