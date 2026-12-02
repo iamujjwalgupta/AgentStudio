@@ -1,13 +1,17 @@
 import os
+import uuid
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.core.config import Settings
 from app.main import create_app
+from app.security.passwords import hash_password
 
 
 # A real database for the tests that need one (CI provides a Postgres service).
@@ -68,3 +72,144 @@ def client_for() -> Callable[..., Any]:
 async def client(client_for: Callable[..., Any]) -> AsyncIterator[httpx.AsyncClient]:
     async with client_for() as c:
         yield c
+
+
+# --- Database seeding for API tests -------------------------------------------------
+
+PASSWORD = "a-long-enough-password"
+
+
+class Seed:
+    """Creates workspaces and people for one test, and removes them afterwards."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self.engine = engine
+        self.orgs: list[str] = []
+        self.users: list[str] = []
+
+    async def person(
+        self, name: str, *, user_id: str | None = None, password: str = PASSWORD, owns: str | None = None
+    ) -> dict:
+        uid = user_id or str(uuid.uuid4())
+        email = f"{uid[:8]}-{name.lower()}@example.test"
+        async with self.engine.begin() as c:
+            org = (
+                await c.execute(
+                    text("insert into orgs (name) values (:n) returning id::text"), {"n": owns or f"Home of {name}"}
+                )
+            ).scalar_one()
+            await c.execute(
+                text(
+                    """insert into users (id, org_id, active_org_id, email, name, password_hash, role)
+                       values (cast(:id as uuid), cast(:org as uuid), cast(:org as uuid),
+                               :email, :name, :hash, 'admin')"""
+                ),
+                {"id": uid, "org": org, "email": email, "name": name, "hash": hash_password(password)},
+            )
+            await c.execute(
+                text("update orgs set owner_id = cast(:u as uuid) where id = cast(:o as uuid)"), {"u": uid, "o": org}
+            )
+            await c.execute(
+                text(
+                    "insert into memberships (user_id, org_id, role)"
+                    " values (cast(:u as uuid), cast(:o as uuid), 'admin')"
+                ),
+                {"u": uid, "o": org},
+            )
+        self.orgs.append(org)
+        self.users.append(uid)
+        return {"id": uid, "email": email, "org": org, "name": name}
+
+    async def join(self, user_id: str, org_id: str, role: str) -> None:
+        async with self.engine.begin() as c:
+            await c.execute(
+                text("insert into memberships (user_id, org_id, role) values (cast(:u as uuid), cast(:o as uuid), :r)"),
+                {"u": user_id, "o": org_id, "r": role},
+            )
+
+    async def sql(self, statement: str, **params: object) -> list:
+        async with self.engine.begin() as c:
+            result = await c.execute(text(statement), params)
+            return result.all() if result.returns_rows else []
+
+    async def cleanup(self) -> None:
+        async with self.engine.begin() as c:
+            for org in self.orgs:
+                await c.execute(text("delete from audit_events where org_id = cast(:o as uuid)"), {"o": org})
+                await c.execute(text("update orgs set owner_id = null where id = cast(:o as uuid)"), {"o": org})
+            for uid in self.users:
+                await c.execute(text("delete from users where id = cast(:u as uuid)"), {"u": uid})
+            for org in self.orgs:
+                await c.execute(text("delete from orgs where id = cast(:o as uuid)"), {"o": org})
+
+    async def agent_with_run(
+        self, org_id: str, *, run_status: str = "running", minutes_ago: int = 0
+    ) -> tuple[str, str]:
+        async with self.engine.begin() as c:
+            agent = (
+                await c.execute(
+                    text(
+                        "insert into agents (org_id, name, draft_spec) values (cast(:o as uuid), 'Test agent', '{}')"
+                        " returning id::text"
+                    ),
+                    {"o": org_id},
+                )
+            ).scalar_one()
+            run = (
+                await c.execute(
+                    text(
+                        "insert into runs (org_id, agent_id, spec, status, started_at)"
+                        " values (cast(:o as uuid), cast(:a as uuid), '{}', :s, now() - make_interval(mins => :m))"
+                        " returning id::text"
+                    ),
+                    {"o": org_id, "a": agent, "s": run_status, "m": minutes_ago},
+                )
+            ).scalar_one()
+        return agent, run
+
+    async def approval(self, org_id: str, run_id: str, status: str = "pending") -> None:
+        await self.sql(
+            "insert into approvals (run_id, org_id, tool, tool_use_id, payload, status)"
+            " values (cast(:r as uuid), cast(:o as uuid), 'send_email', :t, '{}', :s)",
+            r=run_id,
+            o=org_id,
+            t=str(uuid.uuid4()),
+            s=status,
+        )
+
+    async def share(self, from_org: str, to_user: str, to_org: str, status: str = "pending") -> None:
+        await self.sql(
+            "insert into agent_shares (agent_name, spec, from_org_id, to_user_id, to_org_id, status)"
+            " values ('Shared agent', '{}', cast(:f as uuid), cast(:u as uuid), cast(:t as uuid), :s)",
+            f=from_org,
+            u=to_user,
+            t=to_org,
+            s=status,
+        )
+
+    async def download_request(self, org_id: str, user: dict, status: str = "pending") -> None:
+        await self.sql(
+            "insert into skill_download_requests (org_id, skill_label, requested_by, requested_by_name, reason, status)"
+            " values (cast(:o as uuid), 'A skill', cast(:u as uuid), :n, 'needed offline', :s)",
+            o=org_id,
+            u=user["id"],
+            n=user["name"],
+            s=status,
+        )
+
+
+@pytest.fixture
+async def seed() -> AsyncIterator[Seed]:
+    engine = create_async_engine(TEST_DATABASE_URL)  # type: ignore[arg-type]
+    s = Seed(engine)
+    try:
+        yield s
+    finally:
+        await s.cleanup()
+        await engine.dispose()
+
+
+@pytest.fixture
+def api(client_for):
+    """An app on the test database."""
+    return lambda **kw: client_for(database_url=TEST_DATABASE_URL, **kw)
