@@ -210,3 +210,37 @@ export type OutgoingShare = {
 
 /** Both lists, and the workspace an accepted agent would land in (the one being viewed). */
 export type SharesList = { incoming: IncomingShare[]; outgoing: OutgoingShare[]; workspace: string };
+
+// ---- Approvals (GET /api/approvals) ----------------------------------------------
+
+/** A held action. `canDecide` / `blocked` say whether the signed-in person may decide it, and why not. */
+export type Approval = {
+  id: string;
+  run_id: string;
+  agent_id: string;
+  agent_name: string;
+  tool: string;
+  tool_label: string;
+  tool_risk: "low" | "medium" | "high";
+  payload: unknown;
+  status: "pending" | "approved" | "rejected";
+  comment: string | null;
+  created_at: string;
+  decided_at: string | null;
+  started_by: string | null;
+  started_by_name: string | null;
+  decided_by_name: string | null;
+  parent_run_id: string | null;
+  parent_agent_name: string | null;
+  run_input: string | null;
+  run_status: string;
+  self_approved: boolean | null;
+  canDecide: boolean;
+  blocked: string | null;
+  selfWouldApprove: boolean;
+};
+
+export type ApprovalList = { approvals: Approval[]; canDecide: boolean };
+
+/** What deciding returns (from the Next.js app, which carries out the action and resumes the run). */
+export type DecisionResult = { ok: boolean; runId: string; selfApproved: boolean; resumeError: string | null };

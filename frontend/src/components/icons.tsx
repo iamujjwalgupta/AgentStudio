@@ -119,3 +119,15 @@ export const ShieldIcon = ({ size }: P) => (
     <path d="M8 1.8l5 1.9v3.9c0 3.1-2.1 5.6-5 6.6-2.9-1-5-3.5-5-6.6V3.7z" />
   </Svg>
 );
+export const BookIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M2.4 3.2c1.9-.8 3.8-.8 5.6.4 1.8-1.2 3.7-1.2 5.6-.4v9.6c-1.9-.8-3.8-.8-5.6.4-1.8-1.2-3.7-1.2-5.6-.4z" />
+    <path d="M8 3.6v9.6" />
+  </Svg>
+);
+export const ClockIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <circle cx="8" cy="8" r="6" />
+    <path d="M8 4.8V8l2.2 1.5" />
+  </Svg>
+);

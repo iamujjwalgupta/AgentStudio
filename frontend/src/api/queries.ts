@@ -5,6 +5,8 @@ import {
   type AgentListPage,
   type AgentListParams,
   type AgentSummary,
+  type ApprovalList,
+  type DecisionResult,
   type ExportBundle,
   type ExportRuntime,
   type ExportTarget,
@@ -212,5 +214,29 @@ export function useWithdrawShare() {
   return useMutation({
     mutationFn: (id: string) => api<{ ok: boolean }>(`/shares/${id}`, { method: "DELETE" }),
     onSettled: () => qc.invalidateQueries({ queryKey: SHARES_KEY }),
+  });
+}
+
+export const APPROVALS_KEY = ["approvals"] as const;
+
+/** Held actions: what is waiting (oldest first) or what was decided (the last 50). */
+export function useApprovals(status: "pending" | "decided") {
+  return useQuery({
+    queryKey: [...APPROVALS_KEY, status],
+    queryFn: () => api<ApprovalList>(`/approvals?status=${status}`),
+  });
+}
+
+/** Approve or reject a held action. The run carries on, so the lists and the rail's counts are read again. */
+export function useDecideApproval() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision, comment }: { id: string; decision: "approved" | "rejected"; comment: string }) =>
+      api<DecisionResult>(`/approvals/${id}`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: APPROVALS_KEY }),
+        qc.invalidateQueries({ queryKey: ["nav-counts"] }),
+      ]),
   });
 }

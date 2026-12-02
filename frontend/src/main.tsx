@@ -8,6 +8,7 @@ import "./styles/rail.css";
 import "./styles/agents.css";
 import "./styles/export.css";
 import "./styles/shares.css";
+import "./styles/approvals.css";
 import "./styles/app.css";
 
 const queryClient = new QueryClient({

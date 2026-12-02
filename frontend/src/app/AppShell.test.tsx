@@ -8,18 +8,19 @@ const counts = (body: { approvals: number; shares: number; running: number }) =>
 test("the rail shows what is waiting, linking to pages here or in the current app", async () => {
   fakeApi(counts({ approvals: 3, shares: 1, running: 2 }));
   renderApp("/status");
+  // Approvals and Shares have moved: they open here. Runs is still in the current app.
   const approvals = (await screen.findByText("Approvals")).closest("a")!;
-  expect(approvals.getAttribute("href")).toBe("http://localhost:3000/approvals");
+  expect(approvals.getAttribute("href")).toBe("/approvals");
   expect(await screen.findByText("3")).toBeTruthy();
-  expect(approvals.getAttribute("title")).toBe("Approvals — 3 waiting for a decision (opens in the current app)");
+  expect(approvals.getAttribute("title")).toBe("Approvals — 3 waiting for a decision");
 
-  // Shares has moved: it opens here.
   const shares = screen.getByText("Shares").closest("a")!;
   expect(shares.getAttribute("href")).toBe("/shares");
   expect(shares.querySelector(".nav-badge")?.textContent).toBe("1");
   expect(shares.getAttribute("title")).toBe("Shares — 1 shared with you");
 
   const runs = screen.getByText("Runs").closest("a")!;
+  expect(runs.getAttribute("href")).toBe("http://localhost:3000/runs");
   expect(runs.querySelector(".rl-live")?.getAttribute("aria-label")).toBe("2 running");
 });
 
