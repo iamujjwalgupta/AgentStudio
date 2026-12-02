@@ -131,13 +131,14 @@ class Seed:
     async def sql(self, statement: str, **params: object) -> list:
         async with self.engine.begin() as c:
             result = await c.execute(text(statement), params)
-            return result.all() if result.returns_rows else []
+            return list(result.all()) if result.returns_rows else []
 
     async def cleanup(self) -> None:
         async with self.engine.begin() as c:
             for org in self.orgs:
                 await c.execute(text("delete from audit_events where org_id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("update orgs set owner_id = null where id = cast(:o as uuid)"), {"o": org})
+                await c.execute(text("update agents set owner_id = null where org_id = cast(:o as uuid)"), {"o": org})
             for uid in self.users:
                 await c.execute(text("delete from users where id = cast(:u as uuid)"), {"u": uid})
             for org in self.orgs:
@@ -154,17 +155,24 @@ class Seed:
         description: str = "",
         scheduled: bool = False,
         minutes_ago: int = 0,
+        spec: dict | None = None,
+        owner_id: str | None = None,
     ) -> str:
-        """An agent; published ones get version 1. `minutes_ago` sets updated_at (for sorting)."""
-        spec = json.dumps({"domain": domain} if domain is not None else {})
+        """An agent; published ones get version 1 with the same spec. `minutes_ago` sets
+        updated_at (for sorting)."""
+        body = dict(spec or {})
+        if domain is not None:
+            body["domain"] = domain
+        spec_json = json.dumps(body)
         async with self.engine.begin() as c:
-            return (
+            agent_id = (
                 await c.execute(
                     text(
                         "insert into agents (org_id, name, description, archetype, status, draft_spec, published_ver,"
-                        " next_run_at, updated_at)"
+                        " next_run_at, updated_at, owner_id)"
                         " values (cast(:o as uuid), :n, :d, :a, :s, cast(:spec as jsonb), :v,"
-                        " case when :sched then now() + interval '1 day' end, now() - make_interval(mins => :m))"
+                        " case when :sched then now() + interval '1 day' end, now() - make_interval(mins => :m),"
+                        " cast(:owner as uuid))"
                         " returning id::text"
                     ),
                     {
@@ -173,13 +181,23 @@ class Seed:
                         "d": description,
                         "a": archetype,
                         "s": status,
-                        "spec": spec,
+                        "spec": spec_json,
                         "v": 1 if status == "published" else None,
                         "sched": scheduled,
                         "m": minutes_ago,
+                        "owner": owner_id,
                     },
                 )
             ).scalar_one()
+            if status == "published":
+                await c.execute(
+                    text(
+                        "insert into agent_versions (agent_id, version, spec)"
+                        " values (cast(:a as uuid), 1, cast(:s as jsonb))"
+                    ),
+                    {"a": agent_id, "s": spec_json},
+                )
+        return str(agent_id)
 
     async def run(self, org_id: str, agent_id: str, *, status: str = "completed", minutes_ago: int = 0) -> str:
         async with self.engine.begin() as c:
@@ -193,6 +211,25 @@ class Seed:
                     {"o": org_id, "a": agent_id, "s": status, "m": minutes_ago},
                 )
             ).scalar_one()
+
+    async def connection(self, org_id: str, name: str, kind: str) -> str:
+        rows = await self.sql(
+            "insert into connections (org_id, name, kind) values (cast(:o as uuid), :n, :k) returning id::text",
+            o=org_id,
+            n=name,
+            k=kind,
+        )
+        return rows[0][0]
+
+    async def skill(self, org_id: str, label: str, status: str = "active") -> str:
+        rows = await self.sql(
+            "insert into skills (org_id, name, label, status) values (cast(:o as uuid), :n, :l, :s) returning id::text",
+            o=org_id,
+            n=label.lower().replace(" ", "-"),
+            l=label,
+            s=status,
+        )
+        return rows[0][0]
 
     async def agent_with_run(
         self, org_id: str, *, run_status: str = "running", minutes_ago: int = 0
