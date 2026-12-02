@@ -1,0 +1,39 @@
+import { screen } from "@testing-library/react";
+import { fakeApi, renderApp } from "@/test/renderApp";
+
+const counts = (body: { approvals: number; shares: number; running: number }) => ({
+  extra: { "GET /api/nav-counts": () => ({ body }) },
+});
+
+test("the rail shows what is waiting, linking to those pages in the current app", async () => {
+  fakeApi(counts({ approvals: 3, shares: 1, running: 2 }));
+  renderApp("/");
+  const approvals = (await screen.findByText("Approvals")).closest("a")!;
+  expect(approvals.getAttribute("href")).toBe("http://localhost:3000/approvals");
+  expect(await screen.findByText("3")).toBeTruthy();
+  expect(approvals.getAttribute("title")).toBe("Approvals — 3 waiting for a decision (opens in the current app)");
+
+  const shares = screen.getByText("Shares").closest("a")!;
+  expect(shares.getAttribute("href")).toBe("http://localhost:3000/shares");
+  expect(shares.textContent).toContain("1");
+
+  const runs = screen.getByText("Runs").closest("a")!;
+  expect(runs.querySelector(".rl-live")?.getAttribute("aria-label")).toBe("2 running");
+});
+
+test("nothing waiting means no badges", async () => {
+  fakeApi(counts({ approvals: 0, shares: 0, running: 0 }));
+  renderApp("/");
+  const approvals = (await screen.findByText("Approvals")).closest("a")!;
+  await screen.findByText("Connected");
+  expect(approvals.querySelector(".nav-badge")).toBeNull();
+  expect(screen.getByText("Runs").closest("a")!.querySelector(".rl-live")).toBeNull();
+});
+
+test("the badges stay out of the way if the counts cannot be loaded", async () => {
+  fakeApi({ extra: { "GET /api/nav-counts": () => ({ status: 503, body: null }) } });
+  renderApp("/");
+  expect(await screen.findByText("Approvals")).toBeTruthy();
+  expect(await screen.findByText("Connected")).toBeTruthy();
+  expect(document.querySelector(".nav-badge")).toBeNull();
+});

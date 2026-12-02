@@ -4,8 +4,8 @@ The single-page app of the target architecture (`architecture.md`, section 4.7):
 **React 18** · **Vite** · **TypeScript (strict)** · **React Router** · **TanStack Query** · **Vitest**.
 
 Status: **early**. Sign-in and sign-out (same accounts and session as the current
-app), a signed-in shell, and a System status page (API, database, your access, a
-LangGraph test run). Screens move here from the Next.js app one at a time.
+app), the rail with workspace switching and creation, the Approvals / Runs / Shares
+counts, and a System status page. Screens move here from the Next.js app one at a time.
 
 ## Layout
 
@@ -15,7 +15,8 @@ frontend/
 ├─ vite.config.ts          dev server on 5190, /api proxied to the backend; Vitest config
 ├─ src/
 │  ├─ main.tsx             React root: QueryClient, router, styles
-│  ├─ app/                 route table, RequireAuth (sends signed-out visitors to /login), AppShell
+│  ├─ app/                 route table, RequireAuth (sends signed-out visitors to /login), AppShell (rail),
+│  │                       WorkspaceSwitcher, NavIcon
 │  ├─ pages/               one component per screen (LoginPage, StatusPage…), with its *.test.tsx
 │  ├─ api/                 client.ts (typed fetch), queries.ts (TanStack Query hooks)
 │  ├─ styles/              globals.css + rail.css copied from the Next.js app (design.md), app.css additions
@@ -39,6 +40,10 @@ npm run dev            # http://localhost:5190
 
 Vite forwards `/api` to `http://127.0.0.1:8010`. Set `API_URL` to point elsewhere,
 and `PORT` if 5190 is taken.
+
+Rail items for pages that have not moved yet (Approvals, Runs, Shares) show their
+counts and open the page in the current app: `VITE_LEGACY_APP_URL`, default
+`http://localhost:3000` (see `.env.example`).
 
 Sign in with your existing Agent Studio account. Browsers share `localhost` cookies
 across ports, so if you are already signed in to the current app (port 3000) you are

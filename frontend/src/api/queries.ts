@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type GraphSmoke, type Health, type Me } from "./client";
+import { api, ApiError, type GraphSmoke, type Health, type Me, type NavCounts } from "./client";
 
 export const ME_KEY = ["me"] as const;
 
@@ -37,6 +37,31 @@ export function useLogout() {
       qc.clear();
       qc.setQueryData(ME_KEY, null);
     },
+  });
+}
+
+/** What is waiting, for the rail's badges; refreshed every 30 seconds. */
+export function useNavCounts() {
+  return useQuery({
+    queryKey: ["nav-counts"],
+    queryFn: () => api<NavCounts>("/nav-counts"),
+    refetchInterval: 30_000,
+  });
+}
+
+/**
+ * Switch to another workspace ({ orgId }) or start one ({ name }). Everything cached
+ * belonged to the previous workspace, so it is all fetched again.
+ */
+export function useWorkspace() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (change: { orgId: string } | { name: string }) =>
+      api<{ ok: boolean; orgId?: string; name?: string }>("/workspace", {
+        method: "POST",
+        body: JSON.stringify("orgId" in change ? { orgId: change.orgId } : { action: "create", name: change.name }),
+      }),
+    onSuccess: () => qc.invalidateQueries(),
   });
 }
 

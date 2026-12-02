@@ -53,3 +53,5 @@ export type Me = {
   can_manage_members: boolean;
   can_publish: boolean;
 };
+
+export type NavCounts = { approvals: number; shares: number; running: number };

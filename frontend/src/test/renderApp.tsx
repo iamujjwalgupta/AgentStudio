@@ -48,6 +48,21 @@ export function fakeApi(opts: { me?: Me | null; password?: string; extra?: Recor
       return { body: { ok: true } };
     },
     "GET /api/health": () => ({ body: { ok: true, db: true, build: "abc123" } }),
+    "GET /api/nav-counts": () => ({ body: { approvals: 0, shares: 0, running: 0 } }),
+    // Switch ({orgId}) or create ({action: "create", name}), as the real API does.
+    "POST /api/workspace": (init) => {
+      if (!current) return { status: 401, body: { detail: "Sign in to continue." } };
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      if (body.action === "create") {
+        const created = { org_id: `o-new-${current.memberships.length + 1}`, org_name: body.name, role: "admin", is_owner: true };
+        current = { ...current, memberships: [...current.memberships, created], org_id: created.org_id, org_name: created.org_name, role: "admin", is_owner: true };
+        return { body: { ok: true, orgId: created.org_id, name: created.org_name } };
+      }
+      const m = current.memberships.find((x) => x.org_id === body.orgId);
+      if (!m) return { status: 403, body: { detail: "You are not a member of that workspace." } };
+      current = { ...current, org_id: m.org_id, org_name: m.org_name, role: m.role, is_owner: m.is_owner };
+      return { body: { ok: true } };
+    },
     ...opts.extra,
   };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {

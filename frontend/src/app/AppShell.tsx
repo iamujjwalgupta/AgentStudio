@@ -1,6 +1,14 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { useLogout } from "@/api/queries";
+import { useLogout, useNavCounts } from "@/api/queries";
+import { NavIcon } from "./NavIcon";
 import { useCurrentUser } from "./RequireAuth";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+
+/**
+ * Pages not yet moved to this app open in the current (Next.js) app. The session
+ * cookie is shared, so people arrive there already signed in.
+ */
+export const LEGACY_APP_URL = (import.meta.env.VITE_LEGACY_APP_URL as string | undefined) ?? "http://localhost:3000";
 
 const initials = (name: string) =>
   name
@@ -15,8 +23,10 @@ const initials = (name: string) =>
 export function AppShell() {
   const me = useCurrentUser();
   const logout = useLogout();
+  const counts = useNavCounts();
   const navigate = useNavigate();
   const role = me.is_owner ? "Owner" : me.role[0]!.toUpperCase() + me.role.slice(1);
+  const c = counts.data;
 
   return (
     <div className="shell">
@@ -32,21 +42,27 @@ export function AppShell() {
               <span className="brand-name">Agent Studio</span>
             </span>
           </div>
-          <div className="rl-ws-static" title={me.org_name}>
-            <span className="rl-ws-name">{me.org_name}</span>
-            <span className="rl-ws-meta">
-              {role} · {me.memberships.length} workspace{me.memberships.length === 1 ? "" : "s"}
-            </span>
-          </div>
+          <WorkspaceSwitcher me={me} />
         </div>
+
         <nav className="nav rl-nav" aria-label="Main">
+          <div className="rl-group" role="group" aria-label="Work">
+            <div className="eyebrow nav-head bare">Work</div>
+            <LegacyLink path="/approvals" icon="approvals" label="Approvals" badge={c?.approvals} hint={c?.approvals ? `${c.approvals} waiting for a decision` : undefined} />
+            <LegacyLink path="/runs" icon="runs" label="Runs" live={c?.running} hint={c?.running ? `${c.running} running now` : undefined} />
+            <LegacyLink path="/shares" icon="shares" label="Shares" badge={c?.shares} hint={c?.shares ? `${c.shares} shared with you` : undefined} />
+          </div>
           <div className="rl-group" role="group" aria-label="Platform">
             <div className="eyebrow nav-head bare">Platform</div>
             <NavLink to="/" end className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+              <span className="nav-ico">
+                <NavIcon name="status" />
+              </span>
               <span className="nav-label">System status</span>
             </NavLink>
           </div>
         </nav>
+
         <div className="rail-foot rl-foot">
           <div className="rl-user" title={`${me.name} · ${role}`}>
             <span className="rl-avatar" aria-hidden="true">
@@ -74,5 +90,27 @@ export function AppShell() {
         <Outlet context={me} />
       </main>
     </div>
+  );
+}
+
+/** A rail item for a page that still lives in the current app, with its count. */
+function LegacyLink(props: { path: string; icon: string; label: string; badge?: number; live?: number; hint?: string }) {
+  const { path, icon, label, badge, live, hint } = props;
+  return (
+    <a
+      className="nav-item"
+      href={`${LEGACY_APP_URL}${path}`}
+      title={`${label}${hint ? ` — ${hint}` : ""} (opens in the current app)`}
+    >
+      <span className="nav-ico">
+        <NavIcon name={icon} />
+      </span>
+      <span className="nav-label">{label}</span>
+      {badge ? (
+        <span className="nav-badge">{badge}</span>
+      ) : live ? (
+        <span className="rl-live" aria-label={`${live} running`} />
+      ) : null}
+    </a>
   );
 }

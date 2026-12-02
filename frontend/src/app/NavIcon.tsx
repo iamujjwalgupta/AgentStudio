@@ -1,0 +1,42 @@
+import type { ReactNode } from "react";
+
+// Line icons for the rail, copied from the Next.js app (src/components/NavIcon.tsx):
+// 24-unit grid, stroke 1.8, drawn in the current text colour.
+const PATHS: Record<string, ReactNode> = {
+  status: <path d="M3 12h4l3-8 4 16 3-8h4" />,
+  approvals: (
+    <>
+      <path d="M12 2l8 3.5V11c0 5-3.4 8.9-8 10.5C7.4 19.9 4 16 4 11V5.5z" />
+      <path d="M8.5 12l2.5 2.5 4.5-5" />
+    </>
+  ),
+  runs: <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />,
+  shares: (
+    <>
+      <circle cx="18" cy="5" r="3" />
+      <circle cx="6" cy="12" r="3" />
+      <circle cx="18" cy="19" r="3" />
+      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+    </>
+  ),
+};
+
+export function NavIcon({ name, size = 16 }: { name: string; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}
