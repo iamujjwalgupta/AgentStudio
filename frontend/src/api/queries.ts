@@ -1,5 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type GraphSmoke, type Health, type Me, type NavCounts } from "./client";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  api,
+  ApiError,
+  type AgentListPage,
+  type AgentListParams,
+  type GraphSmoke,
+  type Health,
+  type Me,
+  type NavCounts,
+} from "./client";
 
 export const ME_KEY = ["me"] as const;
 
@@ -79,5 +88,33 @@ export function useGraphSmoke() {
   return useMutation({
     mutationFn: (message: string) =>
       api<GraphSmoke>("/dev/graph-smoke", { method: "POST", body: JSON.stringify({ message }) }),
+  });
+}
+
+/**
+ * One page of agents for the given filters. While a new page or filter loads, the
+ * previous rows stay on screen. The summary and filter counts come separately
+ * (useAgentListMeta), so paging does not recompute them.
+ */
+export function useAgentList(params: AgentListParams) {
+  return useQuery({
+    queryKey: ["agents", "list", params],
+    queryFn: () => {
+      const qs = new URLSearchParams({
+        ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+        meta: "0",
+      });
+      return api<AgentListPage>(`/agents/list?${qs}`);
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The summary bar's numbers and the filter counts, across the whole workspace. */
+export function useAgentListMeta() {
+  return useQuery({
+    queryKey: ["agents", "meta"],
+    queryFn: () => api<AgentListPage>("/agents/list?pageSize=10"),
+    staleTime: 30_000,
   });
 }

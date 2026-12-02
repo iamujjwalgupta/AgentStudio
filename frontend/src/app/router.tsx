@@ -1,4 +1,5 @@
-import { createBrowserRouter, type RouteObject } from "react-router-dom";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
+import { AgentsPage } from "@/pages/AgentsPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFound } from "@/pages/NotFound";
 import { StatusPage } from "@/pages/StatusPage";
@@ -14,7 +15,10 @@ export const routes: RouteObject[] = [
       {
         element: <AppShell />,
         children: [
-          { path: "/", element: <StatusPage /> },
+          // Home is the Agents list, as in the current app.
+          { path: "/", element: <Navigate to="/agents" replace /> },
+          { path: "/agents", element: <AgentsPage /> },
+          { path: "/status", element: <StatusPage /> },
           { path: "*", element: <NotFound /> },
         ],
       },

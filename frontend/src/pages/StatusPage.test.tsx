@@ -3,26 +3,26 @@ import { ANN, fakeApi, renderApp } from "@/test/renderApp";
 
 test("shows the API and database as up", async () => {
   fakeApi();
-  renderApp("/");
+  renderApp("/status");
   expect(await screen.findByText("Connected")).toBeTruthy();
   expect(screen.getByText("abc123")).toBeTruthy();
 });
 
 test("shows the database as not reachable when health answers 503", async () => {
   fakeApi({ extra: { "GET /api/health": () => ({ status: 503, body: { ok: false, db: false, build: "local" } }) } });
-  renderApp("/");
+  renderApp("/status");
   expect(await screen.findByText("Not reachable")).toBeTruthy();
 });
 
 test("explains how to start the API when health cannot be reached", async () => {
   fakeApi({ extra: { "GET /api/health": () => ({ status: 502, body: null }) } });
-  renderApp("/");
+  renderApp("/status");
   expect((await screen.findByRole("alert")).textContent).toContain("The API is not reachable");
 });
 
 test("shows who is signed in and what they may do", async () => {
   fakeApi();
-  renderApp("/");
+  renderApp("/status");
   const panel = (await screen.findByRole("heading", { name: "Your access" })).closest("section")!;
   expect(within(panel).getByText("Ann Lee")).toBeTruthy();
   expect(within(panel).getByText("Acme Finance · owner")).toBeTruthy();
@@ -34,7 +34,7 @@ test("shows who is signed in and what they may do", async () => {
 
 test("a builder without extra permissions is told what they can do", async () => {
   fakeApi({ me: { ...ANN, role: "builder", is_owner: false, permissions: [], can_manage_members: false, can_publish: false } });
-  renderApp("/");
+  renderApp("/status");
   const panel = (await screen.findByRole("heading", { name: "Your access" })).closest("section")!;
   expect(within(panel).getByText("Acme Finance · builder")).toBeTruthy();
   expect(within(panel).getByText("Build and run agents")).toBeTruthy();
@@ -48,7 +48,7 @@ test("runs the test graph and shows its reply and steps", async () => {
       }),
     },
   });
-  renderApp("/");
+  renderApp("/status");
   fireEvent.click(await screen.findByRole("button", { name: "Run test graph" }));
   expect(await screen.findByText("Received: hi")).toBeTruthy();
   expect(screen.getByText("plan → respond")).toBeTruthy();

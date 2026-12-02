@@ -4,6 +4,14 @@ import type { ReactNode } from "react";
 // 24-unit grid, stroke 1.8, drawn in the current text colour.
 const PATHS: Record<string, ReactNode> = {
   status: <path d="M3 12h4l3-8 4 16 3-8h4" />,
+  agents: (
+    <>
+      <rect x="4" y="8" width="16" height="12" rx="2" />
+      <path d="M12 8V5" />
+      <circle cx="12" cy="4" r="1" />
+      <path d="M9 13v2M15 13v2" />
+    </>
+  ),
   approvals: (
     <>
       <path d="M12 2l8 3.5V11c0 5-3.4 8.9-8 10.5C7.4 19.9 4 16 4 11V5.5z" />

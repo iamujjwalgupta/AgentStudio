@@ -57,8 +57,8 @@ test("the lock-out message is shown after too many attempts", async () => {
 test("someone already signed in who opens /login goes straight into the app", async () => {
   fakeApi();
   const app = renderApp("/login");
-  expect(await screen.findByRole("heading", { name: "System status" })).toBeTruthy();
-  expect(app.location()).toBe("/");
+  expect(await screen.findByRole("heading", { name: "Agents" })).toBeTruthy();
+  expect(app.location()).toBe("/agents");
 });
 
 test("sign out returns to sign-in", async () => {

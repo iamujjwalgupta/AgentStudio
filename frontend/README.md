@@ -5,7 +5,8 @@ The single-page app of the target architecture (`architecture.md`, section 4.7):
 
 Status: **early**. Sign-in and sign-out (same accounts and session as the current
 app), the rail with workspace switching and creation, the Approvals / Runs / Shares
-counts, and a System status page. Screens move here from the Next.js app one at a time.
+counts, the **Agents list** (`/agents`, the home page) and a System status page
+(`/status`). Screens move here from the Next.js app one at a time.
 
 ## Layout
 
@@ -17,9 +18,11 @@ frontend/
 │  ├─ main.tsx             React root: QueryClient, router, styles
 │  ├─ app/                 route table, RequireAuth (sends signed-out visitors to /login), AppShell (rail),
 │  │                       WorkspaceSwitcher, NavIcon
-│  ├─ pages/               one component per screen (LoginPage, StatusPage…), with its *.test.tsx
+│  ├─ pages/               one component per screen (LoginPage, AgentsPage, StatusPage), with its *.test.tsx
+│  ├─ components/          shared pieces: Pagination, icons
+│  ├─ lib/                 format.ts (dates in the workspace timezone), domain.tsx (process colours, tags)
 │  ├─ api/                 client.ts (typed fetch), queries.ts (TanStack Query hooks)
-│  ├─ styles/              globals.css + rail.css copied from the Next.js app (design.md), app.css additions
+│  ├─ styles/              globals.css, rail.css, agents.css copied from the Next.js app (design.md); app.css additions
 │  └─ test/                setup.ts, renderApp.tsx (real routes + a fake API with sign-in state)
 └─ package.json            npm scripts and pinned dependencies (package-lock.json)
 ```
@@ -42,7 +45,8 @@ Vite forwards `/api` to `http://127.0.0.1:8010`. Set `API_URL` to point elsewher
 and `PORT` if 5190 is taken.
 
 Rail items for pages that have not moved yet (Approvals, Runs, Shares) show their
-counts and open the page in the current app: `VITE_LEGACY_APP_URL`, default
+counts and open the page in the current app, as do an agent's name, Chat and
+"New agent" on the Agents list: `VITE_LEGACY_APP_URL`, default
 `http://localhost:3000` (see `.env.example`).
 
 Sign in with your existing Agent Studio account. Browsers share `localhost` cookies

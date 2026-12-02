@@ -46,6 +46,15 @@ export function AppShell() {
         </div>
 
         <nav className="nav rl-nav" aria-label="Main">
+          <div className="rl-group" role="group" aria-label="Studio">
+            <div className="eyebrow nav-head bare">Studio</div>
+            <NavLink to="/agents" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+              <span className="nav-ico">
+                <NavIcon name="agents" />
+              </span>
+              <span className="nav-label">Agents</span>
+            </NavLink>
+          </div>
           <div className="rl-group" role="group" aria-label="Work">
             <div className="eyebrow nav-head bare">Work</div>
             <LegacyLink path="/approvals" icon="approvals" label="Approvals" badge={c?.approvals} hint={c?.approvals ? `${c.approvals} waiting for a decision` : undefined} />
@@ -54,7 +63,7 @@ export function AppShell() {
           </div>
           <div className="rl-group" role="group" aria-label="Platform">
             <div className="eyebrow nav-head bare">Platform</div>
-            <NavLink to="/" end className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+            <NavLink to="/status" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
               <span className="nav-ico">
                 <NavIcon name="status" />
               </span>

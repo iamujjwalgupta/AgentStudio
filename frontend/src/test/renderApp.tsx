@@ -24,7 +24,18 @@ export const ANN: Me = {
 };
 
 type Reply = { status?: number; body: unknown };
-type Handler = (init: RequestInit | undefined) => Reply;
+
+export const EMPTY_LIST = {
+  agents: [],
+  total: 0,
+  totalAll: 0,
+  retiredCount: 0,
+  page: 1,
+  pageSize: 25,
+  summary: { live: 0, drafts: 0, scheduled: 0, ranThisWeek: 0, awaiting: 0, retired: 0 },
+  facets: { types: {}, industries: [], processes: [], otherProcess: 0 },
+};
+type Handler = (init: RequestInit | undefined, url: URL) => Reply;
 
 /**
  * A fake API with sign-in state: GET /api/me answers 401 until a sign-in succeeds,
@@ -49,6 +60,8 @@ export function fakeApi(opts: { me?: Me | null; password?: string; extra?: Recor
     },
     "GET /api/health": () => ({ body: { ok: true, db: true, build: "abc123" } }),
     "GET /api/nav-counts": () => ({ body: { approvals: 0, shares: 0, running: 0 } }),
+    // An empty workspace unless a test supplies agents.
+    "GET /api/agents/list": () => ({ body: EMPTY_LIST }),
     // Switch ({orgId}) or create ({action: "create", name}), as the real API does.
     "POST /api/workspace": (init) => {
       if (!current) return { status: 401, body: { detail: "Sign in to continue." } };
@@ -66,10 +79,13 @@ export function fakeApi(opts: { me?: Me | null; password?: string; extra?: Recor
     ...opts.extra,
   };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const key = `${(init?.method ?? "GET").toUpperCase()} ${String(input)}`;
+    const method = (init?.method ?? "GET").toUpperCase();
+    const url = new URL(String(input), "http://app.test");
+    const key = `${method} ${url.pathname}${url.search}`;
     calls.push(key);
-    const handler = handlers[key];
-    const reply = handler ? handler(init) : { status: 404, body: { detail: "Not Found" } };
+    // An exact match (with query string) first, then the path alone.
+    const handler = handlers[key] ?? handlers[`${method} ${url.pathname}`];
+    const reply = handler ? handler(init, url) : { status: 404, body: { detail: "Not Found" } };
     return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
   });
   return { calls };

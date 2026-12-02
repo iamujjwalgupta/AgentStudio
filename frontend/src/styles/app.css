@@ -19,3 +19,9 @@
 .auth-wait { min-height: 100vh; display: grid; place-items: center; color: var(--muted); }
 
 .perm { margin: 0 6px 6px 0; }
+
+/* Agents */
+.ag-head-actions { display: flex; gap: 8px; align-items: center; }
+/* The count is a flex row, which drops the leading space of " of 531" and " · page 2"
+   (the same happens in the Next.js app); keep it. */
+.al-count .dim { white-space: pre; }

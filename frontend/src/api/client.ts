@@ -55,3 +55,57 @@ export type Me = {
 };
 
 export type NavCounts = { approvals: number; shares: number; running: number };
+
+// ---- Agents list (GET /api/agents/list): the same JSON as the Next.js app --------
+
+export type AgentRow = {
+  id: string;
+  name: string;
+  description: string;
+  archetype: string;
+  status: string;
+  published_ver: number | null;
+  run_count: number;
+  domain: string | null;
+  industry: string | null;
+  process: string | null;
+  process_name: string | null;
+  next_run_at: string | null;
+  schedule_caveat: string;
+  last_run_at: string | null;
+  last_run_status: string | null;
+  pending_approvals: number;
+  owner_id: string | null;
+};
+
+export type AgentListSummary = { live: number; drafts: number; scheduled: number; ranThisWeek: number; awaiting: number; retired: number };
+
+export type AgentListFacets = {
+  types: Record<string, number>;
+  industries: { name: string; count: number }[];
+  processes: { code: string; count: number; live: number; functions: string[]; industries: string[] }[];
+  otherProcess: number;
+};
+
+export type AgentListPage = {
+  agents: AgentRow[];
+  total: number;
+  totalAll: number;
+  retiredCount: number;
+  page: number;
+  pageSize: number;
+  summary?: AgentListSummary;
+  facets?: AgentListFacets;
+};
+
+export type AgentListParams = {
+  q: string;
+  archetype: string;
+  status: string;
+  industry: string;
+  process: string;
+  flag: string;
+  sort: string;
+  page: number;
+  pageSize: number;
+};

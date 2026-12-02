@@ -37,8 +37,8 @@ test("switching moves the whole app to the other workspace", async () => {
   expect(calls).toContain("POST /api/workspace");
   // Everything is fetched again for the new workspace, including the badges.
   expect(calls.filter((c) => c === "GET /api/nav-counts").length).toBeGreaterThan(1);
-  // The page reflects the new workspace and role.
-  expect(await screen.findByText("Beta Ltd · approver")).toBeTruthy();
+  // And the agents list, for the new workspace.
+  expect(calls.filter((c) => c.startsWith("GET /api/agents/list")).length).toBeGreaterThan(1);
 });
 
 test("an admin starts a new workspace and lands in it", async () => {
