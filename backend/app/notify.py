@@ -1,0 +1,213 @@
+"""Tells people what the app needs them to know: a port of src/lib/notify.ts.
+
+Delivery uses the workspace's own SMTP and Slack connections (the same ones agents
+use), so nothing new has to be configured. Two rules hold throughout:
+
+1. A delivery failure never fails the thing it reports. A share must not fail
+   because the mail server was down.
+2. Every attempt is recorded in `notifications`, including the ones skipped for
+   want of a connection, so a notification that never arrived can be explained.
+"""
+
+import asyncio
+import smtplib
+from email.message import EmailMessage
+from typing import Any, Literal
+
+import httpx
+import structlog
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.security.crypto import decrypt
+
+log = structlog.get_logger()
+
+Event = Literal[
+    "approval_waiting",
+    "run_failed",
+    "share_received",
+    "invitation",
+    "spend_cap",
+    "skill_download_requested",
+    "skill_download_decided",
+]
+Channel = Literal["email", "slack"]
+
+# What a workspace hears about unless it says otherwise.
+DEFAULTS: dict[str, list[Channel]] = {
+    "approval_waiting": ["email", "slack"],
+    "run_failed": ["email", "slack"],
+    "share_received": ["email"],
+    "invitation": ["email"],
+    "spend_cap": ["email", "slack"],
+    "skill_download_requested": ["email", "slack"],
+    "skill_download_decided": ["email"],
+}
+
+SMTP_TIMEOUT = 20
+SLACK_TIMEOUT = 10
+
+
+async def _channels_for(session: AsyncSession, org_id: str, event: str) -> list[Channel]:
+    prefs = (
+        await session.execute(text("select notify from orgs where id = cast(:o as uuid)"), {"o": org_id})
+    ).scalar_one_or_none()
+    configured = prefs.get(event) if isinstance(prefs, dict) else None
+    if isinstance(configured, list):
+        return [c for c in configured if c in ("email", "slack")]
+    return DEFAULTS[event]
+
+
+async def _log(
+    session: AsyncSession,
+    org_id: str,
+    event: str,
+    channel: Channel,
+    status: str,
+    detail: str,
+    recipient: str,
+    subject: str,
+    entity_id: str | None,
+) -> None:
+    try:
+        async with session.begin_nested():
+            await session.execute(
+                text(
+                    """insert into notifications (org_id, event, channel, recipient, subject, status, detail, entity_id)
+                       values (cast(:o as uuid), :e, :c, :r, :s, :st, :d, :id)"""
+                ),
+                {
+                    "o": org_id,
+                    "e": event,
+                    "c": channel,
+                    "r": recipient,
+                    "s": subject,
+                    "st": status,
+                    "d": detail[:500],
+                    "id": entity_id,
+                },
+            )
+    except Exception:  # noqa: BLE001 - the log is not worth failing over either
+        log.warning("notification_log_failed", event=event, channel=channel)
+
+
+async def _connection(session: AsyncSession, org_id: str, kind: str) -> dict[str, Any] | None:
+    row = (
+        (
+            await session.execute(
+                text(
+                    "select name, config, secret_enc from connections"
+                    " where org_id = cast(:o as uuid) and kind = :k limit 1"
+                ),
+                {"o": org_id, "k": kind},
+            )
+        )
+        .mappings()
+        .first()
+    )
+    return dict(row) if row else None
+
+
+def _send_mail(config: dict[str, Any], password: str, to: list[str], subject: str, body: str) -> None:
+    """As nodemailer: implicit TLS when `secure`, otherwise STARTTLS when the server offers it."""
+    host, port = str(config.get("host") or ""), int(config.get("port") or 587)
+    user = config.get("user") or ""
+    msg = EmailMessage()
+    msg["From"] = config.get("from") or user
+    msg["To"] = ", ".join(to)
+    msg["Subject"] = subject
+    msg.set_content(body)
+    smtp: smtplib.SMTP
+    if config.get("secure"):
+        smtp = smtplib.SMTP_SSL(host, port, timeout=SMTP_TIMEOUT)
+    else:
+        smtp = smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT)
+        smtp.ehlo()
+        if smtp.has_extn("starttls"):
+            smtp.starttls()
+            smtp.ehlo()
+    with smtp:
+        if user:
+            smtp.login(user, password)
+        smtp.send_message(msg)
+
+
+async def _send_email(
+    session: AsyncSession,
+    secret: str,
+    org_id: str,
+    event: str,
+    subject: str,
+    body: str,
+    to: list[str],
+    entity_id: str | None,
+) -> None:
+    c = await _connection(session, org_id, "smtp")
+    who = ", ".join(to)
+    if not c:
+        return await _log(
+            session,
+            org_id,
+            event,
+            "email",
+            "skipped",
+            "No email connection in this workspace.",
+            who,
+            subject,
+            entity_id,
+        )
+    if not to:
+        return await _log(session, org_id, event, "email", "skipped", "Nobody to send to.", "", subject, entity_id)
+    config = c["config"] if isinstance(c["config"], dict) else {}
+    password = decrypt(c["secret_enc"], secret) if c["secret_enc"] else ""
+    try:
+        await asyncio.to_thread(_send_mail, config, password, to, subject, body)
+        await _log(session, org_id, event, "email", "sent", "", who, subject, entity_id)
+    except Exception as e:  # noqa: BLE001 - recorded, never raised
+        await _log(session, org_id, event, "email", "failed", str(e) or type(e).__name__, who, subject, entity_id)
+
+
+async def _send_slack(
+    session: AsyncSession, secret: str, org_id: str, event: str, subject: str, body: str, entity_id: str | None
+) -> None:
+    c = await _connection(session, org_id, "slack")
+    if not c or not c["secret_enc"]:
+        return await _log(
+            session, org_id, event, "slack", "skipped", "No Slack connection in this workspace.", "", subject, entity_id
+        )
+    config = c["config"] if isinstance(c["config"], dict) else {}
+    where = config.get("channel") or c["name"]
+    try:
+        url = decrypt(c["secret_enc"], secret)
+        async with httpx.AsyncClient(timeout=SLACK_TIMEOUT) as client:
+            res = await client.post(url, json={"text": f"*{subject}*\n{body}"})
+        if res.status_code >= 400:
+            raise RuntimeError(res.text or f"HTTP {res.status_code}")
+        await _log(session, org_id, event, "slack", "sent", "", where, subject, entity_id)
+    except Exception as e:  # noqa: BLE001 - recorded, never raised
+        await _log(session, org_id, event, "slack", "failed", str(e) or type(e).__name__, where, subject, entity_id)
+
+
+async def notify(
+    session: AsyncSession,
+    secret: str,
+    org_id: str,
+    *,
+    event: Event,
+    subject: str,
+    body: str,
+    to: list[str] | None = None,
+    entity_id: str | None = None,
+) -> None:
+    """Send a notification. Never raises: callers are reporting something that has
+    already happened, and must not be derailed by how it is announced. `secret` is
+    AUTH_SECRET, which unlocks the stored SMTP password and Slack webhook."""
+    try:
+        channels = await _channels_for(session, org_id, event)
+        if "email" in channels:
+            await _send_email(session, secret, org_id, event, subject, body, to or [], entity_id)
+        if "slack" in channels:
+            await _send_slack(session, secret, org_id, event, subject, body, entity_id)
+    except Exception:  # noqa: BLE001 - deliberately swallowed: see the contract above
+        log.warning("notify_failed", event=event)

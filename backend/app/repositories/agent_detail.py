@@ -56,6 +56,18 @@ async def _version_spec(session: AsyncSession, agent_id: str, version: int) -> d
     return _as_dict(spec) if spec is not None else None
 
 
+async def version_spec_raw(session: AsyncSession, agent_id: str, version: int) -> Any:
+    """A version's spec exactly as stored (any JSON value), or None when there is no such
+    version: what `verRow?.spec` reads in the TypeScript."""
+    spec = (
+        await session.execute(
+            text("select spec from agent_versions where agent_id = cast(:id as uuid) and version = :v"),
+            {"id": agent_id, "v": version},
+        )
+    ).scalar_one_or_none()
+    return json.loads(spec) if isinstance(spec, str) else spec
+
+
 async def summary(session: AsyncSession, org_id: str, agent: dict[str, Any]) -> dict[str, Any]:
     """The live version's tools, data, skills and schedule, and the last few runs."""
     draft = _as_dict(agent["draft_spec"])

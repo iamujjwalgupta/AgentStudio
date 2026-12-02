@@ -1,0 +1,851 @@
+{
+ "_generated": "by backend/tests/fixtures/make_export_templates.mjs from src/lib/agent-exporter.ts; do not edit",
+ "MODEL": "gemini-2.5-flash",
+ "GEMINI_MODELS": [
+  "gemini-2.5-pro",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite"
+ ],
+ "PROVIDER_LABELS": {
+  "gemini": "Google Gemini",
+  "anthropic": "Anthropic (Claude)",
+  "openai": "OpenAI",
+  "azure_openai": "Azure OpenAI",
+  "openai_compatible": "OpenAI-compatible"
+ },
+ "TOOLS": [
+  {
+   "id": "web_search",
+   "label": "Search the web",
+   "description": "Search the public web for current information and return a cited summary.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "What to search for"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  },
+  {
+   "id": "fetch_url",
+   "label": "Fetch a web page",
+   "description": "Retrieve a specific URL and return its readable text content.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "Absolute http(s) URL"
+     }
+    },
+    "required": [
+     "url"
+    ]
+   }
+  },
+  {
+   "id": "sql_query",
+   "label": "Query a database",
+   "description": "Run a read-only SQL SELECT against a connected Postgres database. Call with list_tables true first to discover the schema.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "list_tables": {
+      "type": "boolean",
+      "description": "Return the schema instead of running a query"
+     },
+     "sql": {
+      "type": "string",
+      "description": "A single SELECT statement"
+     },
+     "limit": {
+      "type": "number",
+      "description": "Max rows to return, default 200"
+     },
+     "document": {
+      "type": "string",
+      "description": "Name of an uploaded CSV to use in the query as the temporary table `upload` (a row_no column plus the file's columns, all text). Join it to the database instead of copying the file's values into the SQL."
+     }
+    }
+   }
+  },
+  {
+   "id": "read_document",
+   "label": "Read an uploaded document",
+   "description": "Read a file the user uploaded — CSV, Excel (.xlsx), PDF, DOCX or plain text. Call with no name to list what is available. Long files come back a page at a time; the result says which rows (or characters) it holds and where to read on from.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "File name or id. Omit to list available documents."
+     },
+     "from_row": {
+      "type": "number",
+      "description": "CSV and Excel: the first data row to return, counting from 1. Default 1."
+     },
+     "from_char": {
+      "type": "number",
+      "description": "Other files: the character to start from, counting from 0. Default 0."
+     }
+    }
+   }
+  },
+  {
+   "id": "http_request",
+   "label": "Call an API",
+   "description": "Call a REST endpoint on a connected API. Credentials are attached by the platform.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "GET",
+       "POST",
+       "PUT",
+       "PATCH",
+       "DELETE"
+      ]
+     },
+     "path": {
+      "type": "string",
+      "description": "Path appended to the connection base URL, e.g. /v1/tickets"
+     },
+     "query": {
+      "type": "object",
+      "description": "Query string parameters"
+     },
+     "body": {
+      "type": "object",
+      "description": "JSON request body"
+     }
+    },
+    "required": [
+     "method",
+     "path"
+    ]
+   }
+  },
+  {
+   "id": "send_email",
+   "label": "Send an email",
+   "description": "Send an email from the connected mailbox.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "string",
+      "description": "Comma separated recipients"
+     },
+     "subject": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string",
+      "description": "Plain text or simple HTML"
+     }
+    },
+    "required": [
+     "to",
+     "subject",
+     "body"
+    ]
+   }
+  },
+  {
+   "id": "post_message",
+   "label": "Post to Slack",
+   "description": "Post a message to the connected Slack channel.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "Message text, Slack markdown supported"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "write_file",
+   "label": "Write a file",
+   "description": "Produce a downloadable file as the agent's deliverable. Formats: md, txt, csv, html, json, docx.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "filename": {
+      "type": "string",
+      "description": "Including extension, e.g. summary.md"
+     },
+     "content": {
+      "type": "string",
+      "description": "File contents. For docx, plain text with blank lines between paragraphs."
+     },
+     "source_document": {
+      "type": "string",
+      "description": "Instead of content: an uploaded CSV to copy, exactly as it is, except the rows listed in drop_rows. Use this for a corrected copy of a file."
+     },
+     "drop_rows": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "description": "With source_document: the row numbers to leave out (data rows counted from 1, as row_no in a query's upload table)."
+     }
+    },
+    "required": [
+     "filename"
+    ]
+   }
+  },
+  {
+   "id": "sql_execute",
+   "label": "Execute SQL write statement",
+   "description": "Run an INSERT, UPDATE, or DELETE query against a connected Postgres database. Requires approval gating and explicit write permissions enabled on the connection.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "sql": {
+      "type": "string",
+      "description": "A single INSERT, UPDATE, or DELETE statement"
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  },
+  {
+   "id": "post_teams_message",
+   "label": "Post to Microsoft Teams",
+   "description": "Post an announcement, summary, or alert to a Microsoft Teams channel via incoming webhook.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "title": {
+      "type": "string",
+      "description": "Card header or message title"
+     },
+     "text": {
+      "type": "string",
+      "description": "Message body in markdown or plain text"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "s3_upload_file",
+   "label": "Upload to AWS S3",
+   "description": "Upload a file or raw content to an AWS S3 (or S3-compatible) storage bucket with SigV4 authentication.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "key": {
+      "type": "string",
+      "description": "Destination file path/key inside the bucket (e.g. reports/audit.csv)"
+     },
+     "content": {
+      "type": "string",
+      "description": "File text, CSV, JSON, or markdown content to upload"
+     },
+     "contentType": {
+      "type": "string",
+      "description": "MIME type, e.g. text/csv, application/json, text/plain"
+     }
+    },
+    "required": [
+     "key",
+     "content"
+    ]
+   }
+  },
+  {
+   "id": "jira_create_issue",
+   "label": "Create Jira issue",
+   "description": "Create a new issue, task, or bug in Atlassian Jira.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "project": {
+      "type": "string",
+      "description": "Jira Project key (e.g. PROJ). Defaults to connection configuration if omitted."
+     },
+     "summary": {
+      "type": "string",
+      "description": "Issue summary or title"
+     },
+     "description": {
+      "type": "string",
+      "description": "Detailed issue description"
+     },
+     "issueType": {
+      "type": "string",
+      "description": "Issue type name, e.g. Task, Bug, Story (defaults to Task)"
+     }
+    },
+    "required": [
+     "summary",
+     "description"
+    ]
+   }
+  },
+  {
+   "id": "jira_search_issues",
+   "label": "Search Jira issues",
+   "description": "Search Jira issues using JQL (Jira Query Language) to retrieve status, assignees, and summaries.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "jql": {
+      "type": "string",
+      "description": "JQL query string, e.g. project = FIN AND status != Done ORDER BY created DESC"
+     },
+     "limit": {
+      "type": "number",
+      "description": "Maximum number of issues to return (default 20, max 50)"
+     }
+    },
+    "required": [
+     "jql"
+    ]
+   }
+  },
+  {
+   "id": "github_create_issue",
+   "label": "Create GitHub issue",
+   "description": "Create an issue in a GitHub repository with a title, markdown body, and optional labels.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "repo": {
+      "type": "string",
+      "description": "Target repository in 'owner/repo' format. Defaults to connection configuration if omitted."
+     },
+     "title": {
+      "type": "string",
+      "description": "Issue title"
+     },
+     "body": {
+      "type": "string",
+      "description": "Issue description in GitHub markdown"
+     },
+     "labels": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Optional labels to attach"
+     }
+    },
+    "required": [
+     "title",
+     "body"
+    ]
+   }
+  },
+  {
+   "id": "github_read_file",
+   "label": "Read GitHub file",
+   "description": "Fetch and inspect the contents of a file or code repository from GitHub.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "repo": {
+      "type": "string",
+      "description": "Repository in 'owner/repo' format. Defaults to connection configuration if omitted."
+     },
+     "path": {
+      "type": "string",
+      "description": "Path to file in repo, e.g. src/index.ts or docs/README.md"
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch, tag, or commit SHA (optional, defaults to main/default branch)"
+     }
+    },
+    "required": [
+     "path"
+    ]
+   }
+  },
+  {
+   "id": "kv_get",
+   "label": "Read key-value store",
+   "description": "Retrieve a cached string value or state for a given key from connected Redis store.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "key": {
+      "type": "string",
+      "description": "Key name to retrieve"
+     }
+    },
+    "required": [
+     "key"
+    ]
+   }
+  },
+  {
+   "id": "kv_set",
+   "label": "Write key-value store",
+   "description": "Store a string value or state under a key in connected Redis store, with optional expiration TTL.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "key": {
+      "type": "string",
+      "description": "Key name to store"
+     },
+     "value": {
+      "type": "string",
+      "description": "String value or JSON string to store"
+     },
+     "ttlSeconds": {
+      "type": "number",
+      "description": "Optional expiration time in seconds"
+     }
+    },
+    "required": [
+     "key",
+     "value"
+    ]
+   }
+  },
+  {
+   "id": "invoke_agent",
+   "label": "Delegate to another agent",
+   "description": "Invoke another published agent in this workspace to perform a delegated subtask. The child agent executes with its own instructions, tools, and skills, returning its structured output.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "agent": {
+      "type": "string",
+      "description": "The exact name or identifier of the published agent to invoke (e.g. 'Journal Entry Anomaly Reviewer')"
+     },
+     "input": {
+      "type": "string",
+      "description": "Clear instructions, context, and data for the delegated agent to process"
+     }
+    },
+    "required": [
+     "agent",
+     "input"
+    ]
+   }
+  }
+ ],
+ "SUPPORT": {
+  "web_search": {
+   "works": true,
+   "note": "Google Search through Gemini, on the same key as the agent.",
+   "env": []
+  },
+  "fetch_url": {
+   "works": true,
+   "note": "",
+   "env": []
+  },
+  "sql_query": {
+   "works": true,
+   "note": "Read-only, against one PostgreSQL database.",
+   "env": [
+    "DATABASE_URL"
+   ],
+   "node": {
+    "pg": "^8.13.1"
+   },
+   "python": [
+    "psycopg[binary]>=3.1"
+   ]
+  },
+  "sql_execute": {
+   "works": true,
+   "note": "Against one PostgreSQL database.",
+   "env": [
+    "DATABASE_URL"
+   ],
+   "node": {
+    "pg": "^8.13.1"
+   },
+   "python": [
+    "psycopg[binary]>=3.1"
+   ]
+  },
+  "http_request": {
+   "works": true,
+   "note": "Against one API, set by its base URL.",
+   "env": [
+    "API_BASE_URL",
+    "API_SECRET_KEY"
+   ]
+  },
+  "send_email": {
+   "works": true,
+   "note": "Through your SMTP server.",
+   "env": [
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_USER",
+    "SMTP_PASS",
+    "SMTP_FROM"
+   ],
+   "node": {
+    "nodemailer": "^6.9.16"
+   }
+  },
+  "post_message": {
+   "works": true,
+   "note": "Through a Slack incoming webhook.",
+   "env": [
+    "SLACK_WEBHOOK_URL"
+   ]
+  },
+  "post_teams_message": {
+   "works": true,
+   "note": "Through a Teams incoming webhook.",
+   "env": [
+    "MSTEAMS_WEBHOOK_URL"
+   ]
+  },
+  "s3_upload_file": {
+   "works": true,
+   "note": "To one S3 or S3-compatible bucket.",
+   "env": [
+    "AWS_S3_BUCKET",
+    "AWS_REGION",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_S3_ENDPOINT"
+   ],
+   "python": [
+    "boto3>=1.34"
+   ]
+  },
+  "jira_create_issue": {
+   "works": true,
+   "note": "In one Jira site.",
+   "env": [
+    "JIRA_HOST",
+    "JIRA_EMAIL",
+    "JIRA_API_TOKEN",
+    "JIRA_DEFAULT_PROJECT"
+   ]
+  },
+  "jira_search_issues": {
+   "works": true,
+   "note": "In one Jira site.",
+   "env": [
+    "JIRA_HOST",
+    "JIRA_EMAIL",
+    "JIRA_API_TOKEN"
+   ]
+  },
+  "github_create_issue": {
+   "works": true,
+   "note": "With one GitHub token.",
+   "env": [
+    "GITHUB_TOKEN",
+    "GITHUB_DEFAULT_REPO"
+   ]
+  },
+  "github_read_file": {
+   "works": true,
+   "note": "With one GitHub token.",
+   "env": [
+    "GITHUB_TOKEN",
+    "GITHUB_DEFAULT_REPO"
+   ]
+  },
+  "write_file": {
+   "works": true,
+   "note": "Into an output folder beside the service, as text. Container disks are temporary.",
+   "env": []
+  },
+  "kv_get": {
+   "works": true,
+   "note": "In one Redis store.",
+   "env": [
+    "REDIS_URL",
+    "REDIS_KEY_PREFIX"
+   ],
+   "python": [
+    "redis>=5.0"
+   ]
+  },
+  "kv_set": {
+   "works": true,
+   "note": "In one Redis store.",
+   "env": [
+    "REDIS_URL",
+    "REDIS_KEY_PREFIX"
+   ],
+   "python": [
+    "redis>=5.0"
+   ]
+  },
+  "read_document": {
+   "works": false,
+   "note": "Reads documents uploaded to this workspace, which stay in Agent Studio.",
+   "env": []
+  },
+  "invoke_agent": {
+   "works": false,
+   "note": "Hands work to other agents in this workspace, which are not part of the package.",
+   "env": []
+  }
+ },
+ "ENV": {
+  "GEMINI_API_KEY": {
+   "description": "Google Gemini API key the agent runs on (from Google AI Studio)",
+   "hint": "AIza...",
+   "required": true
+  },
+  "GEMINI_MODEL": {
+   "description": "Gemini model to use",
+   "hint": "gemini-2.5-flash",
+   "required": false
+  },
+  "AGENT_API_TOKEN": {
+   "description": "Callers must send it as Authorization: Bearer <token>. Calls are refused while it is empty.",
+   "hint": "a long random string",
+   "required": true
+  },
+  "APPROVE_ALL_ACTIONS": {
+   "description": "true lets actions that need approval run without asking. Leave it off unless nobody needs to check them.",
+   "hint": "false",
+   "required": false
+  },
+  "DATABASE_URL": {
+   "description": "PostgreSQL connection string",
+   "hint": "postgres://user:password@host:5432/dbname",
+   "required": true
+  },
+  "API_BASE_URL": {
+   "description": "Base URL of the API the agent calls",
+   "hint": "https://api.example.com",
+   "required": true
+  },
+  "API_SECRET_KEY": {
+   "description": "Sent to that API as a Bearer token",
+   "hint": "token",
+   "required": false
+  },
+  "SMTP_HOST": {
+   "description": "SMTP server",
+   "hint": "smtp.sendgrid.net",
+   "required": true
+  },
+  "SMTP_PORT": {
+   "description": "SMTP port (465 for SSL, otherwise STARTTLS)",
+   "hint": "587",
+   "required": false
+  },
+  "SMTP_USER": {
+   "description": "SMTP user name",
+   "hint": "apikey",
+   "required": true
+  },
+  "SMTP_PASS": {
+   "description": "SMTP password or token",
+   "hint": "password",
+   "required": true
+  },
+  "SMTP_FROM": {
+   "description": "From address (defaults to SMTP_USER)",
+   "hint": "agent@company.com",
+   "required": false
+  },
+  "SLACK_WEBHOOK_URL": {
+   "description": "Slack incoming webhook",
+   "hint": "https://hooks.slack.com/services/...",
+   "required": true
+  },
+  "MSTEAMS_WEBHOOK_URL": {
+   "description": "Teams incoming webhook",
+   "hint": "https://company.webhook.office.com/...",
+   "required": true
+  },
+  "AWS_S3_BUCKET": {
+   "description": "Bucket to upload to",
+   "hint": "my-reports",
+   "required": true
+  },
+  "AWS_REGION": {
+   "description": "Bucket region",
+   "hint": "us-east-1",
+   "required": false
+  },
+  "AWS_ACCESS_KEY_ID": {
+   "description": "AWS access key (not needed where the platform provides a role)",
+   "hint": "AKIA...",
+   "required": true
+  },
+  "AWS_SECRET_ACCESS_KEY": {
+   "description": "AWS secret key",
+   "hint": "secret",
+   "required": true
+  },
+  "AWS_S3_ENDPOINT": {
+   "description": "Only for S3-compatible storage (R2, MinIO)",
+   "hint": "https://<account>.r2.cloudflarestorage.com",
+   "required": false
+  },
+  "JIRA_HOST": {
+   "description": "Jira site",
+   "hint": "https://company.atlassian.net",
+   "required": true
+  },
+  "JIRA_EMAIL": {
+   "description": "Jira account email",
+   "hint": "you@company.com",
+   "required": true
+  },
+  "JIRA_API_TOKEN": {
+   "description": "Jira API token",
+   "hint": "token",
+   "required": true
+  },
+  "JIRA_DEFAULT_PROJECT": {
+   "description": "Project key when the agent names none",
+   "hint": "FIN",
+   "required": false
+  },
+  "GITHUB_TOKEN": {
+   "description": "GitHub token",
+   "hint": "ghp_...",
+   "required": true
+  },
+  "GITHUB_DEFAULT_REPO": {
+   "description": "Repository when the agent names none",
+   "hint": "owner/repo",
+   "required": false
+  },
+  "REDIS_URL": {
+   "description": "Redis URL (rediss:// for TLS)",
+   "hint": "redis://:password@host:6379/0",
+   "required": true
+  },
+  "REDIS_KEY_PREFIX": {
+   "description": "Prefix for every key",
+   "hint": "agent",
+   "required": false
+  }
+ },
+ "PLATFORM": {
+  "gcp:container": "Google Cloud Run",
+  "gcp:serverless": "Google Cloud Functions",
+  "aws:container": "AWS App Runner",
+  "aws:serverless": "AWS Lambda",
+  "azure:container": "Azure Container Apps",
+  "docker:container": "Docker",
+  "python:container": "Python (FastAPI)"
+ },
+ "NODE_ACTIONS": {
+  "web_search": "\n  async web_search(input, ctx) {\n    const data = await callModel({\n      contents: [{ role: \"user\", parts: [{ text: \"Search the web and answer factually, citing your sources. Question: \" + input.query }] }],\n      tools: [{ google_search: {} }],\n      generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }\n    });\n    countUsage(ctx, data.usageMetadata);\n    const cand = (data.candidates || [])[0] || {};\n    const answer = ((cand.content && cand.content.parts) || []).map((p) => p.text || \"\").join(\"\").trim();\n    const chunks = (cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];\n    const sources = chunks.map((c) => c.web).filter((w) => w && w.uri).map((w) => ({ title: w.title, url: w.uri })).slice(0, 12);\n    return { answer: answer.slice(0, 8000), sources };\n  },",
+  "fetch_url": "\n  async fetch_url(input) {\n    const url = String(input.url || \"\");\n    if (!/^https?:\\/\\//i.test(url)) throw new Error(\"Give an absolute http(s) URL.\");\n    const res = await fetch(url, { headers: { \"user-agent\": \"AgentStudio-Export/1.0\" }, signal: AbortSignal.timeout(20000) });\n    const text = await res.text();\n    return { status: res.status, text: text.slice(0, 12000) };\n  },",
+  "sql_query": "\n  async sql_query(input) {\n    const client = new pg.Client({ connectionString: need(\"DATABASE_URL\"), connectionTimeoutMillis: 10000 });\n    await client.connect();\n    try {\n      await client.query(\"begin read only\");\n      if (input.list_tables || !input.sql) {\n        const r = await client.query(\"select table_schema, table_name, column_name, data_type from information_schema.columns where table_schema not in ('pg_catalog', 'information_schema') order by table_schema, table_name, ordinal_position limit 800\");\n        return { schema: r.rows };\n      }\n      const sql = String(input.sql).trim().replace(/;+\\s*$/, \"\");\n      if (!/^(select|with)\\b/i.test(sql) || sql.includes(\";\")) throw new Error(\"Only a single SELECT statement is allowed.\");\n      const limit = Math.min(Math.max(Number(input.limit) || 200, 1), 500);\n      const r = await client.query(\"select * from (\" + sql + \") as result limit \" + limit);\n      return { rowCount: r.rowCount, rows: r.rows };\n    } finally {\n      await client.query(\"rollback\").catch(() => {});\n      await client.end();\n    }\n  },",
+  "sql_execute": "\n  async sql_execute(input) {\n    const sql = String(input.sql || \"\").trim().replace(/;+\\s*$/, \"\");\n    if (sql.includes(\";\")) throw new Error(\"One statement at a time.\");\n    if (!/^(insert\\s+into|update|delete\\s+from)\\b/i.test(sql)) throw new Error(\"Only INSERT, UPDATE or DELETE is allowed.\");\n    const client = new pg.Client({ connectionString: need(\"DATABASE_URL\"), connectionTimeoutMillis: 15000 });\n    await client.connect();\n    try {\n      const r = await client.query(sql);\n      return { command: r.command, rowCount: r.rowCount };\n    } finally {\n      await client.end();\n    }\n  },",
+  "http_request": "\n  async http_request(input) {\n    const base = need(\"API_BASE_URL\").replace(/\\/+$/, \"\");\n    const p = String(input.path || \"\");\n    const url = new URL(base + (p.startsWith(\"/\") ? p : \"/\" + p));\n    for (const [k, v] of Object.entries(input.query || {})) url.searchParams.set(k, String(v));\n    const headers = { accept: \"application/json\" };\n    if (process.env.API_SECRET_KEY) headers.authorization = \"Bearer \" + process.env.API_SECRET_KEY;\n    if (input.body) headers[\"content-type\"] = \"application/json\";\n    const res = await fetch(url, {\n      method: input.method || \"GET\",\n      headers,\n      body: input.body ? JSON.stringify(input.body) : undefined,\n      signal: AbortSignal.timeout(30000)\n    });\n    const text = await res.text();\n    return { status: res.status, body: text.slice(0, 10000) };\n  },",
+  "send_email": "\n  async send_email(input) {\n    const port = Number(process.env.SMTP_PORT || 587);\n    const transport = nodemailer.createTransport({\n      host: need(\"SMTP_HOST\"),\n      port,\n      secure: port === 465,\n      auth: { user: need(\"SMTP_USER\"), pass: need(\"SMTP_PASS\") }\n    });\n    const body = String(input.body || \"\");\n    const html = /<\\/?[a-z][^>]*>/i.test(body);\n    const info = await transport.sendMail({\n      from: process.env.SMTP_FROM || process.env.SMTP_USER,\n      to: input.to,\n      subject: input.subject,\n      ...(html ? { html: body } : { text: body })\n    });\n    return { sent: true, accepted: info.accepted, messageId: info.messageId };\n  },",
+  "post_message": "\n  async post_message(input) {\n    const res = await fetch(need(\"SLACK_WEBHOOK_URL\"), {\n      method: \"POST\",\n      headers: { \"content-type\": \"application/json\" },\n      body: JSON.stringify({ text: input.text })\n    });\n    if (!res.ok) throw new Error(\"Slack refused the message (\" + res.status + \"): \" + (await res.text()).slice(0, 300));\n    return { posted: true };\n  },",
+  "post_teams_message": "\n  async post_teams_message(input) {\n    const card = {\n      \"@type\": \"MessageCard\",\n      \"@context\": \"http://schema.org/extensions\",\n      summary: input.title || \"Message from agent\",\n      ...(input.title ? { title: input.title } : {}),\n      text: input.text\n    };\n    const res = await fetch(need(\"MSTEAMS_WEBHOOK_URL\"), {\n      method: \"POST\",\n      headers: { \"content-type\": \"application/json\" },\n      body: JSON.stringify(card)\n    });\n    if (!res.ok) throw new Error(\"Teams refused the message (\" + res.status + \"): \" + (await res.text()).slice(0, 300));\n    return { posted: true };\n  },",
+  "s3_upload_file": "\n  async s3_upload_file(input) {\n    // A signed PUT (AWS Signature Version 4), so no AWS SDK is needed.\n    const bucket = need(\"AWS_S3_BUCKET\");\n    const region = process.env.AWS_REGION || \"us-east-1\";\n    const keyId = need(\"AWS_ACCESS_KEY_ID\");\n    const secret = need(\"AWS_SECRET_ACCESS_KEY\");\n    const key = String(input.key || \"\").replace(/^\\/+/, \"\");\n    if (!key) throw new Error(\"Give the file's key (its path in the bucket).\");\n    const enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => \"%\" + c.charCodeAt(0).toString(16).toUpperCase());\n    let origin, objectPath;\n    if (process.env.AWS_S3_ENDPOINT) {\n      const e = new URL(/^https?:/.test(process.env.AWS_S3_ENDPOINT) ? process.env.AWS_S3_ENDPOINT : \"https://\" + process.env.AWS_S3_ENDPOINT);\n      origin = e.protocol + \"//\" + e.host;\n      objectPath = e.pathname.replace(/\\/+$/, \"\") + \"/\" + enc(bucket) + \"/\" + key.split(\"/\").map(enc).join(\"/\");\n    } else {\n      origin = \"https://\" + bucket + (region === \"us-east-1\" ? \".s3.amazonaws.com\" : \".s3.\" + region + \".amazonaws.com\");\n      objectPath = \"/\" + key.split(\"/\").map(enc).join(\"/\");\n    }\n    const body = Buffer.from(String(input.content ?? \"\"), \"utf8\");\n    const amzDate = new Date().toISOString().replace(/[:-]|\\.\\d{3}/g, \"\");\n    const day = amzDate.slice(0, 8);\n    const hash = (d) => crypto.createHash(\"sha256\").update(d).digest(\"hex\");\n    const hmac = (k, d) => crypto.createHmac(\"sha256\", k).update(d).digest();\n    const headers = {\n      \"content-type\": input.contentType || \"text/plain; charset=utf-8\",\n      host: new URL(origin).host,\n      \"x-amz-content-sha256\": hash(body),\n      \"x-amz-date\": amzDate\n    };\n    if (process.env.AWS_SESSION_TOKEN) headers[\"x-amz-security-token\"] = process.env.AWS_SESSION_TOKEN;\n    const names = Object.keys(headers).sort();\n    const canonical = [\"PUT\", objectPath, \"\", names.map((n) => n + \":\" + String(headers[n]).trim() + \"\\n\").join(\"\"), names.join(\";\"), headers[\"x-amz-content-sha256\"]].join(\"\\n\");\n    const scope = day + \"/\" + region + \"/s3/aws4_request\";\n    const toSign = [\"AWS4-HMAC-SHA256\", amzDate, scope, hash(canonical)].join(\"\\n\");\n    const signingKey = hmac(hmac(hmac(hmac(\"AWS4\" + secret, day), region), \"s3\"), \"aws4_request\");\n    const signature = crypto.createHmac(\"sha256\", signingKey).update(toSign).digest(\"hex\");\n    const sent = { ...headers };\n    delete sent.host;\n    sent.authorization = \"AWS4-HMAC-SHA256 Credential=\" + keyId + \"/\" + scope + \", SignedHeaders=\" + names.join(\";\") + \", Signature=\" + signature;\n    const res = await fetch(origin + objectPath, { method: \"PUT\", headers: sent, body, signal: AbortSignal.timeout(60000) });\n    if (!res.ok) throw new Error(\"S3 upload failed (\" + res.status + \"): \" + (await res.text()).slice(0, 400));\n    return { uploaded: true, bucket, key, bytes: body.length };\n  },",
+  "jira_create_issue": "\n  async jira_create_issue(input) {\n    const host = need(\"JIRA_HOST\").replace(/\\/+$/, \"\");\n    const project = input.project || need(\"JIRA_DEFAULT_PROJECT\");\n    const res = await fetch(host + \"/rest/api/3/issue\", {\n      method: \"POST\",\n      headers: { authorization: jiraAuth(), \"content-type\": \"application/json\", accept: \"application/json\" },\n      body: JSON.stringify({\n        fields: {\n          project: { key: project },\n          summary: input.summary,\n          issuetype: { name: input.issueType || \"Task\" },\n          description: { type: \"doc\", version: 1, content: [{ type: \"paragraph\", content: [{ type: \"text\", text: String(input.description || \"\") }] }] }\n        }\n      })\n    });\n    const data = await res.json().catch(() => ({}));\n    if (!res.ok) throw new Error(\"Jira refused the issue (\" + res.status + \"): \" + JSON.stringify(data.errors || data.errorMessages || data).slice(0, 400));\n    return { key: data.key, url: host + \"/browse/\" + data.key };\n  },",
+  "jira_search_issues": "\n  async jira_search_issues(input) {\n    const host = need(\"JIRA_HOST\").replace(/\\/+$/, \"\");\n    const max = Math.min(Math.max(Number(input.limit) || 20, 1), 50);\n    const res = await fetch(host + \"/rest/api/3/search?jql=\" + encodeURIComponent(input.jql) + \"&maxResults=\" + max + \"&fields=summary,status,assignee,created,priority,issuetype\", {\n      headers: { authorization: jiraAuth(), accept: \"application/json\" }\n    });\n    const data = await res.json().catch(() => ({}));\n    if (!res.ok) throw new Error(\"Jira search failed (\" + res.status + \"): \" + JSON.stringify(data.errorMessages || data).slice(0, 400));\n    return {\n      total: data.total,\n      issues: (data.issues || []).map((i) => ({\n        key: i.key,\n        summary: i.fields?.summary,\n        status: i.fields?.status?.name,\n        assignee: i.fields?.assignee?.displayName || null,\n        type: i.fields?.issuetype?.name,\n        created: i.fields?.created\n      }))\n    };\n  },",
+  "github_create_issue": "\n  async github_create_issue(input) {\n    const repo = input.repo || need(\"GITHUB_DEFAULT_REPO\");\n    const res = await fetch(\"https://api.github.com/repos/\" + repo + \"/issues\", {\n      method: \"POST\",\n      headers: { authorization: \"Bearer \" + need(\"GITHUB_TOKEN\"), \"user-agent\": \"AgentStudio-Export\", accept: \"application/vnd.github+json\", \"content-type\": \"application/json\" },\n      body: JSON.stringify({ title: input.title, body: input.body, labels: input.labels || [] })\n    });\n    const data = await res.json().catch(() => ({}));\n    if (!res.ok) throw new Error(\"GitHub refused the issue (\" + res.status + \"): \" + (data.message || \"\"));\n    return { number: data.number, url: data.html_url };\n  },",
+  "github_read_file": "\n  async github_read_file(input) {\n    const repo = input.repo || need(\"GITHUB_DEFAULT_REPO\");\n    const url = new URL(\"https://api.github.com/repos/\" + repo + \"/contents/\" + String(input.path || \"\").replace(/^\\/+/, \"\"));\n    if (input.ref) url.searchParams.set(\"ref\", input.ref);\n    const res = await fetch(url, { headers: { authorization: \"Bearer \" + need(\"GITHUB_TOKEN\"), \"user-agent\": \"AgentStudio-Export\", accept: \"application/vnd.github+json\" } });\n    const data = await res.json().catch(() => ({}));\n    if (!res.ok) throw new Error(\"GitHub could not read the file (\" + res.status + \"): \" + (data.message || \"\"));\n    if (Array.isArray(data)) return { path: input.path, directory: data.map((f) => ({ name: f.name, type: f.type })) };\n    const content = data.encoding === \"base64\" ? Buffer.from(data.content || \"\", \"base64\").toString(\"utf8\") : String(data.content || \"\");\n    return { path: data.path, content: content.slice(0, 15000) };\n  },",
+  "write_file": "\n  async write_file(input) {\n    const dir = process.env.OUTPUT_DIR || \"./output\";\n    await fs.mkdir(dir, { recursive: true });\n    const name = path.basename(String(input.filename || \"output.txt\")).replace(/[^\\w.\\- ]+/g, \"_\");\n    const content = String(input.content ?? \"\");\n    await fs.writeFile(path.join(dir, name), content, \"utf8\");\n    return { file: name, folder: dir, bytes: Buffer.byteLength(content) };\n  },",
+  "kv_get": "\n  async kv_get(input) {\n    const value = await redis([\"GET\", kvKey(input.key)]);\n    return { key: input.key, found: value !== null, value };\n  },",
+  "kv_set": "\n  async kv_set(input) {\n    const ttl = Math.floor(Number(input.ttlSeconds) || 0);\n    const args = [\"SET\", kvKey(input.key), String(input.value ?? \"\")];\n    if (ttl > 0) args.push(\"EX\", String(ttl));\n    await redis(args);\n    return { key: input.key, set: true, ttlSeconds: ttl || null };\n  },"
+ },
+ "NODE_JIRA": "\nfunction jiraAuth() {\n  return \"Basic \" + Buffer.from(need(\"JIRA_EMAIL\") + \":\" + need(\"JIRA_API_TOKEN\")).toString(\"base64\");\n}\n",
+ "NODE_REDIS": "\nfunction kvKey(key) {\n  const prefix = process.env.REDIS_KEY_PREFIX;\n  return prefix ? prefix + \":\" + key : String(key);\n}\n\n/** One Redis command over a short-lived connection (RESP protocol), with AUTH and SELECT from REDIS_URL. */\nfunction redis(command) {\n  const u = new URL(need(\"REDIS_URL\"));\n  const secure = u.protocol === \"rediss:\";\n  const port = Number(u.port || 6379);\n  const commands = [];\n  if (u.password) commands.push(u.username ? [\"AUTH\", decodeURIComponent(u.username), decodeURIComponent(u.password)] : [\"AUTH\", decodeURIComponent(u.password)]);\n  const db = u.pathname.replace(/^\\//, \"\");\n  if (db) commands.push([\"SELECT\", db]);\n  commands.push(command);\n  const encode = (args) => \"*\" + args.length + \"\\r\\n\" + args.map((a) => \"$\" + Buffer.byteLength(String(a)) + \"\\r\\n\" + a + \"\\r\\n\").join(\"\");\n  const parse = (buf) => {\n    const end = buf.indexOf(\"\\r\\n\");\n    if (end < 0) return null;\n    const type = String.fromCharCode(buf[0]);\n    const line = buf.subarray(1, end).toString(\"utf8\");\n    if (type === \"-\") return { value: new Error(line), used: end + 2 };\n    if (type === \":\") return { value: Number(line), used: end + 2 };\n    if (type === \"$\") {\n      const len = Number(line);\n      if (len < 0) return { value: null, used: end + 2 };\n      if (buf.length < end + 2 + len + 2) return null;\n      return { value: buf.subarray(end + 2, end + 2 + len).toString(\"utf8\"), used: end + 2 + len + 2 };\n    }\n    return { value: line, used: end + 2 };\n  };\n  return new Promise((resolve, reject) => {\n    const socket = secure ? tls.connect({ host: u.hostname, port, servername: u.hostname }) : net.connect({ host: u.hostname, port });\n    let buf = Buffer.alloc(0);\n    const replies = [];\n    socket.setTimeout(10000, () => { socket.destroy(); reject(new Error(\"Redis did not answer in time.\")); });\n    socket.on(secure ? \"secureConnect\" : \"connect\", () => socket.write(commands.map(encode).join(\"\")));\n    socket.on(\"error\", reject);\n    socket.on(\"data\", (chunk) => {\n      buf = Buffer.concat([buf, chunk]);\n      let r;\n      while ((r = parse(buf))) {\n        buf = buf.subarray(r.used);\n        replies.push(r.value);\n        if (replies.length === commands.length) {\n          socket.end();\n          const failed = replies.find((x) => x instanceof Error);\n          return failed ? reject(failed) : resolve(replies[replies.length - 1]);\n        }\n      }\n    });\n  });\n}\n",
+ "NODE_CORE": "\nconst GEMINI_URL = \"https://generativelanguage.googleapis.com/v1beta/models/\";\n\n/** One call to Gemini on GEMINI_API_KEY. */\nasync function callModel(body) {\n  const res = await fetch(GEMINI_URL + encodeURIComponent(MODEL) + \":generateContent\", {\n    method: \"POST\",\n    headers: { \"content-type\": \"application/json\", \"x-goog-api-key\": need(\"GEMINI_API_KEY\") },\n    body: JSON.stringify(body),\n    signal: AbortSignal.timeout(180000)\n  });\n  const data = await res.json().catch(() => ({}));\n  if (!res.ok) throw new Error(\"Gemini returned \" + res.status + \": \" + ((data.error && data.error.message) || \"no detail\"));\n  return data;\n}\n\n/** The conversation in Gemini's terms: user and model turns of parts, tool results as functionResponse. */\nfunction toContents(messages) {\n  const nameOf = new Map();\n  for (const m of messages) if (m.role === \"assistant\") for (const b of m.content) if (b.type === \"tool_use\") nameOf.set(b.id, b.name);\n  return messages.map((m) => {\n    if (m.role === \"assistant\") {\n      // Gemini's own parts carry thought signatures it needs back.\n      const parts = m.gemini && m.gemini.length ? m.gemini : m.content.map((b) => (b.type === \"text\" ? { text: b.text } : { functionCall: { name: b.name, args: b.input || {} } }));\n      return { role: \"model\", parts };\n    }\n    if (typeof m.content === \"string\") return { role: \"user\", parts: [{ text: m.content }] };\n    return {\n      role: \"user\",\n      parts: m.content.map((r) => ({ functionResponse: { name: nameOf.get(r.tool_use_id) || \"tool\", response: r.is_error ? { error: r.content } : { result: r.content } } }))\n    };\n  });\n}\n\n/** One step: the conversation so far in; the reply as text and tool_use blocks, and Gemini's own parts. */\nasync function modelStep(messages, ctx) {\n  const body = {\n    system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },\n    contents: toContents(messages),\n    generationConfig: { temperature: 0.2, maxOutputTokens: 8192 }\n  };\n  if (TOOLS.length) {\n    body.tools = [{ functionDeclarations: TOOLS.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.input_schema })) }];\n    // Held to the declared actions and their arguments.\n    body.toolConfig = { functionCallingConfig: { mode: \"VALIDATED\" } };\n  }\n  let parts = [];\n  for (let attempt = 0; attempt < 3 && !parts.length; attempt++) {\n    const data = await callModel(body);\n    countUsage(ctx, data.usageMetadata);\n    parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];\n  }\n  const content = [];\n  for (const p of parts) {\n    if (p.functionCall) content.push({ type: \"tool_use\", id: \"call_\" + crypto.randomUUID(), name: p.functionCall.name, input: p.functionCall.args || {} });\n    else if (p.text && !p.thought) content.push({ type: \"text\", text: p.text });\n  }\n  return { content, parts };\n}\n\nfunction need(key) {\n  const value = process.env[key];\n  if (!value) throw new Error(key + \" is not set. Add it to the environment (see .env.example).\");\n  return value;\n}\n\nfunction countUsage(ctx, usage) {\n  if (!ctx || !usage) return;\n  ctx.usage.inputTokens += usage.promptTokenCount || 0;\n  ctx.usage.outputTokens += (usage.candidatesTokenCount || 0) + (usage.thoughtsTokenCount || 0);\n}\n\nfunction loadSkill(input) {\n  const wanted = String((input && input.name) || \"\").toLowerCase();\n  const skill = SKILLS[input && input.name] || Object.values(SKILLS).find((s) => s.name.toLowerCase() === wanted || s.label.toLowerCase() === wanted);\n  if (!skill) return { error: \"No skill called \" + JSON.stringify(input && input.name) + \". Available: \" + Object.keys(SKILLS).join(\", \") };\n  return { skill: skill.label, instructions: skill.instructions };\n}\n\nconst HELD = {\n  status: \"held_for_approval\",\n  message: \"Not done: this action needs a person's approval, and the exact request has been passed to them. Do not repeat it. Finish the rest of the work, and say in your answer what is waiting for approval.\"\n};\n\n/** Carries out one action without asking. Used for automatic actions, and for held ones once a person approves. */\nexport async function performAction(name, input, ctx) {\n  if (!ACTIONS[name] || !RUN[name]) throw new Error(JSON.stringify(name) + \" is not an action this agent can take.\");\n  return RUN[name](input || {}, ctx || { usage: { inputTokens: 0, outputTokens: 0 } });\n}\n\n/** Performs an action a run held for approval, after a person has checked it. Only held kinds of action are accepted. */\nexport async function approveAction(held) {\n  const name = held && held.action;\n  if (!ACTIONS[name] || !ACTIONS[name].approval) throw Object.assign(new Error(\"Only actions that need approval can be approved here.\"), { status: 400 });\n  const result = await performAction(name, held.input || {});\n  return { action: name, label: ACTIONS[name].label, performed: true, result };\n}\n\n/** True when the Authorization header carries AGENT_API_TOKEN. With no token set, nothing is authorised. */\nexport function authorised(header) {\n  const token = process.env.AGENT_API_TOKEN || \"\";\n  if (!token) return false;\n  const given = Buffer.from(String(header || \"\").replace(/^Bearer\\s+/i, \"\").trim());\n  const wanted = Buffer.from(token);\n  return given.length === wanted.length && crypto.timingSafeEqual(given, wanted);\n}\n\n/**\n * One run: the model works through its procedure, calling actions. Automatic\n * actions run; actions that need approval are held and returned in\n * heldActions, unless APPROVE_ALL_ACTIONS is true.\n */\nexport async function runAgent(input, inputs) {\n  const started = Date.now();\n  let prompt = String(input || \"\").trim() || \"Begin the work described in your procedure.\";\n  const pairs = Object.entries(inputs || {});\n  if (pairs.length) prompt = \"INPUTS:\\n\" + pairs.map(([k, v]) => \"- \" + k + \": \" + v).join(\"\\n\") + \"\\n\\nINSTRUCTION:\\n\" + prompt;\n\n  const ctx = { usage: { inputTokens: 0, outputTokens: 0 } };\n  const messages = [{ role: \"user\", content: prompt }];\n  const steps = [];\n  const heldActions = [];\n  let output = \"\";\n  let calls = 0;\n  let stoppedAtLimit = false;\n\n  for (let turn = 0; turn < MAX_STEPS + 2; turn++) {\n    const res = await modelStep(messages, ctx);\n    messages.push({ role: \"assistant\", content: res.content, gemini: res.parts });\n    const text = res.content.filter((b) => b.type === \"text\").map((b) => b.text).join(\"\\n\").trim();\n    if (text) output = text;\n    const uses = res.content.filter((b) => b.type === \"tool_use\");\n    if (!uses.length) break;\n\n    const results = [];\n    for (const use of uses) {\n      const t0 = Date.now();\n      let result;\n      let status = \"done\";\n      if (calls >= MAX_STEPS) {\n        stoppedAtLimit = true;\n        status = \"skipped\";\n        result = { error: \"Step limit reached. Do not call any more tools; write your final answer with what you have.\" };\n      } else {\n        calls++;\n        const action = ACTIONS[use.name];\n        if (use.name === \"load_skill\") {\n          result = loadSkill(use.input);\n        } else if (action && action.approval && !APPROVE_ALL) {\n          heldActions.push({ id: use.id, action: use.name, label: action.label, input: use.input });\n          result = HELD;\n          status = \"held\";\n        } else {\n          try {\n            result = await performAction(use.name, use.input, ctx);\n          } catch (err) {\n            result = { error: (err && err.message) || String(err) };\n            status = \"failed\";\n          }\n        }\n      }\n      steps.push({ action: use.name, input: use.input, status, output: result, durationMs: Date.now() - t0 });\n      results.push({ type: \"tool_result\", tool_use_id: use.id, content: JSON.stringify(result).slice(0, 30000), ...(status === \"failed\" ? { is_error: true } : {}) });\n    }\n    messages.push({ role: \"user\", content: results });\n  }\n\n  return {\n    agent: AGENT.name,\n    version: AGENT.version,\n    status: heldActions.length ? \"needs_approval\" : stoppedAtLimit ? \"stopped_at_step_limit\" : \"completed\",\n    output,\n    heldActions,\n    steps,\n    usage: { model: MODEL, ...ctx.usage },\n    durationMs: Date.now() - started\n  };\n}\n",
+ "NODE_CLI": "\n// node runner.mjs \"your question\"\nif (process.argv[1] && /runner\\.mjs$/.test(process.argv[1])) {\n  const question = process.argv.slice(2).join(\" \");\n  console.log(\"Running \" + JSON.stringify(AGENT.name) + \"...\\n\");\n  runAgent(question)\n    .then((r) => {\n      console.log(r.output || \"(no answer)\");\n      console.log(\"\\n\" + r.steps.length + \" step(s). Status: \" + r.status);\n      for (const h of r.heldActions) console.log(\"\\nWaiting for approval: \" + h.label + \"\\n\" + JSON.stringify(h.input, null, 2));\n      if (r.heldActions.length) console.log(\"\\nNothing above was carried out. Start the service and POST an approved one to /approve.\");\n    })\n    .catch((err) => {\n      console.error(\"Run failed:\", (err && err.message) || err);\n      process.exit(1);\n    });\n}\n",
+ "NODE_SERVER": "\nimport http from \"http\";\nimport { AGENT, runAgent, approveAction, authorised } from \"./runner.mjs\";\n\nconst PORT = Number(process.env.PORT || 8080);\n\nfunction send(res, status, body) {\n  res.writeHead(status, { \"content-type\": \"application/json\" });\n  res.end(JSON.stringify(body, null, 2));\n}\n\nfunction readBody(req) {\n  return new Promise((resolve, reject) => {\n    let size = 0;\n    const chunks = [];\n    req.on(\"data\", (c) => {\n      size += c.length;\n      if (size > 1000000) { reject(new Error(\"Body too large\")); req.destroy(); return; }\n      chunks.push(c);\n    });\n    req.on(\"end\", () => resolve(Buffer.concat(chunks).toString(\"utf8\")));\n    req.on(\"error\", reject);\n  });\n}\n\nhttp.createServer(async (req, res) => {\n  const { pathname } = new URL(req.url || \"/\", \"http://localhost\");\n  if (req.method === \"GET\" && (pathname === \"/\" || pathname === \"/health\")) {\n    return send(res, 200, { status: \"ok\", agent: AGENT.name, version: AGENT.version });\n  }\n  if (req.method !== \"POST\" || (pathname !== \"/run\" && pathname !== \"/approve\")) {\n    return send(res, 404, { error: \"Not found\", endpoints: [\"POST /run\", \"POST /approve\", \"GET /health\"] });\n  }\n  if (!authorised(req.headers.authorization)) {\n    return send(res, 401, { error: \"Send Authorization: Bearer <AGENT_API_TOKEN>.\" });\n  }\n  let body;\n  try {\n    body = JSON.parse((await readBody(req)) || \"{}\");\n  } catch {\n    return send(res, 400, { error: \"The body must be JSON.\" });\n  }\n  try {\n    if (pathname === \"/approve\") return send(res, 200, await approveAction(body));\n    return send(res, 200, await runAgent(body.input, body.inputs));\n  } catch (err) {\n    return send(res, (err && err.status) || 500, { error: (err && err.message) || String(err) });\n  }\n}).listen(PORT, \"0.0.0.0\", () => {\n  console.log(JSON.stringify(AGENT.name) + \" listening on port \" + PORT);\n  if (!process.env.AGENT_API_TOKEN) console.warn(\"AGENT_API_TOKEN is not set: every call to /run and /approve will be refused.\");\n});\n",
+ "LAMBDA_HANDLER": "\nimport { AGENT, runAgent, approveAction, authorised } from \"./runner.mjs\";\n\nconst reply = (statusCode, body) => ({ statusCode, headers: { \"content-type\": \"application/json\" }, body: JSON.stringify(body) });\n\n/**\n * Called through the function URL (checked against AGENT_API_TOKEN), or\n * directly by AWS (EventBridge, Step Functions), where IAM decides who may.\n * Body: { \"input\": \"...\", \"inputs\": {} } to run, or { \"approve\": { \"action\", \"input\" } }.\n */\nexport async function handler(event) {\n  const viaHttp = Boolean(event && event.requestContext);\n  let body = event || {};\n  if (viaHttp) {\n    if (event.requestContext.http && event.requestContext.http.method === \"GET\") return reply(200, { status: \"ok\", agent: AGENT.name, version: AGENT.version });\n    const headers = event.headers || {};\n    if (!authorised(headers.authorization || headers.Authorization)) return reply(401, { error: \"Send Authorization: Bearer <AGENT_API_TOKEN>.\" });\n    try {\n      const raw = event.isBase64Encoded ? Buffer.from(event.body || \"\", \"base64\").toString(\"utf8\") : event.body;\n      body = raw ? JSON.parse(raw) : {};\n    } catch {\n      return reply(400, { error: \"The body must be JSON.\" });\n    }\n  }\n  try {\n    if (body.approve) return reply(200, await approveAction(body.approve));\n    return reply(200, await runAgent(body.input, body.inputs));\n  } catch (err) {\n    return reply((err && err.status) || 500, { error: (err && err.message) || String(err) });\n  }\n}\n",
+ "GCF_HANDLER": "\nimport * as functions from \"@google-cloud/functions-framework\";\nimport { AGENT, runAgent, approveAction, authorised } from \"./runner.mjs\";\n\n// Body: { \"input\": \"...\", \"inputs\": {} } to run, or { \"approve\": { \"action\", \"input\" } }.\nfunctions.http(\"agentFunction\", async (req, res) => {\n  if (req.method === \"GET\") return res.json({ status: \"ok\", agent: AGENT.name, version: AGENT.version });\n  if (!authorised(req.get(\"authorization\"))) return res.status(401).json({ error: \"Send Authorization: Bearer <AGENT_API_TOKEN>.\" });\n  try {\n    const body = req.body || {};\n    if (body.approve) return res.json(await approveAction(body.approve));\n    res.json(await runAgent(body.input, body.inputs));\n  } catch (err) {\n    res.status((err && err.status) || 500).json({ error: (err && err.message) || String(err) });\n  }\n});\n",
+ "NODE_DOCKERFILE": "FROM node:22-alpine\nWORKDIR /app\nENV NODE_ENV=production PORT=8080 OUTPUT_DIR=/tmp/output\n\nCOPY package.json ./\nRUN npm install --omit=dev\n\nCOPY . .\nUSER node\nEXPOSE 8080\nCMD [\"node\", \"server.mjs\"]\n",
+ "PY_ACTIONS": {
+  "web_search": "\ndef web_search(inp, ctx):\n    data = call_model({\n        \"contents\": [{\"role\": \"user\", \"parts\": [{\"text\": \"Search the web and answer factually, citing your sources. Question: \" + str(inp.get(\"query\", \"\"))}]}],\n        \"tools\": [{\"google_search\": {}}],\n        \"generationConfig\": {\"temperature\": 0.2, \"maxOutputTokens\": 4096},\n    })\n    count_usage(ctx, data.get(\"usageMetadata\"))\n    cand = (data.get(\"candidates\") or [{}])[0]\n    answer = \"\".join(p.get(\"text\", \"\") for p in ((cand.get(\"content\") or {}).get(\"parts\") or [])).strip()\n    chunks = (cand.get(\"groundingMetadata\") or {}).get(\"groundingChunks\") or []\n    sources = [{\"title\": c[\"web\"].get(\"title\"), \"url\": c[\"web\"][\"uri\"]} for c in chunks if (c.get(\"web\") or {}).get(\"uri\")]\n    return {\"answer\": answer[:8000], \"sources\": sources[:12]}\n",
+  "fetch_url": "\ndef fetch_url(inp, ctx):\n    url = str(inp.get(\"url\", \"\"))\n    if not re.match(r\"^https?://\", url, re.I):\n        raise ValueError(\"Give an absolute http(s) URL.\")\n    res = requests.get(url, headers={\"user-agent\": \"AgentStudio-Export/1.0\"}, timeout=20)\n    return {\"status\": res.status_code, \"text\": res.text[:12000]}\n",
+  "sql_query": "\ndef sql_query(inp, ctx):\n    with psycopg.connect(need(\"DATABASE_URL\"), connect_timeout=10, row_factory=dict_row) as conn:\n        conn.read_only = True\n        with conn.cursor() as cur:\n            if inp.get(\"list_tables\") or not inp.get(\"sql\"):\n                cur.execute(\n                    \"select table_schema, table_name, column_name, data_type from information_schema.columns \"\n                    \"where table_schema not in ('pg_catalog', 'information_schema') \"\n                    \"order by table_schema, table_name, ordinal_position limit 800\"\n                )\n                return {\"schema\": cur.fetchall()}\n            sql = re.sub(r\";+\\s*$\", \"\", str(inp[\"sql\"]).strip())\n            if not re.match(r\"^(select|with)\\b\", sql, re.I) or \";\" in sql:\n                raise ValueError(\"Only a single SELECT statement is allowed.\")\n            limit = min(max(int(inp.get(\"limit\") or 200), 1), 500)\n            cur.execute(\"select * from (\" + sql + \") as result limit \" + str(limit))\n            rows = cur.fetchall()\n            return {\"rowCount\": len(rows), \"rows\": rows}\n",
+  "sql_execute": "\ndef sql_execute(inp, ctx):\n    sql = re.sub(r\";+\\s*$\", \"\", str(inp.get(\"sql\", \"\")).strip())\n    if \";\" in sql:\n        raise ValueError(\"One statement at a time.\")\n    if not re.match(r\"^(insert\\s+into|update|delete\\s+from)\\b\", sql, re.I):\n        raise ValueError(\"Only INSERT, UPDATE or DELETE is allowed.\")\n    with psycopg.connect(need(\"DATABASE_URL\"), connect_timeout=15) as conn:\n        with conn.cursor() as cur:\n            cur.execute(sql)\n            return {\"rowCount\": cur.rowcount}\n",
+  "http_request": "\ndef http_request(inp, ctx):\n    base = need(\"API_BASE_URL\").rstrip(\"/\")\n    path = str(inp.get(\"path\", \"\"))\n    url = base + (path if path.startswith(\"/\") else \"/\" + path)\n    headers = {\"accept\": \"application/json\"}\n    if os.environ.get(\"API_SECRET_KEY\"):\n        headers[\"authorization\"] = \"Bearer \" + os.environ[\"API_SECRET_KEY\"]\n    res = requests.request(\n        str(inp.get(\"method\") or \"GET\").upper(), url, headers=headers,\n        params=inp.get(\"query\") or None, json=inp.get(\"body\"), timeout=30,\n    )\n    return {\"status\": res.status_code, \"body\": res.text[:10000]}\n",
+  "send_email": "\ndef send_email(inp, ctx):\n    port = int(os.environ.get(\"SMTP_PORT\") or 587)\n    msg = EmailMessage()\n    msg[\"From\"] = os.environ.get(\"SMTP_FROM\") or need(\"SMTP_USER\")\n    msg[\"To\"] = str(inp.get(\"to\", \"\"))\n    msg[\"Subject\"] = str(inp.get(\"subject\", \"\"))\n    body = str(inp.get(\"body\", \"\"))\n    msg.set_content(body, subtype=\"html\" if re.search(r\"</?[a-z][^>]*>\", body, re.I) else \"plain\")\n    if port == 465:\n        server = smtplib.SMTP_SSL(need(\"SMTP_HOST\"), port, timeout=30)\n    else:\n        server = smtplib.SMTP(need(\"SMTP_HOST\"), port, timeout=30)\n        server.starttls()\n    with server:\n        server.login(need(\"SMTP_USER\"), need(\"SMTP_PASS\"))\n        refused = server.send_message(msg)\n    return {\"sent\": True, \"refused\": list(refused.keys())}\n",
+  "post_message": "\ndef post_message(inp, ctx):\n    res = requests.post(need(\"SLACK_WEBHOOK_URL\"), json={\"text\": inp.get(\"text\", \"\")}, timeout=20)\n    if not res.ok:\n        raise RuntimeError(f\"Slack refused the message ({res.status_code}): {res.text[:300]}\")\n    return {\"posted\": True}\n",
+  "post_teams_message": "\ndef post_teams_message(inp, ctx):\n    card = {\n        \"@type\": \"MessageCard\",\n        \"@context\": \"http://schema.org/extensions\",\n        \"summary\": inp.get(\"title\") or \"Message from agent\",\n        \"text\": inp.get(\"text\", \"\"),\n    }\n    if inp.get(\"title\"):\n        card[\"title\"] = inp[\"title\"]\n    res = requests.post(need(\"MSTEAMS_WEBHOOK_URL\"), json=card, timeout=20)\n    if not res.ok:\n        raise RuntimeError(f\"Teams refused the message ({res.status_code}): {res.text[:300]}\")\n    return {\"posted\": True}\n",
+  "s3_upload_file": "\ndef s3_upload_file(inp, ctx):\n    bucket = need(\"AWS_S3_BUCKET\")\n    key = str(inp.get(\"key\", \"\")).lstrip(\"/\")\n    if not key:\n        raise ValueError(\"Give the file's key (its path in the bucket).\")\n    s3 = boto3.client(\n        \"s3\",\n        region_name=os.environ.get(\"AWS_REGION\") or \"us-east-1\",\n        endpoint_url=os.environ.get(\"AWS_S3_ENDPOINT\") or None,\n    )\n    body = str(inp.get(\"content\", \"\")).encode(\"utf-8\")\n    s3.put_object(Bucket=bucket, Key=key, Body=body, ContentType=inp.get(\"contentType\") or \"text/plain; charset=utf-8\")\n    return {\"uploaded\": True, \"bucket\": bucket, \"key\": key, \"bytes\": len(body)}\n",
+  "jira_create_issue": "\ndef jira_create_issue(inp, ctx):\n    host = need(\"JIRA_HOST\").rstrip(\"/\")\n    fields = {\n        \"project\": {\"key\": inp.get(\"project\") or need(\"JIRA_DEFAULT_PROJECT\")},\n        \"summary\": inp.get(\"summary\", \"\"),\n        \"issuetype\": {\"name\": inp.get(\"issueType\") or \"Task\"},\n        \"description\": {\"type\": \"doc\", \"version\": 1, \"content\": [\n            {\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": str(inp.get(\"description\", \"\"))}]}\n        ]},\n    }\n    res = requests.post(host + \"/rest/api/3/issue\", json={\"fields\": fields}, auth=jira_auth(), timeout=30)\n    if not res.ok:\n        raise RuntimeError(f\"Jira refused the issue ({res.status_code}): {res.text[:400]}\")\n    key = res.json().get(\"key\")\n    return {\"key\": key, \"url\": f\"{host}/browse/{key}\"}\n",
+  "jira_search_issues": "\ndef jira_search_issues(inp, ctx):\n    host = need(\"JIRA_HOST\").rstrip(\"/\")\n    limit = min(max(int(inp.get(\"limit\") or 20), 1), 50)\n    res = requests.get(\n        host + \"/rest/api/3/search\",\n        params={\"jql\": inp.get(\"jql\", \"\"), \"maxResults\": limit, \"fields\": \"summary,status,assignee,created,priority,issuetype\"},\n        auth=jira_auth(), timeout=30,\n    )\n    if not res.ok:\n        raise RuntimeError(f\"Jira search failed ({res.status_code}): {res.text[:400]}\")\n    data = res.json()\n    issues = []\n    for i in data.get(\"issues\", []):\n        f = i.get(\"fields\") or {}\n        issues.append({\n            \"key\": i.get(\"key\"),\n            \"summary\": f.get(\"summary\"),\n            \"status\": (f.get(\"status\") or {}).get(\"name\"),\n            \"assignee\": (f.get(\"assignee\") or {}).get(\"displayName\"),\n            \"type\": (f.get(\"issuetype\") or {}).get(\"name\"),\n            \"created\": f.get(\"created\"),\n        })\n    return {\"total\": data.get(\"total\"), \"issues\": issues}\n",
+  "github_create_issue": "\ndef github_create_issue(inp, ctx):\n    repo = inp.get(\"repo\") or need(\"GITHUB_DEFAULT_REPO\")\n    res = requests.post(\n        f\"https://api.github.com/repos/{repo}/issues\",\n        headers=github_headers(),\n        json={\"title\": inp.get(\"title\", \"\"), \"body\": inp.get(\"body\", \"\"), \"labels\": inp.get(\"labels\") or []},\n        timeout=30,\n    )\n    if not res.ok:\n        raise RuntimeError(f\"GitHub refused the issue ({res.status_code}): {res.text[:300]}\")\n    data = res.json()\n    return {\"number\": data.get(\"number\"), \"url\": data.get(\"html_url\")}\n",
+  "github_read_file": "\ndef github_read_file(inp, ctx):\n    repo = inp.get(\"repo\") or need(\"GITHUB_DEFAULT_REPO\")\n    path = str(inp.get(\"path\", \"\")).lstrip(\"/\")\n    params = {\"ref\": inp[\"ref\"]} if inp.get(\"ref\") else None\n    res = requests.get(f\"https://api.github.com/repos/{repo}/contents/{path}\", headers=github_headers(), params=params, timeout=30)\n    if not res.ok:\n        raise RuntimeError(f\"GitHub could not read the file ({res.status_code}): {res.text[:300]}\")\n    data = res.json()\n    if isinstance(data, list):\n        return {\"path\": path, \"directory\": [{\"name\": f.get(\"name\"), \"type\": f.get(\"type\")} for f in data]}\n    content = data.get(\"content\") or \"\"\n    if data.get(\"encoding\") == \"base64\":\n        content = base64.b64decode(content).decode(\"utf-8\", errors=\"replace\")\n    return {\"path\": data.get(\"path\"), \"content\": content[:15000]}\n",
+  "write_file": "\ndef write_file(inp, ctx):\n    folder = Path(os.environ.get(\"OUTPUT_DIR\") or \"output\")\n    folder.mkdir(parents=True, exist_ok=True)\n    name = re.sub(r\"[^\\w.\\- ]+\", \"_\", Path(str(inp.get(\"filename\") or \"output.txt\")).name)\n    content = str(inp.get(\"content\", \"\"))\n    (folder / name).write_text(content, encoding=\"utf-8\")\n    return {\"file\": name, \"folder\": str(folder), \"bytes\": len(content.encode(\"utf-8\"))}\n",
+  "kv_get": "\ndef kv_get(inp, ctx):\n    value = kv_client().get(kv_key(inp.get(\"key\", \"\")))\n    return {\"key\": inp.get(\"key\"), \"found\": value is not None, \"value\": value}\n",
+  "kv_set": "\ndef kv_set(inp, ctx):\n    ttl = int(inp.get(\"ttlSeconds\") or 0)\n    kv_client().set(kv_key(inp.get(\"key\", \"\")), str(inp.get(\"value\", \"\")), ex=ttl if ttl > 0 else None)\n    return {\"key\": inp.get(\"key\"), \"set\": True, \"ttlSeconds\": ttl or None}\n"
+ },
+ "PY_JIRA": "\ndef jira_auth():\n    return (need(\"JIRA_EMAIL\"), need(\"JIRA_API_TOKEN\"))\n",
+ "PY_GITHUB": "\ndef github_headers():\n    return {\"authorization\": \"Bearer \" + need(\"GITHUB_TOKEN\"), \"user-agent\": \"AgentStudio-Export\", \"accept\": \"application/vnd.github+json\"}\n",
+ "PY_REDIS": "\ndef kv_client():\n    return redis.from_url(need(\"REDIS_URL\"), decode_responses=True, socket_timeout=10)\n\n\ndef kv_key(key):\n    prefix = os.environ.get(\"REDIS_KEY_PREFIX\")\n    return f\"{prefix}:{key}\" if prefix else str(key)\n",
+ "PY_CORE": "\nGEMINI_URL = \"https://generativelanguage.googleapis.com/v1beta/models/\"\n\n\ndef call_model(body):\n    \"\"\"One call to Gemini on GEMINI_API_KEY.\"\"\"\n    res = requests.post(GEMINI_URL + MODEL + \":generateContent\", json=body,\n                        headers={\"x-goog-api-key\": need(\"GEMINI_API_KEY\")}, timeout=180)\n    data = res.json() if res.content else {}\n    if not res.ok:\n        raise RuntimeError(f\"Gemini returned {res.status_code}: {(data.get('error') or {}).get('message', 'no detail')}\")\n    return data\n\n\ndef to_contents(messages):\n    \"\"\"The conversation in Gemini's terms: user and model turns of parts, tool results as functionResponse.\"\"\"\n    name_of = {}\n    for m in messages:\n        if m[\"role\"] == \"assistant\":\n            for b in m[\"content\"]:\n                if b[\"type\"] == \"tool_use\":\n                    name_of[b[\"id\"]] = b[\"name\"]\n    out = []\n    for m in messages:\n        if m[\"role\"] == \"assistant\":\n            # Gemini's own parts carry thought signatures it needs back.\n            parts = m.get(\"gemini\") or [\n                {\"text\": b[\"text\"]} if b[\"type\"] == \"text\" else {\"functionCall\": {\"name\": b[\"name\"], \"args\": b.get(\"input\") or {}}}\n                for b in m[\"content\"]\n            ]\n            out.append({\"role\": \"model\", \"parts\": parts})\n        elif isinstance(m[\"content\"], str):\n            out.append({\"role\": \"user\", \"parts\": [{\"text\": m[\"content\"]}]})\n        else:\n            out.append({\"role\": \"user\", \"parts\": [\n                {\"functionResponse\": {\"name\": name_of.get(r[\"tool_use_id\"], \"tool\"),\n                                      \"response\": {\"error\": r[\"content\"]} if r.get(\"is_error\") else {\"result\": r[\"content\"]}}}\n                for r in m[\"content\"]\n            ]})\n    return out\n\n\ndef model_step(messages, ctx):\n    \"\"\"One step: the conversation so far in; the reply as text and tool_use blocks, and Gemini's own parts.\"\"\"\n    body = {\n        \"system_instruction\": {\"parts\": [{\"text\": SYSTEM_PROMPT}]},\n        \"contents\": to_contents(messages),\n        \"generationConfig\": {\"temperature\": 0.2, \"maxOutputTokens\": 8192},\n    }\n    if TOOLS:\n        body[\"tools\"] = [{\"functionDeclarations\": [\n            {\"name\": t[\"name\"], \"description\": t[\"description\"], \"parametersJsonSchema\": t[\"input_schema\"]} for t in TOOLS\n        ]}]\n        # Held to the declared actions and their arguments.\n        body[\"toolConfig\"] = {\"functionCallingConfig\": {\"mode\": \"VALIDATED\"}}\n    parts = []\n    for _ in range(3):\n        data = call_model(body)\n        count_usage(ctx, data.get(\"usageMetadata\"))\n        parts = (((data.get(\"candidates\") or [{}])[0].get(\"content\") or {}).get(\"parts\")) or []\n        if parts:\n            break\n    content = []\n    for p in parts:\n        if \"functionCall\" in p:\n            content.append({\"type\": \"tool_use\", \"id\": \"call_\" + uuid.uuid4().hex, \"name\": p[\"functionCall\"][\"name\"],\n                            \"input\": p[\"functionCall\"].get(\"args\") or {}})\n        elif p.get(\"text\") and not p.get(\"thought\"):\n            content.append({\"type\": \"text\", \"text\": p[\"text\"]})\n    return content, parts\n\n\nHELD = {\n    \"status\": \"held_for_approval\",\n    \"message\": \"Not done: this action needs a person's approval, and the exact request has been passed to them. \"\n               \"Do not repeat it. Finish the rest of the work, and say in your answer what is waiting for approval.\",\n}\n\n\ndef need(key):\n    value = os.environ.get(key)\n    if not value:\n        raise RuntimeError(f\"{key} is not set. Add it to the environment (see .env.example).\")\n    return value\n\n\ndef count_usage(ctx, usage):\n    if ctx is not None and usage:\n        ctx[\"inputTokens\"] += usage.get(\"promptTokenCount\", 0) or 0\n        ctx[\"outputTokens\"] += (usage.get(\"candidatesTokenCount\", 0) or 0) + (usage.get(\"thoughtsTokenCount\", 0) or 0)\n\n\ndef load_skill(inp):\n    wanted = str((inp or {}).get(\"name\", \"\"))\n    skill = SKILLS.get(wanted) or next(\n        (s for s in SKILLS.values() if wanted.lower() in (s[\"name\"].lower(), s[\"label\"].lower())), None\n    )\n    if not skill:\n        return {\"error\": f\"No skill called {wanted!r}. Available: {', '.join(SKILLS)}\"}\n    return {\"skill\": skill[\"label\"], \"instructions\": skill[\"instructions\"]}\n",
+ "PY_RUN": "\n\ndef perform_action(name, inp, ctx=None):\n    \"\"\"Carries out one action without asking: automatic ones, and held ones once a person approves.\"\"\"\n    if name not in ACTIONS or name not in RUN:\n        raise ValueError(f\"{name!r} is not an action this agent can take.\")\n    return RUN[name](inp or {}, ctx if ctx is not None else {\"inputTokens\": 0, \"outputTokens\": 0})\n\n\ndef approve_action(held):\n    \"\"\"Performs an action a run held for approval, after a person has checked it.\"\"\"\n    name = (held or {}).get(\"action\")\n    if name not in ACTIONS or not ACTIONS[name][\"approval\"]:\n        raise ValueError(\"Only actions that need approval can be approved here.\")\n    result = perform_action(name, held.get(\"input\") or {})\n    return {\"action\": name, \"label\": ACTIONS[name][\"label\"], \"performed\": True, \"result\": result}\n\n\ndef run_agent(user_input=None, inputs=None):\n    \"\"\"One run. Automatic actions run; actions that need approval come back in heldActions.\"\"\"\n    started = time.time()\n    prompt = str(user_input or \"\").strip() or \"Begin the work described in your procedure.\"\n    if inputs:\n        lines = \"\\n\".join(f\"- {k}: {v}\" for k, v in inputs.items())\n        prompt = f\"INPUTS:\\n{lines}\\n\\nINSTRUCTION:\\n{prompt}\"\n\n    ctx = {\"inputTokens\": 0, \"outputTokens\": 0}\n    messages = [{\"role\": \"user\", \"content\": prompt}]\n    steps, held = [], []\n    output = \"\"\n    calls = 0\n    stopped_at_limit = False\n\n    for _ in range(MAX_STEPS + 2):\n        content, parts = model_step(messages, ctx)\n        messages.append({\"role\": \"assistant\", \"content\": content, \"gemini\": parts})\n        text = \"\\n\".join(b[\"text\"] for b in content if b[\"type\"] == \"text\").strip()\n        if text:\n            output = text\n        uses = [b for b in content if b[\"type\"] == \"tool_use\"]\n        if not uses:\n            break\n\n        results = []\n        for use in uses:\n            t0 = time.time()\n            status = \"done\"\n            if calls >= MAX_STEPS:\n                stopped_at_limit = True\n                status = \"skipped\"\n                result = {\"error\": \"Step limit reached. Do not call any more tools; write your final answer with what you have.\"}\n            else:\n                calls += 1\n                action = ACTIONS.get(use[\"name\"])\n                if use[\"name\"] == \"load_skill\":\n                    result = load_skill(use[\"input\"])\n                elif action and action[\"approval\"] and not APPROVE_ALL:\n                    held.append({\"id\": use[\"id\"], \"action\": use[\"name\"], \"label\": action[\"label\"], \"input\": use[\"input\"]})\n                    result = HELD\n                    status = \"held\"\n                else:\n                    try:\n                        result = perform_action(use[\"name\"], use[\"input\"], ctx)\n                    except Exception as err:  # the model is told, and decides what to do next\n                        result = {\"error\": str(err)}\n                        status = \"failed\"\n            steps.append({\"action\": use[\"name\"], \"input\": use[\"input\"], \"status\": status, \"output\": result,\n                          \"durationMs\": int((time.time() - t0) * 1000)})\n            block = {\"type\": \"tool_result\", \"tool_use_id\": use[\"id\"], \"content\": json.dumps(result, default=str)[:30000]}\n            if status == \"failed\":\n                block[\"is_error\"] = True\n            results.append(block)\n        messages.append({\"role\": \"user\", \"content\": results})\n\n    return json.loads(json.dumps({\n        \"agent\": AGENT[\"name\"],\n        \"version\": AGENT[\"version\"],\n        \"status\": \"needs_approval\" if held else (\"stopped_at_step_limit\" if stopped_at_limit else \"completed\"),\n        \"output\": output,\n        \"heldActions\": held,\n        \"steps\": steps,\n        \"usage\": {\"model\": MODEL, **ctx},\n        \"durationMs\": int((time.time() - started) * 1000),\n    }, default=str))\n\n\nif __name__ == \"__main__\":\n    # Answers carry ₹ and other symbols a Windows console cannot print by default.\n    if hasattr(sys.stdout, \"reconfigure\"):\n        sys.stdout.reconfigure(encoding=\"utf-8\", errors=\"replace\")\n    print(f'Running \"{AGENT[\"name\"]}\"...\\n')\n    out = run_agent(\" \".join(sys.argv[1:]))\n    print(out[\"output\"] or \"(no answer)\")\n    print(f'\\n{len(out[\"steps\"])} step(s). Status: {out[\"status\"]}')\n    for h in out[\"heldActions\"]:\n        print(f'\\nWaiting for approval: {h[\"label\"]}\\n{json.dumps(h[\"input\"], indent=2)}')\n    if out[\"heldActions\"]:\n        print(\"\\nNothing above was carried out. Start the service and POST an approved one to /approve.\")\n",
+ "PY_SERVER": "\"\"\"HTTP service for the agent: POST /run, POST /approve, GET /health.\"\"\"\n\nimport hmac\nimport os\nfrom typing import Any, Dict, Optional\n\nfrom fastapi import FastAPI, Header, HTTPException\nfrom pydantic import BaseModel\n\nfrom runner import AGENT, approve_action, run_agent\n\napp = FastAPI(title=AGENT[\"name\"], version=str(AGENT[\"version\"] or 0))\n\n\ndef check_token(authorization):\n    token = os.environ.get(\"AGENT_API_TOKEN\", \"\")\n    given = (authorization or \"\").strip()\n    if given.lower().startswith(\"bearer \"):\n        given = given[7:].strip()\n    if not token or not hmac.compare_digest(given.encode(), token.encode()):\n        raise HTTPException(status_code=401, detail=\"Send Authorization: Bearer <AGENT_API_TOKEN>.\")\n\n\nclass RunRequest(BaseModel):\n    input: Optional[str] = None\n    inputs: Optional[Dict[str, Any]] = None\n\n\nclass ApproveRequest(BaseModel):\n    action: str\n    input: Dict[str, Any] = {}\n\n\n@app.get(\"/health\")\ndef health():\n    return {\"status\": \"ok\", \"agent\": AGENT[\"name\"], \"version\": AGENT[\"version\"]}\n\n\n@app.post(\"/run\")\ndef run(req: RunRequest, authorization: Optional[str] = Header(default=None)):\n    check_token(authorization)\n    try:\n        return run_agent(req.input, req.inputs)\n    except Exception as err:\n        raise HTTPException(status_code=500, detail=str(err))\n\n\n@app.post(\"/approve\")\ndef approve(req: ApproveRequest, authorization: Optional[str] = Header(default=None)):\n    check_token(authorization)\n    try:\n        return approve_action({\"action\": req.action, \"input\": req.input})\n    except ValueError as err:\n        raise HTTPException(status_code=400, detail=str(err))\n    except Exception as err:\n        raise HTTPException(status_code=500, detail=str(err))\n\n\nif __name__ == \"__main__\":\n    import uvicorn\n\n    if not os.environ.get(\"AGENT_API_TOKEN\"):\n        print(\"AGENT_API_TOKEN is not set: every call to /run and /approve will be refused.\")\n    uvicorn.run(\"main:app\", host=\"0.0.0.0\", port=int(os.environ.get(\"PORT\", 8080)))\n",
+ "PY_DOCKERFILE": "FROM python:3.12-slim\nWORKDIR /app\nENV PYTHONUNBUFFERED=1 PORT=8080 OUTPUT_DIR=/tmp/output\n\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\n\nCOPY . .\nUSER nobody\nEXPOSE 8080\nCMD [\"sh\", \"-c\", \"uvicorn main:app --host 0.0.0.0 --port $PORT\"]\n",
+ "GCP_ENV_FILE": "ENV_FILE=$(mktemp)\nwhile IFS= read -r LINE || [ -n \"$LINE\" ]; do\n  case \"$LINE\" in ''|'#'*) continue ;; esac\n  KEY=$(printf '%s' \"$LINE\" | cut -d= -f1)\n  VALUE=$(printf '%s' \"$LINE\" | cut -d= -f2- | sed 's/\\\\/\\\\\\\\/g; s/\"/\\\\\"/g')\n  [ \"$KEY\" = \"PORT\" ] && continue\n  printf '%s: \"%s\"\\n' \"$KEY\" \"$VALUE\" >> \"$ENV_FILE\"\ndone < .env\n"
+}

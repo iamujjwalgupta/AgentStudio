@@ -14,7 +14,7 @@ from pathlib import Path
 import structlog
 from fastapi import FastAPI
 
-from app.api import agents, auth, dev, health, workspace
+from app.api import agents, auth, dev, health, shares, workspace
 from app.core.config import Settings, get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
@@ -69,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router, prefix="/api")
     app.include_router(workspace.router, prefix="/api")
     app.include_router(agents.router, prefix="/api")
+    app.include_router(shares.router, prefix="/api")
     if settings.dev_routes_enabled:
         app.include_router(dev.router, prefix="/api")
     return app
