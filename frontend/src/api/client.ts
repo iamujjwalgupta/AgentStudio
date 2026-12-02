@@ -172,3 +172,41 @@ export const exportPath = (id: string, target: ExportTarget, runtime: ExportRunt
   `/agents/${id}/export?target=${target}&runtime=${runtime}&format=${format}`;
 
 export type ShareResult = { ok: boolean; id: string; to: { name: string; org: string } };
+
+// ---- Shares (GET /api/shares) ----------------------------------------------------
+
+export type ShareStatus = "pending" | "accepted" | "declined" | "revoked";
+
+/** An agent sent to the signed-in person. `spec` is the snapshot that was sent. */
+export type IncomingShare = {
+  id: string;
+  agent_name: string;
+  spec: { purpose?: string; steps?: unknown[]; trigger?: { type?: string } } | null;
+  note: string;
+  status: ShareStatus;
+  from_user_name: string;
+  from_org_name: string;
+  created_at: string;
+  decided_at: string | null;
+  accepted_agent_id: string | null;
+  source_version: number | null;
+  tool_labels: string[];
+};
+
+/** An agent this workspace sent. */
+export type OutgoingShare = {
+  id: string;
+  agent_id: string;
+  agent_name: string;
+  note: string;
+  status: ShareStatus;
+  created_at: string;
+  decided_at: string | null;
+  source_version: number | null;
+  to_email: string;
+  to_name: string;
+  to_org_name: string;
+};
+
+/** Both lists, and the workspace an accepted agent would land in (the one being viewed). */
+export type SharesList = { incoming: IncomingShare[]; outgoing: OutgoingShare[]; workspace: string };

@@ -59,7 +59,17 @@ export function AppShell() {
             <div className="eyebrow nav-head bare">Work</div>
             <LegacyLink path="/approvals" icon="approvals" label="Approvals" badge={c?.approvals} hint={c?.approvals ? `${c.approvals} waiting for a decision` : undefined} />
             <LegacyLink path="/runs" icon="runs" label="Runs" live={c?.running} hint={c?.running ? `${c.running} running now` : undefined} />
-            <LegacyLink path="/shares" icon="shares" label="Shares" badge={c?.shares} hint={c?.shares ? `${c.shares} shared with you` : undefined} />
+            <NavLink
+              to="/shares"
+              className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
+              title={c?.shares ? `Shares — ${c.shares} shared with you` : "Shares"}
+            >
+              <span className="nav-ico">
+                <NavIcon name="shares" />
+              </span>
+              <span className="nav-label">Shares</span>
+              {c?.shares ? <span className="nav-badge">{c.shares}</span> : null}
+            </NavLink>
           </div>
           <div className="rl-group" role="group" aria-label="Platform">
             <div className="eyebrow nav-head bare">Platform</div>

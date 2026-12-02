@@ -15,6 +15,7 @@ import {
   type NavCounts,
   type RetireResult,
   type ShareResult,
+  type SharesList,
 } from "./client";
 
 export const ME_KEY = ["me"] as const;
@@ -158,9 +159,11 @@ export function useAgentExport(id: string, target: ExportTarget, runtime: Export
 
 /** Offer an agent to someone in another workspace. */
 export function useShareAgent() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: { agentId: string; email: string; note: string }) =>
       api<ShareResult>("/shares", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: SHARES_KEY }),
   });
 }
 
@@ -174,5 +177,40 @@ export function useDeleteAgent() {
     mutationFn: ({ id, password }: { id: string; password: string }) =>
       api<{ ok: boolean; name: string }>(`/agents/${id}`, { method: "DELETE", body: JSON.stringify({ password }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["agents"] }),
+  });
+}
+
+export const SHARES_KEY = ["shares"] as const;
+
+/** What was sent to you and what this workspace sent, for the Shares page. */
+export function useShares() {
+  return useQuery({ queryKey: SHARES_KEY, queryFn: () => api<SharesList>("/shares") });
+}
+
+/** Accept or decline an offer sent to you. Accepting adds a draft agent, so the
+ * agents, the shares and the rail's count are all read again. */
+export function useDecideShare() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "accept" | "decline" }) =>
+      api<{ ok: boolean; status: string; agentId?: string }>(`/shares/${id}`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      }),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: SHARES_KEY }),
+        qc.invalidateQueries({ queryKey: ["nav-counts"] }),
+        qc.invalidateQueries({ queryKey: ["agents"] }),
+      ]),
+  });
+}
+
+/** Withdraw an offer this workspace sent, while it is still waiting. */
+export function useWithdrawShare() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: boolean }>(`/shares/${id}`, { method: "DELETE" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: SHARES_KEY }),
   });
 }

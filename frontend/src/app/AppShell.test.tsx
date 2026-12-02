@@ -5,7 +5,7 @@ const counts = (body: { approvals: number; shares: number; running: number }) =>
   extra: { "GET /api/nav-counts": () => ({ body }) },
 });
 
-test("the rail shows what is waiting, linking to those pages in the current app", async () => {
+test("the rail shows what is waiting, linking to pages here or in the current app", async () => {
   fakeApi(counts({ approvals: 3, shares: 1, running: 2 }));
   renderApp("/status");
   const approvals = (await screen.findByText("Approvals")).closest("a")!;
@@ -13,9 +13,11 @@ test("the rail shows what is waiting, linking to those pages in the current app"
   expect(await screen.findByText("3")).toBeTruthy();
   expect(approvals.getAttribute("title")).toBe("Approvals — 3 waiting for a decision (opens in the current app)");
 
+  // Shares has moved: it opens here.
   const shares = screen.getByText("Shares").closest("a")!;
-  expect(shares.getAttribute("href")).toBe("http://localhost:3000/shares");
-  expect(shares.textContent).toContain("1");
+  expect(shares.getAttribute("href")).toBe("/shares");
+  expect(shares.querySelector(".nav-badge")?.textContent).toBe("1");
+  expect(shares.getAttribute("title")).toBe("Shares — 1 shared with you");
 
   const runs = screen.getByText("Runs").closest("a")!;
   expect(runs.querySelector(".rl-live")?.getAttribute("aria-label")).toBe("2 running");
