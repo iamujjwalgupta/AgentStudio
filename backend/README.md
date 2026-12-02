@@ -70,6 +70,13 @@ invitations still happen in the Next.js app.
 `tests/test_compat_with_nextjs.py` checks a token and hashes made by the Next.js
 app's own libraries (`tests/fixtures/make_node_auth.mjs`).
 
+Some requests are still answered by the Next.js app, at `LEGACY_APP_URL`
+(default http://localhost:3000). Deciding an approval is one: it carries out the
+approved action and resumes the run, and the run engine has not moved yet, so
+`POST /api/approvals/{id}` hands the decision to the Next.js route with the
+person's own session and passes its answer back. In production `LEGACY_APP_URL`
+must be reachable from this service.
+
 ## Checks (what CI runs)
 
 ```bash

@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
 
+    # The current Next.js app, for what has not moved yet: deciding an approval is
+    # handed to it (it carries out the action and resumes the run).
+    legacy_app_url: str = "http://localhost:3000"
+
     @property
     def migration_url(self) -> str:
         if self.migration_database_url:

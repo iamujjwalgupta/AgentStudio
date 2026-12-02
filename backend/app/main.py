@@ -11,10 +11,11 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 import structlog
 from fastapi import FastAPI
 
-from app.api import agents, auth, dev, health, shares, workspace
+from app.api import agents, approvals, auth, dev, health, shares, workspace
 from app.core.config import Settings, get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
@@ -47,10 +48,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.login_limiter = LoginLimiter()
         app.state.tracing = Tracing(settings)
         app.state.tracing.start()
+        # To the Next.js app, for decisions that resume runs there (they can take minutes).
+        app.state.legacy = httpx.AsyncClient(
+            base_url=settings.legacy_app_url, timeout=httpx.Timeout(310, connect=5), follow_redirects=False
+        )
         log.info("app.started", env=settings.env, build=app.state.build)
         try:
             yield
         finally:
+            await app.state.legacy.aclose()
             await app.state.tracing.stop()
             await app.state.engine.dispose()
             log.info("app.stopped")
@@ -70,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(workspace.router, prefix="/api")
     app.include_router(agents.router, prefix="/api")
     app.include_router(shares.router, prefix="/api")
+    app.include_router(approvals.router, prefix="/api")
     if settings.dev_routes_enabled:
         app.include_router(dev.router, prefix="/api")
     return app

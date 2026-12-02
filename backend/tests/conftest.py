@@ -50,13 +50,19 @@ def make_settings(**overrides: Any) -> Settings:
 def client_for() -> Callable[..., Any]:
     """Build an app from settings, run its start-up, and give an HTTP client for it."""
 
-    def factory(**overrides: Any) -> Any:
+    def factory(*, legacy: Callable[[httpx.Request], httpx.Response] | None = None, **overrides: Any) -> Any:
+        """`legacy` answers, in place of the Next.js app, what is handed to it."""
         app = create_app(make_settings(**overrides))
 
         class _Ctx:
             async def __aenter__(self) -> httpx.AsyncClient:
                 self._lifespan = app.router.lifespan_context(app)
                 await self._lifespan.__aenter__()
+                if legacy is not None:
+                    await app.state.legacy.aclose()
+                    app.state.legacy = httpx.AsyncClient(
+                        base_url="http://legacy.test", transport=httpx.MockTransport(legacy)
+                    )
                 self._client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
                 return self._client
 
@@ -137,6 +143,9 @@ class Seed:
         async with self.engine.begin() as c:
             for org in self.orgs:
                 await c.execute(text("delete from audit_events where org_id = cast(:o as uuid)"), {"o": org})
+                # Runs and decisions point at people (started_by, decided_by): gone before them.
+                await c.execute(text("delete from approvals where org_id = cast(:o as uuid)"), {"o": org})
+                await c.execute(text("delete from runs where org_id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("update orgs set owner_id = null where id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("update agents set owner_id = null where org_id = cast(:o as uuid)"), {"o": org})
             for uid in self.users:
