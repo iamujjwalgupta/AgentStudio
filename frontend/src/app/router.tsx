@@ -1,14 +1,23 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
+import { LoginPage } from "@/pages/LoginPage";
 import { NotFound } from "@/pages/NotFound";
 import { StatusPage } from "@/pages/StatusPage";
 import { AppShell } from "./AppShell";
+import { RequireAuth } from "./RequireAuth";
 
-export const routes = [
+export const routes: RouteObject[] = [
+  { path: "/login", element: <LoginPage /> },
   {
-    element: <AppShell />,
+    // Everything else needs a signed-in person.
+    element: <RequireAuth />,
     children: [
-      { path: "/", element: <StatusPage /> },
-      { path: "*", element: <NotFound /> },
+      {
+        element: <AppShell />,
+        children: [
+          { path: "/", element: <StatusPage /> },
+          { path: "*", element: <NotFound /> },
+        ],
+      },
     ],
   },
 ];

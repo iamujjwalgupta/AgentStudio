@@ -1,8 +1,18 @@
 import { useState } from "react";
+import type { Permission } from "@/api/client";
 import { useGraphSmoke, useHealth } from "@/api/queries";
+import { useCurrentUser } from "@/app/RequireAuth";
 
-/** Proves the new stack end to end: React -> FastAPI -> PostgreSQL, and a LangGraph run. */
+const PERMISSION_LABEL: Record<Permission, string> = {
+  manage_members: "Manage members",
+  publish_agents: "Publish agents",
+  create_workspace: "Create workspaces",
+  decide_approvals: "Decide approvals",
+};
+
+/** Proves the new stack end to end: React -> FastAPI -> PostgreSQL, sign-in, and a LangGraph run. */
 export function StatusPage() {
+  const me = useCurrentUser();
   const health = useHealth();
   const smoke = useGraphSmoke();
   const [message, setMessage] = useState("Reconcile the September bank statement");
@@ -36,6 +46,34 @@ export function StatusPage() {
               <dd className="mono">{health.data.build}</dd>
             </dl>
           )}
+        </section>
+
+        <section className="panel" aria-labelledby="you-h">
+          <h2 id="you-h">Your access</h2>
+          <dl className="status-list">
+            <dt>Signed in as</dt>
+            <dd>
+              {me.name} <span className="dim">({me.email})</span>
+            </dd>
+            <dt>Workspace</dt>
+            <dd>
+              {me.org_name} · {me.is_owner ? "owner" : me.role}
+            </dd>
+            <dt>You can</dt>
+            <dd>
+              {me.permissions.length ? (
+                me.permissions.map((p) => (
+                  <span key={p} className="tag static perm">
+                    {PERMISSION_LABEL[p]}
+                  </span>
+                ))
+              ) : (
+                <span className="dim">Build and run agents</span>
+              )}
+            </dd>
+            <dt>Workspaces</dt>
+            <dd>{me.memberships.map((m) => m.org_name).join(", ")}</dd>
+          </dl>
         </section>
 
         <section className="panel" aria-labelledby="graph-h">

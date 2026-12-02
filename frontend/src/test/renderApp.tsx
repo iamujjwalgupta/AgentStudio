@@ -1,0 +1,83 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import { MemoryRouter, useLocation, useRoutes } from "react-router-dom";
+import { vi } from "vitest";
+import type { Me } from "@/api/client";
+import { routes } from "@/app/router";
+
+export const ANN: Me = {
+  id: "u-1",
+  email: "ann@example.test",
+  name: "Ann Lee",
+  org_id: "o-1",
+  org_name: "Acme Finance",
+  role: "admin",
+  is_owner: true,
+  timezone: "Asia/Kolkata",
+  memberships: [
+    { org_id: "o-1", org_name: "Acme Finance", role: "admin", is_owner: true },
+    { org_id: "o-2", org_name: "Beta Ltd", role: "approver", is_owner: false },
+  ],
+  permissions: ["manage_members", "publish_agents", "create_workspace", "decide_approvals"],
+  can_manage_members: true,
+  can_publish: true,
+};
+
+type Reply = { status?: number; body: unknown };
+type Handler = (init: RequestInit | undefined) => Reply;
+
+/**
+ * A fake API with sign-in state: GET /api/me answers 401 until a sign-in succeeds,
+ * and again after sign-out. `extra` adds or overrides routes ("METHOD /path").
+ */
+export function fakeApi(opts: { me?: Me | null; password?: string; extra?: Record<string, Handler> } = {}) {
+  let current: Me | null = opts.me === undefined ? ANN : opts.me;
+  const calls: string[] = [];
+  const handlers: Record<string, Handler> = {
+    "GET /api/me": () => (current ? { body: current } : { status: 401, body: { detail: "Sign in to continue." } }),
+    "POST /api/auth/login": (init) => {
+      const { password } = JSON.parse(String(init?.body ?? "{}"));
+      if (password !== (opts.password ?? "right-password")) {
+        return { status: 401, body: { detail: "That email and password do not match." } };
+      }
+      current = ANN;
+      return { body: { ok: true } };
+    },
+    "POST /api/auth/logout": () => {
+      current = null;
+      return { body: { ok: true } };
+    },
+    "GET /api/health": () => ({ body: { ok: true, db: true, build: "abc123" } }),
+    ...opts.extra,
+  };
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const key = `${(init?.method ?? "GET").toUpperCase()} ${String(input)}`;
+    calls.push(key);
+    const handler = handlers[key];
+    const reply = handler ? handler(init) : { status: 404, body: { detail: "Not Found" } };
+    return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
+  });
+  return { calls };
+}
+
+/**
+ * Renders the real route table at `path`. Uses MemoryRouter + useRoutes rather than
+ * a data router: under jsdom, a data router builds fetch Requests with jsdom's
+ * AbortSignal, which Node's Request rejects. Same routes, same components.
+ */
+export function renderApp(path = "/") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const where = { pathname: path };
+  function App() {
+    where.pathname = useLocation().pathname;
+    return useRoutes(routes);
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return { location: () => where.pathname };
+}

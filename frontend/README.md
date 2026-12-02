@@ -3,8 +3,9 @@
 The single-page app of the target architecture (`architecture.md`, section 4.7):
 **React 18** · **Vite** · **TypeScript (strict)** · **React Router** · **TanStack Query** · **Vitest**.
 
-Status: **skeleton**. One page (System status) calls the new API's health and
-LangGraph smoke endpoints. Screens move here from the Next.js app one at a time.
+Status: **early**. Sign-in and sign-out (same accounts and session as the current
+app), a signed-in shell, and a System status page (API, database, your access, a
+LangGraph test run). Screens move here from the Next.js app one at a time.
 
 ## Layout
 
@@ -14,11 +15,11 @@ frontend/
 ├─ vite.config.ts          dev server on 5190, /api proxied to the backend; Vitest config
 ├─ src/
 │  ├─ main.tsx             React root: QueryClient, router, styles
-│  ├─ app/                 AppShell (rail + page area) and the route table
-│  ├─ pages/               one component per screen, with its *.test.tsx
+│  ├─ app/                 route table, RequireAuth (sends signed-out visitors to /login), AppShell
+│  ├─ pages/               one component per screen (LoginPage, StatusPage…), with its *.test.tsx
 │  ├─ api/                 client.ts (typed fetch), queries.ts (TanStack Query hooks)
 │  ├─ styles/              globals.css + rail.css copied from the Next.js app (design.md), app.css additions
-│  └─ test/setup.ts        test cleanup
+│  └─ test/                setup.ts, renderApp.tsx (real routes + a fake API with sign-in state)
 └─ package.json            npm scripts and pinned dependencies (package-lock.json)
 ```
 
@@ -38,6 +39,10 @@ npm run dev            # http://localhost:5190
 
 Vite forwards `/api` to `http://127.0.0.1:8010`. Set `API_URL` to point elsewhere,
 and `PORT` if 5190 is taken.
+
+Sign in with your existing Agent Studio account. Browsers share `localhost` cookies
+across ports, so if you are already signed in to the current app (port 3000) you are
+signed in here too, and signing out here signs you out there.
 
 ## Checks (what CI runs)
 

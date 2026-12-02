@@ -33,3 +33,23 @@ export async function api<T>(path: string, init: RequestInit & { acceptStatuses?
 export type Health = { ok: boolean; db: boolean; build: string };
 
 export type GraphSmoke = { reply: string; steps: string[]; trace_id: string | null; trace_url: string | null };
+
+export type Permission = "manage_members" | "publish_agents" | "create_workspace" | "decide_approvals";
+
+export type Membership = { org_id: string; org_name: string; role: string; is_owner: boolean };
+
+/** The signed-in person, as GET /api/me returns them. */
+export type Me = {
+  id: string;
+  email: string;
+  name: string;
+  org_id: string;
+  org_name: string;
+  role: string;
+  is_owner: boolean;
+  timezone: string;
+  memberships: Membership[];
+  permissions: Permission[];
+  can_manage_members: boolean;
+  can_publish: boolean;
+};

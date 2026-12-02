@@ -7,3 +7,19 @@
 .status-list dd { margin: 0; }
 .row-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .row-form .input { flex: 1; min-width: 240px; }
+
+/* Sign-in */
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--paper); }
+.auth-card { width: min(400px, 100%); display: grid; gap: 14px; padding: 28px 28px 26px; }
+.auth-title { margin: 2px 0 0; font-size: 24px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: var(--ink); }
+.auth-card .help { margin: 0; }
+.auth-card .field { display: grid; gap: 6px; }
+.auth-card .error { margin: 0; }
+.auth-submit { justify-content: center; width: 100%; padding: 10px 15px; }
+.auth-wait { min-height: 100vh; display: grid; place-items: center; color: var(--muted); }
+
+/* The workspace being viewed, in the rail (switching comes with the workspace endpoints). */
+.rl-ws-static { margin: 12px 10px 0; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.07); border: 1px solid rgba(148,188,227,.18); display: grid; gap: 2px; }
+.rl-ws-name { font-size: 13px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-ws-meta { font-size: 11px; color: var(--sky-3); }
+.perm { margin: 0 6px 6px 0; }
