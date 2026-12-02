@@ -1,7 +1,7 @@
-"""Offering an agent to someone in another workspace: a port of POST /api/shares
-(src/app/api/shares/route.ts). Nothing is copied until they accept; the offer
-carries the reviewed (published) spec when there is one, and no connections or
-credentials."""
+"""Sharing agents between workspaces: a port of src/app/api/shares (offering,
+listing, accepting or declining, withdrawing). Nothing is copied until the
+recipient accepts; the offer carries the reviewed (published) spec when there is
+one, and no connections, skills or credentials."""
 
 import json
 from typing import Any
@@ -9,7 +9,10 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.spec import empty_spec
+from app.export.js import or_, stringify
 from app.repositories.identity import write_audit
+from app.tools.catalog import TOOLS
 
 
 class ShareRefused(Exception):
@@ -124,3 +127,141 @@ async def offer_agent(
         {"agent": agent["name"], "to": to["email"], "toWorkspace": to["org_name"], "version": source_version},
     )  # fmt: skip
     return {"id": share_id, "to": to, "agent": agent}
+
+
+# ---- the Shares page ------------------------------------------------------------------
+
+
+async def list_shares(session: AsyncSession, user_id: str, org_id: str) -> dict[str, Any]:
+    """Everything sent to this person, and everything this workspace has sent."""
+    incoming = [
+        dict(r)
+        for r in (
+            await session.execute(
+                text(
+                    """select id::text, agent_name, spec, note, status, from_user_name, from_org_name, created_at,
+                              decided_at, accepted_agent_id::text, source_version
+                         from agent_shares where to_user_id = cast(:u as uuid) order by created_at desc"""
+                ),
+                {"u": user_id},
+            )
+        ).mappings()
+    ]
+    for r in incoming:
+        # What the agent would bring, in words: the actions it may take, by their labels.
+        tools = r["spec"].get("tools") if isinstance(r["spec"], dict) else None
+        r["tool_labels"] = [
+            TOOLS[t["id"]].label
+            if isinstance(t, dict) and t.get("id") in TOOLS
+            else (t.get("id") if isinstance(t, dict) else None)
+            for t in (tools if isinstance(tools, list) else [])
+        ]
+    outgoing = [
+        dict(r)
+        for r in (
+            await session.execute(
+                text(
+                    """select s.id::text, s.agent_id::text, s.agent_name, s.note, s.status, s.created_at, s.decided_at,
+                              s.source_version, us.email as to_email, us.name as to_name, o.name as to_org_name
+                         from agent_shares s
+                         join users us on us.id = s.to_user_id
+                         join orgs o on o.id = s.to_org_id
+                        where s.from_org_id = cast(:o as uuid) order by s.created_at desc"""
+                ),
+                {"o": org_id},
+            )
+        ).mappings()
+    ]
+    return {"incoming": incoming, "outgoing": outgoing}
+
+
+async def _share(session: AsyncSession, share_id: str, column: str, value: str) -> dict[str, Any] | None:
+    return await _one(
+        session,
+        "select id::text as id, agent_id::text as agent_id, agent_name, spec, status, from_user_name,"
+        " from_org_name, from_org_id::text as from_org_id"
+        f" from agent_shares where id = cast(:id as uuid) and {column} = cast(:v as uuid)",
+        id=share_id,
+        v=value,
+    )
+
+
+async def decide(
+    session: AsyncSession, *, share_id: str, action: str, user_id: str, user_name: str, user_email: str, org_id: str
+) -> dict[str, Any]:
+    """Accept or decline an offer; only the person it was sent to may. Accepting copies
+    the snapshotted spec into their workspace as a draft with its sources and skills
+    cleared: those ids belong to the sending workspace and mean nothing here."""
+    share = await _share(session, share_id, "to_user_id", user_id)
+    if not share:
+        raise ShareRefused(404, "Not found")
+    if share["status"] != "pending":
+        raise ShareRefused(409, f"This share was already {share['status']}.")
+
+    if action == "decline":
+        await session.execute(
+            text("update agent_shares set status = 'declined', decided_at = now() where id = cast(:id as uuid)"),
+            {"id": share_id},
+        )
+        await write_audit(
+            session, org_id, user_id, user_name, "Declined a shared agent", "agent", None,
+            {"agent": share["agent_name"], "from": share["from_user_name"]},
+        )  # fmt: skip
+        await write_audit(
+            session, share["from_org_id"], user_id, user_name, "Shared agent was declined", "agent", share["agent_id"],
+            {"agent": share["agent_name"], "by": user_email},
+        )  # fmt: skip
+        return {"ok": True, "status": "declined"}
+
+    incoming = share["spec"] if isinstance(share["spec"], dict) else {}
+    spec = {**empty_spec(), **incoming, "sources": [], "skills": []}
+    copy_id = (
+        await session.execute(
+            text(
+                """insert into agents (org_id, name, description, archetype, owner_id, draft_spec, status)
+                   values (cast(:o as uuid), :n, :d, :a, cast(:u as uuid), cast(:s as jsonb), 'draft')
+                   returning id::text"""
+            ),
+            {
+                "o": org_id,
+                "n": or_(spec.get("name"), share["agent_name"]),
+                "d": or_(spec.get("purpose"), ""),
+                "a": or_(spec.get("archetype"), "analyst"),
+                "u": user_id,
+                "s": stringify(spec),
+            },
+        )
+    ).scalar_one()
+    await session.execute(
+        text(
+            "update agent_shares set status = 'accepted', decided_at = now(), accepted_agent_id = cast(:a as uuid)"
+            " where id = cast(:id as uuid)"
+        ),
+        {"id": share_id, "a": copy_id},
+    )
+    await write_audit(
+        session, org_id, user_id, user_name, "Accepted a shared agent", "agent", copy_id,
+        {"agent": share["agent_name"], "from": share["from_user_name"], "fromWorkspace": share["from_org_name"]},
+    )  # fmt: skip
+    await write_audit(
+        session, share["from_org_id"], user_id, user_name, "Shared agent was accepted", "agent", share["agent_id"],
+        {"agent": share["agent_name"], "by": user_email},
+    )  # fmt: skip
+    return {"ok": True, "status": "accepted", "agentId": copy_id}
+
+
+async def withdraw(session: AsyncSession, *, share_id: str, user_id: str, user_name: str, org_id: str) -> None:
+    """The sending workspace takes back an offer that has not been decided yet."""
+    share = await _share(session, share_id, "from_org_id", org_id)
+    if not share:
+        raise ShareRefused(404, "Not found")
+    if share["status"] != "pending":
+        raise ShareRefused(409, f"This share was already {share['status']} and cannot be withdrawn.")
+    await session.execute(
+        text("update agent_shares set status = 'revoked', decided_at = now() where id = cast(:id as uuid)"),
+        {"id": share_id},
+    )
+    await write_audit(
+        session, org_id, user_id, user_name, "Withdrew a shared agent", "agent", share["agent_id"],
+        {"agent": share["agent_name"]},
+    )  # fmt: skip
