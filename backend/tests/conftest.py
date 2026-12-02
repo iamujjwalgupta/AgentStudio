@@ -1,5 +1,6 @@
 import os
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -8,8 +9,21 @@ import pytest
 from app.core.config import Settings
 from app.main import create_app
 
+
 # A real database for the tests that need one (CI provides a Postgres service).
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+def _test_database_url() -> str | None:
+    """TEST_DATABASE_URL from the environment, else from backend/.env (local runs)."""
+    if os.environ.get("TEST_DATABASE_URL"):
+        return os.environ["TEST_DATABASE_URL"]
+    env_file = Path(__file__).resolve().parents[1] / ".env"
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            if line.startswith("TEST_DATABASE_URL="):
+                return line.split("=", 1)[1].strip().strip('"') or None
+    return None
+
+
+TEST_DATABASE_URL = _test_database_url()
 # Nothing listens here: for tests that must see the database as down.
 UNREACHABLE_DB = "postgresql+asyncpg://nobody:nothing@127.0.0.1:1/none"
 
@@ -17,7 +31,11 @@ needs_db = pytest.mark.skipif(not TEST_DATABASE_URL, reason="set TEST_DATABASE_U
 
 
 def make_settings(**overrides: Any) -> Settings:
-    values: dict[str, Any] = {"env": "test", "database_url": UNREACHABLE_DB, "auth_secret": "test-auth-secret"}
+    values: dict[str, Any] = {
+        "env": "test",
+        "database_url": UNREACHABLE_DB,
+        "auth_secret": "test-auth-secret-0123456789-abcdefghijklmnop",
+    }
     values.update(overrides)
     # _env_file=None: tests never read backend/.env.
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]

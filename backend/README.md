@@ -3,8 +3,9 @@
 The API and agent runtime of the target architecture (`architecture.md`, section 4):
 **FastAPI** (async) · **SQLAlchemy 2 + asyncpg** · **Alembic** · **LangGraph** · **Langfuse** · **PostgreSQL**.
 
-Status: **skeleton**. It serves `/api/health` and a developer-only LangGraph smoke
-endpoint. Features move here from the Next.js app one route at a time.
+Status: **early**. It serves health, **sign-in / sign-out and `/api/me`** (compatible
+with the Next.js app's session cookie), and a developer-only LangGraph smoke endpoint.
+Features move here from the Next.js app one route at a time.
 
 ## Layout
 
@@ -16,8 +17,13 @@ backend/
 │  ├─ core/logging.py       structlog (JSON outside local) + request id on every request
 │  ├─ db/session.py         async engine and per-request session
 │  ├─ api/                  one router per domain, mounted under /api (thin: parse, call, respond)
+│  │  ├─ deps.py            current_user: who is signed in (port of getUser in src/lib/auth.ts)
+│  │  ├─ auth.py            POST /api/auth/login, /api/auth/logout, GET /api/me (+ POST /api/auth, the Next.js shape)
 │  │  ├─ health.py          GET /api/health  {ok, db, build}
 │  │  └─ dev.py             POST /api/dev/graph-smoke (local/test only)
+│  ├─ security/             session cookie (same JWT as Next.js), bcrypt passwords, login lock-out
+│  ├─ repositories/         SQL per domain; identity.py (users, memberships, audit)
+│  ├─ schemas/              request/response models; identity.py (Me, Permission)
 │  ├─ runtime/graphs/       LangGraph graphs (smoke.py proves the wiring; the run engine comes later)
 │  └─ observability/        Langfuse tracing (off unless keys are set; never blocks a run)
 ├─ migrations/              Alembic. 0001_baseline = today's schema (sql/0001_baseline.sql)
@@ -26,8 +32,7 @@ backend/
 └─ .env.example             copy to .env
 ```
 
-Planned as features move across: `domain/` (business rules), `repositories/`
-(queries, always scoped by org_id), `schemas/` (request/response models), `tools/`,
+Planned as features move across: `domain/` (business rules), `tools/`,
 `integrations/`, `llm/` (model gateway), and `worker.py` (the run engine).
 
 ## Run locally
@@ -38,15 +43,32 @@ Needs Python 3.12 and [uv](https://docs.astral.sh/uv/), and a PostgreSQL databas
 ```bash
 cd backend
 uv sync                                   # create .venv from uv.lock
-cp .env.example .env                      # then edit DATABASE_URL and AUTH_SECRET
-uv run alembic upgrade head               # create the schema in an EMPTY database
+cp .env.example .env                      # then edit the URLs and AUTH_SECRET
 uv run uvicorn app.main:create_app --factory --reload --port 8010
+```
+
+`DATABASE_URL` is the Next.js app's database, which already has its tables. For the
+tests, build the separate, empty test database once (and after each new migration):
+
+```bash
+DATABASE_URL="<your TEST_DATABASE_URL>" uv run alembic upgrade head
 ```
 
 Then open http://localhost:8010/api/health and the API docs at http://localhost:8010/api/docs.
 
 **Never run `alembic upgrade` against a database the Next.js app already set up.**
 Mark it as at the baseline instead: `uv run alembic stamp 0001`.
+
+## Sign-in and the Next.js app
+
+The session cookie is the Next.js app's own (`as_session`, an HS256 JWT with the
+user id, 7 days), signed with the same `AUTH_SECRET`; passwords are the same bcrypt
+hashes. Point `DATABASE_URL` at the Next.js app's database and use the same
+`AUTH_SECRET`: signing in to either app signs you in to both. Registration and
+invitations still happen in the Next.js app.
+
+`tests/test_compat_with_nextjs.py` checks a token and hashes made by the Next.js
+app's own libraries (`tests/fixtures/make_node_auth.mjs`).
 
 ## Checks (what CI runs)
 

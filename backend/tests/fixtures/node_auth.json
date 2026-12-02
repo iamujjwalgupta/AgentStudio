@@ -1,0 +1,10 @@
+{
+  "secret": "fixture-auth-secret-not-real-0123456789-abcdefghij",
+  "userId": "11111111-2222-4333-8444-555555555555",
+  "password": "Correct horse battery staple",
+  "longPassword": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-ignored-by-bcryptjs",
+  "token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJpYXQiOjE3OTYyMjQ3OTEsImV4cCI6NDk1MTk4NDc5MX0.Qv8mICcPGEYPgqP4VytccI681cWOXNfo5H1CnzYeg2w",
+  "expiredToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJpYXQiOjEwMDAsImV4cCI6MjAwMH0.amaqD5yoqMDJnMu1Z-V5uaBBKo1U671lJRJ0ov673tM",
+  "passwordHash": "$2a$10$QULo6qpACEY11viKY3lOdONfIBVafKd6ewO49f7bVHbEPn3838Mku",
+  "longPasswordHash": "$2a$10$fV9GBYM/0Pz6Z.jckiBf/uGEFtykbnLC0i6FxD55kxtdLPXK6TNRW"
+}

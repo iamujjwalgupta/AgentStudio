@@ -14,11 +14,12 @@ from pathlib import Path
 import structlog
 from fastapi import FastAPI
 
-from app.api import dev, health
+from app.api import auth, dev, health
 from app.core.config import Settings, get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
 from app.observability.langfuse import Tracing
+from app.security.login_limit import LoginLimiter
 
 log = structlog.get_logger(__name__)
 
@@ -43,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.build = _build_fingerprint()
         app.state.engine = build_engine(settings.database_url)
         app.state.sessionmaker = build_sessionmaker(app.state.engine)
+        app.state.login_limiter = LoginLimiter()
         app.state.tracing = Tracing(settings)
         app.state.tracing.start()
         log.info("app.started", env=settings.env, build=app.state.build)
@@ -64,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router, prefix="/api")
+    app.include_router(auth.router, prefix="/api")
     if settings.dev_routes_enabled:
         app.include_router(dev.router, prefix="/api")
     return app
