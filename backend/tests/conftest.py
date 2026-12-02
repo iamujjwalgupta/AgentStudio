@@ -1,3 +1,4 @@
+import json
 import os
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -141,6 +142,57 @@ class Seed:
                 await c.execute(text("delete from users where id = cast(:u as uuid)"), {"u": uid})
             for org in self.orgs:
                 await c.execute(text("delete from orgs where id = cast(:o as uuid)"), {"o": org})
+
+    async def agent(
+        self,
+        org_id: str,
+        name: str,
+        *,
+        status: str = "published",
+        archetype: str = "analyst",
+        domain: str | None = None,
+        description: str = "",
+        scheduled: bool = False,
+        minutes_ago: int = 0,
+    ) -> str:
+        """An agent; published ones get version 1. `minutes_ago` sets updated_at (for sorting)."""
+        spec = json.dumps({"domain": domain} if domain is not None else {})
+        async with self.engine.begin() as c:
+            return (
+                await c.execute(
+                    text(
+                        "insert into agents (org_id, name, description, archetype, status, draft_spec, published_ver,"
+                        " next_run_at, updated_at)"
+                        " values (cast(:o as uuid), :n, :d, :a, :s, cast(:spec as jsonb), :v,"
+                        " case when :sched then now() + interval '1 day' end, now() - make_interval(mins => :m))"
+                        " returning id::text"
+                    ),
+                    {
+                        "o": org_id,
+                        "n": name,
+                        "d": description,
+                        "a": archetype,
+                        "s": status,
+                        "spec": spec,
+                        "v": 1 if status == "published" else None,
+                        "sched": scheduled,
+                        "m": minutes_ago,
+                    },
+                )
+            ).scalar_one()
+
+    async def run(self, org_id: str, agent_id: str, *, status: str = "completed", minutes_ago: int = 0) -> str:
+        async with self.engine.begin() as c:
+            return (
+                await c.execute(
+                    text(
+                        "insert into runs (org_id, agent_id, spec, status, started_at)"
+                        " values (cast(:o as uuid), cast(:a as uuid), '{}', :s, now() - make_interval(mins => :m))"
+                        " returning id::text"
+                    ),
+                    {"o": org_id, "a": agent_id, "s": status, "m": minutes_ago},
+                )
+            ).scalar_one()
 
     async def agent_with_run(
         self, org_id: str, *, run_status: str = "running", minutes_ago: int = 0
