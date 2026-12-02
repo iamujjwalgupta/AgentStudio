@@ -12,3 +12,9 @@ deploy/data
 *.tsbuildinfo
 .DS_Store
 __MACOSX
+
+# The new stack (backend/, frontend/) is not part of the current Next.js image.
+backend/
+frontend/
+docker/
+docker-compose.yml

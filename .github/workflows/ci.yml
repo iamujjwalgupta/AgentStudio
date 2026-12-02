@@ -1,5 +1,7 @@
-# Checks every push and pull request: a clean install from the lockfile, unit tests,
-# a production build and a full type check. Nothing is deployed from here.
+# Checks every push and pull request. Nothing is deployed from here.
+#   build     the current Next.js app: clean install, unit tests, production build, type check
+#   backend   the new Python API (backend/): lint, types, migrations on a real Postgres, tests
+#   frontend  the new React app (frontend/): type check, tests, production build
 name: CI
 
 on:
@@ -42,3 +44,79 @@ jobs:
       # After the build, which writes next-env.d.ts (it is gitignored).
       - name: Type check
         run: npm run typecheck
+
+  backend:
+    name: Backend (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agent_studio_v2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      ENV: test
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agent_studio_v2
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agent_studio_v2
+      AUTH_SECRET: ci-only-auth-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install (exactly as locked)
+        run: uv sync --locked
+
+      - name: Lint
+        run: |
+          uv run ruff check app tests migrations
+          uv run ruff format --check app tests migrations
+
+      - name: Type check
+        run: uv run mypy app
+
+      # The baseline must apply cleanly to an empty database.
+      - name: Migrations
+        run: uv run alembic upgrade head
+
+      - name: Tests
+        run: uv run pytest -q
+
+  frontend:
+    name: Frontend (React)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install (exactly as locked)
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build

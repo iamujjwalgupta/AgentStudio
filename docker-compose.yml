@@ -1,0 +1,47 @@
+# Local services for the new stack: PostgreSQL and pgAdmin.
+#
+#   docker compose up -d        start (data persists in named volumes)
+#   docker compose down         stop  (add -v to also delete the data)
+#
+# Postgres listens on localhost:5433, not 5432, so it never collides with a
+# Postgres already installed on the machine (the Next.js app's database).
+# pgAdmin: http://localhost:5050, with both servers pre-registered.
+name: agent-studio
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres # local development only
+      POSTGRES_DB: agent_studio_v2
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agent_studio_v2"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  pgadmin:
+    image: dpage/pgadmin4:latest # pin a version (e.g. 9.x) once the team agrees on one
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin # local development only
+      # Desktop mode: no pgAdmin login screen, no master password.
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - pgadmin:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  pgadmin:

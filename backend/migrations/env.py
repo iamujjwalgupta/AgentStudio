@@ -1,11 +1,16 @@
 """Alembic environment. Migrations run synchronously over psycopg."""
 
+from logging.config import fileConfig
+
 from alembic import context
 from sqlalchemy import create_engine, pool
 
 from app.core.config import get_settings
 
 config = context.config
+if config.config_file_name:
+    # Logging from alembic.ini, so each migration that runs is printed.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 
 def run_migrations_offline() -> None:

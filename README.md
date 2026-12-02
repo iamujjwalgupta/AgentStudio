@@ -6,6 +6,25 @@ Domain-agnostic — nothing in the model, the tools, or the copy assumes finance
 
 ---
 
+## Repository layout
+
+The app is moving to a Python + React stack (the architecture review, `architecture.md`,
+is kept outside the repository and shared separately). Until that is
+done, both live here side by side; the current app is unchanged and still deploys.
+
+| Folder | What | Stack | Start it |
+|---|---|---|---|
+| `src/`, `db/`, `scripts/`, `deploy/` | **Current app** (UI, API, runtime, scheduler) — what runs in production | Next.js 14, TypeScript, PostgreSQL | `npm run dev` → http://localhost:3000 |
+| `backend/` | **New API and agent runtime** (skeleton) | Python 3.12, FastAPI, SQLAlchemy async, Alembic, LangGraph, Langfuse | see `backend/README.md` → http://localhost:8010 |
+| `frontend/` | **New web app** (skeleton) | React 18, Vite, React Router, TanStack Query | see `frontend/README.md` → http://localhost:5190 |
+| `docker-compose.yml`, `docker/` | Local PostgreSQL (port 5433) and pgAdmin (http://localhost:5050) for the new stack | Docker | `docker compose up -d` |
+| `.github/workflows/ci.yml` | Checks for all three on every push | GitHub Actions | — |
+
+The new stack uses its own database (`agent_studio_v2`), built by Alembic from the
+same schema; features move across one at a time.
+
+---
+
 ## What's in the box
 
 - **Build and run are separate surfaces.** The six-step builder is for whoever designs the agent. Everyone else opens an agent, fills in a form generated from what that agent actually asks for, and runs it.

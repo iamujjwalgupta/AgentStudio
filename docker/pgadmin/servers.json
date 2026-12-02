@@ -1,0 +1,22 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Agent Studio v2 (docker, :5433)",
+      "Group": "Agent Studio",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "agent_studio_v2",
+      "Username": "postgres",
+      "SSLMode": "prefer"
+    },
+    "2": {
+      "Name": "This machine's Postgres (:5432)",
+      "Group": "Agent Studio",
+      "Host": "host.docker.internal",
+      "Port": 5432,
+      "MaintenanceDB": "postgres",
+      "Username": "postgres",
+      "SSLMode": "prefer"
+    }
+  }
+}

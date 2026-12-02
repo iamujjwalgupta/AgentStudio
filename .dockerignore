@@ -10,3 +10,9 @@ README.md
 agent-studio-README.md
 deploy/data
 .DS_Store
+
+# The new stack (backend/, frontend/) is not part of the current Next.js image.
+backend
+frontend
+docker
+docker-compose.yml
