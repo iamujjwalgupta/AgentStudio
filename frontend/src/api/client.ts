@@ -144,3 +144,31 @@ export type RetireResult = {
   status: string;
   schedule?: { schedule: unknown; caveat: string; next: string | null; description: string };
 };
+
+// ---- Export, share, delete -------------------------------------------------------
+
+export type ExportTarget = "gcp" | "aws" | "azure" | "docker" | "python";
+export type ExportRuntime = "container" | "serverless";
+export type ExportFile = { path: string; language: string; description: string; content: string };
+
+/** GET /api/agents/{id}/export?format=json: the package and what it does and needs. */
+export type ExportBundle = {
+  agentName: string;
+  slug: string;
+  version: number | null;
+  target: ExportTarget;
+  runtime: ExportRuntime;
+  files: ExportFile[];
+  requiredEnvVars: { key: string; description: string; hint: string; required: boolean }[];
+  deployCommand: string;
+  actions: { id: string; label: string; gate: string; works: boolean; note: string; env: string[] }[];
+  skills: { label: string; included: boolean }[];
+  notCarried: string[];
+  call: { inputs: { key?: string; label?: string; required: boolean }[]; rateLimitRpm: number; dlp: boolean };
+};
+
+/** The export request's path under /api (format=json previews, format=zip downloads). */
+export const exportPath = (id: string, target: ExportTarget, runtime: ExportRuntime, format: "json" | "zip") =>
+  `/agents/${id}/export?target=${target}&runtime=${runtime}&format=${format}`;
+
+export type ShareResult = { ok: boolean; id: string; to: { name: string; org: string } };

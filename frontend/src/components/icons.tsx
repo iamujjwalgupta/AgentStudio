@@ -72,3 +72,50 @@ export const RunIcon = ({ size }: P) => (
     <path d="M5.4 3.4l6.4 4.6-6.4 4.6z" />
   </Svg>
 );
+export const ExportIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M8 2.5v7.5M5 7.5l3 3 3-3M2.5 12.5h11" />
+  </Svg>
+);
+export const ShareIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M8 10.4V2.2" />
+    <path d="M5.2 4.9L8 2.1l2.8 2.8" />
+    <path d="M3.2 8.6v4.1c0 .65.5 1.2 1.15 1.2h7.3c.65 0 1.15-.55 1.15-1.2V8.6" />
+  </Svg>
+);
+export const TrashIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M2.6 4.2h10.8" />
+    <path d="M6.5 4.2V2.9c0-.45.35-.8.8-.8h1.4c.45 0 .8.35.8.8v1.3" />
+    <path d="M12.1 4.2l-.45 8.5c-.03.75-.6 1.3-1.3 1.3H5.65c-.7 0-1.27-.55-1.3-1.3L3.9 4.2" />
+    <path d="M6.65 6.9v4.2M9.35 6.9v4.2" />
+  </Svg>
+);
+export const CrossIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" />
+  </Svg>
+);
+export const CopyIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <rect x="5.4" y="5.4" width="8.4" height="8.4" rx="1.4" />
+    <path d="M10.6 5.4V3.6c0-.8-.6-1.4-1.4-1.4H3.6c-.8 0-1.4.6-1.4 1.4v5.6c0 .8.6 1.4 1.4 1.4h1.8" />
+  </Svg>
+);
+export const CheckIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M3.2 8.4l3 3 6.6-6.8" />
+  </Svg>
+);
+export const AlertIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M8 2.2l6.2 11H1.8z" />
+    <path d="M8 6.4v3M8 11.3v.1" />
+  </Svg>
+);
+export const ShieldIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M8 1.8l5 1.9v3.9c0 3.1-2.1 5.6-5 6.6-2.9-1-5-3.5-5-6.6V3.7z" />
+  </Svg>
+);

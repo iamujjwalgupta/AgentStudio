@@ -5,11 +5,16 @@ import {
   type AgentListPage,
   type AgentListParams,
   type AgentSummary,
+  type ExportBundle,
+  type ExportRuntime,
+  type ExportTarget,
+  exportPath,
   type GraphSmoke,
   type Health,
   type Me,
   type NavCounts,
   type RetireResult,
+  type ShareResult,
 } from "./client";
 
 export const ME_KEY = ["me"] as const;
@@ -137,5 +142,37 @@ export function useSetRetired() {
     mutationFn: ({ id, action }: { id: string; name: string; action: "retire" | "restore" }) =>
       api<RetireResult>(`/agents/${id}/retire`, { method: "POST", body: JSON.stringify({ action }) }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["agents"] }),
+  });
+}
+
+/** The export package for a target and runtime, as the export dialog previews it. */
+export function useAgentExport(id: string, target: ExportTarget, runtime: ExportRuntime) {
+  return useQuery({
+    queryKey: ["agents", "export", id, target, runtime],
+    queryFn: async () => (await api<{ bundle: ExportBundle }>(exportPath(id, target, runtime, "json"))).bundle,
+    placeholderData: keepPreviousData,
+    // A fresh access token is minted on each fetch; the preview need not chase it.
+    staleTime: Infinity,
+  });
+}
+
+/** Offer an agent to someone in another workspace. */
+export function useShareAgent() {
+  return useMutation({
+    mutationFn: (body: { agentId: string; email: string; note: string }) =>
+      api<ShareResult>("/shares", { method: "POST", body: JSON.stringify(body) }),
+  });
+}
+
+export const DELETE_AGENT_KEY = ["agents", "delete"] as const;
+
+/** Delete an agent (with the password re-entered). The list and its counts are re-read. */
+export function useDeleteAgent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: DELETE_AGENT_KEY,
+    mutationFn: ({ id, password }: { id: string; password: string }) =>
+      api<{ ok: boolean; name: string }>(`/agents/${id}`, { method: "DELETE", body: JSON.stringify({ password }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["agents"] }),
   });
 }

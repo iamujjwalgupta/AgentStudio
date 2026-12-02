@@ -1,11 +1,27 @@
+import { useIsMutating } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { AgentListParams, AgentRow, Me } from "@/api/client";
-import { useAgentList, useAgentListMeta, useSetRetired } from "@/api/queries";
+import { DELETE_AGENT_KEY, useAgentList, useAgentListMeta, useSetRetired } from "@/api/queries";
 import { useCurrentUser } from "@/app/RequireAuth";
+import { DeleteAgentDialog, ShareAgentDialog } from "@/components/AgentDialogs";
 import { AgentQuickLook } from "@/components/AgentQuickLook";
-import { ArchiveIcon, ChatIcon, EyeIcon, GridIcon, LayersIcon, ListIcon, MoreIcon, RestoreIcon } from "@/components/icons";
+import { ExportAgentDialog } from "@/components/ExportAgentDialog";
+import {
+  ArchiveIcon,
+  ChatIcon,
+  ExportIcon,
+  EyeIcon,
+  GridIcon,
+  LayersIcon,
+  ListIcon,
+  MoreIcon,
+  RestoreIcon,
+  ShareIcon,
+  TrashIcon,
+} from "@/components/icons";
 import { Pagination } from "@/components/Pagination";
+import { canDeleteAgent, deleteDeniedReason } from "@/lib/agentPerms";
 import { cap, legacy, RUN_STATE, statusOf } from "@/lib/agents";
 import { DomainTags, pc } from "@/lib/domain";
 import { formatWhen } from "@/lib/format";
@@ -15,9 +31,9 @@ import { formatWhen } from "@/lib/format";
  * and paging, as in the Next.js app, with the filters kept in the address so the
  * back button, refresh and shared links keep them.
  *
- * A row opens a quick look; the row menu retires or restores the agent. Opening
- * the builder, chatting and the other row actions (export, share, delete) still
- * happen in the current app, which has not moved yet; the links go there.
+ * A row opens a quick look; the row menu retires or restores, exports, shares or
+ * deletes the agent. Opening the builder and chatting still happen in the current
+ * app, which has not moved yet; the links go there.
  */
 
 const TYPES = ["analyst", "author", "operator", "sentinel"];
@@ -74,8 +90,13 @@ export function AgentsPage() {
   const [peekId, setPeekId] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<AgentRow | null>(null);
+  const [exporting, setExporting] = useState<AgentRow | null>(null);
+  const [sharing, setSharing] = useState<AgentRow | null>(null);
+  const [deleting, setDeleting] = useState<AgentRow | null>(null);
   const [notice, setNotice] = useState("");
   const setRetired = useSetRetired();
+  // A deletion under way is not abandoned by Escape (the dialog runs it).
+  const deleteInFlight = useIsMutating({ mutationKey: DELETE_AGENT_KEY }) > 0;
   const [view, setView] = useState<View>(() => {
     try {
       const saved = localStorage.getItem(VIEW_KEY);
@@ -108,7 +129,11 @@ export function AgentsPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (confirming) setConfirming(null);
+      if (deleting) {
+        if (!deleteInFlight) setDeleting(null);
+      } else if (sharing) setSharing(null);
+      else if (exporting) setExporting(null);
+      else if (confirming) setConfirming(null);
       else if (menuFor) setMenuFor(null);
       else if (peekId) setPeekId(null);
     };
@@ -158,6 +183,18 @@ export function AgentsPage() {
     onMenu: (a: AgentRow) => setMenuFor(menuFor === a.id ? null : a.id),
     onRetire: askRetire,
     onRestore: (a: AgentRow) => runRetire(a, "restore"),
+    onExport: (a: AgentRow) => {
+      setMenuFor(null);
+      setExporting(a);
+    },
+    onShare: (a: AgentRow) => {
+      setMenuFor(null);
+      setSharing(a);
+    },
+    onDelete: (a: AgentRow) => {
+      setMenuFor(null);
+      setDeleting(a);
+    },
   };
 
   const choose = (v: View) => {
@@ -582,6 +619,20 @@ export function AgentsPage() {
 
       {peekId && <AgentQuickLook id={peekId} timezone={me.timezone} onClose={() => setPeekId(null)} />}
 
+      {exporting && <ExportAgentDialog agentId={exporting.id} agentName={exporting.name} onClose={() => setExporting(null)} />}
+      {sharing && <ShareAgentDialog agent={sharing} onClose={() => setSharing(null)} />}
+      {deleting && (
+        <DeleteAgentDialog
+          agent={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(name) => {
+            if (peekId === deleting.id) setPeekId(null);
+            setDeleting(null);
+            setNotice(`Deleted “${name}”, with its versions and runs.`);
+          }}
+        />
+      )}
+
       {confirming && (
         <div className="modal-back" onMouseDown={() => !setRetired.isPending && setConfirming(null)}>
           <div
@@ -666,17 +717,23 @@ type ActionProps = {
   onMenu: (a: AgentRow) => void;
   onRetire: (a: AgentRow) => void;
   onRestore: (a: AgentRow) => void;
+  onExport: (a: AgentRow) => void;
+  onShare: (a: AgentRow) => void;
+  onDelete: (a: AgentRow) => void;
 };
 
 /**
- * Chat (in the current app), quick look, and the menu with retire / restore.
- * Restoring puts an agent live again, so only owners and admins may (the server
- * enforces the same rule); others see it disabled, with the reason.
+ * Chat (in the current app), quick look, and the menu: retire / restore, export,
+ * share and delete. Restoring puts an agent live again, so only owners and admins
+ * may; deleting is for admins, or the creator of a never-published draft. Both are
+ * shown disabled, with the reason, to everyone else (the server enforces the same).
  */
-function Actions({ a, me, menuFor, working, onPeek, onMenu, onRetire, onRestore }: ActionProps) {
+function Actions(props: ActionProps) {
+  const { a, me, menuFor, working, onPeek, onMenu, onRetire, onRestore, onExport, onShare, onDelete } = props;
   const open = menuFor === a.id;
   const retired = a.status === "retired";
   const mayRestore = me.can_publish;
+  const mayDelete = canDeleteAgent(me, a);
   return (
     <div className="al-actions">
       {!retired && (
@@ -722,10 +779,29 @@ function Actions({ a, me, menuFor, working, onPeek, onMenu, onRetire, onRestore 
                 <ArchiveIcon /> Retire
               </button>
             )}
+            <button role="menuitem" onClick={() => onExport(a)}>
+              <ExportIcon /> Export to cloud
+            </button>
+            <button role="menuitem" onClick={() => onShare(a)}>
+              <ShareIcon /> Share
+            </button>
             <div className="al-menu-sep" />
-            <a role="menuitem" className="al-menu-link" href={legacy("/agents")}>
-              Export, share or delete in the current app
-            </a>
+            {/* Always listed so people know it exists; who may use it is lib/agentPerms,
+                and the server enforces the same rule as well as asking for a password. */}
+            <button
+              role="menuitem"
+              className="danger"
+              onClick={() => mayDelete && onDelete(a)}
+              disabled={!mayDelete}
+              title={mayDelete ? "Delete permanently — asks for your password" : deleteDeniedReason(a)}
+            >
+              <TrashIcon /> Delete…
+            </button>
+            {!mayDelete && (
+              <div className="al-menu-note">
+                {a.published_ver != null ? "Published: only an admin can delete" : "Only its creator or an admin can delete"}
+              </div>
+            )}
           </div>
         )}
       </div>
