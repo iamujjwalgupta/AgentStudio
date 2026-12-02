@@ -244,3 +244,58 @@ export type ApprovalList = { approvals: Approval[]; canDecide: boolean };
 
 /** What deciding returns (from the Next.js app, which carries out the action and resumes the run). */
 export type DecisionResult = { ok: boolean; runId: string; selfApproved: boolean; resumeError: string | null };
+
+// ---- Runs (GET /api/runs/list) -----------------------------------------------------
+
+export type RunRow = {
+  id: string;
+  status: string;
+  trigger: string;
+  trigger_kind: string;
+  started_at: string;
+  ended_at: string | null;
+  input: string;
+  version: number | null;
+  agent_id: string;
+  agent_name: string;
+  started_by_name: string | null;
+  cost_usd: number;
+  tokens: number;
+  dry_run: boolean;
+  parent_run_id: string | null;
+  steps: number;
+  waiting: number;
+  stuck: boolean;
+};
+
+export type RunSummary = {
+  total: number;
+  running: number;
+  stuck: number;
+  waiting: number;
+  failed: number;
+  rejected: number;
+  completed: number;
+  cost: number;
+  avg_seconds: number;
+  agents: { id: string; name: string; n: number }[];
+};
+
+export type RunListPage = {
+  runs: RunRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: RunSummary | null;
+  timezone: string;
+};
+
+export type RunListParams = {
+  q: string;
+  status: string;
+  trigger: string;
+  agent: string;
+  days: number;
+  page: number;
+  pageSize: number;
+};

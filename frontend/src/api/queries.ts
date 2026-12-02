@@ -16,6 +16,8 @@ import {
   type Me,
   type NavCounts,
   type RetireResult,
+  type RunListPage,
+  type RunListParams,
   type ShareResult,
   type SharesList,
 } from "./client";
@@ -238,5 +240,24 @@ export function useDecideApproval() {
         qc.invalidateQueries({ queryKey: APPROVALS_KEY }),
         qc.invalidateQueries({ queryKey: ["nav-counts"] }),
       ]),
+  });
+}
+
+/**
+ * One page of runs with the summary. While a run on screen is still going, it is
+ * read again every 5 seconds, so live runs stay live.
+ */
+export function useRunList(params: RunListParams) {
+  return useQuery({
+    queryKey: ["runs", "list", params],
+    queryFn: () => {
+      const qs = new URLSearchParams({
+        ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+        summary: "1",
+      });
+      return api<RunListPage>(`/runs/list?${qs}`);
+    },
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) => (q.state.data?.runs.some((r) => r.status === "running" && !r.stuck) ? 5000 : false),
   });
 }

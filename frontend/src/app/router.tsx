@@ -3,6 +3,7 @@ import { AgentsPage } from "@/pages/AgentsPage";
 import { ApprovalsPage } from "@/pages/ApprovalsPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFound } from "@/pages/NotFound";
+import { RunsPage } from "@/pages/RunsPage";
 import { SharesPage } from "@/pages/SharesPage";
 import { StatusPage } from "@/pages/StatusPage";
 import { AppShell } from "./AppShell";
@@ -21,6 +22,7 @@ export const routes: RouteObject[] = [
           { path: "/", element: <Navigate to="/agents" replace /> },
           { path: "/agents", element: <AgentsPage /> },
           { path: "/approvals", element: <ApprovalsPage /> },
+          { path: "/runs", element: <RunsPage /> },
           { path: "/shares", element: <SharesPage /> },
           { path: "/status", element: <StatusPage /> },
           { path: "*", element: <NotFound /> },

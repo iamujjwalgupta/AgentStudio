@@ -68,7 +68,17 @@ export function AppShell() {
               <span className="nav-label">Approvals</span>
               {c?.approvals ? <span className="nav-badge">{c.approvals}</span> : null}
             </NavLink>
-            <LegacyLink path="/runs" icon="runs" label="Runs" live={c?.running} hint={c?.running ? `${c.running} running now` : undefined} />
+            <NavLink
+              to="/runs"
+              className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
+              title={c?.running ? `Runs — ${c.running} running now` : "Runs"}
+            >
+              <span className="nav-ico">
+                <NavIcon name="runs" />
+              </span>
+              <span className="nav-label">Runs</span>
+              {c?.running ? <span className="rl-live" aria-label={`${c.running} running`} /> : null}
+            </NavLink>
             <NavLink
               to="/shares"
               className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
@@ -119,27 +129,5 @@ export function AppShell() {
         <Outlet context={me} />
       </main>
     </div>
-  );
-}
-
-/** A rail item for a page that still lives in the current app, with its count. */
-function LegacyLink(props: { path: string; icon: string; label: string; badge?: number; live?: number; hint?: string }) {
-  const { path, icon, label, badge, live, hint } = props;
-  return (
-    <a
-      className="nav-item"
-      href={`${LEGACY_APP_URL}${path}`}
-      title={`${label}${hint ? ` — ${hint}` : ""} (opens in the current app)`}
-    >
-      <span className="nav-ico">
-        <NavIcon name={icon} />
-      </span>
-      <span className="nav-label">{label}</span>
-      {badge ? (
-        <span className="nav-badge">{badge}</span>
-      ) : live ? (
-        <span className="rl-live" aria-label={`${live} running`} />
-      ) : null}
-    </a>
   );
 }
