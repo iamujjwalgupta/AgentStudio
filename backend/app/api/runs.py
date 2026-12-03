@@ -15,10 +15,12 @@ from sqlalchemy import text
 
 from app.api.deps import CurrentUser, Session
 from app.domain.schedule import to_iso_string
+from app.domain.spec import empty_spec
 from app.engine.context import Deps
 from app.engine.orchestrator import RunRefused
 from app.engine.run_start import Refused, is_uuid, start_agent_run
 from app.export.js import stringify
+from app.export.prompt import normalise_inputs
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, other_approver_count, own_run_reason
 from app.repositories.runs import STUCK_MINUTES, RunFilters, list_runs, run_summary
 from app.tools.catalog import TOOLS
@@ -263,3 +265,43 @@ async def stream_run(run_id: str, request: Request, user: CurrentUser) -> Stream
             "Connection": "keep-alive",
         },
     )
+
+
+@router.get("/agents/{agent_id}/run-form", operation_id="runForm", response_model=None)
+async def run_form(agent_id: str, user: CurrentUser, session: Session) -> dict | JSONResponse:
+    """What the run form needs: the agent's name, the spec it will run (the published
+    version when there is one, the reviewed article, else the draft), and its inputs."""
+    agent = (
+        await _one(
+            session,
+            """select id, name, status, published_ver, draft_spec from agents
+                where id = cast(:a as uuid) and org_id = cast(:o as uuid)""",
+            a=agent_id,
+            o=user.org_id,
+        )
+        if is_uuid(agent_id)
+        else None
+    )
+    if not agent:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    published = None
+    if agent["status"] == "published" and agent["published_ver"]:
+        published = await _one(
+            session,
+            "select spec from agent_versions where agent_id = cast(:a as uuid) and version = :v",
+            a=agent_id,
+            v=agent["published_ver"],
+        )
+    chosen = (published or {}).get("spec") or agent["draft_spec"] or {}
+    spec = {**empty_spec(), **(chosen if isinstance(chosen, dict) else {})}
+    try:
+        inputs = normalise_inputs(spec.get("inputs"))
+    except Exception:  # noqa: BLE001 - a spec too broken to read asks for nothing
+        inputs = []
+    return {
+        "agentId": agent["id"],
+        "agentName": agent["name"],
+        "spec": spec,
+        "published": bool(published),
+        "inputs": inputs,
+    }

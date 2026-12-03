@@ -26,6 +26,7 @@ from app.api import (
     connections,
     deliverables,
     dev,
+    documents,
     health,
     members,
     public_api,
@@ -111,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(apps.router, prefix="/api")
     app.include_router(sandbox.router, prefix="/api")
     app.include_router(deliverables.router, prefix="/api")
+    app.include_router(documents.router, prefix="/api")
     app.include_router(public_api.router, prefix="/api")
     if settings.dev_routes_enabled:
         app.include_router(dev.router, prefix="/api")
