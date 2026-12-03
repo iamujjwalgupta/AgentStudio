@@ -144,3 +144,24 @@ def stringify(v: Any, indent: int | None = None) -> str:
     """JSON.stringify(v) or JSON.stringify(v, null, indent)."""
     seps = (",", ":") if indent is None else (",", ": ")
     return json.dumps(_jsonable(v), ensure_ascii=False, indent=indent, separators=seps)
+
+
+# String.prototype.trim(): ECMAScript WhiteSpace and LineTerminator characters,
+# which are not quite Python's str.strip() set (JS trims U+FEFF; Python trims
+# U+001C-U+001F and U+0085).
+_JS_SPACE = "\t\n\v\f\r                  　﻿"
+
+
+def trim(s: str) -> str:
+    """s.trim()."""
+    return s.strip(_JS_SPACE)
+
+
+def slice16(s: str, end: int) -> str:
+    """s.slice(0, end): counted in UTF-16 code units, as JavaScript strings are. A
+    surrogate pair cut in half leaves a lone surrogate, which becomes U+FFFD when
+    the text is sent to the database, as in Node."""
+    units = s.encode("utf-16-le", "surrogatepass")
+    if len(units) <= end * 2:
+        return s
+    return units[: end * 2].decode("utf-16-le", "replace")

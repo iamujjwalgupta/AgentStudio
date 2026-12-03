@@ -15,7 +15,7 @@ import httpx
 import structlog
 from fastapi import FastAPI
 
-from app.api import agents, approvals, auth, dev, health, members, runs, shares, workspace
+from app.api import agents, api_keys, approvals, auth, dev, health, members, runs, shares, workspace
 from app.core.config import Settings, get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
@@ -79,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(approvals.router, prefix="/api")
     app.include_router(runs.router, prefix="/api")
     app.include_router(members.router, prefix="/api")
+    app.include_router(api_keys.router, prefix="/api")
     if settings.dev_routes_enabled:
         app.include_router(dev.router, prefix="/api")
     return app
