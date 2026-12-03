@@ -9,4 +9,7 @@ configure({ asyncUtilTimeout: 5000 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  // Pages remember choices (a layout, a tab) in the browser: no test inherits another's.
+  localStorage.clear();
+  sessionStorage.clear();
 });

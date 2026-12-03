@@ -87,12 +87,13 @@ test("each key shows its usage, its limits and where it is heading", async () =>
   expect(screen.getByText(/This month runs from 01 Dec to 31 Dec/)).toBeTruthy();
 });
 
-test("links open agents, runs and keys in the current app; exports come from the new API", async () => {
+test("links open agents and runs in the current app, adding a key here; exports come from the new API", async () => {
   fakeApi({ extra: usageApi({ ...DATA, providers: [{ ...DATA.providers[0]!, configured: false, calls: 0 }] }).handlers });
   renderApp("/usage");
   await screen.findByRole("region", { name: "Google Gemini" });
   expect(window.location.origin).toBe("http://localhost:5190");
-  expect(screen.getByRole("link", { name: "Add the key" }).getAttribute("href")).toBe("http://localhost:3000/connections?add=gemini");
+  // Connections is in this app now.
+  expect(screen.getByRole("link", { name: "Add the key" }).getAttribute("href")).toBe("/connections?add=gemini");
   const limits = screen.getByRole("region", { name: "Limits" });
   expect(within(limits).getByRole("link", { name: "Invoice matcher" }).getAttribute("href")).toBe("http://localhost:3000/agents/a-1");
   const runs = screen.getByRole("region", { name: "Heaviest runs" });

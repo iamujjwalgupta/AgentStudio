@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PROVIDER_NAME, type LimitChange, type ProviderId, type UsageLimit } from "@/api/client";
 import { useSaveLimit, useUsage } from "@/api/queries";
 import { AlertIcon, CheckIcon, CrossIcon, PencilIcon, TrashIcon } from "@/components/icons";
-import { ProviderIcon } from "@/components/ProviderIcon";
+import { KindIcon } from "@/components/ConnectorIcons";
 import { legacy } from "@/lib/agents";
 
 /**
@@ -123,7 +123,7 @@ export function UsagePage() {
             >
               <div className="ux-key-head">
                 <span className="ux-ic">
-                  <ProviderIcon kind={p.provider} size={26} />
+                  <KindIcon kind={p.provider} size={26} />
                 </span>
                 <div className="grow">
                   <b>{PROVIDER_NAME[p.provider]}</b>
@@ -202,9 +202,9 @@ export function UsagePage() {
               {data.canManage && (p.configured || p.provider === "gemini") && (
                 <div className="ux-key-actions">
                   {!p.configured ? (
-                    <a className="btn btn-sm" href={legacy(`/connections?add=${p.provider}`)}>
+                    <Link className="btn btn-sm" to={`/connections?add=${p.provider}`}>
                       Add the key
-                    </a>
+                    </Link>
                   ) : (
                     <>
                       <button
@@ -339,7 +339,7 @@ export function UsagePage() {
             {data.limits.map((l) => (
               <div key={`${l.scope}-${l.target}-${l.period}`} className="ux-tr ux-limits-row" role="row">
                 <span className="ux-on">
-                  {l.scope === "provider" ? <ProviderIcon kind={l.target} size={16} /> : <span className="ux-agent-dot" />}
+                  {l.scope === "provider" ? <KindIcon kind={l.target} size={16} /> : <span className="ux-agent-dot" />}
                   {l.scope === "agent" ? <a href={legacy(`/agents/${l.target}`)}>{l.name}</a> : l.name}
                 </span>
                 <span>{l.period === "day" ? "Daily" : "Monthly"}</span>

@@ -9,6 +9,9 @@ import {
   type ApprovalList,
   type AuditFilters,
   type AuditPage,
+  type Connection,
+  type ConnectionActivity,
+  type ConnectionTypes,
   auditQuery,
   type DecisionResult,
   type ExportBundle,
@@ -30,6 +33,7 @@ import {
   type ShareResult,
   type SharesList,
   type UsageOverview,
+  type WorkspaceKeyState,
 } from "./client";
 
 export const ME_KEY = ["me"] as const;
@@ -419,5 +423,84 @@ export function useSaveLimit() {
     mutationFn: (body: LimitChange) =>
       api<{ ok: boolean; removed?: boolean }>("/usage/limits", { method: "PUT", body: JSON.stringify(body) }),
     onSettled: () => qc.invalidateQueries({ queryKey: USAGE_KEY }),
+  });
+}
+
+export const CONNECTIONS_KEY = ["connections"] as const;
+
+/** The kinds of connection agents can use, and what each asks for. They change only with a deploy. */
+export function useConnectionTypes() {
+  return useQuery({
+    queryKey: [...CONNECTIONS_KEY, "types"],
+    queryFn: () => api<ConnectionTypes>("/connections/types"),
+    staleTime: Infinity,
+  });
+}
+
+/** The workspace's connections, each with the agents attached. Secrets never come back. */
+export function useConnections() {
+  return useQuery({
+    queryKey: [...CONNECTIONS_KEY, "list"],
+    queryFn: async () => (await api<{ connections: Connection[] }>("/connections")).connections,
+  });
+}
+
+/** A connection's history: who added, edited and tested it. Read again after each test. */
+export function useConnectionActivity(id: string, lastTestAt?: string) {
+  return useQuery({
+    queryKey: [...CONNECTIONS_KEY, "activity", id, lastTestAt ?? ""],
+    queryFn: async () => (await api<{ activity: ConnectionActivity[] }>(`/connections/${id}`)).activity,
+  });
+}
+
+/** Add a connection, or edit one in place (an empty secret keeps the stored one). */
+export function useSaveConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id?: string; name: string; kind: string; config: Record<string, unknown>; secret: string }) =>
+      api<{ connection: Connection }>(id ? `/connections/${id}` : "/connections", {
+        method: id ? "PATCH" : "POST",
+        body: JSON.stringify(body),
+      }),
+    onSettled: () => qc.invalidateQueries({ queryKey: CONNECTIONS_KEY }),
+  });
+}
+
+export function useRemoveConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: boolean }>(`/connections/${id}`, { method: "DELETE" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: CONNECTIONS_KEY }),
+  });
+}
+
+/** Test a connection. The result is kept on it, so the list is read again afterwards. */
+export function useTestConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: boolean; detail: string }>(`/connections/${id}`, { method: "POST" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: CONNECTIONS_KEY }),
+  });
+}
+
+/** The workspace AI key (owner and admins). Read again whenever the connections change. */
+export function useWorkspaceAiKey(enabled: boolean) {
+  return useQuery({
+    queryKey: [...CONNECTIONS_KEY, "ai-key"],
+    queryFn: () => api<WorkspaceKeyState>("/workspace/ai-key"),
+    enabled,
+  });
+}
+
+/** Choose the workspace AI key: tested first, saved only when it works. */
+export function useSetWorkspaceAiKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (value: string) =>
+      api<{ ok: boolean; value: string; test: { ok: boolean; detail: string } }>("/workspace/ai-key", {
+        method: "PUT",
+        body: JSON.stringify({ value }),
+      }),
+    onSettled: () => qc.invalidateQueries({ queryKey: [...CONNECTIONS_KEY, "ai-key"] }),
   });
 }

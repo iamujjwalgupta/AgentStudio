@@ -14,6 +14,7 @@ import "./styles/members.css";
 import "./styles/api-keys.css";
 import "./styles/audit.css";
 import "./styles/usage.css";
+import "./styles/connections.css";
 import "./styles/app.css";
 
 const queryClient = new QueryClient({

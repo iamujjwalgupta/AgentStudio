@@ -55,6 +55,7 @@ async def test_the_types_and_what_they_power(ws):
     assert kinds[:3] == ["postgres", "http", "s3"] and len(kinds) == 14
     assert body["powers"]["postgres"] == ["Query a database", "Execute SQL write statement"]
     assert body["powers"]["gemini"][0] == "Agent runs (the default)"
+    assert body["single"] == ["anthropic", "azure_openai", "gemini", "openai"]
 
 
 async def test_adding_and_listing_never_shows_a_secret(ws, seed):

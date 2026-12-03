@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, Session
-from app.domain.connection_types import CONNECTION_GROUPS, CONNECTION_TYPES, powers
+from app.domain.connection_types import CONNECTION_GROUPS, CONNECTION_TYPES, SINGLE_KINDS, powers
 from app.domain.providers import PROVIDER_LABEL
 from app.integrations.testers import test_connection
 from app.llm.access import AccessError, Keys, workspace_key_access
@@ -68,8 +68,9 @@ async def _is_workspace_key(request: Request, session: Session, user: Me, connec
 @router.get("/connections/types", operation_id="connectionTypes")
 async def get_types(user: CurrentUser) -> dict:
     """The kinds of connection agents can use, grouped, with what each asks for and
-    what it powers. One source for the page and the API's checks."""
-    return {"groups": CONNECTION_GROUPS, "types": CONNECTION_TYPES, "powers": powers()}
+    what it powers, and which allow only one per workspace. One source for the page
+    and the API's checks."""
+    return {"groups": CONNECTION_GROUPS, "types": CONNECTION_TYPES, "powers": powers(), "single": sorted(SINGLE_KINDS)}
 
 
 @router.get("/connections", operation_id="listConnections")

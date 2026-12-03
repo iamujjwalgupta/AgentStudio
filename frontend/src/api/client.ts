@@ -471,3 +471,52 @@ export type UsageOverview = {
 };
 
 export type LimitChange = { scope: string; target: string; period: string; maxTokens: number | null; maxUsd: number | null };
+
+// ---- Connections (/api/connections, /api/workspace/ai-key) --------------------------
+
+export type FieldDef = {
+  key: string;
+  label: string;
+  hint: string;
+  optional?: boolean;
+  kind?: "text" | "number" | "checkbox" | "select";
+  options?: { value: string; label: string; fill?: Record<string, string> }[];
+};
+
+export type ConnectionType = {
+  kind: string;
+  label: string;
+  group: "data" | "messaging" | "work" | "model";
+  description: string;
+  fields: FieldDef[];
+  secret: { label: string; hint: string; optional?: boolean };
+  /** What the Test button says, when there is one. */
+  test?: string;
+};
+
+export type ConnectionTypes = {
+  groups: { id: ConnectionType["group"]; title: string; note: string }[];
+  types: ConnectionType[];
+  /** What each kind lets agents (or the platform) do. */
+  powers: Record<string, string[]>;
+  /** Kinds a workspace may have only one of (the main AI keys). */
+  single: string[];
+};
+
+export type LastTest = { ok: boolean; detail: string; at: string; by?: string };
+
+export type Connection = {
+  id: string;
+  name: string;
+  kind: string;
+  config: Record<string, any>;
+  created_at: string;
+  created_by_name: string | null;
+  has_secret: boolean;
+  used_by: { id: string; name: string; status: string }[];
+};
+
+export type ConnectionActivity = { action: string; actor_name: string; detail: unknown; at: string };
+
+export type WorkspaceKeyOption = { value: string; provider: string; label: string; model: string };
+export type WorkspaceKeyState = { value: string; broken: boolean; options: WorkspaceKeyOption[] };

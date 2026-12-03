@@ -30,6 +30,13 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M15 9.2c-.5-.9-1.6-1.4-3-1.4-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.4M12 5.8v2M12 16.2v2" />
     </>
   ),
+  connections: (
+    <>
+      <path d="M9 2v5M15 2v5" />
+      <path d="M6 7h12v4a6 6 0 0 1-12 0z" />
+      <path d="M12 17v5" />
+    </>
+  ),
   agents: (
     <>
       <rect x="4" y="8" width="16" height="12" rx="2" />
