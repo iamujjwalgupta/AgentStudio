@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
+import { AgentPage } from "@/pages/AgentPage";
 import { AgentsPage } from "@/pages/AgentsPage";
 import { ApiKeysPage } from "@/pages/ApiKeysPage";
 import { ApprovalsPage } from "@/pages/ApprovalsPage";
@@ -33,6 +34,7 @@ export const routes: RouteObject[] = [
           // Home is the Agents list, as in the current app.
           { path: "/", element: <Navigate to="/agents" replace /> },
           { path: "/agents", element: <AgentsPage /> },
+          { path: "/agents/:id", element: <AgentPage /> },
           { path: "/skills", element: <SkillsPage /> },
           { path: "/connections", element: <ConnectionsPage /> },
           { path: "/sandbox", element: <SandboxPage /> },
