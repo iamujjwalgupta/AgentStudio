@@ -24,6 +24,7 @@ from app.api import (
     audit,
     auth,
     connections,
+    deliverables,
     dev,
     health,
     members,
@@ -108,6 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(skills.router, prefix="/api")
     app.include_router(apps.router, prefix="/api")
     app.include_router(sandbox.router, prefix="/api")
+    app.include_router(deliverables.router, prefix="/api")
     if settings.dev_routes_enabled:
         app.include_router(dev.router, prefix="/api")
     # Last: its /api/v1/... and /assets/... catch-alls must never shadow a real route.

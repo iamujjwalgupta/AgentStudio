@@ -71,7 +71,8 @@ def num_str(n: float | int) -> str:
             return "Infinity" if n > 0 else "-Infinity"
         if n.is_integer() and abs(n) < 1e21:
             return str(int(n))
-        return repr(n)
+        # JavaScript writes the exponent without leading zeros: 1e-7, not 1e-07.
+        return re.sub(r"e([+-])0*(\d)", r"e\1\2", repr(n))
     return str(n)
 
 
