@@ -37,6 +37,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 17v5" />
     </>
   ),
+  skills: (
+    <>
+      <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
+      <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
+    </>
+  ),
   agents: (
     <>
       <rect x="4" y="8" width="16" height="12" rx="2" />

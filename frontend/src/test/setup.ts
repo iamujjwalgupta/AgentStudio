@@ -9,6 +9,8 @@ configure({ asyncUtilTimeout: 5000 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  // A replaced global (location, URL …) is put back even when its test failed half way.
+  vi.unstubAllGlobals();
   // Pages remember choices (a layout, a tab) in the browser: no test inherits another's.
   localStorage.clear();
   sessionStorage.clear();

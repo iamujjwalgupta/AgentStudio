@@ -32,6 +32,7 @@ import {
   type RunListParams,
   type ShareResult,
   type SharesList,
+  type SkillDownloadRequest,
   type UsageOverview,
   type WorkspaceKeyState,
 } from "./client";
@@ -502,5 +503,30 @@ export function useSetWorkspaceAiKey() {
         body: JSON.stringify({ value }),
       }),
     onSettled: () => qc.invalidateQueries({ queryKey: [...CONNECTIONS_KEY, "ai-key"] }),
+  });
+}
+
+export const SKILL_DOWNLOADS_KEY = ["skill-downloads"] as const;
+
+/** Skill download requests for the owner and admins: waiting, or decided. */
+export function useSkillDownloads(status: "pending" | "decided", enabled = true) {
+  return useQuery({
+    queryKey: [...SKILL_DOWNLOADS_KEY, status],
+    queryFn: async () => (await api<{ requests: SkillDownloadRequest[] }>(`/skill-downloads?status=${status}`)).requests,
+    enabled,
+  });
+}
+
+/** Approve (one download, within 7 days, of the skill as it is now) or reject, with a note. */
+export function useDecideSkillDownload() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision, note }: { id: string; decision: "approved" | "rejected"; note: string }) =>
+      api<{ ok: boolean }>(`/skill-downloads/${id}`, { method: "POST", body: JSON.stringify({ decision, note }) }),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: SKILL_DOWNLOADS_KEY }),
+        qc.invalidateQueries({ queryKey: ["nav-counts"] }),
+      ]),
   });
 }

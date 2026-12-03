@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { Approval } from "@/api/client";
+import type { Approval, SkillDownloadRequest } from "@/api/client";
 import { ANN, fakeApi, renderApp } from "@/test/renderApp";
 
 const MIN = 60_000;
@@ -180,16 +180,62 @@ test("decided: search and filter the history", async () => {
   expect(screen.getByText("Nothing matches")).toBeTruthy();
 });
 
-test("skill download requests are linked for those who decide them", async () => {
-  fakeApi({ extra: withDecisions(approvalsApi([])) });
+function downloadsApi() {
+  const req = (over: Partial<SkillDownloadRequest>): SkillDownloadRequest => ({
+    id: "dl1", skill_id: "s1", skill_label: "Bank reconciliation", requested_by_name: "Bob Ray", reason: "Q3 audit pack",
+    status: "pending", created_at: new Date(Date.now() - 3600e3).toISOString(), decided_by_name: null, decided_at: null,
+    decision_note: null, expires_at: null, downloaded_at: null, skill_status: "active", ...over,
+  });
+  let pending = [req({})];
+  let decided = [req({ id: "dl0", status: "downloaded", decided_by_name: "Ann Lee", decided_at: new Date().toISOString(),
+                       downloaded_at: new Date().toISOString(), decision_note: "Fine" })];
+  const sent: unknown[] = [];
+  return {
+    sent,
+    handlers: {
+      "GET /api/skill-downloads?status=pending": () => ({ body: { requests: pending } }),
+      "GET /api/skill-downloads?status=decided": () => ({ body: { requests: decided } }),
+      "POST /api/skill-downloads/dl1": (init: RequestInit | undefined) => {
+        const body = JSON.parse(String(init?.body));
+        sent.push(body);
+        decided = [{ ...pending[0]!, status: "approved", decided_by_name: "Ann Lee" }, ...decided];
+        pending = [];
+        return { body: { ok: true } };
+      },
+    },
+  };
+}
+
+test("skill download requests have their own tab for those who decide them", async () => {
+  const dl = downloadsApi();
+  fakeApi({ extra: { ...withDecisions(approvalsApi([])), ...dl.handlers } });
   renderApp("/approvals");
-  expect((await screen.findByText(/Skill downloads/)).closest("a")!.getAttribute("href")).toBe("http://localhost:3000/approvals");
+  const stats = await screen.findByRole("group", { name: "Approvals summary" });
+  await waitFor(() => expect(stats.textContent).toContain("1Skill downloads waiting"));
+  fireEvent.click(screen.getByRole("tab", { name: /Skill downloads/ }));
+
+  const card = await screen.findByRole("region", { name: "Request for Bank reconciliation" });
+  expect(card.textContent).toContain("Requested by Bob Ray");
+  expect(card.textContent).toContain("Q3 audit pack");
+  expect(within(card).getByRole("link", { name: "Open Skills" }).getAttribute("href")).toBe("/skills");
+  fireEvent.click(within(card).getByRole("button", { name: "Reject" }));
+  expect(screen.getByRole("alert").textContent).toBe("Add a note saying why, so the requester knows.");
+  expect(dl.sent).toEqual([]);
+
+  fireEvent.change(within(card).getByLabelText(/Note to them/), { target: { value: "For the auditors only" } });
+  fireEvent.click(within(card).getByRole("button", { name: "Approve download" }));
+  expect(await screen.findByText("No download requests waiting")).toBeTruthy();
+  expect(dl.sent).toEqual([{ decision: "approved", note: "For the auditors only" }]);
+  const done = screen.getByRole("table", { name: "Decided requests" });
+  expect(done.textContent).toContain("Approved · not downloaded yet");
+  expect(done.textContent).toContain("Approved · downloaded");
 });
 
 test("…and not for others", async () => {
   const approver = { ...ANN, role: "approver", is_owner: false, can_publish: false, permissions: ["decide_approvals" as const] };
-  fakeApi({ me: approver, extra: withDecisions(approvalsApi([])) });
+  const { calls } = fakeApi({ me: approver, extra: withDecisions(approvalsApi([])) });
   renderApp("/approvals");
   await screen.findByText("Nothing is waiting");
   await waitFor(() => expect(screen.queryByText(/Skill downloads/)).toBeNull());
+  expect(calls.some((c) => c.includes("/api/skill-downloads"))).toBe(false);
 });

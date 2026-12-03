@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import type { Approval } from "@/api/client";
-import { useApprovals, useDecideApproval } from "@/api/queries";
+import { useApprovals, useDecideApproval, useSkillDownloads } from "@/api/queries";
 import { useCurrentUser } from "@/app/RequireAuth";
 import { ActionPreview } from "@/components/ActionPreview";
 import { AlertIcon, BookIcon, CheckIcon, ClockIcon, CrossIcon, ShieldIcon } from "@/components/icons";
 import { Pagination } from "@/components/Pagination";
+import { SkillDownloadRequests } from "@/components/SkillDownloadRequests";
 import { legacy } from "@/lib/agents";
 
 /**
@@ -34,7 +36,7 @@ function ago(iso: string) {
 const when = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
-type Tab = "pending" | "decided";
+type Tab = "pending" | "decided" | "downloads";
 type Notice = { text: string; href?: string; link?: string };
 
 export function ApprovalsPage() {
@@ -118,6 +120,10 @@ export function ApprovalsPage() {
   }, [decided, term, outcome]);
   const pageRows = shownDecided.slice((page - 1) * pageSize, page * pageSize);
 
+  // Skill download requests: for the owner and admins, who decide them.
+  const downloadsQ = useSkillDownloads("pending", me.can_publish);
+  const downloadCount = downloadsQ.data?.length ?? 0;
+
   const stats: { key: Tab; label: string; value: string | number; tone?: string; hint?: string }[] = [
     {
       key: "pending",
@@ -129,6 +135,9 @@ export function ApprovalsPage() {
     { key: "pending", label: "Waiting longest", value: oldest ? ago(oldest.created_at) : "—" },
     { key: "decided", label: "Decided in the last 7 days", value: decidedWeek.length },
     { key: "decided", label: "Rejected in the last 7 days", value: decidedWeek.filter((a) => a.status === "rejected").length },
+    ...(me.can_publish
+      ? [{ key: "downloads" as Tab, label: "Skill downloads waiting", value: downloadCount, tone: downloadCount ? "warn" : "" }]
+      : []),
   ];
   const busy = decide.isPending ? decide.variables?.id : null;
   const loadError = pendingQ.error;
@@ -170,9 +179,9 @@ export function ApprovalsPage() {
           Decided <span>{decided.length}</span>
         </button>
         {me.can_publish && (
-          <a className="apx-tab-link" href={legacy("/approvals")} title="Skill download requests (in the current app)">
-            Skill downloads ↗
-          </a>
+          <button role="tab" aria-selected={tab === "downloads"} className={tab === "downloads" ? "on" : ""} onClick={() => setTab("downloads")}>
+            Skill downloads {downloadCount > 0 && <span className="warn">{downloadCount}</span>}
+          </button>
         )}
       </div>
 
@@ -196,7 +205,9 @@ export function ApprovalsPage() {
         </div>
       )}
 
-      {pendingQ.isPending ? (
+      {tab === "downloads" ? (
+        <SkillDownloadRequests />
+      ) : pendingQ.isPending ? (
         <div className="apx-skel" aria-busy="true">
           <span />
           <span />
@@ -432,7 +443,7 @@ export function ApprovalsPage() {
             />
           )}
           <p className="apx-foot-note">
-            The last 50 decisions are shown. Every decision is also in the <a href={legacy("/audit")}>Audit trail</a>.
+            The last 50 decisions are shown. Every decision is also in the <Link to="/audit">Audit trail</Link>.
           </p>
         </>
       )}

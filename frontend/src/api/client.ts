@@ -520,3 +520,21 @@ export type ConnectionActivity = { action: string; actor_name: string; detail: u
 
 export type WorkspaceKeyOption = { value: string; provider: string; label: string; model: string };
 export type WorkspaceKeyState = { value: string; broken: boolean; options: WorkspaceKeyOption[] };
+
+// ---- Skill download requests (/api/skill-downloads) ---------------------------------
+
+export type SkillDownloadRequest = {
+  id: string;
+  skill_id: string | null;
+  skill_label: string;
+  requested_by_name: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "downloaded" | "expired";
+  created_at: string;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  expires_at: string | null;
+  downloaded_at: string | null;
+  skill_status: string | null;
+};

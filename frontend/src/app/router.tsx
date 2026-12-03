@@ -9,6 +9,7 @@ import { MembersPage } from "@/pages/MembersPage";
 import { NotFound } from "@/pages/NotFound";
 import { RunsPage } from "@/pages/RunsPage";
 import { SharesPage } from "@/pages/SharesPage";
+import { SkillsPage } from "@/pages/SkillsPage";
 import { StatusPage } from "@/pages/StatusPage";
 import { UsagePage } from "@/pages/UsagePage";
 import { AppShell } from "./AppShell";
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
           // Home is the Agents list, as in the current app.
           { path: "/", element: <Navigate to="/agents" replace /> },
           { path: "/agents", element: <AgentsPage /> },
+          { path: "/skills", element: <SkillsPage /> },
           { path: "/connections", element: <ConnectionsPage /> },
           { path: "/approvals", element: <ApprovalsPage /> },
           { path: "/runs", element: <RunsPage /> },
