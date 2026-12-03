@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # handed to it (it carries out the action and resumes the run).
     legacy_app_url: str = "http://localhost:3000"
 
+    # A server-wide Gemini key, as the Next.js app's GEMINI_API_KEY: workspaces without
+    # their own Gemini connection run on it, so Usage shows Gemini as configured.
+    gemini_api_key: SecretStr | None = None
+
     @property
     def migration_url(self) -> str:
         if self.migration_database_url:
