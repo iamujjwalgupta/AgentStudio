@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # The current Next.js app, for what has not moved yet: deciding an approval is
     # handed to it (it carries out the action and resumes the run).
     legacy_app_url: str = "http://localhost:3000"
+    # Where people open this app (the React frontend), for links in emails. Empty: the
+    # emails go without a link, as the Next.js app's do when its APP_URL is unset.
+    app_url: str = ""
 
     # A server-wide Gemini key, as the Next.js app's GEMINI_API_KEY: workspaces without
     # their own Gemini connection run on it, so Usage shows Gemini as configured.

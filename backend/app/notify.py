@@ -211,3 +211,27 @@ async def notify(
             await _send_slack(session, secret, org_id, event, subject, body, entity_id)
     except Exception:  # noqa: BLE001 - deliberately swallowed: see the contract above
         log.warning("notify_failed", event=event)
+
+
+async def _emails(session: AsyncSession, org_id: str, role: str) -> list[str]:
+    rows = await session.execute(
+        text(
+            """select distinct us.email
+                 from memberships m
+                 join users us on us.id = m.user_id
+                 join orgs o on o.id = m.org_id
+                where m.org_id = cast(:o as uuid) and (m.role = :r or o.owner_id = m.user_id)"""
+        ),
+        {"o": org_id, "r": role},
+    )
+    return [r[0] for r in rows.all()]
+
+
+async def admin_emails(session: AsyncSession, org_id: str) -> list[str]:
+    """The owner and admins: who decides skill download requests."""
+    return await _emails(session, org_id, "admin")
+
+
+async def approver_emails(session: AsyncSession, org_id: str) -> list[str]:
+    """The owner and approvers: who hears about usage limits and held actions."""
+    return await _emails(session, org_id, "approver")

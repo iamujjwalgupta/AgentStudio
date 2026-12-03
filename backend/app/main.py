@@ -27,6 +27,7 @@ from app.api import (
     members,
     runs,
     shares,
+    skills,
     usage,
     workspace,
 )
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(audit.router, prefix="/api")
     app.include_router(usage.router, prefix="/api")
     app.include_router(connections.router, prefix="/api")
+    app.include_router(skills.router, prefix="/api")
     if settings.dev_routes_enabled:
         app.include_router(dev.router, prefix="/api")
     return app
