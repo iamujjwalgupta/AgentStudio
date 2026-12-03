@@ -16,6 +16,7 @@ import structlog
 from fastapi import FastAPI
 
 from app.api import (
+    agent_edit,
     agents,
     api_keys,
     app_proxy,
@@ -100,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router, prefix="/api")
     app.include_router(workspace.router, prefix="/api")
     app.include_router(agents.router, prefix="/api")
+    app.include_router(agent_edit.router, prefix="/api")
     app.include_router(shares.router, prefix="/api")
     app.include_router(approvals.router, prefix="/api")
     app.include_router(runs.router, prefix="/api")

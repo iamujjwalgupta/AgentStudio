@@ -1,0 +1,3439 @@
+{
+ "diffs": [
+  {
+   "name": "identical",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [],
+    "weakens": 0,
+    "strengthens": 0,
+    "neutral": 0,
+    "identical": true
+   }
+  },
+  {
+   "name": "renamed and reworded",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "AP checker",
+    "archetype": "analyst",
+    "purpose": "",
+    "brief": "",
+    "domain": "Finance",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Identity",
+      "label": "Name",
+      "before": "Payment checker",
+      "after": "AP checker",
+      "kind": "changed",
+      "severity": "neutral"
+     },
+     {
+      "section": "Identity",
+      "label": "Purpose",
+      "before": "Check runs.",
+      "after": "—",
+      "kind": "changed",
+      "severity": "neutral"
+     },
+     {
+      "section": "Identity",
+      "label": "Domain",
+      "before": "Finance · AP",
+      "after": "Finance",
+      "kind": "changed",
+      "severity": "neutral"
+     }
+    ],
+    "weakens": 0,
+    "strengthens": 0,
+    "neutral": 3,
+    "identical": false
+   }
+  },
+  {
+   "name": "a step inserted",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Load the vendors.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Instructions",
+      "label": "Step 2 added",
+      "after": "Load the vendors.",
+      "kind": "added",
+      "severity": "neutral"
+     }
+    ],
+    "weakens": 0,
+    "strengthens": 0,
+    "neutral": 1,
+    "identical": false
+   }
+  },
+  {
+   "name": "steps reordered and trimmed",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "  Find duplicates. ",
+     "Read the run."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Instructions",
+      "label": "Step 1 removed",
+      "before": "Read the run.",
+      "kind": "removed",
+      "severity": "neutral"
+     },
+     {
+      "section": "Instructions",
+      "label": "Step 3 removed",
+      "before": "Report.",
+      "kind": "removed",
+      "severity": "neutral"
+     },
+     {
+      "section": "Instructions",
+      "label": "Step 2 added",
+      "after": "Read the run.",
+      "kind": "added",
+      "severity": "neutral"
+     }
+    ],
+    "weakens": 0,
+    "strengthens": 0,
+    "neutral": 3,
+    "identical": false
+   }
+  },
+  {
+   "name": "gates",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "approval"
+     },
+     {
+      "id": "send_email",
+      "gate": "auto"
+     },
+     {
+      "id": "http_request",
+      "gate": "approval"
+     },
+     {
+      "id": "fetch_url",
+      "gate": "auto"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Actions",
+      "label": "send_email gate changed",
+      "before": "needs approval",
+      "after": "runs automatically",
+      "kind": "changed",
+      "severity": "weakens"
+     },
+     {
+      "section": "Actions",
+      "label": "http_request granted (medium risk)",
+      "after": "needs approval",
+      "kind": "added",
+      "severity": "weakens"
+     },
+     {
+      "section": "Actions",
+      "label": "fetch_url granted",
+      "after": "runs automatically",
+      "kind": "added",
+      "severity": "weakens"
+     },
+     {
+      "section": "Actions",
+      "label": "sql_query gate changed",
+      "before": "runs automatically",
+      "after": "needs approval",
+      "kind": "changed",
+      "severity": "strengthens"
+     }
+    ],
+    "weakens": 3,
+    "strengthens": 1,
+    "neutral": 0,
+    "identical": false
+   }
+  },
+  {
+   "name": "tools removed",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Actions",
+      "label": "sql_query removed",
+      "before": "granted",
+      "kind": "removed",
+      "severity": "strengthens"
+     },
+     {
+      "section": "Actions",
+      "label": "send_email removed",
+      "before": "granted",
+      "kind": "removed",
+      "severity": "strengthens"
+     }
+    ],
+    "weakens": 0,
+    "strengthens": 2,
+    "neutral": 0,
+    "identical": false
+   }
+  },
+  {
+   "name": "sources and skills",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c2"
+     },
+     {
+      "connectionId": "c2"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k2",
+     "gone"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Data",
+      "label": "Source granted",
+      "after": "c2",
+      "kind": "added",
+      "severity": "weakens"
+     },
+     {
+      "section": "Data",
+      "label": "Source removed",
+      "before": "c1",
+      "kind": "removed",
+      "severity": "strengthens"
+     },
+     {
+      "section": "Skills",
+      "label": "Skill attached",
+      "after": "Vendor rules",
+      "kind": "added",
+      "severity": "neutral"
+     },
+     {
+      "section": "Skills",
+      "label": "Skill attached",
+      "after": "a skill since deleted",
+      "kind": "added",
+      "severity": "neutral"
+     },
+     {
+      "section": "Skills",
+      "label": "Skill removed",
+      "before": "Duplicate check",
+      "kind": "removed",
+      "severity": "neutral"
+     }
+    ],
+    "weakens": 1,
+    "strengthens": 1,
+    "neutral": 3,
+    "identical": false
+   }
+  },
+  {
+   "name": "scheduled",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "schedule",
+     "schedule": "every Monday 8am"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Trigger",
+      "label": "How it starts",
+      "before": "manual",
+      "after": "schedule",
+      "kind": "changed",
+      "severity": "weakens"
+     }
+    ],
+    "weakens": 1,
+    "strengthens": 0,
+    "neutral": 0,
+    "identical": false
+   }
+  },
+  {
+   "name": "schedule changed",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "schedule",
+     "schedule": "daily"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "schedule",
+     "schedule": "weekly",
+     "input": "x"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Trigger",
+      "label": "Schedule",
+      "before": "daily",
+      "after": "weekly",
+      "kind": "changed",
+      "severity": "neutral"
+     },
+     {
+      "section": "Trigger",
+      "label": "Standing input",
+      "before": "—",
+      "after": "x",
+      "kind": "changed",
+      "severity": "neutral"
+     }
+    ],
+    "weakens": 0,
+    "strengthens": 0,
+    "neutral": 2,
+    "identical": false
+   }
+  },
+  {
+   "name": "back to manual",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "schedule",
+     "schedule": "daily"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Trigger",
+      "label": "How it starts",
+      "before": "schedule",
+      "after": "manual",
+      "kind": "changed",
+      "severity": "strengthens"
+     }
+    ],
+    "weakens": 0,
+    "strengthens": 1,
+    "neutral": 0,
+    "identical": false
+   }
+  },
+  {
+   "name": "inputs and deliverable",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Vendors"
+     },
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "CSV file"
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Inputs",
+      "label": "Input 1 added",
+      "after": "Vendors",
+      "kind": "added",
+      "severity": "neutral"
+     },
+     {
+      "section": "Deliverable",
+      "label": "Format",
+      "before": "Markdown",
+      "after": "CSV file",
+      "kind": "changed",
+      "severity": "neutral"
+     },
+     {
+      "section": "Deliverable",
+      "label": "Instructions",
+      "before": "Short.",
+      "after": "—",
+      "kind": "changed",
+      "severity": "neutral"
+     }
+    ],
+    "weakens": 0,
+    "strengthens": 0,
+    "neutral": 3,
+    "identical": false
+   }
+  },
+  {
+   "name": "guardrails",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 30,
+     "requireCitations": false,
+     "escalateOnAmbiguity": true,
+     "stayInScope": false,
+     "extra": "Be kind.",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Guardrails",
+      "label": "Cite every figure",
+      "before": "on",
+      "after": "off",
+      "kind": "changed",
+      "severity": "weakens"
+     },
+     {
+      "section": "Guardrails",
+      "label": "Stay in scope",
+      "before": "on",
+      "after": "off",
+      "kind": "changed",
+      "severity": "weakens"
+     },
+     {
+      "section": "Guardrails",
+      "label": "Tool call budget",
+      "before": "12",
+      "after": "30",
+      "kind": "changed",
+      "severity": "weakens"
+     },
+     {
+      "section": "Guardrails",
+      "label": "Extra rule",
+      "before": "—",
+      "after": "Be kind.",
+      "kind": "changed",
+      "severity": "neutral"
+     }
+    ],
+    "weakens": 3,
+    "strengthens": 0,
+    "neutral": 1,
+    "identical": false
+   }
+  },
+  {
+   "name": "fewer steps allowed",
+   "a": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 4,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Guardrails",
+      "label": "Tool call budget",
+      "before": "12",
+      "after": "4",
+      "kind": "changed",
+      "severity": "strengthens"
+     }
+    ],
+    "weakens": 0,
+    "strengthens": 1,
+    "neutral": 0,
+    "identical": false
+   }
+  },
+  {
+   "name": "missing parts",
+   "a": {},
+   "b": {
+    "name": "X",
+    "steps": [
+     "a"
+    ],
+    "guardrails": {
+     "maxSteps": 3
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Guardrails",
+      "label": "Tool call budget",
+      "before": "—",
+      "after": "3",
+      "kind": "changed",
+      "severity": "weakens"
+     },
+     {
+      "section": "Identity",
+      "label": "Name",
+      "before": "—",
+      "after": "X",
+      "kind": "changed",
+      "severity": "neutral"
+     },
+     {
+      "section": "Instructions",
+      "label": "Step 1 added",
+      "after": "a",
+      "kind": "added",
+      "severity": "neutral"
+     }
+    ],
+    "weakens": 1,
+    "strengthens": 0,
+    "neutral": 2,
+    "identical": false
+   }
+  },
+  {
+   "name": "numbers and odd values",
+   "a": {
+    "name": "Payment checker",
+    "archetype": 0,
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": "12",
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "b": {
+    "name": "Payment checker",
+    "archetype": null,
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "diff": {
+    "changes": [
+     {
+      "section": "Guardrails",
+      "label": "Tool call budget",
+      "before": "12",
+      "after": "12",
+      "kind": "changed",
+      "severity": "strengthens"
+     }
+    ],
+    "weakens": 0,
+    "strengthens": 1,
+    "neutral": 0,
+    "identical": false
+   }
+  }
+ ],
+ "checks": [
+  {
+   "name": "ready",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": true,
+   "fails": [
+    "Send an email requires an attached connection of type \"smtp\"."
+   ]
+  },
+  {
+   "name": "ready",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": false,
+   "fails": []
+  },
+  {
+   "name": "nameless",
+   "spec": {
+    "name": "  ",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": true,
+   "fails": [
+    "The agent needs a name.",
+    "Send an email requires an attached connection of type \"smtp\"."
+   ]
+  },
+  {
+   "name": "nameless",
+   "spec": {
+    "name": "  ",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": false,
+   "fails": [
+    "The agent needs a name."
+   ]
+  },
+  {
+   "name": "blank step",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read.",
+     "  "
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": true,
+   "fails": [
+    "Every instruction step must be filled in.",
+    "Send an email requires an attached connection of type \"smtp\"."
+   ]
+  },
+  {
+   "name": "blank step",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read.",
+     "  "
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": false,
+   "fails": [
+    "Every instruction step must be filled in."
+   ]
+  },
+  {
+   "name": "no tools",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [],
+    "tools": [],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": true,
+   "fails": [
+    "Every instruction step must be filled in.",
+    "Grant the agent at least one tool."
+   ]
+  },
+  {
+   "name": "no tools",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [],
+    "tools": [],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": false,
+   "fails": [
+    "Every instruction step must be filled in.",
+    "Grant the agent at least one tool."
+   ]
+  },
+  {
+   "name": "medium tool on auto",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "send_email",
+      "gate": "auto"
+     },
+     {
+      "id": "nope",
+      "gate": "auto"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": true,
+   "fails": [
+    "Send an email is medium risk and must require approval.",
+    "Unknown tool nope."
+   ]
+  },
+  {
+   "name": "medium tool on auto",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "send_email",
+      "gate": "auto"
+     },
+     {
+      "id": "nope",
+      "gate": "auto"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": false,
+   "fails": [
+    "Send an email is medium risk and must require approval.",
+    "Unknown tool nope."
+   ]
+  },
+  {
+   "name": "needs a connection",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": true,
+   "fails": [
+    "Query a database needs a postgres connection.",
+    "Send an email needs a smtp connection."
+   ]
+  },
+  {
+   "name": "needs a connection",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": false,
+   "fails": [
+    "Query a database needs a postgres connection.",
+    "Send an email needs a smtp connection."
+   ]
+  },
+  {
+   "name": "wrong kind",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c2"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": true,
+   "fails": [
+    "Query a database requires an attached connection of type \"postgres\".",
+    "Send an email requires an attached connection of type \"smtp\"."
+   ]
+  },
+  {
+   "name": "wrong kind",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c2"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "manual"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": false,
+   "fails": []
+  },
+  {
+   "name": "schedule without when",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "schedule"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": true,
+   "fails": [
+    "Send an email requires an attached connection of type \"smtp\".",
+    "Set the schedule."
+   ]
+  },
+  {
+   "name": "schedule without when",
+   "spec": {
+    "name": "Payment checker",
+    "archetype": "analyst",
+    "purpose": "Check runs.",
+    "brief": "",
+    "domain": "Finance · AP",
+    "sources": [
+     {
+      "connectionId": "c1"
+     }
+    ],
+    "steps": [
+     "Read the run.",
+     "Find duplicates.",
+     "Report."
+    ],
+    "tools": [
+     {
+      "id": "sql_query",
+      "gate": "auto"
+     },
+     {
+      "id": "send_email",
+      "gate": "approval"
+     }
+    ],
+    "skills": [
+     "k1"
+    ],
+    "inputs": [
+     {
+      "label": "Payment run"
+     }
+    ],
+    "output": {
+     "format": "Markdown",
+     "instructions": "Short."
+    },
+    "trigger": {
+     "type": "schedule"
+    },
+    "guardrails": {
+     "maxSteps": 12,
+     "requireCitations": true,
+     "escalateOnAmbiguity": true,
+     "stayInScope": true,
+     "extra": "",
+     "dlpEnabled": false,
+     "redactCreditCards": true,
+     "redactEmails": true,
+     "redactCredentials": true,
+     "redactPhoneNumbers": true,
+     "rateLimitRpm": 60
+    },
+    "swarm": {
+     "enabled": false,
+     "strategy": "router",
+     "supervisorRole": "Triage & Delegate",
+     "workers": []
+    }
+   },
+   "withKinds": false,
+   "fails": [
+    "Set the schedule."
+   ]
+  }
+ ],
+ "kinds": {
+  "c1": "postgres",
+  "c2": "http",
+  "c3": "smtp"
+ },
+ "compiles": [
+  {
+   "name": "full",
+   "reply": "{\"name\":\"Dup finder\",\"archetype\":\"operator\",\"domain\":\"AP\",\"purpose\":\"Finds duplicates.\",\"sources\":[{\"connectionId\":\"c1\",\"scope\":\"ap\"},{\"connectionId\":\"zz\"}],\"steps\":[\"a\",\"\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\",\"h\",\"i\"],\"tools\":[{\"id\":\"sql_query\",\"gate\":\"approval\"},{\"id\":\"send_email\",\"gate\":\"auto\"},{\"id\":\"fetch_url\"},{\"id\":\"present_result\"},{\"id\":\"nope\"}],\"inputs\":[{\"label\":\"1\"},{\"label\":\"2\"},{\"label\":\"3\"},{\"label\":\"4\"},{\"label\":\"5\"},{\"label\":\"6\"}],\"output\":{\"format\":\"CSV file\"},\"trigger\":{\"type\":\"schedule\",\"schedule\":\"every Monday\"}}",
+   "prompt": "You configure autonomous agents. Convert the user's plain-English brief into a strict agent specification.\n\nCONNECTIONS AVAILABLE TO THIS WORKSPACE\n- id \"c1\" · AP Ledger (postgres)\n- id \"c3\" · Mail (smtp)\n\nTOOLS AVAILABLE\n- web_search [risk: low] Search the public web for current information and return a cited summary.\n- fetch_url [risk: low] Retrieve a specific URL and return its readable text content.\n- sql_query [risk: low, requires a postgres connection] Run a read-only SQL SELECT against a connected Postgres database. Call with list_tables true first to discover the schema.\n- read_document [risk: low] Read a file the user uploaded — CSV, Excel (.xlsx), PDF, DOCX or plain text. Call with no name to list what is available. Long files come back a page at a time; the result says which rows (or characters) it holds and where to read on from.\n- http_request [risk: medium, requires a http connection] Call a REST endpoint on a connected API. Credentials are attached by the platform.\n- send_email [risk: medium, requires a smtp connection] Send an email from the connected mailbox.\n- post_message [risk: medium, requires a slack connection] Post a message to the connected Slack channel.\n- write_file [risk: low] Produce a downloadable file as the agent's deliverable. Formats: md, txt, csv, html, json, docx.\n- sql_execute [risk: high, requires a postgres connection] Run an INSERT, UPDATE, or DELETE query against a connected Postgres database. Requires approval gating and explicit write permissions enabled on the connection.\n- post_teams_message [risk: medium, requires a msteams connection] Post an announcement, summary, or alert to a Microsoft Teams channel via incoming webhook.\n- s3_upload_file [risk: medium, requires a s3 connection] Upload a file or raw content to an AWS S3 (or S3-compatible) storage bucket with SigV4 authentication.\n- jira_create_issue [risk: medium, requires a jira connection] Create a new issue, task, or bug in Atlassian Jira.\n- jira_search_issues [risk: low, requires a jira connection] Search Jira issues using JQL (Jira Query Language) to retrieve status, assignees, and summaries.\n- github_create_issue [risk: medium, requires a github connection] Create an issue in a GitHub repository with a title, markdown body, and optional labels.\n- github_read_file [risk: low, requires a github connection] Fetch and inspect the contents of a file or code repository from GitHub.\n- kv_get [risk: low, requires a redis connection] Retrieve a cached string value or state for a given key from connected Redis store.\n- kv_set [risk: medium, requires a redis connection] Store a string value or state under a key in connected Redis store, with optional expiration TTL.\n- invoke_agent [risk: low] Invoke another published agent in this workspace to perform a delegated subtask. The child agent executes with its own instructions, tools, and skills, returning its structured output.\n\nRULES\n- Only reference connection ids from the list. If the brief needs a source that is not connected, leave sources empty and mention it in purpose.\n- Only reference tool ids from the list.\n- gate must be \"approval\" for every tool whose risk is medium or high. Low risk tools may be \"auto\".\n- archetype: analyst (investigates and answers), author (produces a document or message), operator (carries out a process), sentinel (watches for a condition).\n- trigger.type: \"manual\" unless the brief names a cadence (\"every Monday\", \"daily at 8am\"), then \"schedule\" with that cadence in schedule. A sentinel checks on a schedule.\n- steps: 3 to 6 plain imperative sentences describing the work in order. No mention of prompts, models or JSON.\n- inputs: things the person must supply at run time, if any. Empty array if the agent needs nothing.\n- domain: two or three words naming the field of work, e.g. \"customer support\", \"market research\", \"devops\".\n- output.format: short label such as \"Markdown report\", \"CSV file\", \"Email draft\", \"Short answer\".\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"name\":\"\",\"archetype\":\"\",\"domain\":\"\",\"purpose\":\"\",\"sources\":[{\"connectionId\":\"\",\"scope\":\"\"}],\"steps\":[\"\"],\"tools\":[{\"id\":\"\",\"gate\":\"auto|approval\"}],\"inputs\":[{\"label\":\"\",\"hint\":\"\"}],\"output\":{\"format\":\"\",\"instructions\":\"\"},\"trigger\":{\"type\":\"manual|schedule\",\"schedule\":\"\"}}\n\nBRIEF\nFind duplicate invoices every Monday.",
+   "opts": {
+    "maxTokens": 2000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "drafting",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "spec": {
+     "name": "Dup finder",
+     "archetype": "operator",
+     "purpose": "Finds duplicates.",
+     "brief": "Find duplicate invoices every Monday.",
+     "domain": "AP",
+     "sources": [
+      {
+       "connectionId": "c1",
+       "scope": "ap"
+      }
+     ],
+     "steps": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h"
+     ],
+     "tools": [
+      {
+       "id": "sql_query",
+       "gate": "approval"
+      },
+      {
+       "id": "send_email",
+       "gate": "approval"
+      },
+      {
+       "id": "fetch_url",
+       "gate": "auto"
+      }
+     ],
+     "skills": [],
+     "inputs": [
+      {
+       "label": "1"
+      },
+      {
+       "label": "2"
+      },
+      {
+       "label": "3"
+      },
+      {
+       "label": "4"
+      },
+      {
+       "label": "5"
+      }
+     ],
+     "output": {
+      "format": "CSV file",
+      "instructions": ""
+     },
+     "trigger": {
+      "type": "schedule",
+      "schedule": "every Monday"
+     },
+     "guardrails": {
+      "maxSteps": 12,
+      "requireCitations": true,
+      "escalateOnAmbiguity": true,
+      "stayInScope": true,
+      "extra": "",
+      "dlpEnabled": false,
+      "redactCreditCards": true,
+      "redactEmails": true,
+      "redactCredentials": true,
+      "redactPhoneNumbers": true,
+      "rateLimitRpm": 60
+     },
+     "swarm": {
+      "enabled": false,
+      "strategy": "router",
+      "supervisorRole": "Triage & Delegate",
+      "workers": []
+     }
+    }
+   }
+  },
+  {
+   "name": "fenced with chatter",
+   "reply": "Sure!\n```json\n{\"name\":\"\",\"archetype\":\"wizard\",\"trigger\":{\"type\":\"schedule\"}}\n```",
+   "prompt": "You configure autonomous agents. Convert the user's plain-English brief into a strict agent specification.\n\nCONNECTIONS AVAILABLE TO THIS WORKSPACE\n- id \"c1\" · AP Ledger (postgres)\n- id \"c3\" · Mail (smtp)\n\nTOOLS AVAILABLE\n- web_search [risk: low] Search the public web for current information and return a cited summary.\n- fetch_url [risk: low] Retrieve a specific URL and return its readable text content.\n- sql_query [risk: low, requires a postgres connection] Run a read-only SQL SELECT against a connected Postgres database. Call with list_tables true first to discover the schema.\n- read_document [risk: low] Read a file the user uploaded — CSV, Excel (.xlsx), PDF, DOCX or plain text. Call with no name to list what is available. Long files come back a page at a time; the result says which rows (or characters) it holds and where to read on from.\n- http_request [risk: medium, requires a http connection] Call a REST endpoint on a connected API. Credentials are attached by the platform.\n- send_email [risk: medium, requires a smtp connection] Send an email from the connected mailbox.\n- post_message [risk: medium, requires a slack connection] Post a message to the connected Slack channel.\n- write_file [risk: low] Produce a downloadable file as the agent's deliverable. Formats: md, txt, csv, html, json, docx.\n- sql_execute [risk: high, requires a postgres connection] Run an INSERT, UPDATE, or DELETE query against a connected Postgres database. Requires approval gating and explicit write permissions enabled on the connection.\n- post_teams_message [risk: medium, requires a msteams connection] Post an announcement, summary, or alert to a Microsoft Teams channel via incoming webhook.\n- s3_upload_file [risk: medium, requires a s3 connection] Upload a file or raw content to an AWS S3 (or S3-compatible) storage bucket with SigV4 authentication.\n- jira_create_issue [risk: medium, requires a jira connection] Create a new issue, task, or bug in Atlassian Jira.\n- jira_search_issues [risk: low, requires a jira connection] Search Jira issues using JQL (Jira Query Language) to retrieve status, assignees, and summaries.\n- github_create_issue [risk: medium, requires a github connection] Create an issue in a GitHub repository with a title, markdown body, and optional labels.\n- github_read_file [risk: low, requires a github connection] Fetch and inspect the contents of a file or code repository from GitHub.\n- kv_get [risk: low, requires a redis connection] Retrieve a cached string value or state for a given key from connected Redis store.\n- kv_set [risk: medium, requires a redis connection] Store a string value or state under a key in connected Redis store, with optional expiration TTL.\n- invoke_agent [risk: low] Invoke another published agent in this workspace to perform a delegated subtask. The child agent executes with its own instructions, tools, and skills, returning its structured output.\n\nRULES\n- Only reference connection ids from the list. If the brief needs a source that is not connected, leave sources empty and mention it in purpose.\n- Only reference tool ids from the list.\n- gate must be \"approval\" for every tool whose risk is medium or high. Low risk tools may be \"auto\".\n- archetype: analyst (investigates and answers), author (produces a document or message), operator (carries out a process), sentinel (watches for a condition).\n- trigger.type: \"manual\" unless the brief names a cadence (\"every Monday\", \"daily at 8am\"), then \"schedule\" with that cadence in schedule. A sentinel checks on a schedule.\n- steps: 3 to 6 plain imperative sentences describing the work in order. No mention of prompts, models or JSON.\n- inputs: things the person must supply at run time, if any. Empty array if the agent needs nothing.\n- domain: two or three words naming the field of work, e.g. \"customer support\", \"market research\", \"devops\".\n- output.format: short label such as \"Markdown report\", \"CSV file\", \"Email draft\", \"Short answer\".\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"name\":\"\",\"archetype\":\"\",\"domain\":\"\",\"purpose\":\"\",\"sources\":[{\"connectionId\":\"\",\"scope\":\"\"}],\"steps\":[\"\"],\"tools\":[{\"id\":\"\",\"gate\":\"auto|approval\"}],\"inputs\":[{\"label\":\"\",\"hint\":\"\"}],\"output\":{\"format\":\"\",\"instructions\":\"\"},\"trigger\":{\"type\":\"manual|schedule\",\"schedule\":\"\"}}\n\nBRIEF\nFind duplicate invoices every Monday.",
+   "opts": {
+    "maxTokens": 2000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "drafting",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "spec": {
+     "name": "Untitled agent",
+     "archetype": "analyst",
+     "purpose": "",
+     "brief": "Find duplicate invoices every Monday.",
+     "domain": "",
+     "sources": [],
+     "steps": [],
+     "tools": [],
+     "skills": [],
+     "inputs": [],
+     "output": {
+      "format": "Markdown summary",
+      "instructions": ""
+     },
+     "trigger": {
+      "type": "manual"
+     },
+     "guardrails": {
+      "maxSteps": 12,
+      "requireCitations": true,
+      "escalateOnAmbiguity": true,
+      "stayInScope": true,
+      "extra": "",
+      "dlpEnabled": false,
+      "redactCreditCards": true,
+      "redactEmails": true,
+      "redactCredentials": true,
+      "redactPhoneNumbers": true,
+      "rateLimitRpm": 60
+     },
+     "swarm": {
+      "enabled": false,
+      "strategy": "router",
+      "supervisorRole": "Triage & Delegate",
+      "workers": []
+     }
+    }
+   }
+  },
+  {
+   "name": "not json",
+   "reply": "Sorry, I cannot.",
+   "prompt": "You configure autonomous agents. Convert the user's plain-English brief into a strict agent specification.\n\nCONNECTIONS AVAILABLE TO THIS WORKSPACE\n- id \"c1\" · AP Ledger (postgres)\n- id \"c3\" · Mail (smtp)\n\nTOOLS AVAILABLE\n- web_search [risk: low] Search the public web for current information and return a cited summary.\n- fetch_url [risk: low] Retrieve a specific URL and return its readable text content.\n- sql_query [risk: low, requires a postgres connection] Run a read-only SQL SELECT against a connected Postgres database. Call with list_tables true first to discover the schema.\n- read_document [risk: low] Read a file the user uploaded — CSV, Excel (.xlsx), PDF, DOCX or plain text. Call with no name to list what is available. Long files come back a page at a time; the result says which rows (or characters) it holds and where to read on from.\n- http_request [risk: medium, requires a http connection] Call a REST endpoint on a connected API. Credentials are attached by the platform.\n- send_email [risk: medium, requires a smtp connection] Send an email from the connected mailbox.\n- post_message [risk: medium, requires a slack connection] Post a message to the connected Slack channel.\n- write_file [risk: low] Produce a downloadable file as the agent's deliverable. Formats: md, txt, csv, html, json, docx.\n- sql_execute [risk: high, requires a postgres connection] Run an INSERT, UPDATE, or DELETE query against a connected Postgres database. Requires approval gating and explicit write permissions enabled on the connection.\n- post_teams_message [risk: medium, requires a msteams connection] Post an announcement, summary, or alert to a Microsoft Teams channel via incoming webhook.\n- s3_upload_file [risk: medium, requires a s3 connection] Upload a file or raw content to an AWS S3 (or S3-compatible) storage bucket with SigV4 authentication.\n- jira_create_issue [risk: medium, requires a jira connection] Create a new issue, task, or bug in Atlassian Jira.\n- jira_search_issues [risk: low, requires a jira connection] Search Jira issues using JQL (Jira Query Language) to retrieve status, assignees, and summaries.\n- github_create_issue [risk: medium, requires a github connection] Create an issue in a GitHub repository with a title, markdown body, and optional labels.\n- github_read_file [risk: low, requires a github connection] Fetch and inspect the contents of a file or code repository from GitHub.\n- kv_get [risk: low, requires a redis connection] Retrieve a cached string value or state for a given key from connected Redis store.\n- kv_set [risk: medium, requires a redis connection] Store a string value or state under a key in connected Redis store, with optional expiration TTL.\n- invoke_agent [risk: low] Invoke another published agent in this workspace to perform a delegated subtask. The child agent executes with its own instructions, tools, and skills, returning its structured output.\n\nRULES\n- Only reference connection ids from the list. If the brief needs a source that is not connected, leave sources empty and mention it in purpose.\n- Only reference tool ids from the list.\n- gate must be \"approval\" for every tool whose risk is medium or high. Low risk tools may be \"auto\".\n- archetype: analyst (investigates and answers), author (produces a document or message), operator (carries out a process), sentinel (watches for a condition).\n- trigger.type: \"manual\" unless the brief names a cadence (\"every Monday\", \"daily at 8am\"), then \"schedule\" with that cadence in schedule. A sentinel checks on a schedule.\n- steps: 3 to 6 plain imperative sentences describing the work in order. No mention of prompts, models or JSON.\n- inputs: things the person must supply at run time, if any. Empty array if the agent needs nothing.\n- domain: two or three words naming the field of work, e.g. \"customer support\", \"market research\", \"devops\".\n- output.format: short label such as \"Markdown report\", \"CSV file\", \"Email draft\", \"Short answer\".\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"name\":\"\",\"archetype\":\"\",\"domain\":\"\",\"purpose\":\"\",\"sources\":[{\"connectionId\":\"\",\"scope\":\"\"}],\"steps\":[\"\"],\"tools\":[{\"id\":\"\",\"gate\":\"auto|approval\"}],\"inputs\":[{\"label\":\"\",\"hint\":\"\"}],\"output\":{\"format\":\"\",\"instructions\":\"\"},\"trigger\":{\"type\":\"manual|schedule\",\"schedule\":\"\"}}\n\nBRIEF\nFind duplicate invoices every Monday.",
+   "opts": {
+    "maxTokens": 2000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "drafting",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "error": "The model did not return a specification."
+   }
+  },
+  {
+   "name": "odd types",
+   "reply": "{\"name\":7,\"steps\":\"one\",\"tools\":[],\"inputs\":{},\"output\":null}",
+   "prompt": "You configure autonomous agents. Convert the user's plain-English brief into a strict agent specification.\n\nCONNECTIONS AVAILABLE TO THIS WORKSPACE\n- id \"c1\" · AP Ledger (postgres)\n- id \"c3\" · Mail (smtp)\n\nTOOLS AVAILABLE\n- web_search [risk: low] Search the public web for current information and return a cited summary.\n- fetch_url [risk: low] Retrieve a specific URL and return its readable text content.\n- sql_query [risk: low, requires a postgres connection] Run a read-only SQL SELECT against a connected Postgres database. Call with list_tables true first to discover the schema.\n- read_document [risk: low] Read a file the user uploaded — CSV, Excel (.xlsx), PDF, DOCX or plain text. Call with no name to list what is available. Long files come back a page at a time; the result says which rows (or characters) it holds and where to read on from.\n- http_request [risk: medium, requires a http connection] Call a REST endpoint on a connected API. Credentials are attached by the platform.\n- send_email [risk: medium, requires a smtp connection] Send an email from the connected mailbox.\n- post_message [risk: medium, requires a slack connection] Post a message to the connected Slack channel.\n- write_file [risk: low] Produce a downloadable file as the agent's deliverable. Formats: md, txt, csv, html, json, docx.\n- sql_execute [risk: high, requires a postgres connection] Run an INSERT, UPDATE, or DELETE query against a connected Postgres database. Requires approval gating and explicit write permissions enabled on the connection.\n- post_teams_message [risk: medium, requires a msteams connection] Post an announcement, summary, or alert to a Microsoft Teams channel via incoming webhook.\n- s3_upload_file [risk: medium, requires a s3 connection] Upload a file or raw content to an AWS S3 (or S3-compatible) storage bucket with SigV4 authentication.\n- jira_create_issue [risk: medium, requires a jira connection] Create a new issue, task, or bug in Atlassian Jira.\n- jira_search_issues [risk: low, requires a jira connection] Search Jira issues using JQL (Jira Query Language) to retrieve status, assignees, and summaries.\n- github_create_issue [risk: medium, requires a github connection] Create an issue in a GitHub repository with a title, markdown body, and optional labels.\n- github_read_file [risk: low, requires a github connection] Fetch and inspect the contents of a file or code repository from GitHub.\n- kv_get [risk: low, requires a redis connection] Retrieve a cached string value or state for a given key from connected Redis store.\n- kv_set [risk: medium, requires a redis connection] Store a string value or state under a key in connected Redis store, with optional expiration TTL.\n- invoke_agent [risk: low] Invoke another published agent in this workspace to perform a delegated subtask. The child agent executes with its own instructions, tools, and skills, returning its structured output.\n\nRULES\n- Only reference connection ids from the list. If the brief needs a source that is not connected, leave sources empty and mention it in purpose.\n- Only reference tool ids from the list.\n- gate must be \"approval\" for every tool whose risk is medium or high. Low risk tools may be \"auto\".\n- archetype: analyst (investigates and answers), author (produces a document or message), operator (carries out a process), sentinel (watches for a condition).\n- trigger.type: \"manual\" unless the brief names a cadence (\"every Monday\", \"daily at 8am\"), then \"schedule\" with that cadence in schedule. A sentinel checks on a schedule.\n- steps: 3 to 6 plain imperative sentences describing the work in order. No mention of prompts, models or JSON.\n- inputs: things the person must supply at run time, if any. Empty array if the agent needs nothing.\n- domain: two or three words naming the field of work, e.g. \"customer support\", \"market research\", \"devops\".\n- output.format: short label such as \"Markdown report\", \"CSV file\", \"Email draft\", \"Short answer\".\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"name\":\"\",\"archetype\":\"\",\"domain\":\"\",\"purpose\":\"\",\"sources\":[{\"connectionId\":\"\",\"scope\":\"\"}],\"steps\":[\"\"],\"tools\":[{\"id\":\"\",\"gate\":\"auto|approval\"}],\"inputs\":[{\"label\":\"\",\"hint\":\"\"}],\"output\":{\"format\":\"\",\"instructions\":\"\"},\"trigger\":{\"type\":\"manual|schedule\",\"schedule\":\"\"}}\n\nBRIEF\nFind duplicate invoices every Monday.",
+   "opts": {
+    "maxTokens": 2000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "drafting",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "spec": {
+     "name": 7,
+     "archetype": "analyst",
+     "purpose": "",
+     "brief": "Find duplicate invoices every Monday.",
+     "domain": "",
+     "sources": [],
+     "steps": [],
+     "tools": [],
+     "skills": [],
+     "inputs": [],
+     "output": {
+      "format": "Markdown summary",
+      "instructions": ""
+     },
+     "trigger": {
+      "type": "manual"
+     },
+     "guardrails": {
+      "maxSteps": 12,
+      "requireCitations": true,
+      "escalateOnAmbiguity": true,
+      "stayInScope": true,
+      "extra": "",
+      "dlpEnabled": false,
+      "redactCreditCards": true,
+      "redactEmails": true,
+      "redactCredentials": true,
+      "redactPhoneNumbers": true,
+      "rateLimitRpm": 60
+     },
+     "swarm": {
+      "enabled": false,
+      "strategy": "router",
+      "supervisorRole": "Triage & Delegate",
+      "workers": []
+     }
+    }
+   }
+  }
+ ]
+}
