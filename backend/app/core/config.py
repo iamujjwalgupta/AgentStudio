@@ -48,6 +48,11 @@ class Settings(BaseSettings):
         return self.database_url.replace("+asyncpg", "+psycopg", 1)
 
     @property
+    def server_gemini_key(self) -> str:
+        """GEMINI_API_KEY, or "" when it is not set."""
+        return self.gemini_api_key.get_secret_value() if self.gemini_api_key else ""
+
+    @property
     def langfuse_enabled(self) -> bool:
         return bool(self.langfuse_public_key and self.langfuse_secret_key)
 

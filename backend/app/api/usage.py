@@ -28,9 +28,8 @@ async def get_usage(request: Request, user: CurrentUser, session: Session) -> di
     30) for the daily series. Anyone in the workspace may look."""
     raw = number(_first(request, "days"))
     days = min(90.0, max(7.0, raw if raw and not math.isnan(raw) else 30.0))
-    key = request.app.state.settings.gemini_api_key
     overview = await usage_overview(
-        session, user.org_id, math.floor(days), server_gemini_key=bool(key and key.get_secret_value())
+        session, user.org_id, math.floor(days), server_gemini_key=bool(request.app.state.settings.server_gemini_key)
     )
     return {**overview, "canManage": user.can_publish, "timezone": user.timezone}
 
