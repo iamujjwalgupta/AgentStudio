@@ -18,7 +18,9 @@ from fastapi import FastAPI
 from app.api import (
     agents,
     api_keys,
+    app_proxy,
     approvals,
+    apps,
     audit,
     auth,
     connections,
@@ -103,6 +105,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(usage.router, prefix="/api")
     app.include_router(connections.router, prefix="/api")
     app.include_router(skills.router, prefix="/api")
+    app.include_router(apps.router, prefix="/api")
     if settings.dev_routes_enabled:
         app.include_router(dev.router, prefix="/api")
+    # Last: its /api/v1/... and /assets/... catch-alls must never shadow a real route.
+    app.include_router(app_proxy.router, prefix="/api")
+    app.include_router(app_proxy.assets_router)
     return app
