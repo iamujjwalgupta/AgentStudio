@@ -6,6 +6,7 @@ import { AppsPage } from "@/pages/AppsPage";
 import { AppViewerPage } from "@/pages/AppViewerPage";
 import { AuditPage } from "@/pages/AuditPage";
 import { ConnectionsPage } from "@/pages/ConnectionsPage";
+import { DeliverablePage } from "@/pages/DeliverablePage";
 import { LoginPage } from "@/pages/LoginPage";
 import { MembersPage } from "@/pages/MembersPage";
 import { NotFound } from "@/pages/NotFound";
@@ -42,6 +43,7 @@ export const routes: RouteObject[] = [
           { path: "/apps/:id", element: <AppViewerPage /> },
           { path: "/approvals", element: <ApprovalsPage /> },
           { path: "/runs", element: <RunsPage /> },
+          { path: "/deliverables/:id", element: <DeliverablePage /> },
           { path: "/members", element: <MembersPage /> },
           { path: "/api-keys", element: <ApiKeysPage /> },
           { path: "/audit", element: <AuditPage /> },
