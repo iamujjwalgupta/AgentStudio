@@ -87,7 +87,7 @@ test("each key shows its usage, its limits and where it is heading", async () =>
   expect(screen.getByText(/This month runs from 01 Dec to 31 Dec/)).toBeTruthy();
 });
 
-test("links open agents and runs in the current app, adding a key here; exports come from the new API", async () => {
+test("links open agents in the current app and runs here, adding a key here; exports come from the new API", async () => {
   fakeApi({ extra: usageApi({ ...DATA, providers: [{ ...DATA.providers[0]!, configured: false, calls: 0 }] }).handlers });
   renderApp("/usage");
   await screen.findByRole("region", { name: "Google Gemini" });
@@ -97,7 +97,7 @@ test("links open agents and runs in the current app, adding a key here; exports 
   const limits = screen.getByRole("region", { name: "Limits" });
   expect(within(limits).getByRole("link", { name: "Invoice matcher" }).getAttribute("href")).toBe("http://localhost:3000/agents/a-1");
   const runs = screen.getByRole("region", { name: "Heaviest runs" });
-  expect(within(runs).getByRole("link").getAttribute("href")).toBe("http://localhost:3000/runs/r-1");
+  expect(within(runs).getByRole("link").getAttribute("href")).toBe("/runs/r-1");
   expect(runs.textContent).toContain("awaiting approval");
   expect(screen.getByRole("link", { name: "Export this month" }).getAttribute("href")).toBe("/api/usage/export");
   expect(screen.getByRole("link", { name: "Last month" }).getAttribute("href")).toBe("/api/usage/export?month=previous");

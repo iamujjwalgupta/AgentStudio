@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { vi } from "vitest";
 import type { RunListPage, RunRow, RunSummary } from "@/api/client";
 import { fakeApi, renderApp } from "@/test/renderApp";
 
@@ -65,7 +64,7 @@ test("each run says what happened, when, how it started, how long it took and wh
   await screen.findAllByText("Check this week's payment run");
 
   const r1 = rowOf("Invoice matcher");
-  expect(within(r1).getByText("Invoice matcher").getAttribute("href")).toBe("http://localhost:3000/runs/r1");
+  expect(within(r1).getByText("Invoice matcher").getAttribute("href")).toBe("/runs/r1");
   expect(r1.textContent).toContain("Succeeded");
   expect(r1.textContent).toContain("10 min ago");
   expect(r1.textContent).toContain("ManualAnn Lee");
@@ -141,14 +140,11 @@ test("filters come back from the address", async () => {
   expect((screen.getByLabelText("Search runs") as HTMLInputElement).value).toBe("close");
 });
 
-test("clicking a row opens the run in the current app", async () => {
-  fakeApi({ extra: runsApi([run({})]).handlers });
-  const assign = vi.fn();
-  vi.stubGlobal("location", { ...window.location, assign });
+test("clicking a row opens the run's page", async () => {
+  fakeApi({ extra: { ...runsApi([run({})]).handlers, "GET /api/runs/r1": () => ({ status: 404, body: { error: "Not found" } }) } });
   renderApp("/runs");
   fireEvent.click((await screen.findAllByText("Check this week's payment run"))[0]!);
-  expect(assign).toHaveBeenCalledWith("http://localhost:3000/runs/r1");
-  vi.unstubAllGlobals();
+  expect(await screen.findByText(/This run was not found/)).toBeTruthy();
 });
 
 test("while a run is going, the list is read again", async () => {

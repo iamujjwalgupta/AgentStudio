@@ -263,7 +263,7 @@ export function ApprovalsPage() {
                     <div className="apx-meta">
                       <a href={legacy(`/agents/${current.agent_id}`)}>{current.agent_name}</a>
                       <span>·</span>
-                      <a href={legacy(`/runs/${current.run_id}`)}>Open the run</a>
+                      <Link to={`/runs/${current.run_id}`}>Open the run</Link>
                       {current.started_by_name && (
                         <>
                           <span>·</span>
@@ -274,7 +274,7 @@ export function ApprovalsPage() {
                         <>
                           <span>·</span>
                           <span>
-                            delegated by <a href={legacy(`/runs/${current.parent_run_id}`)}>{current.parent_agent_name}</a>
+                            delegated by <Link to={`/runs/${current.parent_run_id}`}>{current.parent_agent_name}</Link>
                           </span>
                         </>
                       )}
@@ -412,9 +412,9 @@ export function ApprovalsPage() {
                     {a.comment || <span className="dim">—</span>}
                   </div>
                   <div className="al-actions">
-                    <a className="btn sm al-run" href={legacy(`/runs/${a.run_id}`)}>
+                    <Link className="btn sm al-run" to={`/runs/${a.run_id}`}>
                       Run
-                    </a>
+                    </Link>
                     {a.status === "rejected" && (
                       <a
                         className="icon-act"

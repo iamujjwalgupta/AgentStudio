@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { RunListParams } from "@/api/client";
 import { useRunList } from "@/api/queries";
 import { Pagination } from "@/components/Pagination";
-import { legacy } from "@/lib/agents";
 import { ago, duration, money, statusOf, tokensText, TRIGGER } from "@/lib/runs";
 
 /**
@@ -47,6 +46,7 @@ function useRunParams(): [RunListParams, (patch: Partial<RunListParams>) => void
 }
 
 export function RunsPage() {
+  const navigate = useNavigate();
   const [params, update] = useRunParams();
   const list = useRunList(params);
   const [term, setTerm] = useState(params.q);
@@ -90,7 +90,7 @@ export function RunsPage() {
     : [];
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const periodLabel = PERIODS.find((p) => p.v === days)?.label.toLowerCase() ?? "";
-  const openRun = (id: string) => window.location.assign(legacy(`/runs/${id}`));
+  const openRun = (id: string) => navigate(`/runs/${id}`);
 
   return (
     <div className="page rn">
@@ -243,9 +243,9 @@ export function RunsPage() {
                 }}
               >
                 <div className="al-main">
-                  <a href={legacy(`/runs/${r.id}`)} className="al-name" title={r.agent_name}>
+                  <Link to={`/runs/${r.id}`} className="al-name" title={r.agent_name}>
                     {r.agent_name}
-                  </a>
+                  </Link>
                   <div className="al-desc" title={r.input || undefined}>
                     {r.input || <span className="dim">No task text — it ran from its instructions</span>}
                   </div>

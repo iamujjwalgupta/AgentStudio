@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import { useAgentSummary } from "@/api/queries";
 import { ChatIcon, RunIcon } from "@/components/icons";
@@ -91,9 +92,9 @@ export function AgentQuickLook({ id, timezone, onClose }: { id: string; timezone
                   const st = RUN_STATE[r.status] ?? { label: r.status, cls: "" };
                   return (
                     <li key={r.id}>
-                      <a href={legacy(`/runs/${r.id}`)} className="al-peek-run">
+                      <Link to={`/runs/${r.id}`} className="al-peek-run">
                         <span className={`al-dot ${st.cls}`} /> {st.label}
-                      </a>
+                      </Link>
                       <span className="al-small dim">{formatWhen(r.started_at, timezone)}</span>
                     </li>
                   );
@@ -109,9 +110,9 @@ export function AgentQuickLook({ id, timezone, onClose }: { id: string; timezone
               </a>
               {a.status !== "retired" && (
                 <>
-                  <a href={legacy(`/agents/${a.id}/run`)} className="btn">
+                  <Link to={`/agents/${a.id}/run`} className="btn">
                     <RunIcon /> Run form
-                  </a>
+                  </Link>
                   <a href={legacy(`/agents/${a.id}/chat`)} className="btn btn-primary">
                     <ChatIcon /> Chat
                   </a>

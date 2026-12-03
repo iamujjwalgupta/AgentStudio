@@ -2,15 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "@/api/client";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
-import { legacy } from "@/lib/agents";
 import type { Deliverable } from "@/lib/deliverable";
 
 type Stored = { id: string; spec: Deliverable; created_at: string; run_id: string | null; agent_id: string | null; agent_name: string | null };
 
 /**
  * An agent's presented result, full screen: a port of the Next.js app's
- * deliverables/[id] page. The backend sends the result already tidied. The run it came
- * from opens in the current app, where the run page still lives.
+ * deliverables/[id] page. The backend sends the result already tidied.
  */
 export function DeliverablePage() {
   const { id = "" } = useParams();
@@ -42,7 +40,7 @@ export function DeliverablePage() {
   return (
     <div className="page" style={{ maxWidth: 1240 }}>
       <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 14, fontSize: 13 }}>
-        {row.run_id && <a href={legacy(`/runs/${row.run_id}`)}>← Back to the run</a>}
+        {row.run_id && <Link to={`/runs/${row.run_id}`}>← Back to the run</Link>}
         {row.agent_name && <span style={{ color: "var(--muted)" }}>{row.agent_name}</span>}
       </div>
       <DeliverableView d={row.spec} id={row.id} />

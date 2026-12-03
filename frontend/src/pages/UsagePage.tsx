@@ -433,12 +433,12 @@ export function UsagePage() {
             <ol className="ux-runs">
               {data.heaviestRuns.map((r) => (
                 <li key={r.id}>
-                  <a href={legacy(`/runs/${r.id}`)} className="grow">
+                  <Link to={`/runs/${r.id}`} className="grow">
                     <b>{r.agent}</b>
                     <span>
                       {fmtWhen(r.started_at, tz)} · {r.status.replace("_", " ")}
                     </span>
-                  </a>
+                  </Link>
                   <span className="ux-num">{fmtTokens(r.tokens)}</span>
                   <span className="ux-num dim">{fmtUsd(r.usd)}</span>
                 </li>

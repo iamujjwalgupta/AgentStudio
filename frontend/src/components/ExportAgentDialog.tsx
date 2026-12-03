@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { exportPath, type ExportBundle, type ExportFile, type ExportRuntime, type ExportTarget } from "@/api/client";
 import { useAgentExport } from "@/api/queries";
@@ -417,9 +418,9 @@ const run = await res.json(); // run.status, run.output, run.runId`;
       <h3 className="ex-h">Try it</h3>
       <p className="ex-note">
         Runs still start in the current app.{" "}
-        <a href={legacy(`/agents/${agentId}/run`)} className="link">
+        <Link to={`/agents/${agentId}/run`} className="link">
           Open its run form there
-        </a>{" "}
+        </Link>{" "}
         to rehearse it or run it for real.
       </p>
     </div>

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AgentOption } from "@/api/client";
 import { AlertIcon, CheckIcon, CrossIcon, SparkIcon } from "@/components/icons";
-import { legacy } from "@/lib/agents";
 import type { BridgeEnvelope, RequestApprovalPayload } from "@/lib/agentBridge";
 
 /** One line of the conversation. Agent lines follow a real run until it ends. */
@@ -127,7 +126,7 @@ export function AgentAssistantDrawer({
                   {m.text}
                 </div>
                 {/* The run page has not moved yet: it opens in the current app. */}
-                {m.runId && <a className="cv-msg-run" href={legacy(`/runs/${m.runId}`)}>Open the run →</a>}
+                {m.runId && <Link className="cv-msg-run" to={`/runs/${m.runId}`}>Open the run →</Link>}
                 {m.link && <a className="cv-msg-run" href={m.link.href}>{m.link.label}</a>}
               </div>
             ))}

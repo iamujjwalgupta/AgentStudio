@@ -86,7 +86,7 @@ test("export previews the package for each platform and downloads it as a zip", 
   fireEvent.click(within(dialog).getByRole("tab", { name: "Call it through Agent Studio" }));
   expect(within(dialog).getByText("POST http://localhost:3000/api/v1/agents/a1/invoke")).toBeTruthy();
   expect(within(dialog).getByRole("link", { name: "Open its run form there" }).getAttribute("href")).toBe(
-    "http://localhost:3000/agents/a1/run",
+    "/agents/a1/run",
   );
   fireEvent.keyDown(window, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();

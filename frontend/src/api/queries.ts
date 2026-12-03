@@ -28,8 +28,11 @@ import {
   type NavCounts,
   type NewApiKey,
   type RetireResult,
+  type RunDetail,
+  type RunFormData,
   type RunListPage,
   type RunListParams,
+  type StartRun,
   type ShareResult,
   type SharesList,
   type SkillDownloadRequest,
@@ -528,5 +531,35 @@ export function useDecideSkillDownload() {
         qc.invalidateQueries({ queryKey: SKILL_DOWNLOADS_KEY }),
         qc.invalidateQueries({ queryKey: ["nav-counts"] }),
       ]),
+  });
+}
+
+// ---- One run, and starting one ----------------------------------------------------
+
+export const runKey = (id: string) => ["runs", "one", id] as const;
+
+/** A run with its steps and held actions. The page keeps it live from the run's feed. */
+export function useRun(id: string) {
+  return useQuery({
+    queryKey: runKey(id),
+    queryFn: () => api<RunDetail>(`/runs/${encodeURIComponent(id)}`),
+    retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
+  });
+}
+
+/** What the run form asks for: the agent's inputs, from the version it will run. */
+export function useRunForm(agentId: string) {
+  return useQuery({
+    queryKey: ["agents", agentId, "run-form"],
+    queryFn: () => api<RunFormData>(`/agents/${encodeURIComponent(agentId)}/run-form`),
+    retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
+  });
+}
+
+export function useStartRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: StartRun) => api<{ runId: string }>("/runs", { method: "POST", body: JSON.stringify(body) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["nav-counts"] }),
   });
 }

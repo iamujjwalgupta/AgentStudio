@@ -41,7 +41,7 @@ test("a result: headline figures, charts, findings, and the downloads", async ()
   expect(await screen.findByRole("heading", { name: "AP payment run check" })).toBeTruthy();
   expect(screen.getByText("₹26,20,731.13")).toBeTruthy(); // Indian grouping for INR
   expect(screen.getByText("Payment checker")).toBeTruthy();
-  expect(screen.getByRole("link", { name: /Back to the run/ }).getAttribute("href")).toBe("http://localhost:3000/runs/r7");
+  expect(screen.getByRole("link", { name: /Back to the run/ }).getAttribute("href")).toBe("/runs/r7");
   for (const [name, fmt] of [["Excel", "xlsx"], ["PDF", "pdf"], ["PowerPoint", "pptx"]]) {
     expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/api/deliverables/d1/${fmt}`);
   }

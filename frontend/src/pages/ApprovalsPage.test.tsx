@@ -84,8 +84,8 @@ test("the inbox shows what each held action would do, and approving lets it happ
   expect(within(detail).getByRole("heading", { name: "Send an email" })).toBeTruthy();
   expect(within(detail).getByText("Medium risk")).toBeTruthy();
   expect(within(detail).getByText("Invoice matcher").getAttribute("href")).toBe("http://localhost:3000/agents/a1");
-  expect(within(detail).getByText("Open the run").getAttribute("href")).toBe("http://localhost:3000/runs/r1");
-  expect(within(detail).getByText("Close coordinator").getAttribute("href")).toBe("http://localhost:3000/runs/r0");
+  expect(within(detail).getByText("Open the run").getAttribute("href")).toBe("/runs/r1");
+  expect(within(detail).getByText("Close coordinator").getAttribute("href")).toBe("/runs/r0");
   expect(detail.textContent).toContain("started by Bob");
   expect(within(detail).getByText(`${"y".repeat(600)}…`)).toBeTruthy();
   // The email as an email.
@@ -167,7 +167,7 @@ test("decided: search and filter the history", async () => {
   const table = screen.getByRole("table", { name: "Decisions" });
   expect(within(table).getAllByRole("row")).toHaveLength(3);
   expect(within(table).getByText("self-approved")).toBeTruthy();
-  expect(within(table).getAllByRole("link", { name: "Run" })[0]!.getAttribute("href")).toBe("http://localhost:3000/runs/r1");
+  expect(within(table).getAllByRole("link", { name: "Run" })[0]!.getAttribute("href")).toBe("/runs/r1");
   // Only a rejection can be turned into a skill (in the current app).
   expect(within(table).getAllByRole("link", { name: "Turn into a skill" })).toHaveLength(1);
 

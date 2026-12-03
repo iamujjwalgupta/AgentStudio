@@ -10,6 +10,8 @@ import { DeliverablePage } from "@/pages/DeliverablePage";
 import { LoginPage } from "@/pages/LoginPage";
 import { MembersPage } from "@/pages/MembersPage";
 import { NotFound } from "@/pages/NotFound";
+import { RunFormPage } from "@/pages/RunFormPage";
+import { RunPage } from "@/pages/RunPage";
 import { RunsPage } from "@/pages/RunsPage";
 import { SandboxPage } from "@/pages/SandboxPage";
 import { SharesPage } from "@/pages/SharesPage";
@@ -43,6 +45,8 @@ export const routes: RouteObject[] = [
           { path: "/apps/:id", element: <AppViewerPage /> },
           { path: "/approvals", element: <ApprovalsPage /> },
           { path: "/runs", element: <RunsPage /> },
+          { path: "/runs/:id", element: <RunPage /> },
+          { path: "/agents/:id/run", element: <RunFormPage /> },
           { path: "/deliverables/:id", element: <DeliverablePage /> },
           { path: "/members", element: <MembersPage /> },
           { path: "/api-keys", element: <ApiKeysPage /> },

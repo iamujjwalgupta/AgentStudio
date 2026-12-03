@@ -242,7 +242,7 @@ export type Approval = {
 
 export type ApprovalList = { approvals: Approval[]; canDecide: boolean };
 
-/** What deciding returns (from the Next.js app, which carries out the action and resumes the run). */
+/** What deciding returns: the action was carried out (or the agent told it was rejected) and the run carried on. */
 export type DecisionResult = { ok: boolean; runId: string; selfApproved: boolean; resumeError: string | null };
 
 // ---- Runs (GET /api/runs/list) -----------------------------------------------------
@@ -562,3 +562,105 @@ export type EmbeddedApp = {
 };
 
 export type AgentOption = { id: string; name: string; archetype?: string; description?: string };
+
+// ---- One run (GET /api/runs/{id}), starting one (POST /api/runs) ------------------
+
+export type RunStep = {
+  id: string;
+  idx: number;
+  kind: string;
+  tool: string | null;
+  title: string;
+  input: any;
+  output: any;
+  status: string;
+  duration_ms: number;
+};
+
+/** A held action on a run's page: the approval row, with who may decide it. */
+export type RunApproval = {
+  id: string;
+  tool: string;
+  tool_label: string;
+  tool_risk: "low" | "medium" | "high";
+  payload: unknown;
+  status: "pending" | "approved" | "rejected";
+  comment: string | null;
+  decided_at: string | null;
+  decided_by_name: string | null;
+  canDecide: boolean;
+  blocked: string | null;
+  selfWouldApprove: boolean;
+};
+
+export type RunDetail = {
+  run: {
+    id: string;
+    agent_id: string;
+    agent_name: string;
+    status: string;
+    stuck: boolean;
+    trigger: string;
+    dry_run: boolean;
+    parent_run_id: string | null;
+    chat_id: string | null;
+    input: string;
+    inputs: Record<string, unknown> | null;
+    output: string | null;
+    error: string | null;
+    version: number | null;
+    model: string | null;
+    started_at: string;
+    ended_at: string | null;
+    started_by_name: string | null;
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_tokens: number;
+    cache_write_tokens: number;
+    cost_usd: string | number;
+  };
+  steps: RunStep[];
+  approvals: RunApproval[];
+  parentRun: { id: string; agent_id: string; agent_name: string } | null;
+  childRuns: {
+    id: string;
+    agent_id: string;
+    agent_name: string;
+    status: string;
+    started_at: string;
+    ended_at: string | null;
+    input: string | null;
+  }[];
+  deliverable: { id: string; spec: unknown; created_at: string } | null;
+};
+
+/** A declared input of an agent, as the run form asks for it. */
+export type RunInput = {
+  key: string;
+  label: string;
+  hint: string;
+  type: "text" | "longtext" | "number" | "date" | "choice" | "file";
+  required: boolean;
+  options?: string[];
+  accept?: string[];
+};
+
+export type RunFormData = {
+  agentId: string;
+  agentName: string;
+  spec: { purpose?: string };
+  published: boolean;
+  inputs: RunInput[];
+};
+
+export type StartRun = { agentId: string; values: Record<string, string>; input: string; dryRun: boolean; useDraft: boolean };
+
+/** Uploads one file (multipart); the browser sets the content type. */
+export async function uploadDocument(file: File): Promise<{ id: string; name: string; size_bytes: number }> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/documents", { method: "POST", body: fd });
+  const body = (await res.json().catch(() => null)) as { document?: any; error?: string } | null;
+  if (!res.ok || !body?.document) throw new ApiError(body?.error || `${file.name} could not be uploaded.`, res.status, body);
+  return body.document;
+}
