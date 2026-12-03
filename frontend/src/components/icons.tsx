@@ -179,3 +179,8 @@ export const ChevronIcon = ({ size }: P) => (
     <path d="M4.5 6.2L8 9.8l3.5-3.6" />
   </Svg>
 );
+export const UploadIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M8 10.5V2.6M5 5.4l3-2.9 3 2.9M2.6 10.4v2.2c0 .6.5 1.1 1.1 1.1h8.6c.6 0 1.1-.5 1.1-1.1v-2.2" />
+  </Svg>
+);

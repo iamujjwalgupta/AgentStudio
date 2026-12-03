@@ -282,5 +282,5 @@ test("no skills yet, and the rail", async () => {
   expect(agents.length).toBe(2);
   expect(agents.map((a) => a.getAttribute("href"))).toEqual(["/agents", "/agents"]);
   const studio = screen.getByRole("group", { name: "Studio" });
-  expect(within(studio).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/agents", "/skills", "/connections"]);
+  expect(within(studio).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/agents", "/skills", "/connections", "/sandbox"]);
 });

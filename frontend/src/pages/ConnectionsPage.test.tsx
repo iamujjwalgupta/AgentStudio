@@ -319,5 +319,5 @@ test("?add= opens that kind's form once, and Usage's link lands here; the rail h
   const form = await screen.findByRole("dialog", { name: "Google Gemini" });
   expect(form.textContent).toContain("Edit connection");
   const studio = screen.getByRole("group", { name: "Studio" });
-  expect(within(studio).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/agents", "/skills", "/connections"]);
+  expect(within(studio).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/agents", "/skills", "/connections", "/sandbox"]);
 });

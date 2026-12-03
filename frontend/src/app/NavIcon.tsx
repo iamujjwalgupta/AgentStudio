@@ -37,6 +37,13 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 17v5" />
     </>
   ),
+  sandbox: (
+    <>
+      <path d="M9 3h6" />
+      <path d="M10 3v6l-5.4 9.4A2 2 0 0 0 6.3 21.5h11.4a2 2 0 0 0 1.7-3.1L14 9V3" />
+      <path d="M7.5 15h9" />
+    </>
+  ),
   apps: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1" />

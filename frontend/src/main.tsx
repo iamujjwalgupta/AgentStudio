@@ -17,6 +17,7 @@ import "./styles/usage.css";
 import "./styles/connections.css";
 import "./styles/skills.css";
 import "./styles/apps.css";
+import "./styles/sandbox.css";
 import "./styles/app.css";
 
 const queryClient = new QueryClient({

@@ -10,6 +10,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { MembersPage } from "@/pages/MembersPage";
 import { NotFound } from "@/pages/NotFound";
 import { RunsPage } from "@/pages/RunsPage";
+import { SandboxPage } from "@/pages/SandboxPage";
 import { SharesPage } from "@/pages/SharesPage";
 import { SkillsPage } from "@/pages/SkillsPage";
 import { StatusPage } from "@/pages/StatusPage";
@@ -31,6 +32,12 @@ export const routes: RouteObject[] = [
           { path: "/agents", element: <AgentsPage /> },
           { path: "/skills", element: <SkillsPage /> },
           { path: "/connections", element: <ConnectionsPage /> },
+          { path: "/sandbox", element: <SandboxPage /> },
+          // The framework pages became one Sandbox; old links land on it with that framework's examples.
+          { path: "/sandbox/google-adk", element: <Navigate to="/sandbox?framework=adk" replace /> },
+          { path: "/sandbox/langchain", element: <Navigate to="/sandbox?framework=langchain" replace /> },
+          { path: "/sandbox/openai", element: <Navigate to="/sandbox?framework=openai" replace /> },
+          { path: "/sandbox/foundry", element: <Navigate to="/sandbox?framework=foundry" replace /> },
           { path: "/apps", element: <AppsPage /> },
           { path: "/apps/:id", element: <AppViewerPage /> },
           { path: "/approvals", element: <ApprovalsPage /> },
