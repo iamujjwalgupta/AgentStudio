@@ -106,13 +106,17 @@ def number(v: Any) -> float:
     if isinstance(v, (int, float)):
         return float(v)
     if isinstance(v, str):
-        s = v.strip()
+        s = trim(v)
         if s == "":
             return 0.0
         if _NUMERIC.match(s):
             return float(s)
         if re.fullmatch(r"0[xX][0-9a-fA-F]+", s):
             return float(int(s, 16))
+        if re.fullmatch(r"0[oO][0-7]+", s):
+            return float(int(s[2:], 8))
+        if re.fullmatch(r"0[bB][01]+", s):
+            return float(int(s[2:], 2))
         if s in ("Infinity", "+Infinity"):
             return math.inf
         if s == "-Infinity":
