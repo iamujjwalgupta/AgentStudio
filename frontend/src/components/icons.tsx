@@ -169,3 +169,13 @@ export const PencilIcon = ({ size }: P) => (
     <path d="M9.2 4.2l2.6 2.6" />
   </Svg>
 );
+export const ArrowLeftIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M13 8H3.2M7.2 4L3.2 8l4 4" />
+  </Svg>
+);
+export const ChevronIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M4.5 6.2L8 9.8l3.5-3.6" />
+  </Svg>
+);

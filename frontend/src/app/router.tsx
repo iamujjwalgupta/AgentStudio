@@ -2,6 +2,8 @@ import { createBrowserRouter, Navigate, type RouteObject } from "react-router-do
 import { AgentsPage } from "@/pages/AgentsPage";
 import { ApiKeysPage } from "@/pages/ApiKeysPage";
 import { ApprovalsPage } from "@/pages/ApprovalsPage";
+import { AppsPage } from "@/pages/AppsPage";
+import { AppViewerPage } from "@/pages/AppViewerPage";
 import { AuditPage } from "@/pages/AuditPage";
 import { ConnectionsPage } from "@/pages/ConnectionsPage";
 import { LoginPage } from "@/pages/LoginPage";
@@ -29,6 +31,8 @@ export const routes: RouteObject[] = [
           { path: "/agents", element: <AgentsPage /> },
           { path: "/skills", element: <SkillsPage /> },
           { path: "/connections", element: <ConnectionsPage /> },
+          { path: "/apps", element: <AppsPage /> },
+          { path: "/apps/:id", element: <AppViewerPage /> },
           { path: "/approvals", element: <ApprovalsPage /> },
           { path: "/runs", element: <RunsPage /> },
           { path: "/members", element: <MembersPage /> },

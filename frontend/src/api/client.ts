@@ -538,3 +538,27 @@ export type SkillDownloadRequest = {
   downloaded_at: string | null;
   skill_status: string | null;
 };
+
+// ---- Apps (GET /api/apps): the same JSON as the Next.js app ----------------------
+
+/** A web app, dashboard or agent front-end opened inside Agent Studio. */
+export type EmbeddedApp = {
+  id: string;
+  org_id: string;
+  name: string;
+  description: string;
+  url: string;
+  category: string;
+  icon: string;
+  display_mode: string;
+  /** "proxy" (via Agent Studio), "unrestricted" (direct), or sandbox flags. */
+  permissions: string;
+  position?: number;
+  is_builtin?: boolean;
+  created_by?: string | null;
+  created_by_name?: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AgentOption = { id: string; name: string; archetype?: string; description?: string };

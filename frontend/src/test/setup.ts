@@ -6,6 +6,9 @@ import { afterEach, vi } from "vitest";
 // a busy machine; a real failure still fails, only later.
 configure({ asyncUtilTimeout: 5000 });
 
+// jsdom lays nothing out, so it has no scrollIntoView; browsers all do.
+Element.prototype.scrollIntoView ??= () => {};
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

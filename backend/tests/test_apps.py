@@ -168,6 +168,19 @@ async def test_arranging(ws):
     assert [a["id"] for a in apps] == order and [a["position"] for a in apps] == list(range(6))
 
 
+async def test_the_page_that_opens_an_app(ws, seed):
+    org = ws["ann"]["org"]
+    await seed.agent(org, "Zeta checker")
+    await seed.agent(org, "Alpha reviewer")
+    async with ws["as"](ws["bob"]) as client:
+        r = (await client.get("/api/apps/builtin-gradio-playground/canvas")).json()
+        missing = await client.get("/api/apps/nope/canvas")
+    assert r["app"]["id"] == "builtin-gradio-playground" and [a["id"] for a in r["apps"]] == SAMPLES
+    assert [a["name"] for a in r["agents"]] == ["Alpha reviewer", "Zeta checker"]
+    assert set(r["agents"][0]) == {"id", "name", "archetype", "description"}
+    assert (missing.status_code, missing.json()) == (404, {"error": "Application not found."})
+
+
 async def test_workspaces_do_not_see_each_others_apps(ws):
     async with ws["as"](ws["ann"]) as client:
         own = (await client.post("/api/apps", json={"name": "Mine", "url": "m.example"})).json()["app"]

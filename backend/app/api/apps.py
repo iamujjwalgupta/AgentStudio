@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.api.deps import CurrentUser, Session
 from app.export.js import text as js_text
@@ -91,6 +92,23 @@ async def get_one(app_id: str, user: CurrentUser, session: Session) -> dict | JS
     if not app:
         return _error(404, "Application not found.")
     return {"app": app}
+
+
+@router.get("/apps/{app_id}/canvas", operation_id="appCanvas", response_model=None)
+async def get_canvas(app_id: str, user: CurrentUser, session: Session) -> dict | JSONResponse:
+    """What the page that opens an app needs, as the Next.js page loaded it: the app,
+    the workspace's apps, and its agents by name (to ask one about the app)."""
+    app = await get_app(session, user.org_id, app_id)
+    if not app:
+        return _error(404, "Application not found.")
+    agents = await session.execute(
+        text(
+            """select id::text as id, name, archetype, description from agents
+                where org_id = cast(:o as uuid) order by name asc"""
+        ),
+        {"o": user.org_id},
+    )
+    return {"app": app, "apps": await list_apps(session, user.org_id), "agents": [dict(r) for r in agents.mappings()]}
 
 
 @router.put("/apps/{app_id}", operation_id="updateApp")

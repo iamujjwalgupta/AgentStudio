@@ -17,8 +17,15 @@ export default defineConfig({
     port: Number(process.env.PORT ?? 5190),
     strictPort: true,
     // Only /api/…: a plain "/api" prefix would also send pages such as /api-keys to the API.
-    proxy: { "^/api/": { target: apiTarget, changeOrigin: false } },
+    // /assets/… is an app's bundle, asked for from a page loaded via Agent Studio
+    // (backend/app/api/app_proxy.py).
+    proxy: {
+      "^/api/": { target: apiTarget, changeOrigin: false },
+      "^/assets/": { target: apiTarget, changeOrigin: false },
+    },
   },
+  // This app's own bundles go under /static, leaving /assets to the apps above.
+  build: { assetsDir: "static" },
   test: {
     environment: "jsdom",
     globals: true,
