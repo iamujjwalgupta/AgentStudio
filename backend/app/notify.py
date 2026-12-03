@@ -169,7 +169,14 @@ async def _send_email(
 
 
 async def _send_slack(
-    session: AsyncSession, secret: str, org_id: str, event: str, subject: str, body: str, entity_id: str | None
+    session: AsyncSession,
+    secret: str,
+    org_id: str,
+    event: str,
+    subject: str,
+    body: str,
+    entity_id: str | None,
+    http: httpx.AsyncClient | None = None,
 ) -> None:
     c = await _connection(session, org_id, "slack")
     if not c or not c["secret_enc"]:
@@ -180,8 +187,12 @@ async def _send_slack(
     where = config.get("channel") or c["name"]
     try:
         url = decrypt(c["secret_enc"], secret)
-        async with httpx.AsyncClient(timeout=SLACK_TIMEOUT) as client:
-            res = await client.post(url, json={"text": f"*{subject}*\n{body}"})
+        payload = {"text": f"*{subject}*\n{body}"}
+        if http is not None:
+            res = await http.post(url, json=payload, timeout=SLACK_TIMEOUT)
+        else:
+            async with httpx.AsyncClient(timeout=SLACK_TIMEOUT) as client:
+                res = await client.post(url, json=payload)
         if res.status_code >= 400:
             raise RuntimeError(res.text or f"HTTP {res.status_code}")
         await _log(session, org_id, event, "slack", "sent", "", where, subject, entity_id)
@@ -199,16 +210,18 @@ async def notify(
     body: str,
     to: list[str] | None = None,
     entity_id: str | None = None,
+    http: httpx.AsyncClient | None = None,
 ) -> None:
     """Send a notification. Never raises: callers are reporting something that has
     already happened, and must not be derailed by how it is announced. `secret` is
-    AUTH_SECRET, which unlocks the stored SMTP password and Slack webhook."""
+    AUTH_SECRET, which unlocks the stored SMTP password and Slack webhook; `http` is the
+    app's outbound client, when the caller has it."""
     try:
         channels = await _channels_for(session, org_id, event)
         if "email" in channels:
             await _send_email(session, secret, org_id, event, subject, body, to or [], entity_id)
         if "slack" in channels:
-            await _send_slack(session, secret, org_id, event, subject, body, entity_id)
+            await _send_slack(session, secret, org_id, event, subject, body, entity_id, http)
     except Exception:  # noqa: BLE001 - deliberately swallowed: see the contract above
         log.warning("notify_failed", event=event)
 
