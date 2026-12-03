@@ -363,3 +363,48 @@ export type ApiKeyList = { keys: ApiKeyRow[]; agents: ApiKeyAgent[] };
 
 /** A new key: the only time `key` is ever sent. */
 export type NewApiKey = { id: string; name: string; prefix: string; key: string; agentIds: string[] | null };
+
+// ---- Audit trail (/api/audit) -------------------------------------------------------
+
+export type AuditEvent = {
+  id: string;
+  at: string;
+  actor_id: string | null;
+  actor_name: string;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  detail: Record<string, unknown>;
+  /** The name of what it was about, if known. */
+  target: string | null;
+  /** Where that can be opened, if it still exists: a path in the current app's terms. */
+  href: string | null;
+  destructive: boolean;
+  security: boolean;
+};
+
+export type AuditSummary = {
+  total: number;
+  people: number;
+  publishes: number;
+  destructive: number;
+  security: number;
+  failedChecks: number;
+  categories: Record<string, number>;
+  actors: { key: string; name: string; count: number; system: boolean }[];
+};
+
+export type AuditPage = { events: AuditEvent[]; nextCursor: string | null; summary: AuditSummary | null; timezone: string };
+
+export type AuditFilters = { q: string; category: string; actor: string; flag: string; days: number };
+
+/** The query string for a filtered list, as the Next.js page builds it (days always). */
+export function auditQuery(f: AuditFilters) {
+  const sp = new URLSearchParams();
+  if (f.q.trim()) sp.set("q", f.q.trim());
+  if (f.category) sp.set("category", f.category);
+  if (f.actor) sp.set("actor", f.actor);
+  if (f.flag) sp.set("flag", f.flag);
+  sp.set("days", String(f.days));
+  return sp.toString();
+}

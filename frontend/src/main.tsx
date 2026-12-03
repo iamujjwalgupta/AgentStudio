@@ -12,6 +12,7 @@ import "./styles/approvals.css";
 import "./styles/runs.css";
 import "./styles/members.css";
 import "./styles/api-keys.css";
+import "./styles/audit.css";
 import "./styles/app.css";
 
 const queryClient = new QueryClient({

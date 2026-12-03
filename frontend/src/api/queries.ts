@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
   ApiError,
@@ -7,6 +7,9 @@ import {
   type AgentSummary,
   type ApiKeyList,
   type ApprovalList,
+  type AuditFilters,
+  type AuditPage,
+  auditQuery,
   type DecisionResult,
   type ExportBundle,
   type ExportRuntime,
@@ -362,5 +365,36 @@ export function useRevokeApiKey() {
   return useMutation({
     mutationFn: (id: string) => api<{ ok: boolean }>(`/api-keys/${id}`, { method: "DELETE" }),
     onSettled: () => qc.invalidateQueries({ queryKey: API_KEYS_KEY }),
+  });
+}
+
+export const AUDIT_KEY = ["audit"] as const;
+
+/**
+ * The audit trail for some filters: the first page with the period's numbers, then
+ * older pages on request ("Load older events"), each starting after the last.
+ */
+export function useAuditTrail(filters: AuditFilters) {
+  return useInfiniteQuery({
+    queryKey: [...AUDIT_KEY, "list", filters],
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      api<AuditPage>(
+        `/audit?${auditQuery(filters)}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : "&summary=1"}`,
+      ),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Everything recorded about one thing (an agent, a run...), newest first. */
+export function useAuditHistory(entity: string, entityId: string | null) {
+  return useQuery({
+    queryKey: [...AUDIT_KEY, "history", entity, entityId],
+    queryFn: () =>
+      api<AuditPage>(
+        `/audit?days=0&limit=120&entity=${encodeURIComponent(entity)}&entityId=${encodeURIComponent(entityId ?? "")}`,
+      ),
+    enabled: !!entityId,
   });
 }

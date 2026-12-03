@@ -18,6 +18,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M10.7 12.3L21 2M17 6l3 3M14.5 8.5l2.5 2.5" />
     </>
   ),
+  audit: (
+    <>
+      <path d="M8 6h13M8 12h13M8 18h13" />
+      <path d="M3 6h.01M3 12h.01M3 18h.01" />
+    </>
+  ),
   agents: (
     <>
       <rect x="4" y="8" width="16" height="12" rx="2" />

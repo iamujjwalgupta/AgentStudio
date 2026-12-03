@@ -131,3 +131,35 @@ export const ClockIcon = ({ size }: P) => (
     <path d="M8 4.8V8l2.2 1.5" />
   </Svg>
 );
+export const SearchIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <circle cx="7" cy="7" r="4.3" />
+    <path d="M10.2 10.2l3.4 3.4" />
+  </Svg>
+);
+export const ArrowRightIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M3 8h9.8M8.8 4l4 4-4 4" />
+  </Svg>
+);
+export const DocIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M4 1.8h5.2L12.4 5v9.2H4z" />
+    <path d="M9 1.8V5.2h3.4M6 8h4.4M6 10.6h4.4" />
+  </Svg>
+);
+export const PlugIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M5.6 1.8v3M10.4 1.8v3M3.8 4.8h8.4v2.4a4.2 4.2 0 0 1-8.4 0zM8 11.4v2.8" />
+  </Svg>
+);
+export const SparkIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M8 1.8l1.4 4.1 4.1 1.4-4.1 1.4L8 12.8l-1.4-4.1-4.1-1.4 4.1-1.4z" />
+  </Svg>
+);
+export const WrenchIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M10.4 2.3a3.2 3.2 0 0 0-3.9 4.1L2.4 10.5a1.3 1.3 0 0 0 1.9 1.9l4.1-4.1a3.2 3.2 0 0 0 4.1-3.9l-2 2-1.8-.3-.3-1.8z" />
+  </Svg>
+);

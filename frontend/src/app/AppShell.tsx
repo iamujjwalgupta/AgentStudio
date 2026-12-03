@@ -81,6 +81,15 @@ export function AppShell() {
               {c?.running ? <span className="rl-live" aria-label={`${c.running} running`} /> : null}
             </NavLink>
           </div>
+          <div className="rl-group" role="group" aria-label="Oversee">
+            <div className="eyebrow nav-head bare">Oversee</div>
+            <NavLink to="/audit" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+              <span className="nav-ico">
+                <NavIcon name="audit" />
+              </span>
+              <span className="nav-label">Audit trail</span>
+            </NavLink>
+          </div>
           <div className="rl-group" role="group" aria-label="Workspace">
             <div className="eyebrow nav-head bare">Workspace</div>
             {me.can_manage_members && (
