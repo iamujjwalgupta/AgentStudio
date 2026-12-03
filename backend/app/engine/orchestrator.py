@@ -41,7 +41,7 @@ LEASE = "5 minutes"
 HEARTBEAT_SECONDS = 45
 
 # What the engine reads of a run.
-RUN_COLUMNS = """id::text as id, org_id::text as org_id, agent_id::text as agent_id, spec, status, state,
+RUN_COLUMNS = """id::text as id, org_id::text as org_id, agent_id::text as agent_id, spec, status, state, input,
   started_by::text as started_by, chat_id::text as chat_id, dry_run"""
 
 # Runs started in this process and still being worked on, so they are not lost to
@@ -364,6 +364,15 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
     spec: dict[str, Any] = run["spec"] or {}
     org_id: str = run["org_id"]
     agent_id: str = run["agent_id"]
+
+    # A team of agents works differently: see app/engine/swarm.py.
+    swarm = spec.get("swarm")
+    workers = swarm.get("workers") if isinstance(swarm, dict) else None
+    if isinstance(swarm, dict) and truthy(swarm.get("enabled")) and isinstance(workers, (list, str)) and workers:
+        from app.engine.swarm import execute_swarm_run
+
+        await execute_swarm_run(deps, run, user)
+        return
 
     # Setup can fail too (no model key, an unreachable database). It fails the run
     # rather than escaping, or the run would be stranded on 'running' forever.
@@ -903,6 +912,7 @@ async def finish(
     error: str | None,
     u: dict[str, Any],
     spec: dict[str, Any] | None = None,
+    announce: bool = True,
 ) -> None:
     effective = output
     if effective and spec is not None and truthy(_guardrails(spec).get("dlpEnabled")):
@@ -927,5 +937,6 @@ async def finish(
         cw=u["cache_write"],
         cost=num_str(cost),
     )
-    if status == "failed":
+    # A team run's own ending (app/engine/swarm.py) is not announced, as in the TypeScript.
+    if status == "failed" and announce:
         await announce_failure(deps, run_id, error)
