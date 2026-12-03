@@ -1,3 +1,8 @@
+/**
+ * @vitest-environment-options {"url": "http://localhost:5190/"}
+ * The page is at the new app's address, so an invitation link aimed at the current
+ * app (3000) cannot pass by accident.
+ */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Invitation, Me, Member, MembersList } from "@/api/client";
 import { ANN, fakeApi, renderApp } from "@/test/renderApp";

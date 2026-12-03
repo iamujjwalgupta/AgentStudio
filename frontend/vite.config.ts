@@ -16,12 +16,15 @@ export default defineConfig({
     // Override with PORT=... if 5190 is in use too.
     port: Number(process.env.PORT ?? 5190),
     strictPort: true,
-    proxy: { "/api": { target: apiTarget, changeOrigin: false } },
+    // Only /api/…: a plain "/api" prefix would also send pages such as /api-keys to the API.
+    proxy: { "^/api/": { target: apiTarget, changeOrigin: false } },
   },
   test: {
     environment: "jsdom",
     globals: true,
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test/setup.ts"],
+    // A test may wait up to 5 s for the page (src/test/setup.ts); a whole test gets 15 s.
+    testTimeout: 15_000,
   },
 });
