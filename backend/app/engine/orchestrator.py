@@ -217,9 +217,12 @@ async def start_run(
     message: str | None = None,
     follow_up: bool = False,
     api_key_id: str | None = None,
+    rate_counted: bool = False,
 ) -> str:
+    """Records a run and starts it. `rate_counted`: the caller has already counted this
+    run against the agent's rate limit (the public API does), so it is not counted twice."""
     g = _guardrails(spec)
-    if truthy(g.get("rateLimitRpm")):
+    if truthy(g.get("rateLimitRpm")) and not rate_counted:
         check = check_rate_limit(agent_id, g["rateLimitRpm"], g.get("rateLimitTpm"))
         if not check["allowed"]:
             raise RunRefused(
