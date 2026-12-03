@@ -6,8 +6,8 @@ do, and the owner always can, so a workspace never locks itself out of its own
 runs. The person who started a run does not decide what it does, unless nobody
 else can, in which case the decision is allowed and stamped as self-approved.
 
-Deciding itself (which carries out the approved action and resumes the run) is
-still done by the Next.js app; see app/api/approvals.py.
+Deciding (which carries out the approved action and resumes the run) is in
+app/api/approvals.py.
 """
 
 from typing import Any, Literal
@@ -103,3 +103,21 @@ async def list_approvals(
             }
         )
     return {"approvals": out, "canDecide": eligible}
+
+
+async def decision_check(
+    session: AsyncSession, *, org_id: str, user_id: str, is_owner: bool, role: str, started_by: str | None
+) -> tuple[bool, bool, str | None]:
+    """Whether this person may decide this approval: (allowed, self_approved, reason).
+
+    Segregation of duties: the person who started a run does not decide what that run
+    wants to do, unless nobody else can, in which case the decision is allowed and
+    stamped as self-approved rather than deadlocking the workspace."""
+    if not can_decide(is_owner, role):
+        return False, False, CANNOT_DECIDE
+    if started_by != user_id:
+        return True, False, None
+    others = await other_approver_count(session, org_id, user_id)
+    if others > 0:
+        return False, False, own_run_reason(others)
+    return True, True, None

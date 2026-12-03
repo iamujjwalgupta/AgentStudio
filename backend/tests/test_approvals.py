@@ -1,7 +1,10 @@
-"""Approvals: the list (who sees what, who may decide and why not) on a real database,
-and the hand-off of decisions to the Next.js app, against a stand-in for it."""
+"""Approvals: the list (who sees what, who may decide and why not), and deciding one:
+the decision recorded and audited, then the run resumed with the action carried out
+(or the agent told it was rejected), on a real database with the model stood in for."""
 
+import asyncio
 import json
+from collections.abc import Callable
 
 import httpx
 import pytest
@@ -128,69 +131,140 @@ async def test_only_this_workspace(ws, seed):
         assert (await client.get("/api/approvals")).json()["approvals"] == []
 
 
-# ---- handing decisions to the Next.js app -----------------------------------------------
+# ---- deciding ------------------------------------------------------------------------------
+
+SPEC = {
+    "name": "Invoice matcher",
+    "steps": ["Match the invoices.", "Email AP what to hold."],
+    "sources": [],
+    "tools": [{"id": "send_email", "gate": "approval"}],
+    "inputs": [],
+    "output": {"format": "markdown", "instructions": ""},
+    "guardrails": {"maxSteps": 8},
+}
 
 
-def legacy_app(reply: httpx.Response | Exception, seen: list[httpx.Request]):
-    def handle(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        if isinstance(reply, Exception):
-            raise reply
-        return reply
+def model(*replies: dict) -> Callable[[httpx.Request], httpx.Response]:
+    """Stands in for Gemini: each reply is text, or a call to send_email."""
+    queue = list(replies)
 
-    return handle
+    def answer(_req: httpx.Request) -> httpx.Response:
+        r = queue.pop(0)
+        part = {"text": r["text"]} if "text" in r else {"functionCall": {"name": "send_email", "args": r["email"]}}
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [part]}}]})
 
-
-async def test_a_decision_is_handed_on_with_the_persons_own_session(ws):
-    approval, run = await ws["held"]()
-    seen: list[httpx.Request] = []
-    answer = {"ok": True, "runId": run, "selfApproved": False, "resumeError": None}
-    async with ws["as"](ws["ava"], legacy=legacy_app(httpx.Response(200, json=answer), seen)) as client:
-        r = await client.post(f"/api/approvals/{approval}", json={"decision": "approved", "comment": "Checked"})
-        session = client.cookies.get("as_session")
-    assert r.status_code == 200 and r.json() == answer
-    (sent,) = seen
-    assert sent.method == "POST" and sent.url.path == f"/api/approvals/{approval}"
-    assert sent.headers["cookie"] == f"as_session={session}"
-    assert json.loads(sent.content) == {"decision": "approved", "comment": "Checked"}
+    return answer
 
 
-async def test_its_refusals_come_back_as_they_are(ws):
-    approval, _ = await ws["held"]()
-    refusal = {"error": "That approval has already been decided."}
-    async with ws["as"](ws["ava"], legacy=legacy_app(httpx.Response(409, json=refusal), [])) as client:
-        r = await client.post(f"/api/approvals/{approval}", json={"decision": "rejected"})
-    assert r.status_code == 409 and r.json() == refusal
+@pytest.fixture
+async def paused(ws, seed):
+    """A run Bob started that holds an email for approval."""
+    from app.security.crypto import encrypt
+    from tests.conftest import make_settings
+
+    await seed.sql(
+        """insert into connections (org_id, name, kind, config, secret_enc)
+           values (cast(:o as uuid), 'Gemini', 'gemini', '{}', :s)""",
+        o=ws["ann"]["org"],
+        s=encrypt("gk", make_settings().auth_secret.get_secret_value()),
+    )
+    agent = await seed.agent(ws["ann"]["org"], "Invoice matcher", spec=SPEC)
+    email = {"to": "ap@acme.test", "subject": "Hold INV-2", "body": "Please hold INV-2."}
+    async with ws["as"](ws["bob"], outside=model({"email": email})) as client:
+        run = (await client.post("/api/runs", json={"agentId": agent})).json()["runId"]
+        for _ in range(200):
+            if (await client.get(f"/api/runs/{run}")).json()["run"]["status"] != "running":
+                break
+            await asyncio.sleep(0.05)
+    [(approval,)] = await seed.sql("select id::text from approvals where run_id = cast(:r as uuid)", r=run)
+    return approval, run
 
 
-@pytest.mark.parametrize(
-    ("failure", "status", "says"),
-    [
-        (httpx.ConnectError("refused"), 502, "so nothing was decided"),
-        (httpx.ReadTimeout("slow"), 504, "The decision may have been recorded"),
-        (
-            httpx.Response(500, text="<html>oops</html>", headers={"content-type": "text/html"}),
-            502,
-            "The decision may have been recorded",
-        ),
-    ],  # fmt: skip
-)
-async def test_when_the_current_app_cannot_answer(ws, failure, status, says):
-    approval, _ = await ws["held"]()
-    async with ws["as"](ws["ava"], legacy=legacy_app(failure, [])) as client:
+async def test_approving_carries_out_the_action_and_the_run_carries_on(ws, paused, seed):
+    approval, run = paused
+    async with ws["as"](
+        ws["ava"], outside=model({"text": "AP could not be emailed."}, {"text": "Final: hold INV-2."})
+    ) as c:
+        r = await c.post(f"/api/approvals/{approval}", json={"decision": "approved", "comment": "Checked"})
+        assert r.status_code == 200
+        assert r.json() == {"ok": True, "runId": run, "selfApproved": False, "resumeError": None}
+        body = (await c.get(f"/api/runs/{run}")).json()
+    assert body["run"]["status"] == "completed" and body["run"]["output"] == "Final: hold INV-2."
+    [held] = body["approvals"]
+    assert (held["status"], held["comment"], held["decided_by_name"]) == ("approved", "Checked", "Ava")
+    # Carried out once approved: here the workspace has no mailbox, so the agent was told it failed.
+    titles = [s["title"] for s in body["steps"]]
+    assert titles[:3] == ["Send an email — waiting for approval", "Send an email — failed", "Reasoning"]
+    assert body["steps"][1]["output"]["error"].startswith("No smtp connection is available to this agent.")
+    trail = await seed.sql(
+        "select action, actor_name, detail from audit_events where entity_id = :a order by at", a=approval
+    )
+    assert trail == [("Approved action", "Ava", {"tool": "send_email", "runId": run, "comment": "Checked"})]
+
+
+async def test_rejecting_tells_the_agent_why_and_it_carries_on(ws, paused):
+    approval, run = paused
+    async with ws["as"](ws["ava"], outside=model({"text": "Not sent."}, {"text": "Final: not sent."})) as c:
+        r = await c.post(f"/api/approvals/{approval}", json={"decision": "rejected", "comment": "Wrong vendor"})
+        assert r.json()["resumeError"] is None
+        body = (await c.get(f"/api/runs/{run}")).json()
+    assert body["run"]["status"] == "completed"
+    rejected = body["steps"][1]
+    assert (rejected["title"], rejected["status"], rejected["output"]) == (
+        "Send an email — rejected",
+        "rejected",
+        {"comment": "Wrong vendor"},
+    )
+
+
+async def test_who_may_decide(ws, seed):
+    # Bob builds: he cannot decide at all.
+    approval, run = await ws["held"](started_by=ws["ava"]["id"])
+    async with ws["as"](ws["bob"]) as client:
         r = await client.post(f"/api/approvals/{approval}", json={"decision": "approved"})
-    assert r.status_code == status and says in r.json()["detail"]
+    assert (r.status_code, r.json()) == (403, {"error": CANNOT_DECIDE})
+    refused = await seed.sql("select detail from audit_events where action = 'Approval decision refused'")
+    assert refused == [({"tool": "send_email", "runId": run, "reason": CANNOT_DECIDE},)]
+    # Ava started that run, and Ann could decide it instead.
+    async with ws["as"](ws["ava"]) as client:
+        r = await client.post(f"/api/approvals/{approval}", json={"decision": "approved"})
+    assert r.status_code == 403 and r.json()["error"].startswith("You started this run, so someone else must decide")
 
 
-async def test_nothing_is_handed_on_that_is_not_a_decision(ws, api):
-    approval, _ = await ws["held"]()
-    seen: list[httpx.Request] = []
-    handler = legacy_app(httpx.Response(200, json={}), seen)
-    async with ws["as"](ws["ava"], legacy=handler) as client:
-        r = await client.post(f"/api/approvals/{approval}", json={"decision": "maybe"})
-        assert r.status_code == 400 and r.json() == {"detail": "Decision must be approved or rejected."}
-        assert (await client.post("/api/approvals/not-a-uuid", json={"decision": "approved"})).status_code == 404
-    async with api(legacy=handler) as anonymous:
-        r = await anonymous.post(f"/api/approvals/{approval}", json={"decision": "approved"})
-        assert r.status_code == 401
-    assert seen == []
+async def test_deciding_alone_is_stamped_as_self_approved(api, seed):
+    solo = await seed.person("Sol", owns="Solo Ltd")
+    agent = await seed.agent(solo["org"], "Matcher")
+    [(run,)] = await seed.sql(
+        """insert into runs (org_id, agent_id, spec, status, started_by)
+           values (cast(:o as uuid), cast(:a as uuid), '{}', 'awaiting_approval', cast(:u as uuid))
+           returning id::text""",
+        o=solo["org"], a=agent, u=solo["id"],
+    )  # fmt: skip
+    [(approval,)] = await seed.sql(
+        """insert into approvals (run_id, org_id, tool, tool_use_id, payload)
+           values (cast(:r as uuid), cast(:o as uuid), 'send_email', 'tu', '{}') returning id::text""",
+        r=run, o=solo["org"],
+    )  # fmt: skip
+    async with api() as client:
+        await client.post("/api/auth/login", json={"email": solo["email"], "password": PASSWORD})
+        r = await client.post(f"/api/approvals/{approval}", json={"decision": "approved"})
+    assert r.json() == {"ok": True, "runId": run, "selfApproved": True, "resumeError": None}
+    [(self_approved,)] = await seed.sql("select self_approved from approvals where id = cast(:a as uuid)", a=approval)
+    assert self_approved is True
+    trail = await seed.sql("select detail from audit_events where action = 'Approved action'")
+    assert trail == [({"tool": "send_email", "runId": run, "selfApproved": True},)]
+
+
+async def test_what_cannot_be_decided(ws, api):
+    approval, _ = await ws["held"](status="approved", decided_minutes_ago=1)
+    pending, _ = await ws["held"]()
+    async with ws["as"](ws["ava"]) as client:
+        r = await client.post(f"/api/approvals/{approval}", json={"decision": "approved"})
+        assert (r.status_code, r.json()) == (409, {"error": "That approval has already been decided."})
+        r = await client.post(f"/api/approvals/{pending}", json={"decision": "maybe"})
+        assert (r.status_code, r.json()) == (400, {"error": "Decision must be approved or rejected."})
+        for missing in ("not-a-uuid", "00000000-0000-0000-0000-000000000000"):
+            r = await client.post(f"/api/approvals/{missing}", json={"decision": "approved"})
+            assert (r.status_code, r.json()) == (404, {"error": "Not found"})
+    async with api() as anonymous:
+        assert (await anonymous.post(f"/api/approvals/{pending}", json={"decision": "approved"})).status_code == 401
