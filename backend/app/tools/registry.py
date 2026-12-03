@@ -62,7 +62,7 @@ def _load() -> None:
     if _loaded:
         return
     _loaded = True
-    from app.tools import actions_basic  # noqa: F401
+    from app.tools import actions_basic, actions_data  # noqa: F401
 
 
 def tool_by_id(tool_id: Any) -> ToolDef | None:

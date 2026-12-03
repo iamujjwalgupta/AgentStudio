@@ -28,8 +28,11 @@ def message_of(e: BaseException) -> str:
     """err.message || String(err): the words of an error, as the TypeScript reports
     them. A database error is the server's own message, as node-postgres gives it."""
     if isinstance(e, DBAPIError) and e.orig is not None:
-        inner = e.orig.__cause__ or e.orig
-        return str(inner) or type(inner).__name__
+        e = e.orig.__cause__ or e.orig
+    # A Postgres error's own words, without the DETAIL and HINT lines node-postgres leaves out.
+    primary = getattr(e, "message", None) if type(e).__module__.startswith("asyncpg") else None
+    if isinstance(primary, str) and primary:
+        return primary
     return str(e) or type(e).__name__
 
 

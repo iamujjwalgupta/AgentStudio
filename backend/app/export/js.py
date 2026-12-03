@@ -69,11 +69,33 @@ def num_str(n: float | int) -> str:
             return "NaN"
         if math.isinf(n):
             return "Infinity" if n > 0 else "-Infinity"
-        if n.is_integer() and abs(n) < 1e21:
+        if n.is_integer() and abs(n) < 2**53:
             return str(int(n))
-        # JavaScript writes the exponent without leading zeros: 1e-7, not 1e-07.
-        return re.sub(r"e([+-])0*(\d)", r"e\1\2", repr(n))
+        return _js_float(n)
     return str(n)
+
+
+def _js_float(n: float) -> str:
+    """Number::toString (ECMAScript 6.1.6.1.20) from the shortest digits that round-trip,
+    which Python's repr also finds: plain digits from 1e-6 up to 1e21, else 1.5e-7, 1e+21."""
+    sign = "-" if n < 0 else ""
+    mantissa, _, exp = repr(abs(n)).partition("e")
+    whole, _, frac = mantissa.partition(".")
+    digits = (whole + frac).lstrip("0") or "0"
+    # The decimal point's place: n = 0.digits × 10^point.
+    shift = int(exp) if exp else 0
+    point = len(whole) + shift if whole != "0" else shift - (len(frac) - len(frac.lstrip("0")))
+    digits = digits.rstrip("0") or "0"
+    k = len(digits)
+    if k <= point <= 21:
+        return sign + digits + "0" * (point - k)
+    if 0 < point <= 21:
+        return sign + digits[:point] + "." + digits[point:]
+    if -6 < point <= 0:
+        return sign + "0." + "0" * -point + digits
+    e = point - 1
+    exponent = f"e{'+' if e >= 0 else '-'}{abs(e)}"
+    return sign + digits[0] + ("." + digits[1:] if k > 1 else "") + exponent
 
 
 def text(v: Any) -> str:
@@ -135,7 +157,7 @@ def _jsonable(v: Any) -> Any:
     if isinstance(v, float):
         if math.isnan(v) or math.isinf(v):
             return None
-        if v.is_integer() and abs(v) < 1e21:
+        if v.is_integer() and abs(v) < 2**53:
             return int(v)
         return v
     if isinstance(v, dict):
@@ -145,10 +167,39 @@ def _jsonable(v: Any) -> Any:
     return v
 
 
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+class _JsEncoder(json.JSONEncoder):
+    """Numbers written as JavaScript writes them (1e-7, 0.00005, 1e+21), not as Python's
+    repr does (1e-07, 5e-05)."""
+
+    def iterencode(self, o: Any, _one_shot: bool = False) -> Any:
+        def floatstr(f: float) -> str:
+            return num_str(f) if math.isfinite(f) else "null"
+
+        make = json.encoder._make_iterencode  # type: ignore[attr-defined]
+        return make(
+            {} if self.check_circular else None,
+            self.default,
+            json.encoder.encode_basestring,
+            self.indent,
+            floatstr,
+            self.key_separator,
+            self.item_separator,
+            self.sort_keys,
+            self.skipkeys,
+            _one_shot,
+        )(o, 0)
+
+
 def stringify(v: Any, indent: int | None = None) -> str:
-    """JSON.stringify(v) or JSON.stringify(v, null, indent)."""
+    """JSON.stringify(v) or JSON.stringify(v, null, indent). A lone surrogate (half of an
+    emoji cut in two) is written as its escape, \\udXXX, as JavaScript writes it, so the
+    text stays valid to send and to store."""
     seps = (",", ":") if indent is None else (",", ": ")
-    return json.dumps(_jsonable(v), ensure_ascii=False, indent=indent, separators=seps)
+    out = json.dumps(_jsonable(v), ensure_ascii=False, indent=indent, separators=seps, cls=_JsEncoder)
+    return _LONE_SURROGATE.sub(lambda m: f"\\u{ord(m.group(0)):04x}", out)
 
 
 # String.prototype.trim(): ECMAScript WhiteSpace and LineTerminator characters,

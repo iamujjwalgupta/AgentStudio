@@ -154,6 +154,15 @@ class Seed:
                 await c.execute(text("delete from audit_events where org_id = cast(:o as uuid)"), {"o": org})
                 # Runs and decisions point at people (started_by, decided_by): gone before them.
                 await c.execute(text("delete from approvals where org_id = cast(:o as uuid)"), {"o": org})
+                # What runs made: results, saved file views, and the files they wrote.
+                await c.execute(text("delete from deliverables where org_id = cast(:o as uuid)"), {"o": org})
+                await c.execute(
+                    text(
+                        "delete from file_views where run_id in (select id from runs where org_id = cast(:o as uuid))"
+                    ),
+                    {"o": org},
+                )
+                await c.execute(text("delete from documents where org_id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("delete from runs where org_id = cast(:o as uuid)"), {"o": org})
                 # Connections name who created them (no cascade on that).
                 await c.execute(text("delete from connections where org_id = cast(:o as uuid)"), {"o": org})

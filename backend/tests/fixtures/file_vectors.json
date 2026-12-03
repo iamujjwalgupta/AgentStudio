@@ -1,0 +1,2055 @@
+{
+ "papa": [
+  {
+   "csv": "a,b,c\n1,2,3\n4,5,6",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "a": "1",
+     "b": "2",
+     "c": "3"
+    },
+    {
+     "a": "4",
+     "b": "5",
+     "c": "6"
+    }
+   ],
+   "fields": [
+    "a",
+    "b",
+    "c"
+   ],
+   "delimiter": ","
+  },
+  {
+   "csv": "a,b,c\n1,2,3\n4,5,6",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "4",
+     "5",
+     "6"
+    ]
+   ],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": "a,b,c\n1,2,3\n4,5,6",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a,b,c"
+    ],
+    [
+     "1,2,3"
+    ],
+    [
+     "4,5,6"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "a;b;c\r\n1;2;3\r\n\r\n4;5;6\r\n",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "a": "1",
+     "b": "2",
+     "c": "3"
+    },
+    {
+     "a": "4",
+     "b": "5",
+     "c": "6"
+    }
+   ],
+   "fields": [
+    "a",
+    "b",
+    "c"
+   ],
+   "delimiter": ";"
+  },
+  {
+   "csv": "a;b;c\r\n1;2;3\r\n\r\n4;5;6\r\n",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "4",
+     "5",
+     "6"
+    ]
+   ],
+   "fields": null,
+   "delimiter": ";"
+  },
+  {
+   "csv": "a;b;c\r\n1;2;3\r\n\r\n4;5;6\r\n",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a;b;c"
+    ],
+    [
+     "1;2;3"
+    ],
+    [
+     "4;5;6"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "name\tamount\nAcme\t1,250.00\nBeta\t(300)",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "name": "Acme",
+     "amount": "1,250.00"
+    },
+    {
+     "name": "Beta",
+     "amount": "(300)"
+    }
+   ],
+   "fields": [
+    "name",
+    "amount"
+   ],
+   "delimiter": "\t"
+  },
+  {
+   "csv": "name\tamount\nAcme\t1,250.00\nBeta\t(300)",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "name",
+     "amount"
+    ],
+    [
+     "Acme",
+     "1,250.00"
+    ],
+    [
+     "Beta",
+     "(300)"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "name\tamount\nAcme\t1,250.00\nBeta\t(300)",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "name",
+     "amount"
+    ],
+    [
+     "Acme",
+     "1,250.00"
+    ],
+    [
+     "Beta",
+     "(300)"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "id,note\n1,\"hello, world\"\n2,\"say \"\"hi\"\"\"\n3,\"multi\nline\"\n4,\"unterminated",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "id": "1",
+     "note": "hello, world"
+    },
+    {
+     "id": "2",
+     "note": "say \"hi\""
+    },
+    {
+     "id": "3",
+     "note": "multi\nline"
+    },
+    {
+     "id": "4",
+     "note": "unterminated"
+    }
+   ],
+   "fields": [
+    "id",
+    "note"
+   ],
+   "delimiter": ","
+  },
+  {
+   "csv": "id,note\n1,\"hello, world\"\n2,\"say \"\"hi\"\"\"\n3,\"multi\nline\"\n4,\"unterminated",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "id",
+     "note"
+    ],
+    [
+     "1",
+     "hello, world"
+    ],
+    [
+     "2",
+     "say \"hi\""
+    ],
+    [
+     "3",
+     "multi\nline"
+    ],
+    [
+     "4",
+     "unterminated"
+    ]
+   ],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": "id,note\n1,\"hello, world\"\n2,\"say \"\"hi\"\"\"\n3,\"multi\nline\"\n4,\"unterminated",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "id,note"
+    ],
+    [
+     "1,\"hello, world\""
+    ],
+    [
+     "2,\"say \"\"hi\"\"\""
+    ],
+    [
+     "3,\"multi"
+    ],
+    [
+     "line\""
+    ],
+    [
+     "4,\"unterminated"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "x|y\n1|2\n3|4|5\n6",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "x": "1",
+     "y": "2"
+    },
+    {
+     "x": "3",
+     "y": "4",
+     "__parsed_extra": [
+      "5"
+     ]
+    },
+    {
+     "x": "6"
+    }
+   ],
+   "fields": [
+    "x",
+    "y"
+   ],
+   "delimiter": "|"
+  },
+  {
+   "csv": "x|y\n1|2\n3|4|5\n6",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "x",
+     "y"
+    ],
+    [
+     "1",
+     "2"
+    ],
+    [
+     "3",
+     "4",
+     "5"
+    ],
+    [
+     "6"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "|"
+  },
+  {
+   "csv": "x|y\n1|2\n3|4|5\n6",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "x|y"
+    ],
+    [
+     "1|2"
+    ],
+    [
+     "3|4|5"
+    ],
+    [
+     "6"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "﻿h1,h1,h1,h1_1\n1,2,3,4",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "h1": "1",
+     "h1_2": "2",
+     "h1_3": "3",
+     "h1_1": "4"
+    }
+   ],
+   "fields": [
+    "h1",
+    "h1_2",
+    "h1_3",
+    "h1_1"
+   ],
+   "delimiter": ","
+  },
+  {
+   "csv": "﻿h1,h1,h1,h1_1\n1,2,3,4",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "h1",
+     "h1",
+     "h1",
+     "h1_1"
+    ],
+    [
+     "1",
+     "2",
+     "3",
+     "4"
+    ]
+   ],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": "﻿h1,h1,h1,h1_1\n1,2,3,4",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "h1,h1,h1,h1_1"
+    ],
+    [
+     "1,2,3,4"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "only one column\nvalue\nother",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "only one column": "value"
+    },
+    {
+     "only one column": "other"
+    }
+   ],
+   "fields": [
+    "only one column"
+   ],
+   "delimiter": ","
+  },
+  {
+   "csv": "only one column\nvalue\nother",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "only one column"
+    ],
+    [
+     "value"
+    ],
+    [
+     "other"
+    ]
+   ],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": "only one column\nvalue\nother",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "only one column"
+    ],
+    [
+     "value"
+    ],
+    [
+     "other"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [],
+   "fields": [],
+   "delimiter": ","
+  },
+  {
+   "csv": "",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": "",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "   \n  \n",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [],
+   "fields": [],
+   "delimiter": ","
+  },
+  {
+   "csv": "   \n  \n",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": "   \n  \n",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "a,b\n\"q\" ,2\n\"r\"  \n3,4",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "a": "q",
+     "b": "2"
+    },
+    {
+     "a": "r"
+    },
+    {
+     "a": "3",
+     "b": "4"
+    }
+   ],
+   "fields": [
+    "a",
+    "b"
+   ],
+   "delimiter": ","
+  },
+  {
+   "csv": "a,b\n\"q\" ,2\n\"r\"  \n3,4",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     "q",
+     "2"
+    ],
+    [
+     "r"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": "a,b\n\"q\" ,2\n\"r\"  \n3,4",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a,b"
+    ],
+    [
+     "q\" ,2\n\"r"
+    ],
+    [
+     "3,4"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "a,b\r1,2\r3,4",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "a": "1",
+     "b": "2"
+    },
+    {
+     "a": "3",
+     "b": "4"
+    }
+   ],
+   "fields": [
+    "a",
+    "b"
+   ],
+   "delimiter": ","
+  },
+  {
+   "csv": "a,b\r1,2\r3,4",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     "1",
+     "2"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": "a,b\r1,2\r3,4",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a,b"
+    ],
+    [
+     "1,2"
+    ],
+    [
+     "3,4"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": "a,b\n1,\"x\"y\",3\n",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "a": "1",
+     "b": "x\"y",
+     "__parsed_extra": [
+      "3"
+     ]
+    }
+   ],
+   "fields": [
+    "a",
+    "b"
+   ],
+   "delimiter": ","
+  },
+  {
+   "csv": "a,b\n1,\"x\"y\",3\n",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     "1",
+     "x\"y",
+     "3"
+    ]
+   ],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": "a,b\n1,\"x\"y\",3\n",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a,b"
+    ],
+    [
+     "1,\"x\"y\",3"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  },
+  {
+   "csv": ",,\n,,\na,b\n1,2",
+   "opts": {
+    "header": true,
+    "skipEmptyLines": true,
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    {
+     "": "",
+     "_1": "",
+     "_2": ""
+    },
+    {
+     "": "a",
+     "_1": "b"
+    },
+    {
+     "": "1",
+     "_1": "2"
+    }
+   ],
+   "fields": [
+    "",
+    "_1",
+    "_2"
+   ],
+   "delimiter": ","
+  },
+  {
+   "csv": ",,\n,,\na,b\n1,2",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     "1",
+     "2"
+    ]
+   ],
+   "fields": null,
+   "delimiter": ","
+  },
+  {
+   "csv": ",,\n,,\na,b\n1,2",
+   "opts": {
+    "skipEmptyLines": "greedy",
+    "delimiter": "\t",
+    "dynamicTyping": false,
+    "transform": false
+   },
+   "data": [
+    [
+     ",,"
+    ],
+    [
+     ",,"
+    ],
+    [
+     "a,b"
+    ],
+    [
+     "1,2"
+    ]
+   ],
+   "fields": null,
+   "delimiter": "\t"
+  }
+ ],
+ "unparse": [
+  {
+   "fields": [
+    "a",
+    "b"
+   ],
+   "data": [
+    [
+     "1",
+     "2"
+    ],
+    [
+     "x,y",
+     "say \"hi\""
+    ],
+    [
+     " lead",
+     "trail "
+    ],
+    [
+     "new\nline",
+     ""
+    ],
+    [
+     "",
+     "\r"
+    ]
+   ],
+   "csv": "a,b\n1,2\n\"x,y\",\"say \"\"hi\"\"\"\n\" lead\",\"trail \"\n\"new\nline\",\n,\"\r\""
+  },
+  {
+   "fields": [
+    "only"
+   ],
+   "data": [],
+   "csv": "only\n"
+  },
+  {
+   "fields": [],
+   "data": [
+    [
+     "1",
+     "2"
+    ]
+   ],
+   "csv": "1,2"
+  }
+ ],
+ "tableCsvs": {
+  "bank": "HDFC Bank,,,,\nAccount: 50100,,,,\nPeriod: 01/04/2026 to 30/06/2026,,,,\n,,,,\nDate,Narration,Chq./Ref.No.,Withdrawal Amt.,Deposit Amt.,Closing Balance\n*******,*******,*******,*******,*******,*******\n05/04/26,NEFT ACME,004512,\"1,25,000.50\",,\"10,00,000.00\"\n12/04/26,UPI BETA,UTR778,,\"(2,500.00)\",\"9,97,500.00\"\n30/06/2026,INT CREDIT,,,₹ 1250,\"9,98,750.00\"\n,,,,,\nTotal,,,\"1,25,000.50\",\"-1,250.00\",",
+  "us": "Invoice No,Invoice Date,Vendor,Amount,Qty\nINV-1,12/31/2026,Acme,10.5,3\nINV-2,01/15/2027,Beta,7,4\nINV-3,Sep 5 2026,Gamma,1.125,5",
+  "mixed": "code,when,score,flag,empty\n0012,2026-09-05,1.5,yes,\n12,2026-09-05T10:00:00Z,2,no,\n7,5-Sep-2026,abc,maybe,",
+  "wide": "a,b,c,d,e,f,g,h\n1,2,3,4,5,6,7,8\n,,,,,,,\nx,y",
+  "dup": "Amount,amount,AMOUNT,2nd col,,row_no\n1,2,3,4,,5\n6,7,8,9,,10",
+  "dates": "d1,d2,d3\n31/12/2026,1 Sept 2026,March 3, 2026\n29/02/2027,01-Jan-26,Feb 30 2026"
+ },
+ "tables": {
+  "bank": {
+   "table": "bank",
+   "file": "bank.csv",
+   "notesAbove": [
+    "HDFC Bank",
+    "Account: 50100",
+    "Period: 01/04/2026 to 30/06/2026"
+   ],
+   "columns": [
+    {
+     "name": "date",
+     "header": "Date",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "narration",
+     "header": "Narration",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "chq_ref_no",
+     "header": "Chq./Ref.No.",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "withdrawal_amt",
+     "header": "Withdrawal Amt.",
+     "type": "DECIMAL(18,2)",
+     "note": "amounts with commas, ₹ or brackets read as numbers"
+    },
+    {
+     "name": "deposit_amt",
+     "header": "Deposit Amt.",
+     "type": "DECIMAL(18,2)",
+     "note": "amounts with commas, ₹ or brackets read as numbers"
+    },
+    {
+     "name": "closing_balance",
+     "header": "Closing Balance",
+     "type": "DECIMAL(18,2)",
+     "note": "amounts with commas, ₹ or brackets read as numbers"
+    }
+   ],
+   "rows": [
+    [
+     "05/04/26",
+     "NEFT ACME",
+     "004512",
+     "125000.50",
+     null,
+     "1000000.00"
+    ],
+    [
+     "12/04/26",
+     "UPI BETA",
+     "UTR778",
+     null,
+     "-2500.00",
+     "997500.00"
+    ],
+    [
+     "30/06/2026",
+     "INT CREDIT",
+     null,
+     null,
+     "1250",
+     "998750.00"
+    ],
+    [
+     "Total",
+     null,
+     null,
+     "125000.50",
+     "-1250.00",
+     null
+    ]
+   ]
+  },
+  "us": {
+   "table": "us",
+   "file": "us.csv",
+   "columns": [
+    {
+     "name": "invoice_no",
+     "header": "Invoice No",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "invoice_date",
+     "header": "Invoice Date",
+     "type": "DATE",
+     "note": "read as month/day/year"
+    },
+    {
+     "name": "vendor",
+     "header": "Vendor",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "amount",
+     "header": "Amount",
+     "type": "DOUBLE"
+    },
+    {
+     "name": "qty",
+     "header": "Qty",
+     "type": "BIGINT"
+    }
+   ],
+   "rows": [
+    [
+     "INV-1",
+     "2026-12-31",
+     "Acme",
+     "10.5",
+     "3"
+    ],
+    [
+     "INV-2",
+     "2027-01-15",
+     "Beta",
+     "7",
+     "4"
+    ],
+    [
+     "INV-3",
+     "2026-09-05",
+     "Gamma",
+     "1.125",
+     "5"
+    ]
+   ]
+  },
+  "mixed": {
+   "table": "mixed",
+   "file": "mixed.csv",
+   "columns": [
+    {
+     "name": "code",
+     "header": "code",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "when",
+     "header": "when",
+     "type": "DATE"
+    },
+    {
+     "name": "score",
+     "header": "score",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "flag",
+     "header": "flag",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "empty",
+     "header": "empty",
+     "type": "VARCHAR"
+    }
+   ],
+   "rows": [
+    [
+     "0012",
+     "2026-09-05",
+     "1.5",
+     "yes",
+     null
+    ],
+    [
+     "12",
+     "2026-09-05",
+     "2",
+     "no",
+     null
+    ],
+    [
+     "7",
+     "2026-09-05",
+     "abc",
+     "maybe",
+     null
+    ]
+   ]
+  },
+  "wide": {
+   "table": "wide",
+   "file": "wide.csv",
+   "notesBelow": [
+    "x | y"
+   ],
+   "columns": [
+    {
+     "name": "a",
+     "header": "a",
+     "type": "BIGINT"
+    },
+    {
+     "name": "b",
+     "header": "b",
+     "type": "BIGINT"
+    },
+    {
+     "name": "c",
+     "header": "c",
+     "type": "BIGINT"
+    },
+    {
+     "name": "d",
+     "header": "d",
+     "type": "BIGINT"
+    },
+    {
+     "name": "e",
+     "header": "e",
+     "type": "BIGINT"
+    },
+    {
+     "name": "f",
+     "header": "f",
+     "type": "BIGINT"
+    },
+    {
+     "name": "g",
+     "header": "g",
+     "type": "BIGINT"
+    },
+    {
+     "name": "h",
+     "header": "h",
+     "type": "BIGINT"
+    }
+   ],
+   "rows": [
+    [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8"
+    ]
+   ]
+  },
+  "dup": {
+   "table": "dup",
+   "file": "dup.csv",
+   "columns": [
+    {
+     "name": "amount",
+     "header": "Amount",
+     "type": "DECIMAL(18,2)"
+    },
+    {
+     "name": "amount_2",
+     "header": "amount",
+     "type": "DECIMAL(18,2)"
+    },
+    {
+     "name": "amount_3",
+     "header": "AMOUNT",
+     "type": "DECIMAL(18,2)"
+    },
+    {
+     "name": "c_2nd_col",
+     "header": "2nd col",
+     "type": "BIGINT"
+    },
+    {
+     "name": "row_no_2",
+     "header": "row_no",
+     "type": "BIGINT"
+    }
+   ],
+   "rows": [
+    [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    [
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ]
+   ]
+  },
+  "dates": {
+   "table": "dates",
+   "file": "dates.csv",
+   "columns": [
+    {
+     "name": "d1",
+     "header": "d1",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "d2",
+     "header": "d2",
+     "type": "DATE"
+    },
+    {
+     "name": "d3",
+     "header": "d3",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "column_4",
+     "header": "column_4",
+     "type": "BIGINT"
+    }
+   ],
+   "rows": [
+    [
+     "31/12/2026",
+     "2026-09-01",
+     "March 3",
+     "2026"
+    ],
+    [
+     "29/02/2027",
+     "2026-01-01",
+     "Feb 30 2026",
+     null
+    ]
+   ]
+  }
+ },
+ "described": [
+  {
+   "table": "bank",
+   "file": "bank.csv",
+   "lines_above_the_table": [
+    "HDFC Bank",
+    "Account: 50100",
+    "Period: 01/04/2026 to 30/06/2026"
+   ],
+   "rows": 4,
+   "columns": [
+    "row_no integer (row of the table, from 1)",
+    "date varchar (header \"Date\")",
+    "narration varchar (header \"Narration\")",
+    "chq_ref_no varchar (header \"Chq./Ref.No.\")",
+    "withdrawal_amt decimal(18,2) (header \"Withdrawal Amt.\") — amounts with commas, ₹ or brackets read as numbers",
+    "deposit_amt decimal(18,2) (header \"Deposit Amt.\") — amounts with commas, ₹ or brackets read as numbers",
+    "closing_balance decimal(18,2) (header \"Closing Balance\") — amounts with commas, ₹ or brackets read as numbers"
+   ],
+   "sample": [
+    {
+     "row_no": 1,
+     "date": "05/04/26",
+     "narration": "NEFT ACME",
+     "chq_ref_no": "004512",
+     "withdrawal_amt": "125000.50",
+     "deposit_amt": null,
+     "closing_balance": "1000000.00"
+    },
+    {
+     "row_no": 2,
+     "date": "12/04/26",
+     "narration": "UPI BETA",
+     "chq_ref_no": "UTR778",
+     "withdrawal_amt": null,
+     "deposit_amt": "-2500.00",
+     "closing_balance": "997500.00"
+    },
+    {
+     "row_no": 3,
+     "date": "30/06/2026",
+     "narration": "INT CREDIT",
+     "chq_ref_no": null,
+     "withdrawal_amt": null,
+     "deposit_amt": "1250",
+     "closing_balance": "998750.00"
+    }
+   ]
+  },
+  {
+   "table": "us",
+   "file": "us.csv",
+   "rows": 3,
+   "columns": [
+    "row_no integer (row of the table, from 1)",
+    "invoice_no varchar (header \"Invoice No\")",
+    "invoice_date date (header \"Invoice Date\") — read as month/day/year",
+    "vendor varchar (header \"Vendor\")",
+    "amount double (header \"Amount\")",
+    "qty bigint (header \"Qty\")"
+   ],
+   "sample": [
+    {
+     "row_no": 1,
+     "invoice_no": "INV-1",
+     "invoice_date": "2026-12-31",
+     "vendor": "Acme",
+     "amount": "10.5",
+     "qty": "3"
+    },
+    {
+     "row_no": 2,
+     "invoice_no": "INV-2",
+     "invoice_date": "2027-01-15",
+     "vendor": "Beta",
+     "amount": "7",
+     "qty": "4"
+    },
+    {
+     "row_no": 3,
+     "invoice_no": "INV-3",
+     "invoice_date": "2026-09-05",
+     "vendor": "Gamma",
+     "amount": "1.125",
+     "qty": "5"
+    }
+   ]
+  },
+  {
+   "table": "mixed",
+   "file": "mixed.csv",
+   "rows": 3,
+   "columns": [
+    "row_no integer (row of the table, from 1)",
+    "code varchar",
+    "when date",
+    "score varchar",
+    "flag varchar",
+    "empty varchar"
+   ],
+   "sample": [
+    {
+     "row_no": 1,
+     "code": "0012",
+     "when": "2026-09-05",
+     "score": "1.5",
+     "flag": "yes",
+     "empty": null
+    },
+    {
+     "row_no": 2,
+     "code": "12",
+     "when": "2026-09-05",
+     "score": "2",
+     "flag": "no",
+     "empty": null
+    },
+    {
+     "row_no": 3,
+     "code": "7",
+     "when": "2026-09-05",
+     "score": "abc",
+     "flag": "maybe",
+     "empty": null
+    }
+   ]
+  },
+  {
+   "table": "wide",
+   "file": "wide.csv",
+   "lines_below_the_table": [
+    "x | y"
+   ],
+   "rows": 1,
+   "columns": [
+    "row_no integer (row of the table, from 1)",
+    "a bigint",
+    "b bigint",
+    "c bigint",
+    "d bigint",
+    "e bigint",
+    "f bigint",
+    "g bigint",
+    "h bigint"
+   ],
+   "sample": [
+    {
+     "row_no": 1,
+     "a": "1",
+     "b": "2",
+     "c": "3",
+     "d": "4",
+     "e": "5",
+     "f": "6",
+     "g": "7",
+     "h": "8"
+    }
+   ]
+  },
+  {
+   "table": "dup",
+   "file": "dup.csv",
+   "rows": 2,
+   "columns": [
+    "row_no integer (row of the table, from 1)",
+    "amount decimal(18,2) (header \"Amount\")",
+    "amount_2 decimal(18,2) (header \"amount\")",
+    "amount_3 decimal(18,2) (header \"AMOUNT\")",
+    "c_2nd_col bigint (header \"2nd col\")",
+    "row_no_2 bigint (header \"row_no\")"
+   ],
+   "sample": [
+    {
+     "row_no": 1,
+     "amount": "1",
+     "amount_2": "2",
+     "amount_3": "3",
+     "c_2nd_col": "4",
+     "row_no_2": "5"
+    },
+    {
+     "row_no": 2,
+     "amount": "6",
+     "amount_2": "7",
+     "amount_3": "8",
+     "c_2nd_col": "9",
+     "row_no_2": "10"
+    }
+   ]
+  },
+  {
+   "table": "dates",
+   "file": "dates.csv",
+   "rows": 2,
+   "columns": [
+    "row_no integer (row of the table, from 1)",
+    "d1 varchar",
+    "d2 date",
+    "d3 varchar",
+    "column_4 bigint"
+   ],
+   "sample": [
+    {
+     "row_no": 1,
+     "d1": "31/12/2026",
+     "d2": "2026-09-01",
+     "d3": "March 3",
+     "column_4": "2026"
+    },
+    {
+     "row_no": 2,
+     "d1": "29/02/2027",
+     "d2": "2026-01-01",
+     "d3": "Feb 30 2026",
+     "column_4": null
+    }
+   ]
+  }
+ ],
+ "books": [
+  {
+   "name": "ledger",
+   "table": {
+    "table": "t",
+    "file": "ledger.xlsx",
+    "sheet": "Ledger",
+    "otherSheets": [
+     "Summary"
+    ],
+    "notesAbove": [
+     "Acme Ltd — ledger"
+    ],
+    "notesBelow": [
+     "Total | 127500.5000001"
+    ],
+    "columns": [
+     {
+      "name": "date",
+      "header": "Date",
+      "type": "DATE"
+     },
+     {
+      "name": "voucher_no",
+      "header": "Voucher No",
+      "type": "VARCHAR"
+     },
+     {
+      "name": "amount",
+      "header": "Amount",
+      "type": "DOUBLE"
+     },
+     {
+      "name": "paid",
+      "header": "Paid",
+      "type": "VARCHAR"
+     },
+     {
+      "name": "note",
+      "header": "Note",
+      "type": "VARCHAR"
+     }
+    ],
+    "rows": [
+     [
+      "2026-09-05",
+      "004512",
+      "125000.5",
+      "TRUE",
+      "rich text"
+     ],
+     [
+      "2026-09-06",
+      "4513",
+      "0.0000001",
+      "FALSE",
+      "2"
+     ],
+     [
+      "2026-09-07",
+      "V-3",
+      "2500",
+      null,
+      "link"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "formats",
+   "table": {
+    "table": "t",
+    "file": "formats.xlsx",
+    "sheet": "Data",
+    "columns": [
+     {
+      "name": "when",
+      "header": "When",
+      "type": "DATE"
+     },
+     {
+      "name": "time",
+      "header": "Time",
+      "type": "DECIMAL(18,2)"
+     },
+     {
+      "name": "big",
+      "header": "Big",
+      "type": "VARCHAR"
+     },
+     {
+      "name": "neg",
+      "header": "Neg",
+      "type": "DECIMAL(18,2)"
+     },
+     {
+      "name": "err",
+      "header": "Err",
+      "type": "VARCHAR"
+     }
+    ],
+    "rows": [
+     [
+      "2025-08-31",
+      "0.5",
+      "123456789012",
+      "-42.25",
+      null
+     ],
+     [
+      "2025-09-01",
+      "0.25",
+      "1e+21",
+      "-0.5",
+      "padded"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "empty",
+   "error": "\"empty.xlsx\" has no data on any sheet."
+  }
+ ],
+ "queries": [
+  {
+   "sql": "select * from bank order by row_no",
+   "result": {
+    "fields": [
+     "row_no",
+     "date",
+     "narration",
+     "chq_ref_no",
+     "withdrawal_amt",
+     "deposit_amt",
+     "closing_balance"
+    ],
+    "rows": [
+     {
+      "row_no": 1,
+      "date": "05/04/26",
+      "narration": "NEFT ACME",
+      "chq_ref_no": "004512",
+      "withdrawal_amt": "125000.50",
+      "deposit_amt": null,
+      "closing_balance": "1000000.00"
+     },
+     {
+      "row_no": 2,
+      "date": "12/04/26",
+      "narration": "UPI BETA",
+      "chq_ref_no": "UTR778",
+      "withdrawal_amt": null,
+      "deposit_amt": "-2500.00",
+      "closing_balance": "997500.00"
+     },
+     {
+      "row_no": 3,
+      "date": "30/06/2026",
+      "narration": "INT CREDIT",
+      "chq_ref_no": null,
+      "withdrawal_amt": null,
+      "deposit_amt": "1250.00",
+      "closing_balance": "998750.00"
+     },
+     {
+      "row_no": 4,
+      "date": "Total",
+      "narration": null,
+      "chq_ref_no": null,
+      "withdrawal_amt": "125000.50",
+      "deposit_amt": "-1250.00",
+      "closing_balance": null
+     }
+    ]
+   }
+  },
+  {
+   "sql": "select count(*) as n, sum(withdrawal_amt) as out, sum(deposit_amt) as dep, avg(closing_balance) as avg_bal from bank",
+   "result": {
+    "fields": [
+     "n",
+     "out",
+     "dep",
+     "avg_bal"
+    ],
+    "rows": [
+     {
+      "n": "4",
+      "out": "250001.00",
+      "dep": "-2500.00",
+      "avg_bal": 998750
+     }
+    ]
+   }
+  },
+  {
+   "sql": "select date, narration, chq_ref_no from bank where date >= '2026-04-10'",
+   "result": {
+    "fields": [
+     "date",
+     "narration",
+     "chq_ref_no"
+    ],
+    "rows": [
+     {
+      "date": "30/06/2026",
+      "narration": "INT CREDIT",
+      "chq_ref_no": null
+     },
+     {
+      "date": "Total",
+      "narration": null,
+      "chq_ref_no": null
+     }
+    ]
+   }
+  },
+  {
+   "sql": "select vendor, amount * qty as total, invoice_date, invoice_date + interval 1 day as next from us order by vendor",
+   "result": {
+    "fields": [
+     "vendor",
+     "total",
+     "invoice_date",
+     "next"
+    ],
+    "rows": [
+     {
+      "vendor": "Acme",
+      "total": 31.5,
+      "invoice_date": "2026-12-31",
+      "next": "2027-01-01 00:00:00"
+     },
+     {
+      "vendor": "Beta",
+      "total": 28,
+      "invoice_date": "2027-01-15",
+      "next": "2027-01-16 00:00:00"
+     },
+     {
+      "vendor": "Gamma",
+      "total": 5.625,
+      "invoice_date": "2026-09-05",
+      "next": "2026-09-06 00:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "sql": "select code, when, score, flag from mixed",
+   "error": "syntax error at or near \"when\"\n\nLINE 1: select * from (select code, when, score, flag from mixed) as q limit 50\n                                    ^"
+  },
+  {
+   "sql": "select 1::bigint as b, 2::hugeint as h, 3::integer as i, 2.5::double as d, 'NaN'::double as nan, 1.50::decimal(10,2) as dec, -0.05::decimal(10,3) as neg, [1,2]::integer[] as l, {'k': 1.5::decimal(4,1)} as s, true as t, null as n, date '2026-01-02' as dt, timestamp '2026-01-02 03:04:05.120' as ts, time '10:00:00' as tm, interval 3 day as iv",
+   "result": {
+    "fields": [
+     "b",
+     "h",
+     "i",
+     "d",
+     "nan",
+     "dec",
+     "neg",
+     "l",
+     "s",
+     "t",
+     "n",
+     "dt",
+     "ts",
+     "tm",
+     "iv"
+    ],
+    "rows": [
+     {
+      "b": "1",
+      "h": "2",
+      "i": 3,
+      "d": 2.5,
+      "nan": "NaN",
+      "dec": "1.50",
+      "neg": "-0.050",
+      "l": [
+       1,
+       2
+      ],
+      "s": {
+       "k": "1.5"
+      },
+      "t": true,
+      "n": null,
+      "dt": "2026-01-02",
+      "ts": "2026-01-02 03:04:05.12",
+      "tm": "10:00:00",
+      "iv": {
+       "months": 0,
+       "days": 3,
+       "micros": "0"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "sql": "select narration from bank where narration = \"NEFT ACME\"",
+   "error": "Referenced column \"NEFT ACME\" not found in FROM clause!\nCandidate bindings: \"chq_ref_no\"\n\nLINE 1: ...elect * from (select narration from bank where narration = \"NEFT ACME\") as q limit 50\n                                                                      ^\n\nIf \"NEFT ACME\" is a text value, put it in single quotes: 'NEFT ACME'. Double quotes are only for column names."
+  },
+  {
+   "sql": "select nope from bank",
+   "error": "Referenced column \"nope\" not found in FROM clause!\nCandidate bindings: \"deposit_amt\", \"date\"\n\nLINE 1: select * from (select nope from bank) as q limit 50\n                              ^"
+  },
+  {
+   "sql": "select * from bank; drop table bank",
+   "error": "Only a single read-only SELECT (or WITH … SELECT) statement is permitted."
+  },
+  {
+   "sql": "update bank set x = 1",
+   "error": "Only a single read-only SELECT (or WITH … SELECT) statement is permitted."
+  },
+  {
+   "sql": "-- comment\n/* block */ with x as (select 1 as a) select * from x;",
+   "result": {
+    "fields": [
+     "a"
+    ],
+    "rows": [
+     {
+      "a": 1
+     }
+    ]
+   }
+  },
+  {
+   "sql": "select * from big_view",
+   "result": {
+    "fields": [
+     "vendor",
+     "total"
+    ],
+    "rows": [
+     {
+      "vendor": "Acme",
+      "total": 10.5
+     },
+     {
+      "vendor": "Beta",
+      "total": 7
+     },
+     {
+      "vendor": "Gamma",
+      "total": 1.125
+     }
+    ]
+   }
+  },
+  {
+   "sql": "select * from bad_view",
+   "error": "Table with name bad_view does not exist!\nDid you mean \"big_view\"?\n\nLINE 1: select * from (select * from bad_view) as q limit 50\n                                     ^"
+  },
+  {
+   "sql": "select * from range(5000)",
+   "result": {
+    "fields": [
+     "range"
+    ],
+    "rows": [
+     {
+      "range": "0"
+     },
+     {
+      "range": "1"
+     },
+     {
+      "range": "2"
+     },
+     {
+      "range": "3"
+     },
+     {
+      "range": "4"
+     },
+     {
+      "range": "5"
+     },
+     {
+      "range": "6"
+     },
+     {
+      "range": "7"
+     },
+     {
+      "range": "8"
+     },
+     {
+      "range": "9"
+     },
+     {
+      "range": "10"
+     },
+     {
+      "range": "11"
+     },
+     {
+      "range": "12"
+     },
+     {
+      "range": "13"
+     },
+     {
+      "range": "14"
+     },
+     {
+      "range": "15"
+     },
+     {
+      "range": "16"
+     },
+     {
+      "range": "17"
+     },
+     {
+      "range": "18"
+     },
+     {
+      "range": "19"
+     },
+     {
+      "range": "20"
+     },
+     {
+      "range": "21"
+     },
+     {
+      "range": "22"
+     },
+     {
+      "range": "23"
+     },
+     {
+      "range": "24"
+     },
+     {
+      "range": "25"
+     },
+     {
+      "range": "26"
+     },
+     {
+      "range": "27"
+     },
+     {
+      "range": "28"
+     },
+     {
+      "range": "29"
+     },
+     {
+      "range": "30"
+     },
+     {
+      "range": "31"
+     },
+     {
+      "range": "32"
+     },
+     {
+      "range": "33"
+     },
+     {
+      "range": "34"
+     },
+     {
+      "range": "35"
+     },
+     {
+      "range": "36"
+     },
+     {
+      "range": "37"
+     },
+     {
+      "range": "38"
+     },
+     {
+      "range": "39"
+     },
+     {
+      "range": "40"
+     },
+     {
+      "range": "41"
+     },
+     {
+      "range": "42"
+     },
+     {
+      "range": "43"
+     },
+     {
+      "range": "44"
+     },
+     {
+      "range": "45"
+     },
+     {
+      "range": "46"
+     },
+     {
+      "range": "47"
+     },
+     {
+      "range": "48"
+     },
+     {
+      "range": "49"
+     }
+    ]
+   }
+  },
+  {
+   "sql": "select string_agg(vendor, ', ' order by vendor) as v, date_diff('day', min(invoice_date), max(invoice_date)) as days from us",
+   "result": {
+    "fields": [
+     "v",
+     "days"
+    ],
+    "rows": [
+     {
+      "v": "Acme, Beta, Gamma",
+      "days": "132"
+     }
+    ]
+   }
+  }
+ ],
+ "viewErrors": [
+  "bad_view: Referenced column \"missing\" not found in FROM clause!"
+ ]
+}

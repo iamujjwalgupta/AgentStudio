@@ -1,0 +1,712 @@
+"""Actions over data: sql_query, sql_execute, read_document, query_files, write_file
+and present_result, as src/lib/tools.ts carries them out.
+
+A granted Postgres database is queried on its own connection; values come back as
+node-postgres gives them to JSON (big integers and exact numbers as their digits,
+dates and times as ISO strings in UTC), so an agent reads the same figures it read
+before.
+"""
+
+import asyncio
+import contextlib
+import json
+import math
+import re
+import time
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import asyncpg
+
+from app.deliverables.model import CHART_CATEGORY_CAP, TABLE_ROW_CAP, format_value, guess_format, humanize, normalize
+from app.engine.context import ToolContext, message_of
+from app.export.js import num_str, number, stringify, text, trim, truthy
+from app.sandbox.js import js_number, len16
+from app.security.crypto import decrypt
+from app.tools import file_sql
+from app.tools.file_sql import clean_select, open_file_session, run_files, save_view, saved_views
+from app.tools.file_tables import describe_tables, read_table_file, sql_names
+from app.tools.papa import parse as papa_parse
+from app.tools.papa import unparse
+from app.tools.registry import action
+
+# ── connections ──────────────────────────────────────────────────────────────────
+
+
+def conn_of(ctx: ToolContext, kind: str, wanted: Any = None) -> dict[str, Any]:
+    """The granted connection an action means. Models name connections loosely, and
+    the schemas promise the name is optional with only one granted, so: the only one
+    of its kind wins; otherwise id, exact name, name in any case, then a name that
+    uniquely contains it."""
+    found = [c for c in ctx.connections.values() if c["kind"] == kind]
+    if not found:
+        raise RuntimeError(
+            f"No {kind} connection is available to this agent. Add one under Connections and grant it to the agent."
+        )
+    if len(found) == 1 or not truthy(wanted):
+        return found[0]
+    want = trim(text(wanted)).lower()
+    match = (
+        next((c for c in found if c["id"] == wanted or c["name"] == wanted), None)
+        or next((c for c in found if c["name"].lower() == want), None)
+        or (lambda p: p[0] if len(p) == 1 else None)([c for c in found if want in c["name"].lower()])
+    )
+    if match is None:
+        names = ", ".join(f'"{c["name"]}"' for c in found)
+        raise RuntimeError(
+            f'No {kind} connection called "{text(wanted)}" is granted to this agent. Use one of: {names}.'
+        )
+    return match
+
+
+def secret_of(ctx: ToolContext, c: dict[str, Any]) -> str:
+    return decrypt(c["secret_enc"], ctx.deps.secret) if c.get("secret_enc") else ""
+
+
+def config_of(c: dict[str, Any]) -> dict[str, Any]:
+    cfg = c.get("config")
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def clip(s: str, n: int = 12000) -> str:
+    from app.tools.actions_basic import clip as basic_clip
+
+    return basic_clip(s, n)
+
+
+def slice16_range(s: str, start: int, end: int) -> str:
+    """s.slice(start, end), counted in UTF-16 code units."""
+    if len16(s) == len(s):
+        return s[start:end]
+    units = s.encode("utf-16-le")
+    return units[2 * start : 2 * end].decode("utf-16-le", errors="surrogatepass")
+
+
+# ── Postgres values as node-postgres gives them ──────────────────────────────────
+
+# Read as the server writes them, as node-postgres keeps them: exact numbers and the
+# types it has no parser for.
+TEXT_TYPES = (
+    "numeric", "money", "time", "timetz", "interval", "inet", "cidr", "macaddr", "macaddr8", "bit", "varbit",
+    "xml", "tsvector", "tsquery", "point", "line", "lseg", "box", "path", "polygon", "circle", "pg_lsn",
+)  # fmt: skip
+
+
+async def _connect(dsn: str, seconds: float) -> asyncpg.Connection:
+    conn = await asyncpg.connect(dsn, timeout=seconds)
+    for name in TEXT_TYPES:
+        with contextlib.suppress(ValueError, asyncpg.PostgresError):
+            await conn.set_type_codec(name, schema="pg_catalog", encoder=str, decoder=str, format="text")
+    for name in ("json", "jsonb"):
+        await conn.set_type_codec(name, schema="pg_catalog", encoder=json.dumps, decoder=json.loads, format="text")
+    return conn
+
+
+def _iso(dt: datetime) -> str:
+    """Date.prototype.toISOString: UTC, to the millisecond."""
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(UTC)
+    return f"{dt.year:04d}-{dt.month:02d}-{dt.day:02d}T{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}.{dt.microsecond // 1000:03d}Z"  # noqa: E501
+
+
+def pg_value(v: Any, type_name: str) -> Any:
+    """A value as node-postgres hands it to JSON. Dates without a zone read as the
+    server's local time, which is UTC where the app runs."""
+    if v is None:
+        return None
+    if isinstance(v, list):
+        return [pg_value(x, type_name.lstrip("_")) for x in v]
+    if type_name in ("int8", "_int8"):
+        return str(v)
+    if isinstance(v, datetime):
+        return _iso(v)
+    if isinstance(v, date):
+        return f"{v.year:04d}-{v.month:02d}-{v.day:02d}T00:00:00.000Z"
+    if isinstance(v, UUID):
+        return str(v)
+    if isinstance(v, (bytes, bytearray, memoryview)):
+        return {"type": "Buffer", "data": list(bytes(v))}
+    if isinstance(v, float) and not math.isfinite(v):
+        return None
+    if isinstance(v, asyncpg.Record):
+        return text(tuple(v))
+    return v
+
+
+async def pg_select(conn: asyncpg.Connection, sql: str) -> dict[str, Any]:
+    stmt = await conn.prepare(sql)
+    attrs = stmt.get_attributes()
+    records = await stmt.fetch()
+    fields = [a.name for a in attrs]
+    rows = [{a.name: pg_value(r[i], a.type.name) for i, a in enumerate(attrs)} for r in records]
+    return {"fields": fields, "rows": rows, "status": stmt.get_statusmsg()}
+
+
+# ── uploaded tables ──────────────────────────────────────────────────────────────
+
+
+async def _documents(ctx: ToolContext, limit: int = 100) -> list[dict[str, Any]]:
+    return await ctx.deps.q(
+        f"""select id::text as id, name, mime, path, size_bytes from documents where org_id = cast(:o as uuid)
+             order by created_at desc limit {limit}""",
+        o=ctx.org_id,
+    )
+
+
+def _find(docs: list[dict[str, Any]], name: Any) -> dict[str, Any] | None:
+    want = text(name).lower()
+    return next((d for d in docs if d["id"] == name or d["name"] == name or d["name"].lower() == want), None)
+
+
+async def uploaded_table(ctx: ToolContext, name: Any) -> dict[str, Any]:
+    """An uploaded CSV of this workspace, parsed. Rows are numbered from 1 in file order,
+    the same numbering the document reader uses."""
+    docs = await _documents(ctx)
+    doc = _find(docs, name)
+    if doc is None:
+        raise RuntimeError(
+            f'No uploaded document named "{text(name)}". Available: {", ".join(d["name"] for d in docs) or "none"}'
+        )
+    ext = Path(doc["name"]).suffix.lower()
+    if ext not in (".csv", ".tsv", ".xlsx"):
+        raise RuntimeError(f'"{doc["name"]}" is not a CSV or Excel (.xlsx) file.')
+    path = ctx.deps.settings.stored_path(doc["path"])
+    if ext == ".xlsx":
+        t = await asyncio.to_thread(read_table_file, path, doc["name"], "upload")
+        cols = [c["header"] for c in t.columns]
+        rows = [{h: ("" if r[j] is None else r[j]) for j, h in enumerate(cols)} for r in t.rows]
+    else:
+        raw = await asyncio.to_thread(path.read_bytes)
+        parsed = papa_parse(trim(raw.decode("utf-8", errors="replace")), header=True, skip_empty_lines=True)
+        cols = [c for c in parsed["fields"] or [] if c]
+        rows = parsed["data"]
+    return {"name": doc["name"], "cols": cols, "sqlCols": sql_names(cols, ["row_no"]), "rows": rows}
+
+
+async def load_upload(conn: asyncpg.Connection, t: dict[str, Any]) -> None:
+    quoted = [f'"{c}"' for c in t["sqlCols"]]
+    await conn.execute(f"create temp table upload (row_no integer, {', '.join(f'{c} text' for c in quoted)})")
+    width = len(t["cols"]) + 1
+    for start in range(0, len(t["rows"]), 200):
+        batch = t["rows"][start : start + 200]
+        values: list[Any] = []
+        tuples = []
+        for k, row in enumerate(batch):
+            values += [start + k + 1, *(text(row.get(c) if row.get(c) is not None else "") for c in t["cols"])]
+            tuples.append("(" + ", ".join(f"${k * width + j + 1}" for j in range(width)) + ")")
+        await conn.execute(f"insert into upload (row_no, {', '.join(quoted)}) values {', '.join(tuples)}", *values)
+
+
+SELECT_ONLY = "Only a single read-only SELECT (or WITH … SELECT) statement is permitted."
+
+
+def _select_only(sql: Any) -> str:
+    trimmed = re.sub(r";+\s*$", "", file_sql.without_leading_comments(text(sql) if sql else ""))
+    if not re.match(r"^(select|with)\b", trimmed, re.I) or ";" in trimmed:
+        raise RuntimeError(SELECT_ONLY)
+    return trimmed
+
+
+class ReadOnlySession:
+    """A connection to a granted Postgres database for read-only queries, with an
+    uploaded CSV attached as the temporary table `upload` when one is named."""
+
+    def __init__(self, conn: asyncpg.Connection, connection_name: str, document_name: str | None) -> None:
+        self.conn = conn
+        self.connection_name = connection_name
+        self.document_name = document_name
+
+    @classmethod
+    async def open(cls, ctx: ToolContext, connection: Any = None, document: Any = None) -> "ReadOnlySession":
+        c = conn_of(ctx, "postgres", connection)
+        upload = await uploaded_table(ctx, document) if truthy(document) else None
+        conn = await _connect(secret_of(ctx, c), 10)
+        try:
+            if upload:
+                await load_upload(conn, upload)
+            await conn.execute("set default_transaction_read_only = on")
+        except Exception:
+            await conn.close()
+            raise
+        return cls(conn, c["name"], upload["name"] if upload else None)
+
+    async def select(self, sql: Any, limit: float) -> dict[str, Any]:
+        trimmed = _select_only(sql)
+        return await pg_select(self.conn, f"select * from ({trimmed}) as q limit {max(1, math.floor(limit))}")
+
+    async def close(self) -> None:
+        await self.conn.close()
+
+
+# ── the actions ──────────────────────────────────────────────────────────────────
+
+SCHEMA_SQL = """select table_schema, table_name, column_name, data_type
+                  from information_schema.columns
+                 where table_schema not in ('pg_catalog','information_schema')
+                 order by table_schema, table_name, ordinal_position limit 800"""
+NOTES_SQL = r"""select n.nspname || '.' || c.relname as t,
+                       obj_description(c.oid, 'pg_class') as comment,
+                       (select string_agg(a.attname || ': ' || col_description(c.oid, a.attnum), '; ')
+                          from pg_attribute a
+                         where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+                           and col_description(c.oid, a.attnum) is not null) as columns,
+                       (select string_agg(pg_get_constraintdef(k.oid), '; ')
+                          from pg_constraint k where k.conrelid = c.oid and k.contype = 'c') as rules
+                  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                 where c.relkind in ('r', 'v', 'p')
+                   and n.nspname not in ('pg_catalog', 'information_schema')
+                   and n.nspname not like 'pg\_t%'"""
+
+
+@action("sql_query")
+async def sql_query(input: dict[str, Any], ctx: ToolContext) -> Any:
+    c = conn_of(ctx, "postgres", input.get("connection"))
+    document = input.get("document")
+    upload = await uploaded_table(ctx, document) if truthy(document) else None
+    conn = await _connect(secret_of(ctx, c), 10)
+    try:
+        # The file goes into a temporary table for this session only: it never touches
+        # the database's own tables, and a read-only transaction may still write to it.
+        if upload:
+            await load_upload(conn, upload)
+        uploaded = (
+            {
+                "uploaded_file": {
+                    "name": upload["name"],
+                    "table": "upload",
+                    "columns": ["row_no", *upload["sqlCols"]],
+                    "rows": len(upload["rows"]),
+                }
+            }
+            if upload
+            else {}
+        )
+        sql = input.get("sql")
+        if truthy(input.get("list_tables")) or not truthy(sql):
+            by_table: dict[str, list[str]] = {}
+            for row in await conn.fetch(SCHEMA_SQL):
+                by_table.setdefault(f"{row['table_schema']}.{row['table_name']}", []).append(
+                    f"{row['column_name']} {row['data_type']}"
+                )
+            # What the database says about itself: comments, and the rules on allowed
+            # values, so an agent knows a status is 'paid' rather than guessing 'Paid'.
+            notes: dict[str, str] = {}
+            try:
+                meta = await conn.fetch(NOTES_SQL)
+            except asyncpg.PostgresError:
+                meta = []
+            for m in meta:
+                parts = [
+                    p
+                    for p in (
+                        m["comment"],
+                        m["columns"] and f"Columns: {m['columns']}",
+                        m["rules"] and f"Allowed values: {m['rules']}",
+                    )
+                    if p
+                ]
+                if parts and m["t"] in by_table:
+                    notes[m["t"]] = " · ".join(parts)
+            return {"connection": c["name"], "schema": by_table, **({"notes": notes} if notes else {}), **uploaded}
+        trimmed = _select_only(sql)
+        limit = input.get("limit")
+        n = number(limit) if truthy(limit) else 200
+        cap = n if math.isnan(n) else min(n, 1000)
+        capped = trimmed if re.search(r"\blimit\b", trimmed, re.I) else f"{trimmed} limit {num_str(cap)}"
+        await conn.execute("set default_transaction_read_only = on")
+        r = await pg_select(conn, capped)
+        return {"connection": c["name"], "rowCount": len(r["rows"]), "rows": r["rows"][:500], **uploaded}
+    finally:
+        await conn.close()
+
+
+@action("sql_execute")
+async def sql_execute(input: dict[str, Any], ctx: ToolContext) -> Any:
+    c = conn_of(ctx, "postgres", input.get("connection"))
+    # The Connections form saves a checkbox (true); connections made before it may hold "yes".
+    allow = config_of(c).get("allowWrites")
+    if allow is not True and allow != "yes":
+        raise RuntimeError(
+            f'Writes are turned off for the connection "{c["name"]}". An admin can turn on "Allow write statements" '
+            "on it under Connections."
+        )
+    sql = input.get("sql")
+    trimmed = re.sub(r";+\s*$", "", file_sql.without_leading_comments(text(sql) if truthy(sql) else ""))
+    if not trimmed:
+        raise RuntimeError("SQL statement cannot be empty.")
+    if ";" in trimmed:
+        raise RuntimeError("Multiple SQL statements in a single execution are prohibited for security.")
+    if not re.match(r"^(insert\s+into|update\b|delete\s+from)\b", trimmed, re.I):
+        raise RuntimeError(
+            "Only INSERT, UPDATE, or DELETE statements are permitted with sql_execute. Use sql_query for read-only "
+            "SELECT queries."
+        )
+    conn = await _connect(secret_of(ctx, c), 15)
+    try:
+        r = await pg_select(conn, trimmed)
+        status = (r["status"] or "").split()
+        return {
+            "connection": c["name"],
+            "command": status[0] if status else None,
+            "rowCount": int(status[-1]) if status and status[-1].isdigit() else None,
+            "rows": r["rows"][:50],
+        }
+    finally:
+        await conn.close()
+
+
+def _csv_cell(v: Any) -> str:
+    s = "" if v is None else (v if isinstance(v, str) else text(v))
+    return '"' + s.replace('"', '""') + '"' if re.search(r'[",\n]', s) else s
+
+
+def parse_document(path: Path, name: str) -> str:
+    ext = Path(name).suffix.lower()
+    if ext == ".pdf":
+        from pypdf import PdfReader
+
+        reader = PdfReader(str(path))
+        return "\n\n".join(page.extract_text() or "" for page in reader.pages)
+    if ext == ".docx":
+        import mammoth
+
+        with path.open("rb") as f:
+            return str(mammoth.extract_raw_text(f).value)
+    # Tables (CSV, TSV) are paged by read_document itself, row by row.
+    return path.read_bytes().decode("utf-8", errors="replace")
+
+
+@action("read_document")
+async def read_document(input: dict[str, Any], ctx: ToolContext) -> Any:
+    docs = await _documents(ctx)
+    name = input.get("name")
+    if not truthy(name):
+        return {"documents": [{"id": d["id"], "name": d["name"], "size": d["size_bytes"]} for d in docs]}
+    doc = _find(docs, name)
+    if doc is None:
+        raise RuntimeError(
+            f'No document named "{text(name)}". Available: {", ".join(d["name"] for d in docs) or "none"}'
+        )
+    path = ctx.deps.settings.stored_path(doc["path"])
+    ext = Path(doc["name"]).suffix.lower()
+
+    # A table comes back as CSV text, whole rows only, as many as fit a page. The agent
+    # is told exactly which rows it has, so it never mistakes part of a file for all of it.
+    if ext in (".csv", ".tsv", ".xlsx"):
+        around: dict[str, Any] = {}
+        if ext == ".xlsx":
+            t = await asyncio.to_thread(read_table_file, path, doc["name"], "t")
+            cols = [c["header"] for c in t.columns]
+            rows = [{h: ("" if r[j] is None else r[j]) for j, h in enumerate(cols)} for r in t.rows]
+            if t.sheet:
+                around["sheet"] = t.sheet
+            if t.notes_above:
+                around["lines_above_the_table"] = t.notes_above
+            if t.notes_below:
+                around["lines_below_the_table"] = t.notes_below
+        else:
+            raw = await asyncio.to_thread(path.read_bytes)
+            parsed = papa_parse(trim(raw.decode("utf-8", errors="replace")), header=True, skip_empty_lines=True)
+            cols = parsed["fields"] or []
+            rows = parsed["data"]
+        from_row = number(input.get("from_row"))
+        first = math.floor(from_row) if math.isfinite(from_row) and from_row else 1
+        start = min(max(first, 1), max(len(rows), 1)) - 1
+        lines = [",".join(_csv_cell(c) for c in cols)]
+        size = len16(lines[0])
+        i = start
+        while i < len(rows):
+            line = ",".join(_csv_cell(rows[i].get(c)) for c in cols)
+            if size + len16(line) > 18000 and i > start:
+                break
+            lines.append(line)
+            size += len16(line) + 1
+            i += 1
+        return {
+            "name": doc["name"],
+            **around,
+            "columns": cols,
+            "totalRows": len(rows),
+            "rows": f"{start + 1}–{i} of {len(rows)}" if rows else "none",
+            **(
+                {"more": f"Rows {i + 1}–{len(rows)} are not shown. Call again with from_row {i + 1}."}
+                if i < len(rows)
+                else {"complete": True}
+            ),
+            "content": "\n".join(lines),
+        }
+
+    content = await asyncio.to_thread(parse_document, path, doc["name"])
+    total = len16(content)
+    from_char = number(input.get("from_char"))
+    at = min(max(math.floor(from_char) if math.isfinite(from_char) and from_char else 0, 0), total)
+    end = min(at + 20000, total)
+    return {
+        "name": doc["name"],
+        "characters": total,
+        "shown": f"{at}–{end}",
+        **(
+            {"more": f"Characters {end}–{total} are not shown. Call again with from_char {end}."}
+            if end < total
+            else {"complete": True}
+        ),
+        "content": slice16_range(content, at, end),
+    }
+
+
+@action("query_files")
+async def query_files(input: dict[str, Any], ctx: ToolContext) -> Any:
+    files = input.get("files")
+    tables = await run_files(ctx, files if isinstance(files, list) else [])
+    if not tables:
+        raise RuntimeError(
+            "This run was given no CSV files. Ask the user to attach one, or name an uploaded file in files."
+        )
+    views = await saved_views(ctx)
+    sql = input.get("sql")
+    if truthy(input.get("list_tables")) or not truthy(sql):
+        if not views:
+            return {"tables": describe_tables(tables)}
+        s = await open_file_session(tables, views)
+        try:
+            described = []
+            for v in views:
+                try:
+                    r = await s.select(f'select * from "{v["name"]}"', 1)
+                    cols: Any = r["fields"]
+                except Exception:  # noqa: BLE001 - shown as not recreated
+                    cols = "could not be recreated"
+                described.append({"view": v["name"], "columns": cols})
+            return {"tables": describe_tables(tables), "saved_views": described}
+        finally:
+            s.close()
+    if truthy(input.get("save_as")):
+        return await save_view(ctx, tables, input["save_as"], sql)
+    session = await open_file_session(tables, views)
+    try:
+        lim = number(input.get("limit"))
+        cap = min(max(math.floor(lim) if math.isfinite(lim) and lim else 200, 1), 1000)
+        r = await session.select(sql, cap + 1)
+        return {
+            "rowCount": min(len(r["rows"]), cap),
+            **(
+                {"more": f"More than {cap} rows; aggregate, filter, or raise limit (up to 1000)."}
+                if len(r["rows"]) > cap
+                else {}
+            ),
+            "rows": r["rows"][: min(cap, 500)],
+        }
+    finally:
+        session.close()
+
+
+def _write_docx(target: Path, content: str) -> None:
+    import docx
+
+    d = docx.Document()
+    for p in re.split(r"\n{2,}", content):
+        d.add_paragraph(p.replace("\n", " "))
+    d.save(str(target))
+
+
+@action("write_file")
+async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
+    filename = input.get("filename")
+    content = input.get("content")
+    source = input.get("source_document")
+    dropped: list[int] | None = None
+    kept: int | None = None
+    # A corrected copy of an uploaded table is made here, row for row, rather than
+    # retyped by the model, which drops and miscopies lines in long files.
+    if truthy(source):
+        t = await uploaded_table(ctx, source)
+        raw = input.get("drop_rows")
+        drop = []
+        for n in raw if isinstance(raw, list) else []:
+            f = number(n)
+            drop.append(math.floor(f) if math.isfinite(f) else f)
+        drop_set = set(drop)
+        dropped = sorted(int(n) for n in dict.fromkeys(drop) if isinstance(n, int) and 1 <= n <= len(t["rows"]))
+        rows = [r for i, r in enumerate(t["rows"]) if i + 1 not in drop_set]
+        kept = len(rows)
+        content = (
+            unparse(t["cols"], [[r.get(c, "") if r.get(c) is not None else "" for c in t["cols"]] for r in rows], "\n")
+            + "\n"
+        )  # noqa: E501
+    elif content is None:
+        raise RuntimeError("Give the file's content, or a source_document to copy.")
+    if not isinstance(filename, str):
+        raise TypeError(f'The "path" argument must be of type string. Received {stringify(filename)}')
+    safe = re.sub(r"[^\w.\- ]+", "_", Path(filename.replace("\\", "/")).name, flags=re.ASCII)
+    folder = ctx.deps.storage_root / "artifacts" / ctx.org_id
+    target = folder / f"{int(time.time() * 1000)}-{safe}"
+    body = content if isinstance(content, str) else text(content)
+
+    def save() -> int:
+        # Off the event loop: other runs carry on while a large file is written.
+        folder.mkdir(parents=True, exist_ok=True)
+        if safe.lower().endswith(".docx"):
+            _write_docx(target, body)
+        else:
+            target.write_bytes(body.encode("utf-8"))
+        return target.stat().st_size
+
+    size = await asyncio.to_thread(save)
+    row = await ctx.deps.one(
+        """insert into documents (org_id, name, mime, path, size_bytes, uploaded_by)
+           values (cast(:o as uuid), :n, 'generated', :p, :s, cast(:u as uuid)) returning id::text as id""",
+        o=ctx.org_id,
+        n=safe,
+        p=str(target),
+        s=size,
+        u=ctx.user_id,
+    )
+    assert row is not None
+    return {
+        "file": safe,
+        "bytes": size,
+        "downloadUrl": f"/api/documents/{row['id']}",
+        **({"copiedFrom": source, "rowsDropped": dropped, "rowsKept": kept} if dropped is not None else {}),
+    }
+
+
+_NUMERIC = re.compile(r"^-?\d+(\.\d+)?$")
+
+
+def _as_figure(v: Any) -> Any:
+    """null, a number when it reads as one, else text: what a figure's query gives."""
+    if v is None:
+        return None
+    s = text(v)
+    return js_number(float(s)) if _NUMERIC.match(s) else s
+
+
+@action("present_result")
+async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
+    # The input is updated in place, as in the TypeScript: what the run records as the
+    # call is the result as shown, with its figures filled in.
+    kpis = input["kpis"] if isinstance(input.get("kpis"), list) else []
+    charts = input["charts"] if isinstance(input.get("charts"), list) else []
+    tables = input["tables"] if isinstance(input.get("tables"), list) else []
+    needs_sql = any(
+        isinstance(x, dict) and isinstance(x.get("sql"), str) and trim(x["sql"]) for x in [*kpis, *charts, *tables]
+    )
+
+    # Figures with a query are read here, so what the user sees is what the data says.
+    problems: list[str] = []
+    session: Any = None
+    connection_name = ""
+    document_name = ""
+    if needs_sql:
+        has_db = any(c["kind"] == "postgres" for c in ctx.connections.values())
+        if input.get("source") == "files" or (not has_db and input.get("source") != "database"):
+            fs = await open_file_session(await run_files(ctx), await saved_views(ctx))
+            session, document_name = fs, ", ".join(t.file for t in fs.tables)
+        else:
+            rs = await ReadOnlySession.open(ctx, input.get("connection"), input.get("document"))
+            session, connection_name, document_name = rs, rs.connection_name, rs.document_name or ""
+    try:
+
+        async def run(label: str, sql: Any, limit: int) -> dict[str, Any] | None:
+            try:
+                result: dict[str, Any] = await session.select(sql, limit)
+                return result
+            except Exception as e:  # noqa: BLE001 - collected and reported together
+                problems.append(f"{label}: {message_of(e)}")
+                return None
+
+        for k in kpis:
+            if not isinstance(k, dict):
+                continue
+            if not truthy(k.get("sql")):
+                if isinstance(k.get("value"), str) and _NUMERIC.match(trim(k["value"])):
+                    k["value"] = js_number(float(trim(k["value"])))
+                continue
+            r = await run(f'Figure "{text(k.get("label"))}"', k["sql"], 1)
+            if r is not None:
+                first = r["rows"][0] if r["rows"] else {}
+                k["value"] = _as_figure(first.get(r["fields"][0]) if r["fields"] else None)
+        for c in charts:
+            if not isinstance(c, dict) or not truthy(c.get("sql")):
+                continue
+            r = await run(f'Chart "{text(c.get("title"))}"', c["sql"], CHART_CATEGORY_CAP)
+            if r is not None and len(r["fields"]) >= 2:
+                f0 = r["fields"][0]
+                c["categories"] = [text(row.get(f0) if row.get(f0) is not None else "") for row in r["rows"]]
+                c["series"] = [
+                    {"name": humanize(f), "values": [_or_zero(number(row.get(f))) for row in r["rows"]]}
+                    for f in r["fields"][1:]
+                ]
+                # Money is shown as money: read from the first number column's name, as tables are.
+                if not truthy(c.get("format")) or c.get("format") == "number":
+                    g = guess_format(r["fields"][1], [row.get(r["fields"][1]) for row in r["rows"]])
+                    if g in ("currency", "percent"):
+                        c["format"] = g
+            elif r is not None:
+                problems.append(
+                    f'Chart "{text(c.get("title"))}": the query needs a label column and at least one number column.'
+                )
+        for t in tables:
+            if not isinstance(t, dict) or not truthy(t.get("sql")):
+                continue
+            r = await run(f'Table "{text(t.get("title"))}"', t["sql"], TABLE_ROW_CAP + 1)
+            if r is not None:
+                if len(r["rows"]) > TABLE_ROW_CAP:
+                    t["truncated"] = len(r["rows"])
+                t["rows"] = r["rows"][:TABLE_ROW_CAP]
+                if not isinstance(t.get("columns"), list) or not t["columns"]:
+                    t["columns"] = [{"key": key} for key in r["fields"]]
+    finally:
+        if session is not None:
+            try:
+                closed = session.close()
+                if asyncio.iscoroutine(closed):
+                    await closed
+            except Exception:  # noqa: BLE001
+                pass
+    if problems:
+        raise RuntimeError(
+            "Some queries failed, so nothing was shown yet. Fix them and call present_result again:\n- "
+            + "\n- ".join(problems)
+        )
+
+    sources = [s for s in [connection_name, *(document_name.split(", ") if document_name else [])] if s]
+    d = normalize({**input, "kpis": kpis, "charts": charts, "tables": tables, "sources": sources})
+    row = await ctx.deps.one(
+        """insert into deliverables (org_id, run_id, agent_id, spec)
+           values (cast(:o as uuid), cast(:r as uuid), cast(:a as uuid), cast(:s as jsonb)) returning id::text as id""",
+        o=ctx.org_id,
+        r=ctx.run_id,
+        a=ctx.agent_id,
+        s=stringify(d),
+    )
+    assert row is not None
+    no_charts = not d["charts"] and len(d["kpis"]) >= 3 and len(d["tables"]) > 0
+    return {
+        "deliverable": row["id"],
+        "shown": {
+            "figures": [f"{k['label']}: {format_value(k['value'], k.get('format'), d['currency'])}" for k in d["kpis"]],
+            "charts": [f"{c['title']} ({len(c['categories'])} points)" for c in d["charts"]],
+            "tables": [f"{t['title']}: {len(t['rows'])} rows" for t in d["tables"]],
+        },
+        # A full set of figures with nothing drawn reads as a report, not a dashboard: it is
+        # shown as it is, and the agent is asked once more.
+        "note": (
+            "Shown, but with no charts. Call present_result again with the same content plus 1–3 charts (each with a "
+            "sql query) that make the pattern visible — for example value by reason or by vendor as a bar, or the "
+            "split of the total as a donut. The newer one replaces this. Then write your final message."
+            if no_charts
+            else "The user now sees this as a dashboard with Excel, PDF and PowerPoint downloads. Use these exact "
+            "figures in your final message, and keep it short: the dashboard carries the detail."
+        ),
+    }
+
+
+def _or_zero(n: float) -> int | float:
+    """Number(x) || 0"""
+    return 0 if not n or math.isnan(n) else js_number(n)
+
+
+__all__ = ["ReadOnlySession", "clean_select", "conn_of", "uploaded_table"]
