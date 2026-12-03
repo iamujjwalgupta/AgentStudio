@@ -84,12 +84,24 @@ export function AppShell() {
           <div className="rl-group" role="group" aria-label="Workspace">
             <div className="eyebrow nav-head bare">Workspace</div>
             {me.can_manage_members && (
-              <NavLink to="/members" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-                <span className="nav-ico">
-                  <NavIcon name="members" />
-                </span>
-                <span className="nav-label">Members</span>
-              </NavLink>
+              <>
+                <NavLink to="/members" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+                  <span className="nav-ico">
+                    <NavIcon name="members" />
+                  </span>
+                  <span className="nav-label">Members</span>
+                </NavLink>
+                <NavLink
+                  to="/api-keys"
+                  className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
+                  title="API keys — Let other applications call your agents"
+                >
+                  <span className="nav-ico">
+                    <NavIcon name="key" />
+                  </span>
+                  <span className="nav-label">API keys</span>
+                </NavLink>
+              </>
             )}
             <NavLink
               to="/shares"

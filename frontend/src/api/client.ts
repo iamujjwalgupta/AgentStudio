@@ -340,3 +340,26 @@ export type MyInvitation = {
   invited_by_name: string;
   org_name: string;
 };
+
+// ---- API keys (/api/api-keys) -------------------------------------------------------
+
+export type ApiKeyRow = {
+  id: string;
+  name: string;
+  /** The first characters, to tell keys apart; the key itself is never listed. */
+  prefix: string;
+  /** null: every agent in the workspace. */
+  agent_ids: string[] | null;
+  created_by_name: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  runs: number;
+};
+
+export type ApiKeyAgent = { id: string; name: string; status: string; published_ver: number | null };
+
+export type ApiKeyList = { keys: ApiKeyRow[]; agents: ApiKeyAgent[] };
+
+/** A new key: the only time `key` is ever sent. */
+export type NewApiKey = { id: string; name: string; prefix: string; key: string; agentIds: string[] | null };

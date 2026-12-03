@@ -5,6 +5,7 @@ import {
   type AgentListPage,
   type AgentListParams,
   type AgentSummary,
+  type ApiKeyList,
   type ApprovalList,
   type DecisionResult,
   type ExportBundle,
@@ -18,6 +19,7 @@ import {
   type MembersList,
   type MyInvitation,
   type NavCounts,
+  type NewApiKey,
   type RetireResult,
   type RunListPage,
   type RunListParams,
@@ -334,5 +336,31 @@ export function useDecideInvitation() {
       }),
     onSettled: (data) =>
       data?.status === "accepted" ? qc.invalidateQueries() : qc.invalidateQueries({ queryKey: MY_INVITATIONS_KEY }),
+  });
+}
+
+export const API_KEYS_KEY = ["api-keys"] as const;
+
+/** The workspace's keys (never the keys themselves) and the agents a key may run. Admins only. */
+export function useApiKeys(enabled = true) {
+  return useQuery({ queryKey: API_KEYS_KEY, queryFn: () => api<ApiKeyList>("/api-keys"), enabled });
+}
+
+/** Create a key. `agentIds` null lets it run every agent. The answer is the only time the key is shown. */
+export function useCreateApiKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; agentIds: string[] | null }) =>
+      api<NewApiKey>("/api-keys", { method: "POST", body: JSON.stringify(body) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: API_KEYS_KEY }),
+  });
+}
+
+/** Revoke a key: calls with it fail from then on. */
+export function useRevokeApiKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: boolean }>(`/api-keys/${id}`, { method: "DELETE" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: API_KEYS_KEY }),
   });
 }

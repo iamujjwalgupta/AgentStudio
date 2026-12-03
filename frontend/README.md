@@ -41,13 +41,13 @@ npm install
 npm run dev            # http://localhost:5190
 ```
 
-Vite forwards `/api` to `http://127.0.0.1:8010`. Set `API_URL` to point elsewhere,
+Vite forwards `/api/…` (and nothing else, so pages like `/api-keys` stay pages) to `http://127.0.0.1:8010`. Set `API_URL` to point elsewhere,
 and `PORT` if 5190 is taken.
 
-Rail items for pages that have not moved yet (Approvals, Runs, Shares) show their
-counts and open the page in the current app, as do an agent's name, Chat and
-"New agent" on the Agents list: `VITE_LEGACY_APP_URL`, default
-`http://localhost:3000` (see `.env.example`).
+Pages that have not moved yet open in the current app: an agent's name, Chat and
+"New agent" on the Agents list, a run's own page, invitation links, and the
+example calls on API keys: `VITE_LEGACY_APP_URL`, default `http://localhost:3000`
+(see `.env.example`).
 
 Sign in with your existing Agent Studio account. Browsers share `localhost` cookies
 across ports, so if you are already signed in to the current app (port 3000) you are
