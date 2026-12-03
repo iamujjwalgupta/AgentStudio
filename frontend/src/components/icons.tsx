@@ -163,3 +163,9 @@ export const WrenchIcon = ({ size }: P) => (
     <path d="M10.4 2.3a3.2 3.2 0 0 0-3.9 4.1L2.4 10.5a1.3 1.3 0 0 0 1.9 1.9l4.1-4.1a3.2 3.2 0 0 0 4.1-3.9l-2 2-1.8-.3-.3-1.8z" />
   </Svg>
 );
+export const PencilIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M10.6 2.8l2.6 2.6-7.6 7.6H3v-2.6z" />
+    <path d="M9.2 4.2l2.6 2.6" />
+  </Svg>
+);

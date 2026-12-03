@@ -17,6 +17,7 @@ import {
   exportPath,
   type GraphSmoke,
   type Health,
+  type LimitChange,
   type InviteResult,
   type Me,
   type MembersList,
@@ -28,6 +29,7 @@ import {
   type RunListParams,
   type ShareResult,
   type SharesList,
+  type UsageOverview,
 } from "./client";
 
 export const ME_KEY = ["me"] as const;
@@ -396,5 +398,26 @@ export function useAuditHistory(entity: string, entityId: string | null) {
         `/audit?days=0&limit=120&entity=${encodeURIComponent(entity)}&entityId=${encodeURIComponent(entityId ?? "")}`,
       ),
     enabled: !!entityId,
+  });
+}
+
+export const USAGE_KEY = ["usage"] as const;
+
+/** The Usage & limits page's data; `days` is the daily chart's range. */
+export function useUsage(days: number) {
+  return useQuery({
+    queryKey: [...USAGE_KEY, days],
+    queryFn: () => api<UsageOverview>(`/usage?days=${days}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Set a limit, or clear it by sending neither tokens nor dollars. */
+export function useSaveLimit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: LimitChange) =>
+      api<{ ok: boolean; removed?: boolean }>("/usage/limits", { method: "PUT", body: JSON.stringify(body) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: USAGE_KEY }),
   });
 }

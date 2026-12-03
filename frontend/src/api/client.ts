@@ -408,3 +408,66 @@ export function auditQuery(f: AuditFilters) {
   sp.set("days", String(f.days));
   return sp.toString();
 }
+
+// ---- Usage & limits (/api/usage) ----------------------------------------------------
+
+export type ProviderId = "gemini" | "anthropic" | "openai" | "azure_openai" | "openai_compatible";
+
+export const PROVIDER_NAME: Record<ProviderId, string> = {
+  gemini: "Google Gemini",
+  anthropic: "Anthropic (Claude)",
+  openai: "OpenAI",
+  azure_openai: "Azure OpenAI",
+  openai_compatible: "OpenAI-compatible",
+};
+
+export type UsageLimit = {
+  scope: "provider" | "agent";
+  target: string;
+  period: "month" | "day";
+  max_tokens: number | null;
+  max_usd: number | null;
+  updated_by: string | null;
+  updated_at: string | null;
+  name: string;
+  used: { tokens: number; usd: number };
+  /** How far into the limit, 0-1+: the larger of the token and dollar shares. */
+  share: number;
+  resetsAt: string;
+};
+
+export type ProviderUsage = {
+  provider: ProviderId;
+  configured: boolean;
+  calls: number;
+  runs: number;
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  tokens: number;
+  usd: number;
+  projectedTokens: number;
+  projectedUsd: number;
+  cacheSavingsUsd: number;
+  today: { tokens: number; usd: number };
+};
+
+export type UsageOverview = {
+  monthStart: string;
+  nextMonth: string;
+  providers: ProviderUsage[];
+  limits: UsageLimit[];
+  daily: { day: string; provider: ProviderId; input: number; output: number; cache: number; usd: number }[];
+  byAgent: { id: string; name: string; status: string; tokens: number; usd: number; calls: number; runs: number }[];
+  byFeature: { feature: string; label: string; tokens: number; usd: number; calls: number }[];
+  byUser: { id: string | null; name: string; tokens: number; usd: number; calls: number }[];
+  byModel: { provider: ProviderId; model: string; tokens: number; usd: number; calls: number }[];
+  heaviestRuns: { id: string; agent_id: string | null; agent: string; status: string; started_at: string; tokens: number; usd: number }[];
+  alerts: { scope: string; target: string; name: string; period: string; level: number; detail: string; at: string }[];
+  agents: { id: string; name: string }[];
+  canManage: boolean;
+  timezone: string;
+};
+
+export type LimitChange = { scope: string; target: string; period: string; maxTokens: number | null; maxUsd: number | null };

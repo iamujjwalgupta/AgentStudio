@@ -24,6 +24,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M3 6h.01M3 12h.01M3 18h.01" />
     </>
   ),
+  spend: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15 9.2c-.5-.9-1.6-1.4-3-1.4-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.4M12 5.8v2M12 16.2v2" />
+    </>
+  ),
   agents: (
     <>
       <rect x="4" y="8" width="16" height="12" rx="2" />

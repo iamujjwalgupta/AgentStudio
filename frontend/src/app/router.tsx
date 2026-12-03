@@ -9,6 +9,7 @@ import { NotFound } from "@/pages/NotFound";
 import { RunsPage } from "@/pages/RunsPage";
 import { SharesPage } from "@/pages/SharesPage";
 import { StatusPage } from "@/pages/StatusPage";
+import { UsagePage } from "@/pages/UsagePage";
 import { AppShell } from "./AppShell";
 import { RequireAuth } from "./RequireAuth";
 
@@ -29,6 +30,9 @@ export const routes: RouteObject[] = [
           { path: "/members", element: <MembersPage /> },
           { path: "/api-keys", element: <ApiKeysPage /> },
           { path: "/audit", element: <AuditPage /> },
+          { path: "/usage", element: <UsagePage /> },
+          // Spend became Usage & limits; old links and bookmarks land there.
+          { path: "/spend", element: <Navigate to="/usage" replace /> },
           { path: "/shares", element: <SharesPage /> },
           { path: "/status", element: <StatusPage /> },
           { path: "*", element: <NotFound /> },
