@@ -1,0 +1,99 @@
+"""The actions an agent can take: what the model is told about each (word for word
+the Next.js app's, from definitions.json), its risk and gate, and the code that
+carries it out. A port of the registry in src/lib/tools.ts (TOOLS, toolById,
+modelTools).
+
+Each action's code lives beside the others of its kind (app/tools/actions_*.py) and
+registers itself here with @action("id").
+"""
+
+import json
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from app.engine.context import ToolContext
+from app.tools.catalog import TOOLS
+
+Runner = Callable[[dict[str, Any], ToolContext], Awaitable[Any]]
+
+_DEFS: dict[str, dict[str, Any]] = {
+    d["id"]: d for d in json.loads((Path(__file__).parent / "definitions.json").read_text(encoding="utf-8"))
+}
+_RUNNERS: dict[str, Runner] = {}
+
+
+@dataclass(frozen=True)
+class ToolDef:
+    id: str
+    label: str
+    description: str
+    risk: str
+    implicit: bool
+    needs: str | None
+    schema: dict[str, Any]
+
+    async def run(self, input: Any, ctx: ToolContext) -> Any:
+        _load()
+        runner = _RUNNERS.get(self.id)
+        if runner is None:
+            raise RuntimeError(f"The action {self.id} is not available in this version of Agent Studio.")
+        return await runner(input if isinstance(input, dict) else {}, ctx)
+
+
+def action(tool_id: str) -> Callable[[Runner], Runner]:
+    """Registers the code that carries out an action."""
+
+    def register(fn: Runner) -> Runner:
+        assert tool_id in TOOLS, tool_id
+        _RUNNERS[tool_id] = fn
+        return fn
+
+    return register
+
+
+_loaded = False
+
+
+def _load() -> None:
+    """Imports the action modules, which register themselves."""
+    global _loaded
+    if _loaded:
+        return
+    _loaded = True
+    from app.tools import actions_basic  # noqa: F401
+
+
+def tool_by_id(tool_id: Any) -> ToolDef | None:
+    t = TOOLS.get(tool_id) if isinstance(tool_id, str) else None
+    if t is None:
+        return None
+    d = _DEFS[t.id]
+    return ToolDef(t.id, t.label, d["description"], t.risk, t.implicit, t.needs, d["schema"])
+
+
+def runnable_ids() -> set[str]:
+    _load()
+    return set(_RUNNERS)
+
+
+def model_tools(granted: list[Any], also: list[str] | None = None) -> list[dict[str, Any]]:
+    """The definitions ({name, description, input_schema}) for the tools an agent was
+    granted, plus `also`: implicit tools the runtime adds (a spec can never grant one)."""
+    extra = also or []
+    ids: list[str] = []
+    for g in [*granted, *extra]:
+        tid = g.get("id") if isinstance(g, dict) else g
+        d = tool_by_id(tid)
+        if d is None or not isinstance(tid, str) or tid in ids:
+            continue
+        if d.implicit and tid not in extra:
+            continue
+        ids.append(tid)
+    out = []
+    for tid in ids:
+        d = tool_by_id(tid)
+        assert d is not None
+        out.append({"name": d.id, "description": d.description, "input_schema": d.schema})
+    return out

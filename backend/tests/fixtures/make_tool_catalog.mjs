@@ -1,5 +1,6 @@
-// Writes backend/app/tools/catalog.py: each tool's id, label, risk, whether the
-// runtime grants it implicitly, and the kind of connection it needs, read from the Next.js app's own src/lib/tools.ts.
+// Writes backend/app/tools/catalog.py (each tool's id, label, risk, whether the
+// runtime grants it implicitly, the kind of connection it needs) and definitions.json (what the
+// model is told about each tool), read from the Next.js app's own src/lib/tools.ts.
 // Re-run from the repository root when tools change:
 //   node backend/tests/fixtures/make_tool_catalog.mjs
 import { createRequire } from "node:module";
@@ -49,4 +50,7 @@ ${rows.join("\n")}
 }
 `;
 writeFileSync(join(rootPath, "backend/app/tools/catalog.py"), py);
-console.log(`wrote backend/app/tools/catalog.py with ${TOOLS.length} tools`);
+// What the model is told about each tool, word for word.
+const defs = TOOLS.map((t) => ({ id: t.id, description: t.description, schema: t.schema }));
+writeFileSync(join(rootPath, "backend/app/tools/definitions.json"), JSON.stringify(defs, null, 1) + "\n");
+console.log(`wrote backend/app/tools/catalog.py and definitions.json with ${TOOLS.length} tools`);

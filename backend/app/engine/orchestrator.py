@@ -1,0 +1,929 @@
+"""The run engine: a port of src/lib/orchestrator.ts (startRun, advance,
+resumeAfterApprovals, finish), with its messages and its rules.
+
+A run is a conversation with a model that may call tools. advance() drives it until
+the model gives its answer, an action has to wait for a person, or something stops
+it (a usage limit, the step budget, a model that keeps asking for what does not
+exist). Every step is recorded as it happens, so the run page can show the work.
+
+Entry is guarded by an atomic claim: the same run is never stepped by two workers
+at once, which would carry out its actions twice (the same email sent twice). The
+claim is a lease, so a worker that dies mid-run releases it by expiry rather than
+wedging the run forever.
+"""
+
+import asyncio
+import contextlib
+import logging
+import math
+import time
+from typing import Any
+
+from app.domain.pricing import cost_of
+from app.domain.providers import DEFAULT_PROVIDER, PROVIDER_LABEL
+from app.engine.context import Deps, ToolContext, message_of
+from app.engine.guardrails import check_rate_limit, dlp_options, mask_pii
+from app.engine.run_input import effective_gate, raised_by_floor
+from app.export.js import UNDEFINED, num_str, slice16, stringify, text, trim, truthy
+from app.export.prompt import build_system_prompt, normalise_inputs
+from app.llm.access import engine_access
+from app.llm.metering import LimitError, Meter, assert_within_limits, record_usage
+from app.llm.step import model_step
+from app.notify import approver_emails, notify
+from app.repositories.skills import skills_for, spec_skill_ids
+from app.sandbox.js import len16, rx
+from app.tools.registry import model_tools, tool_by_id
+
+log = logging.getLogger(__name__)
+
+# How long a worker may hold a run before another may take it over.
+LEASE = "5 minutes"
+HEARTBEAT_SECONDS = 45
+
+# What the engine reads of a run.
+RUN_COLUMNS = """id::text as id, org_id::text as org_id, agent_id::text as agent_id, spec, status, state,
+  started_by::text as started_by, chat_id::text as chat_id, dry_run"""
+
+# Runs started in this process and still being worked on, so they are not lost to
+# garbage collection before they finish.
+_running: set[asyncio.Task[Any]] = set()
+
+
+def engine_of(spec: Any) -> str:
+    """The provider an agent runs on: its own choice, else Gemini."""
+    p = spec.get("provider") if isinstance(spec, dict) else None
+    return p if isinstance(p, str) and p in PROVIDER_LABEL else DEFAULT_PROVIDER
+
+
+def _guardrails(spec: dict[str, Any]) -> dict[str, Any]:
+    g = spec.get("guardrails")
+    return g if isinstance(g, dict) else {}
+
+
+def _max_steps(spec: dict[str, Any]) -> float:
+    n = _guardrails(spec).get("maxSteps")
+    return n if isinstance(n, (int, float)) and not isinstance(n, bool) else math.nan
+
+
+def apply_dlp(content: str, spec: dict[str, Any]) -> str:
+    if not truthy(_guardrails(spec).get("dlpEnabled")) or not content:
+        return content
+    return mask_pii(content, dlp_options(_guardrails(spec)))["text"]
+
+
+_STARTS_WORK = (
+    r"^(i understand\.?\s*)?(now,?\s*)?(i will now|i'll now|now i will|i will proceed|let me now|i am now going to)\b"
+)
+_TRAILS_OFF = (
+    r"\b(now|next|first|then)?,?\s*(i will|i'll|let me|i am going to|i'm going to|i need to)\b[^.!?]*[.!?:]?\s*$"
+)
+
+
+def announces_work(t_in: str) -> bool:
+    """True when a reply with no action only says what the model is about to do
+    ("Now I will compare the invoices…") rather than delivering the result. Judged on
+    the end of the reply, where a deliverable concludes and an announcement trails
+    off into the next step."""
+    t = trim(t_in)
+    if not t:
+        return True
+    # "I will now proceed…" followed by pages of working is still not the result.
+    if rx(_STARTS_WORK, "i").search(slice16(t, 200)):
+        return True
+    if len16(t) > 2500:
+        return False
+    tail = _tail16(t, 400).lower()
+    return bool(rx(r"[:…]$").search(t) or rx(_TRAILS_OFF).search(tail))
+
+
+def _tail16(s: str, n: int) -> str:
+    """s.slice(-n), counted in UTF-16 code units."""
+    units = s.encode("utf-16-le")
+    return units[-2 * n :].decode("utf-16-le", errors="surrogatepass") if len(units) > 2 * n else s
+
+
+_STOPPED = r"\b(?:completed|finished|done with|done)\s+(?:procedure\s+)?step\s+(\d+)\b"
+_STEP_DONE = r"\bstep\s+(\d+)\s+(?:is\s+)?(?:complete|completed|done)\b"
+
+
+def stopped_at_step(t: str, total_steps: int) -> int | None:
+    """The step a progress report says it has reached ("I have completed Step 4…"),
+    when that is short of the last step of the procedure; otherwise None."""
+    head = slice16(t, 600)
+    m = rx(_STOPPED, "i").search(head) or rx(_STEP_DONE, "i").search(head)
+    if not m:
+        return None
+    n = int(m.group(1))
+    return n if 1 <= n < total_steps else None
+
+
+def unused_actions(spec: dict[str, Any], messages: list[dict[str, Any]]) -> list[str]:
+    """The agent's granted actions that produce or change something (anything above
+    low risk, and writing a file) that it has not called once in this run."""
+    used: set[Any] = set()
+    for m in messages:
+        if m.get("role") == "assistant" and isinstance(m.get("content"), list):
+            for b in m["content"]:
+                if b.get("type") == "tool_use":
+                    used.add(b.get("name"))
+    missing = []
+    for t in spec.get("tools") or []:
+        d = tool_by_id(t.get("id") if isinstance(t, dict) else None)
+        if d and (d.risk != "low" or d.id == "write_file") and d.id not in used:
+            missing.append(d.label)
+    # Every agent is given present_result; a run that never shows its result leaves
+    # the user with prose only.
+    if "present_result" not in used:
+        missing.append("Present the result (present_result)")
+    return missing
+
+
+def safe_trim_tool_output(out: Any, max_chars: int = 20000) -> str:
+    """What a tool's answer looks like to the model: whole, or cut down to fit."""
+    if out is None or out is UNDEFINED:
+        return "null"
+    if isinstance(out, str):
+        if len16(out) <= max_chars:
+            return out
+        return slice16(out, max_chars) + f"\n...[truncated, {len16(out)} chars total]"
+    if isinstance(out, list) and len(out) > 50:
+        return stringify(
+            {"items": out[:50], "_meta": f"Truncated array: showing first 50 of {len(out)} items"},
+            indent=2,
+        )
+    serialized = stringify(out, indent=2)
+    if len16(serialized) <= max_chars:
+        return serialized
+    return stringify(
+        {
+            "preview": slice16(stringify(out), max_chars),
+            "_meta": f"Truncated large object output ({len16(serialized)} chars total)",
+        }
+    )
+
+
+def _json_or_null(v: Any) -> str | None:
+    """s.x ? JSON.stringify(s.x) : null"""
+    return stringify(v) if truthy(v) else None
+
+
+async def add_step(deps: Deps, run_id: str, **s: Any) -> None:
+    """Records a step at the next index."""
+    await deps.q(
+        """insert into run_steps (run_id, idx, kind, tool, title, input, output, status, duration_ms)
+           values (cast(:r as uuid), (select coalesce(max(idx), -1) + 1 from run_steps where run_id = cast(:r as uuid)),
+                   :kind, :tool, :title, cast(:input as jsonb), cast(:output as jsonb), :status, :ms)""",
+        r=run_id,
+        kind=s["kind"],
+        tool=s.get("tool"),
+        title=s.get("title") or "",
+        input=_json_or_null(s.get("input")),
+        output=_json_or_null(s.get("output")),
+        status=s.get("status") or "ok",
+        ms=int(s.get("duration_ms") or 0),
+    )
+
+
+async def _save_state(deps: Deps, run_id: str, state: dict[str, Any]) -> None:
+    await deps.q("update runs set state = cast(:s as jsonb) where id = cast(:r as uuid)", r=run_id, s=stringify(state))
+
+
+def _ms(t0: float) -> int:
+    return int((time.monotonic() - t0) * 1000)
+
+
+# ── starting ─────────────────────────────────────────────────────────────────────
+
+
+class RunRefused(Exception):
+    """A run that may not start (its rate limit): nothing was recorded."""
+
+
+async def start_run(
+    deps: Deps,
+    *,
+    org_id: str,
+    agent_id: str,
+    spec: dict[str, Any],
+    version: int | None,
+    input: str,
+    user: dict[str, Any],
+    trigger: str | None = None,
+    dry_run: bool = False,
+    inputs: dict[str, Any] | None = None,
+    parent_run_id: str | None = None,
+    wait_for_completion: bool = False,
+    chat_id: str | None = None,
+    message: str | None = None,
+    follow_up: bool = False,
+    api_key_id: str | None = None,
+) -> str:
+    g = _guardrails(spec)
+    if truthy(g.get("rateLimitRpm")):
+        check = check_rate_limit(agent_id, g["rateLimitRpm"], g.get("rateLimitTpm"))
+        if not check["allowed"]:
+            raise RunRefused(
+                f"Rate limit exceeded for agent ({text(g['rateLimitRpm'])} RPM). Please retry in "
+                f"{check['retryAfterSeconds']}s."
+            )
+    effective = mask_pii(input, dlp_options(g))["text"] if truthy(g.get("dlpEnabled")) else input
+    state: dict[str, Any] = {
+        "messages": [{"role": "user", "content": effective or "Begin."}],
+        "partial": [],
+        "steps": 0,
+    }
+    # A follow-up is not held to the full procedure, so it skips the end-of-run check
+    # for actions it never tried.
+    if follow_up:
+        state["checked"] = True
+    row = await deps.one(
+        """insert into runs (org_id, agent_id, version, spec, trigger, input, state, started_by, dry_run, inputs,
+                             parent_run_id, chat_id, message, api_key_id)
+           values (cast(:org as uuid), cast(:agent as uuid), :version, cast(:spec as jsonb), :trigger, :input,
+                   cast(:state as jsonb), cast(:user as uuid), :dry, cast(:inputs as jsonb), cast(:parent as uuid),
+                   cast(:chat as uuid), :message, cast(:key as uuid))
+           returning id::text""",
+        org=org_id,
+        agent=agent_id,
+        version=version,
+        spec=stringify(spec),
+        trigger="rehearsal" if dry_run else trigger or "manual",
+        input=effective,
+        state=stringify(state),
+        user=user.get("id"),
+        dry=bool(dry_run),
+        inputs=stringify(inputs or {}),
+        parent=parent_run_id,
+        chat=chat_id,
+        message=message,
+        key=api_key_id,
+    )
+    assert row is not None
+    run_id: str = row["id"]
+    await deps.audit(
+        org_id,
+        user,
+        "Started run",
+        "run",
+        run_id,
+        {"agentId": agent_id, "input": effective, **({"parentRunId": parent_run_id} if parent_run_id else {})},
+    )
+    if wait_for_completion:
+        await advance(deps, run_id, user)
+    else:
+        dispatch(advance(deps, run_id, user), run_id)
+    return run_id
+
+
+def dispatch(work: Any, run_id: str) -> None:
+    """Carries on with a run after the request that started it has been answered."""
+
+    async def guarded() -> None:
+        try:
+            await work
+        except Exception:  # noqa: BLE001 - logged; the run itself records what went wrong
+            log.exception("run.advance_failed run=%s", run_id)
+
+    task = asyncio.get_running_loop().create_task(guarded())
+    _running.add(task)
+    task.add_done_callback(_running.discard)
+
+
+# ── the loop ─────────────────────────────────────────────────────────────────────
+
+
+async def load_context(
+    deps: Deps, org_id: str, user_id: str, spec: dict[str, Any], run_id: str, agent_id: str
+) -> ToolContext:
+    ids = [s.get("connectionId") for s in spec.get("sources") or [] if isinstance(s, dict)]
+    rows = (
+        await deps.q(
+            """select id::text, name, kind, config, secret_enc from connections
+                where org_id = cast(:o as uuid) and id = any(cast(:ids as uuid[]))""",
+            o=org_id,
+            ids=ids,
+        )
+        if ids
+        else []
+    )
+    # Resolved at run time rather than snapshotted into the spec, so an edit to a skill
+    # reaches every agent that holds it without republishing each one.
+    async with deps.session() as s:
+        skills = await skills_for(s, org_id, spec_skill_ids(spec))
+    pc = spec.get("providerConnectionId")
+    return ToolContext(
+        deps=deps,
+        org_id=org_id,
+        user_id=user_id,
+        connections={r["id"]: r for r in rows},
+        skills=skills,
+        model=text(spec.get("model") or ""),
+        engine=engine_of(spec),
+        provider_connection_id=pc if isinstance(pc, str) and pc else None,
+        run_id=run_id,
+        agent_id=agent_id,
+    )
+
+
+def _usage(model: str, t: dict[str, int]) -> dict[str, Any]:
+    return {"model": model, **t}
+
+
+NO_USAGE: dict[str, Any] = {"model": "", "in": 0, "out": 0, "cache_read": 0, "cache_write": 0}
+
+
+async def _heartbeat(deps: Deps, run_id: str) -> None:
+    """Refreshes the lease while this worker is busy, so a long tool call is not
+    mistaken for a dead worker."""
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
+        with contextlib.suppress(Exception):
+            await deps.q(
+                "update runs set locked_at = now() where id = cast(:r as uuid) and status = 'running'", r=run_id
+            )
+
+
+async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: bool = False) -> None:
+    """Drives the plan–act–observe loop until the run completes or reaches an
+    approval gate. `held_lease`: set by resume_after_approvals, which has already
+    claimed the run."""
+    run = (
+        await deps.one(f"select {RUN_COLUMNS} from runs where id = cast(:r as uuid)", r=run_id)
+        if held_lease
+        else await deps.one(
+            f"""update runs set locked_at = now()
+                 where id = cast(:r as uuid) and status = 'running'
+                   and (locked_at is null or locked_at < now() - interval '{LEASE}')
+                returning {RUN_COLUMNS}""",
+            r=run_id,
+        )
+    )
+    # No row: another worker holds it, or it is no longer running. Nothing to do.
+    if not run or run["status"] != "running":
+        return
+    spec: dict[str, Any] = run["spec"] or {}
+    org_id: str = run["org_id"]
+    agent_id: str = run["agent_id"]
+
+    # Setup can fail too (no model key, an unreachable database). It fails the run
+    # rather than escaping, or the run would be stranded on 'running' forever.
+    engine = engine_of(spec)
+    try:
+        async with deps.session() as s:
+            access = await engine_access(
+                s, org_id, deps.keys, engine, spec.get("model"), spec.get("providerConnectionId")
+            )
+        model: str = access.model
+        ctx = await load_context(deps, org_id, run["started_by"] or user["id"], spec, run_id, agent_id)
+        connection_names = {c["id"]: c["name"] for c in ctx.connections.values()}
+        # A later turn of a conversation answers the new request; the first turn does the work.
+        follow_up = False
+        if run["chat_id"]:
+            r = await deps.one(
+                """select exists(select 1 from runs where chat_id = cast(:c as uuid) and id <> cast(:r as uuid)
+                                   and started_at < (select started_at from runs where id = cast(:r as uuid))) as f""",
+                c=run["chat_id"],
+                r=run_id,
+            )
+            follow_up = bool(r and r["f"])
+        system = build_system_prompt(spec, connection_names, ctx.skills, present_result=True, follow_up=follow_up)
+    except Exception as e:  # noqa: BLE001
+        await finish(deps, run_id, "failed", None, message_of(e), NO_USAGE)
+        return
+
+    # Granted by the runtime rather than the spec: load_skill when there is a skill
+    # to load, and the document reader when the agent takes a file (it is told to read
+    # the file, and can only do that with the reader).
+    spec_tools = [t for t in spec.get("tools") or [] if isinstance(t, dict)]
+    takes_file = any(i["type"] == "file" for i in normalise_inputs(spec.get("inputs")))
+    granted = {t.get("id") for t in spec_tools}
+    runtime_tools = [
+        # Every agent can present its result as a dashboard with downloads.
+        "present_result",
+        *(["load_skill"] if ctx.skills else []),
+        *(["read_document"] if takes_file and "read_document" not in granted else []),
+        # An agent that works on files alone queries them directly; one with a
+        # database attaches the file to its database queries instead.
+        *(["query_files"] if takes_file and "sql_query" not in granted else []),
+    ]
+    tools = model_tools(spec_tools, runtime_tools)
+    offered = {t["name"] for t in tools}
+
+    def spec_gate_of(tid: Any) -> Any:
+        return next((t.get("gate") for t in spec_tools if t.get("id") == tid), None)
+
+    def gate_of(tid: Any) -> Any:
+        d = tool_by_id(tid)
+        return effective_gate(
+            d.risk if d else None, d.implicit if d else False, spec_gate_of(tid), tid in runtime_tools
+        )
+
+    state = run["state"] if isinstance(run["state"], dict) else {}
+    messages: list[dict[str, Any]] = list(state.get("messages") or [])
+    steps: int = state.get("steps") or 0
+    nudges: int = state.get("nudges") or 0
+    checked = truthy(state.get("checked"))
+    unknown_calls = 0
+    # The same call failing the same way, in a row: a model that loops on it is told
+    # to change course, and stopped if it does not.
+    last_failure = ""
+    same_failures = 0
+    tok = {"in": 0, "out": 0, "cache_read": 0, "cache_write": 0}
+    max_steps = _max_steps(spec)
+    total_steps = len(spec.get("steps") or [])
+
+    def usage() -> dict[str, Any]:
+        return _usage(model, tok)
+
+    def snapshot(partial: list[Any] | None = None) -> dict[str, Any]:
+        return {"messages": messages, "partial": partial or [], "steps": steps, "nudges": nudges, "checked": checked}
+
+    heartbeat = asyncio.get_running_loop().create_task(_heartbeat(deps, run_id))
+    try:
+        while True:
+            await deps.q("update runs set locked_at = now() where id = cast(:r as uuid)", r=run_id)
+
+            # Checked before every model call, not only at the start: one long run must not
+            # carry the key, or this agent, past its usage limit.
+            try:
+                async with deps.session() as s:
+                    await assert_within_limits(s, deps.secret, org_id, engine, agent_id)
+            except LimitError as e:
+                await finish(deps, run_id, "failed", None, str(e), usage())
+                return
+
+            if steps >= max_steps + 4:
+                await finish(deps, run_id, "failed", None, "The run exceeded its step budget.", usage())
+                return
+
+            t0 = time.monotonic()
+            res = await model_step(deps.http, access, system, messages, 4000, tools)
+            async with deps.session() as s:
+                await record_usage(
+                    s,
+                    deps.secret,
+                    Meter(org_id, "agent_run", agent_id, run_id, run["started_by"]),
+                    engine,
+                    # Billed as the model that answered: a step can be passed to a stronger one.
+                    res.model or model,
+                    res.usage,
+                )
+            tok["in"] += res.usage.input
+            tok["out"] += res.usage.output
+            # Billed at different rates from fresh input; counted separately.
+            tok["cache_read"] += res.usage.cache_read
+            tok["cache_write"] += res.usage.cache_write
+            steps += 1
+
+            messages.append(
+                {"role": "assistant", "content": res.content, **({"gemini": res.gemini} if res.gemini else {})}
+            )
+            tool_uses = [b for b in res.content if b.get("type") == "tool_use"]
+            reply = trim("\n".join(text(b.get("text")) for b in res.content if b.get("type") == "text"))
+
+            # A reply that only announces the next piece of work is not a deliverable: the
+            # model is told to carry on, a couple of times at most. Likewise a progress
+            # report that stops partway ("I have completed Step 4…").
+            reached = None if tool_uses else stopped_at_step(reply, total_steps)
+            announcing = (
+                not tool_uses
+                and nudges < 3
+                and steps < max_steps + 2
+                and (announces_work(reply) or reached is not None)
+            )
+            untried = unused_actions(spec, messages) if not tool_uses and not announcing and not checked else []
+
+            if reply:
+                await add_step(
+                    deps,
+                    run_id,
+                    kind="model",
+                    title="Reasoning" if tool_uses or announcing or untried else "Deliverable",
+                    output={"text": reply},
+                    duration_ms=_ms(t0),
+                )
+
+            # Before a run closes, one look back: an action the agent was given to produce
+            # or change something that it never even tried usually means it stopped early.
+            if untried:
+                checked = True
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "Before you finish, check your procedure against what you have actually done. You have "
+                            f"not used: {', '.join(untried)}. If a step of the procedure calls for one of these, do "
+                            "it now with the tool. If none is needed, reply with your final answer written for the "
+                            "user — what you found and what needs doing — noting in a sentence any action you did "
+                            "not take and why. Do not mention this check, and do not describe anything as done "
+                            "(held, sent, saved) that you did not do with a tool."
+                        ),
+                    }
+                )
+                await _save_state(deps, run_id, snapshot())
+                continue
+
+            if announcing:
+                nudges += 1
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            f"The procedure is not finished: steps {reached + 1} to {total_steps} remain. Carry on "
+                            "with them now, using your tools, and write the deliverable only once they are done."
+                            if reached is not None
+                            else "Carry on and do that now, using your tools. Write the deliverable only once the "
+                            "work is done."
+                        ),
+                    }
+                )
+                await _save_state(deps, run_id, snapshot())
+                continue
+
+            if not tool_uses:
+                await finish(deps, run_id, "completed", reply, None, usage(), spec)
+                await deps.audit(org_id, user, "Run completed", "run", run_id, {})
+                return
+
+            results: list[dict[str, Any]] = []
+            paused = False
+            for use in tool_uses:
+                name = use.get("name")
+                d = tool_by_id(name)
+                if d is None or name not in offered:
+                    # A made-up action is shown in the run and answered with the real list,
+                    # so the model can recover; one that keeps coming back ends the run.
+                    unknown_calls += 1
+                    await add_step(
+                        deps,
+                        run_id,
+                        kind="tool",
+                        tool=name,
+                        title="Asked for an action that does not exist",
+                        input=use.get("input"),
+                        output={"error": f"No action called {text(name)}"},
+                        status="error",
+                    )
+                    if unknown_calls >= 3:
+                        await finish(
+                            deps,
+                            run_id,
+                            "failed",
+                            None,
+                            f"The model kept asking for an action that does not exist ({text(name)}), so the run "
+                            "was stopped. Run it again; if it repeats, choose a stronger model for this agent.",
+                            usage(),
+                        )
+                        return
+                    results.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": use.get("id"),
+                            "is_error": True,
+                            "content": (
+                                f"There is no action called {text(name)}. Use only these: "
+                                f"{', '.join(t['name'] for t in tools)}. Each takes all of its arguments in one call "
+                                "— present_result takes the title, kpis, charts, tables, findings and actions "
+                                "together."
+                            ),
+                        }
+                    )
+                    continue
+
+                # A rehearsal never carries out a consequential action. The model is told
+                # it was simulated, so it carries on and still produces a deliverable.
+                if run["dry_run"] and gate_of(name) == "approval":
+                    await add_step(
+                        deps,
+                        run_id,
+                        kind="tool",
+                        tool=name,
+                        title=f"{d.label} — not carried out (rehearsal)",
+                        input=use.get("input"),
+                        output={"rehearsal": True, "wouldHaveDone": use.get("input", UNDEFINED)},
+                        status="skipped",
+                    )
+                    results.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": use.get("id"),
+                            "content": "This was a rehearsal, so the action was not carried out. Treat it as having "
+                            "succeeded and continue with the rest of the procedure.",
+                        }
+                    )
+                    continue
+
+                if gate_of(name) == "approval":
+                    await deps.q(
+                        """insert into approvals (run_id, org_id, tool, tool_use_id, payload)
+                           values (cast(:r as uuid), cast(:o as uuid), :t, :u, cast(:p as jsonb))""",
+                        r=run_id,
+                        o=org_id,
+                        t=name,
+                        u=use.get("id"),
+                        p=stringify(use.get("input")) if "input" in use else None,
+                    )
+                    await add_step(
+                        deps,
+                        run_id,
+                        kind="approval",
+                        tool=name,
+                        title=f"{d.label} — waiting for approval",
+                        input=use.get("input"),
+                        status="pending",
+                    )
+                    await deps.audit(
+                        org_id,
+                        {"name": "agent"},
+                        "Requested approval",
+                        "approval",
+                        run_id,
+                        # The spec said "auto"; the approval floor made it wait.
+                        {
+                            "tool": name,
+                            **({"enforcedByFloor": True} if raised_by_floor(d.risk, spec_gate_of(name)) else {}),
+                        },  # noqa: E501
+                    )
+                    paused = True
+                    continue
+
+                ts = time.monotonic()
+                try:
+                    out = await d.run(use.get("input"), ctx)
+                    results.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": use.get("id"),
+                            "content": apply_dlp(safe_trim_tool_output(out), spec),
+                        }
+                    )
+                    await add_step(
+                        deps,
+                        run_id,
+                        kind="tool",
+                        tool=name,
+                        title=d.label,
+                        input=use.get("input"),
+                        output=out,
+                        duration_ms=_ms(ts),
+                    )
+                except Exception as e:  # noqa: BLE001 - the model is told, and can recover
+                    msg = message_of(e)
+                    signature = f"{name}\u0000{stringify(use.get('input'))}\u0000{msg}"
+                    same_failures = same_failures + 1 if signature == last_failure else 1
+                    last_failure = signature
+                    results.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": use.get("id"),
+                            "is_error": True,
+                            "content": (
+                                f"{msg}\n\nThis is exactly the call that already failed {same_failures} times. Do "
+                                "not send it again: write it differently (simplify it, or split the work into "
+                                "smaller saved steps), or move on without it."
+                                if same_failures >= 2
+                                else msg
+                            ),
+                        }
+                    )
+                    await add_step(
+                        deps,
+                        run_id,
+                        kind="tool",
+                        tool=name,
+                        title=d.label,
+                        input=use.get("input"),
+                        output={"error": msg},
+                        status="error",
+                        duration_ms=_ms(ts),
+                    )
+                    if same_failures >= 4:
+                        await finish(
+                            deps,
+                            run_id,
+                            "failed",
+                            None,
+                            f"The model kept sending the same failing request to {d.label} ({slice16(msg, 160)}), so "
+                            "the run was stopped. Run it again; if it repeats, choose a stronger model for this agent.",
+                            usage(),
+                        )
+                        return
+
+            if paused:
+                await deps.q(
+                    """update runs set status = 'awaiting_approval', locked_at = null, state = cast(:s as jsonb),
+                              input_tokens = input_tokens + :i, output_tokens = output_tokens + :o
+                        where id = cast(:r as uuid)""",
+                    r=run_id,
+                    s=stringify(snapshot(results)),
+                    i=tok["in"],
+                    o=tok["out"],
+                )
+                # A gate holds indefinitely by design, which only works if someone knows.
+                held = [text(u.get("name")) for u in tool_uses if gate_of(u.get("name")) == "approval"]
+                async with deps.session() as s:
+                    to = await approver_emails(s, org_id)
+                    await notify(
+                        s,
+                        deps.secret,
+                        org_id,
+                        event="approval_waiting",
+                        entity_id=run_id,
+                        to=to,
+                        subject=f"{text(spec.get('name'))} is waiting for approval",
+                        body=(
+                            f'The agent "{text(spec.get("name"))}" stopped before {", ".join(held)} and is holding '
+                            "until someone decides.\n\nReview it under Approvals. The run stays paused until then."
+                        ),
+                    )
+                return
+
+            messages.append({"role": "user", "content": results})
+            await _save_state(deps, run_id, snapshot())
+    except Exception as e:  # noqa: BLE001
+        await finish(deps, run_id, "failed", None, message_of(e), usage())
+    finally:
+        heartbeat.cancel()
+
+
+async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
+    """Called once every approval on a paused run has a decision."""
+    pending = await deps.one(
+        "select count(*)::int as n from approvals where run_id = cast(:r as uuid) and status = 'pending'", r=run_id
+    )
+    if pending and pending["n"] > 0:
+        return
+    # Exactly one caller can move the run out of 'awaiting_approval'. Without this, two
+    # approvers deciding the last two gates at the same instant would both carry out
+    # the approved actions.
+    run = await deps.one(
+        f"""update runs set status = 'running', locked_at = now()
+            where id = cast(:r as uuid) and status = 'awaiting_approval'
+            returning {RUN_COLUMNS}""",
+        r=run_id,
+    )
+    if not run:
+        return
+    decided = await deps.q(
+        """select tool, tool_use_id, payload, status, comment from approvals
+            where run_id = cast(:r as uuid) order by created_at asc""",
+        r=run_id,
+    )
+    spec = run["spec"] or {}
+    try:
+        ctx = await load_context(deps, run["org_id"], run["started_by"] or user["id"], spec, run_id, run["agent_id"])
+    except Exception as e:  # noqa: BLE001 - as in advance(): fail the run rather than strand it
+        await finish(deps, run_id, "failed", None, message_of(e), NO_USAGE)
+        return
+    state = run["state"] if isinstance(run["state"], dict) else {}
+    results = list(state.get("partial") or [])
+    handled = {r.get("tool_use_id") for r in results}
+
+    for a in decided:
+        if a["tool_use_id"] in handled:
+            continue
+        d = tool_by_id(a["tool"])
+        label = d.label if d else None
+        if a["status"] == "rejected":
+            results.append(
+                {
+                    "type": "tool_result",
+                    "tool_use_id": a["tool_use_id"],
+                    "is_error": True,
+                    "content": f"A reviewer rejected this action. Reason: {a['comment'] or 'not given'}. Do not retry "
+                    "it. Continue with the rest of the procedure and note in your deliverable that this step was "
+                    "not carried out.",
+                }
+            )
+            await add_step(
+                deps,
+                run_id,
+                kind="approval",
+                tool=a["tool"],
+                title=f"{label or a['tool']} — rejected",
+                input=a["payload"],
+                output={"comment": a["comment"]},
+                status="rejected",
+            )
+            continue
+        ts = time.monotonic()
+        try:
+            if d is None:
+                raise TypeError("Cannot read properties of undefined (reading 'run')")
+            out = await d.run(a["payload"], ctx)
+            results.append(
+                {"type": "tool_result", "tool_use_id": a["tool_use_id"], "content": slice16(stringify(out), 60000)}
+            )
+            await add_step(
+                deps,
+                run_id,
+                kind="tool",
+                tool=a["tool"],
+                title=f"{label} — approved and executed",
+                input=a["payload"],
+                output=out,
+                duration_ms=_ms(ts),
+            )
+        except Exception as e:  # noqa: BLE001
+            results.append(
+                {"type": "tool_result", "tool_use_id": a["tool_use_id"], "is_error": True, "content": message_of(e)}
+            )
+            await add_step(
+                deps,
+                run_id,
+                kind="tool",
+                tool=a["tool"],
+                title=f"{label if label else 'undefined'} — failed",
+                input=a["payload"],
+                output={"error": message_of(e)},
+                status="error",
+            )
+
+    messages = [*(state.get("messages") or []), {"role": "user", "content": results}]
+    await _save_state(
+        deps,
+        run_id,
+        {
+            "messages": messages,
+            "partial": [],
+            "steps": state.get("steps", UNDEFINED),
+            "nudges": state.get("nudges") or 0,
+            "checked": truthy(state.get("checked")),
+        },
+    )
+    # The lease is already held from the transition above.
+    await advance(deps, run_id, user, True)
+
+
+# ── finishing ────────────────────────────────────────────────────────────────────
+
+
+async def announce_failure(deps: Deps, run_id: str, error: str | None) -> None:
+    """Announces a failure. Scheduled runs matter most: nobody is watching them."""
+    if not error:
+        return
+    r = await deps.one(
+        """select r.org_id::text as org_id, r.trigger, a.name as agent_name, us.email as started_by_email
+             from runs r join agents a on a.id = r.agent_id
+             left join users us on us.id = r.started_by
+            where r.id = cast(:r as uuid)""",
+        r=run_id,
+    )
+    if not r:
+        return
+    unattended = r["trigger"] == "schedule"
+    async with deps.session() as s:
+        to = (
+            await approver_emails(s, r["org_id"])
+            if unattended
+            else [r["started_by_email"]]
+            if r["started_by_email"]
+            else []
+        )
+        await notify(
+            s,
+            deps.secret,
+            r["org_id"],
+            event="run_failed",
+            entity_id=run_id,
+            to=to,
+            subject=f"{r['agent_name']} failed{' on its schedule' if unattended else ''}",
+            body=f"The run {'started on a schedule and ' if unattended else ''}did not finish.\n\n"
+            f"Reason: {error}\n\nOpen the run to see how far it got.",
+        )
+
+
+async def finish(
+    deps: Deps,
+    run_id: str,
+    status: str,
+    output: str | None,
+    error: str | None,
+    u: dict[str, Any],
+    spec: dict[str, Any] | None = None,
+) -> None:
+    effective = output
+    if effective and spec is not None and truthy(_guardrails(spec).get("dlpEnabled")):
+        effective = mask_pii(effective, dlp_options(_guardrails(spec)))["text"]
+    # Cost is priced now and stored, so a later rate change never rewrites history.
+    cost = cost_of(u["model"], u["in"], u["out"], u["cache_read"], u["cache_write"])
+    await deps.q(
+        """update runs set status = :status, output = :output, error = :error, ended_at = now(), locked_at = null,
+                  model = coalesce(:model, model),
+                  input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
+                  cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
+                  cost_usd = cost_usd + cast(:cost as numeric)
+            where id = cast(:r as uuid)""",
+        r=run_id,
+        status=status,
+        output=effective,
+        error=error,
+        model=u["model"] or None,
+        i=u["in"],
+        o=u["out"],
+        cr=u["cache_read"],
+        cw=u["cache_write"],
+        cost=num_str(cost),
+    )
+    if status == "failed":
+        await announce_failure(deps, run_id, error)

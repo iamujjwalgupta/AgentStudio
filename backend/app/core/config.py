@@ -5,6 +5,7 @@ falling back to a default that would only fail later.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr
@@ -46,6 +47,21 @@ class Settings(BaseSettings):
     # Lets an AI model service on a private address (a self-hosted Ollama) be used,
     # as the Next.js app's ALLOW_PRIVATE_MODEL_URLS. Off: such addresses are refused.
     allow_private_model_urls: bool = False
+
+    # Where uploaded and generated files live: the same folder as the Next.js app's
+    # STORAGE_DIR, so both read the same files. A relative path is resolved from the
+    # folder the API starts in (backend/), so the default is the repository's storage/.
+    storage_dir: str = "../storage"
+
+    @property
+    def storage_root(self) -> Path:
+        return Path(self.storage_dir).resolve()
+
+    def stored_path(self, p: str) -> Path:
+        """A stored file's path, ready to open. Paths saved before they were made absolute
+        are relative to the Next.js app's folder, the storage folder's parent."""
+        path = Path(p)
+        return path if path.is_absolute() else (self.storage_root.parent / path).resolve()
 
     @property
     def migration_url(self) -> str:

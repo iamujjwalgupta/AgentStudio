@@ -112,10 +112,41 @@ def _skills_block(skills: list[dict[str, Any]]) -> str:
     )
 
 
+FOLLOW_UP = (
+    "CONVERSATION\nThis is a follow-up in a conversation; the user's message summarises the earlier turns and ends "
+    "with their new request. Answer that request. Use the procedure, tools, files and data as far as the request needs "
+    "— re-run a check only when it needs fresh figures — and do not repeat actions already carried out (holds, emails, "
+    "files) unless the user asks for them again. When the answer needs specifics — names, invoice or cheque numbers, "
+    'amounts — fetch them with your tools; never write placeholders or refer to items vaguely ("some invoices").\n'
+)
+PRESENT_FOLLOW_UP = (
+    "If your answer has figures, a breakdown or a list worth seeing, call present_result once with them (figures, "
+    "charts and tables as sql queries, so they are exact). For a short answer, just reply. Never type numbers in that "
+    "you have not retrieved."
+)
+PRESENT = (
+    "When the work is done, call present_result once. The user sees it as a dashboard with Excel, PDF and PowerPoint "
+    "downloads, so make it complete: 3–6 headline figures (kpis), 1–3 charts that make the pattern visible (bar to "
+    "compare, donut for the parts of a whole — the parts only, never the total beside them — line over time), the "
+    "detail tables, findings (what matters and why, worst first) and next actions with owners. Give every figure, "
+    "chart and table that comes from a database or an uploaded file as a sql query, so it is exact — never type "
+    "numbers in. Then write a short final message: what you found and what needs doing. Do not describe what you "
+    "would do — do it."
+)
+FINAL = (
+    "When you have finished, write the deliverable as your final message. Do not describe what you would do — do it."
+)
+
+
 def build_system_prompt(
-    spec: dict[str, Any], connection_names: dict[str, str], skills: list[dict[str, Any]] | None = None
+    spec: dict[str, Any],
+    connection_names: dict[str, str],
+    skills: list[dict[str, Any]] | None = None,
+    *,
+    present_result: bool = False,
+    follow_up: bool = False,
 ) -> str:
-    """buildSystemPrompt(spec, connectionNames, skills) with its default options."""
+    """buildSystemPrompt(spec, connectionNames, skills, {presentResult, followUp})."""
     skills = skills or []
     source_lines = []
     for s in _list(get(spec, "sources"), "sources"):
@@ -140,7 +171,7 @@ def build_system_prompt(
         "PURPOSE",
         or_(get(spec, "purpose"), "Complete the work described in the procedure below."),
         "",
-        "PROCEDURE — follow in order",
+        "PROCEDURE — how this work is done" if follow_up else "PROCEDURE — follow in order",
         steps or "1. Answer the user's request.",
         "",
         f"APPROVED SOURCES\n{sources}\n" if sources else "",
@@ -148,9 +179,8 @@ def build_system_prompt(
         _skills_block(skills),
         "DELIVERABLE",
         f"Format: {text(get(output, 'format'))}.{f' {text(instructions)}' if truthy(instructions) else ''}",
-        "",
-        "When you have finished, write the deliverable as your final message. "
-        "Do not describe what you would do — do it.",
+        FOLLOW_UP if follow_up else "",
+        PRESENT_FOLLOW_UP if present_result and follow_up else PRESENT if present_result else FINAL,
         "",
         "OPERATING RULES",
         "- Use the tools provided. Never invent data you have not retrieved.",
