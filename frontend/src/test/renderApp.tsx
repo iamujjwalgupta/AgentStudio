@@ -60,6 +60,7 @@ export function fakeApi(opts: { me?: Me | null; password?: string; extra?: Recor
     },
     "GET /api/health": () => ({ body: { ok: true, db: true, build: "abc123" } }),
     "GET /api/nav-counts": () => ({ body: { approvals: 0, shares: 0, running: 0 } }),
+    "GET /api/invitations": () => ({ body: { invitations: [] } }),
     // An empty workspace unless a test supplies agents.
     "GET /api/agents/list": () => ({ body: EMPTY_LIST }),
     // Switch ({orgId}) or create ({action: "create", name}), as the real API does.

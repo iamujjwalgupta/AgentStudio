@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useLogout, useNavCounts } from "@/api/queries";
+import { InviteBanner } from "@/components/InviteBanner";
 import { NavIcon } from "./NavIcon";
 import { useCurrentUser } from "./RequireAuth";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
@@ -79,6 +80,17 @@ export function AppShell() {
               <span className="nav-label">Runs</span>
               {c?.running ? <span className="rl-live" aria-label={`${c.running} running`} /> : null}
             </NavLink>
+          </div>
+          <div className="rl-group" role="group" aria-label="Workspace">
+            <div className="eyebrow nav-head bare">Workspace</div>
+            {me.can_manage_members && (
+              <NavLink to="/members" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+                <span className="nav-ico">
+                  <NavIcon name="members" />
+                </span>
+                <span className="nav-label">Members</span>
+              </NavLink>
+            )}
             <NavLink
               to="/shares"
               className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
@@ -126,6 +138,7 @@ export function AppShell() {
         </div>
       </aside>
       <main className="main">
+        <InviteBanner />
         <Outlet context={me} />
       </main>
     </div>

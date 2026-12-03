@@ -22,6 +22,10 @@ test("the rail shows what is waiting, and every page opens here", async () => {
   expect(runs.getAttribute("href")).toBe("/runs");
   expect(runs.getAttribute("title")).toBe("Runs — 2 running now");
   expect(runs.querySelector(".rl-live")?.getAttribute("aria-label")).toBe("2 running");
+
+  // Members, for those who manage members, beside Shares as in the current app.
+  const workspace = screen.getByRole("group", { name: "Workspace" });
+  expect([...workspace.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/members", "/shares"]);
 });
 
 test("nothing waiting means no badges", async () => {

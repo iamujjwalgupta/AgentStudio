@@ -13,7 +13,10 @@ import {
   exportPath,
   type GraphSmoke,
   type Health,
+  type InviteResult,
   type Me,
+  type MembersList,
+  type MyInvitation,
   type NavCounts,
   type RetireResult,
   type RunListPage,
@@ -259,5 +262,77 @@ export function useRunList(params: RunListParams) {
     },
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (q.state.data?.runs.some((r) => r.status === "running" && !r.stuck) ? 5000 : false),
+  });
+}
+
+export const MEMBERS_KEY = ["members"] as const;
+
+/** Who is in the workspace, and (for the owner and admins) the invitations waiting. */
+export function useMembers() {
+  return useQuery({ queryKey: MEMBERS_KEY, queryFn: () => api<MembersList>("/members") });
+}
+
+/** Invite someone by email with a role. Nobody is added until they accept. */
+export function useInviteMember() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { email: string; role: string }) =>
+      api<InviteResult>("/members", { method: "POST", body: JSON.stringify(body) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: MEMBERS_KEY }),
+  });
+}
+
+/** Change someone's role (the owner only). */
+export function useChangeRole() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, role }: { id: string; role: string }) =>
+      api<{ ok: boolean; role: string }>(`/members/${id}`, { method: "PATCH", body: JSON.stringify({ role }) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: MEMBERS_KEY }),
+  });
+}
+
+/** Remove someone from the workspace (the owner only). */
+export function useRemoveMember() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: boolean }>(`/members/${id}`, { method: "DELETE" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: MEMBERS_KEY }),
+  });
+}
+
+/** Withdraw an invitation that has not been accepted; its link stops working. */
+export function useWithdrawInvitation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: boolean }>(`/invitations/${id}`, { method: "DELETE" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: MEMBERS_KEY }),
+  });
+}
+
+export const MY_INVITATIONS_KEY = ["invitations", "mine"] as const;
+
+/** Invitations waiting for the signed-in person, shown across the top of every page. */
+export function useMyInvitations() {
+  return useQuery({
+    queryKey: MY_INVITATIONS_KEY,
+    queryFn: () => api<{ invitations: MyInvitation[] }>("/invitations"),
+  });
+}
+
+/**
+ * Accept or decline an invitation. Accepting joins that workspace and switches to it,
+ * so, as when switching, everything is fetched again.
+ */
+export function useDecideInvitation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "accept" | "decline" }) =>
+      api<{ ok: boolean; status: string; orgName?: string }>("/invitations", {
+        method: "POST",
+        body: JSON.stringify({ id, action }),
+      }),
+    onSettled: (data) =>
+      data?.status === "accepted" ? qc.invalidateQueries() : qc.invalidateQueries({ queryKey: MY_INVITATIONS_KEY }),
   });
 }

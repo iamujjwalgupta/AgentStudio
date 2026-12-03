@@ -299,3 +299,44 @@ export type RunListParams = {
   page: number;
   pageSize: number;
 };
+
+// ---- Members and invitations (/api/members, /api/invitations) -----------------------
+
+export type Member = { id: string; email: string; name: string; role: string; created_at: string; is_owner: boolean };
+
+export type Invitation = {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  invited_by_name: string;
+  created_at: string;
+  expires_at: string;
+  expired: boolean;
+};
+
+export type MembersList = {
+  members: Member[];
+  /** Only for the owner and admins; never with their tokens. */
+  invitations: Invitation[];
+  canManageMembers: boolean;
+  viewer: { id: string; isOwner: boolean; role: string };
+  inviteDays: number;
+};
+
+export type InviteResult = {
+  invitation: { id: string; email: string; role: string; expires_at: string };
+  /** A path in the current (Next.js) app, where signing up through it happens. */
+  link: string;
+  hasAccount: boolean;
+};
+
+/** An invitation waiting for the signed-in person. */
+export type MyInvitation = {
+  id: string;
+  role: string;
+  created_at: string;
+  expires_at: string;
+  invited_by_name: string;
+  org_name: string;
+};
