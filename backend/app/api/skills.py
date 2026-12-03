@@ -13,8 +13,10 @@ from sqlalchemy import text
 
 from app.api.deps import CurrentUser, Session
 from app.domain.skills import skill_markdown
-from app.export.js import slice16, trim
+from app.export.js import slice16, trim, truthy
 from app.export.js import text as js_text
+from app.llm.access import Keys
+from app.llm.drafting import draft_skill, drafting_error
 from app.repositories.identity import write_audit
 from app.repositories.skill_downloads import (
     DOWNLOAD_WINDOW_DAYS,
@@ -102,6 +104,34 @@ async def post_skill(body: SkillIn, user: CurrentUser, session: Session) -> dict
         raise HTTPException(status_code=e.status, detail=e.message) from None
     await session.commit()
     return {"skill": row}
+
+
+class BriefIn(BaseModel):
+    brief: Any = None
+
+
+@router.post("/skills/draft", operation_id="draftSkill")
+async def post_draft(body: BriefIn, request: Request, user: CurrentUser, session: Session) -> dict:
+    """Draft a skill from a sentence about it, on the workspace AI key. Nothing is
+    stored: the draft goes to the editor, and the person saves it themselves."""
+    brief = js_text(body.brief) if truthy(body.brief) else ""
+    if not trim(brief):
+        raise HTTPException(status_code=400, detail="Describe the skill you want drafted.")
+    settings = request.app.state.settings
+    keys = Keys(
+        secret=settings.auth_secret.get_secret_value(),
+        server_gemini_key=settings.server_gemini_key,
+        allow_private_model_urls=settings.allow_private_model_urls,
+    )
+    try:
+        draft = await draft_skill(session, request.app.state.http, keys, user.org_id, slice16(brief, 4000), user.id)
+    except Exception as e:  # noqa: BLE001 - every failure is told, in words for who is asking
+        await session.commit()  # what was recorded on the way (the workspace key's default, alerts)
+        raise HTTPException(
+            status_code=400, detail=drafting_error(e, user.can_manage_members, "The skill could not be drafted.")
+        ) from None
+    await session.commit()
+    return {"draft": draft}
 
 
 @router.get("/skills/{skill_id}", operation_id="getSkill")

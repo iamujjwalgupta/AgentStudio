@@ -7,6 +7,7 @@ providers."""
 
 import json
 import re
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote
 
@@ -15,6 +16,26 @@ import httpx
 from app.domain.providers import PROVIDER_LABEL
 from app.export.js import slice16
 from app.llm.access import Access
+
+
+@dataclass
+class Usage:
+    input: int = 0
+    output: int = 0
+    cache_read: int = 0
+    cache_write: int = 0
+
+
+@dataclass
+class StepOut:
+    """One model reply: text and tool_use blocks (the app's message shape), what it
+    used, and for Gemini its own parts (kept beside the turn, sent back verbatim)."""
+
+    content: list[dict[str, Any]]
+    usage: Usage = field(default_factory=Usage)
+    gemini: list[dict[str, Any]] | None = None
+    # Set when a step ran on another model than the access names (Flash stepping up to Pro).
+    model: str | None = None
 
 
 class ModelCallError(Exception):
@@ -75,7 +96,7 @@ async def _post_json(http: httpx.AsyncClient, url: str, headers: dict[str, str],
 
 async def anthropic_once(
     http: httpx.AsyncClient, a: Access, system: str, messages: list[dict[str, Any]], max_tokens: int
-) -> list[dict[str, Any]]:
+) -> StepOut:
     """Anthropic's Messages API. The app's message shape is Anthropic's."""
     data = await _post_json(
         http,
@@ -92,12 +113,21 @@ async def anthropic_once(
     content = [b for b in (data.get("content") or []) if b.get("type") in ("text", "tool_use")]
     if not content:
         raise ModelCallError("Anthropic returned an empty reply. Try the run again.", retry=True)
-    return content
+    u = data.get("usage") or {}
+    return StepOut(
+        content,
+        Usage(
+            u.get("input_tokens") or 0,
+            u.get("output_tokens") or 0,
+            u.get("cache_read_input_tokens") or 0,
+            u.get("cache_creation_input_tokens") or 0,
+        ),
+    )
 
 
 async def openai_once(
     http: httpx.AsyncClient, a: Access, system: str, messages: list[dict[str, Any]], max_tokens: int
-) -> list[dict[str, Any]]:
+) -> StepOut:
     """OpenAI's Chat Completions, and the services that speak it (Azure OpenAI,
     Mistral, Groq, Ollama …). Plain text turns only, for now."""
     label = "Azure OpenAI" if a.engine == "azure_openai" else "OpenAI" if a.engine == "openai" else "The model service"
@@ -138,7 +168,11 @@ async def openai_once(
         why = choice.get("finish_reason")
         reason = f" ({why})" if why and why != "stop" else ""
         raise ModelCallError(f"{label} returned an empty reply{reason}. Try the run again.", retry=True)
-    return content
+    u = data.get("usage") or {}
+    cached = (u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
+    return StepOut(
+        content, Usage(max(0, (u.get("prompt_tokens") or 0) - cached), u.get("completion_tokens") or 0, cached, 0)
+    )
 
 
 async def test_model_key(http: httpx.AsyncClient, a: Access) -> dict[str, Any]:

@@ -1,0 +1,2274 @@
+{
+ "steps": [
+  {
+   "name": "gemini ok",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": [
+          {
+           "text": "planning",
+           "thought": true
+          },
+          {
+           "text": "Hello "
+          },
+          {
+           "text": "there"
+          }
+         ]
+        }
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 120,
+       "cachedContentTokenCount": 20,
+       "candidatesTokenCount": 30,
+       "thoughtsTokenCount": 5
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Hello "
+     },
+     {
+      "type": "text",
+      "text": "there"
+     }
+    ],
+    "usage": {
+     "input_tokens": 100,
+     "output_tokens": 35,
+     "cache_read_input_tokens": 20,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": [
+     {
+      "text": "planning",
+      "thought": true
+     },
+     {
+      "text": "Hello "
+     },
+     {
+      "text": "there"
+     }
+    ]
+   }
+  },
+  {
+   "name": "gemini busy then ok",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "status": 503,
+     "json": {
+      "error": {
+       "message": "overloaded"
+      }
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": [
+          {
+           "text": "planning",
+           "thought": true
+          },
+          {
+           "text": "Hello "
+          },
+          {
+           "text": "there"
+          }
+         ]
+        }
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 120,
+       "cachedContentTokenCount": 20,
+       "candidatesTokenCount": 30,
+       "thoughtsTokenCount": 5
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Hello "
+     },
+     {
+      "type": "text",
+      "text": "there"
+     }
+    ],
+    "usage": {
+     "input_tokens": 100,
+     "output_tokens": 35,
+     "cache_read_input_tokens": 20,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": [
+     {
+      "text": "planning",
+      "thought": true
+     },
+     {
+      "text": "Hello "
+     },
+     {
+      "text": "there"
+     }
+    ]
+   }
+  },
+  {
+   "name": "gemini empty then ok",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": [
+          {
+           "text": "planning",
+           "thought": true
+          },
+          {
+           "text": "Hello "
+          },
+          {
+           "text": "there"
+          }
+         ]
+        }
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 120,
+       "cachedContentTokenCount": 20,
+       "candidatesTokenCount": 30,
+       "thoughtsTokenCount": 5
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Hello "
+     },
+     {
+      "type": "text",
+      "text": "there"
+     }
+    ],
+    "usage": {
+     "input_tokens": 100,
+     "output_tokens": 35,
+     "cache_read_input_tokens": 20,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": [
+     {
+      "text": "planning",
+      "thought": true
+     },
+     {
+      "text": "Hello "
+     },
+     {
+      "text": "there"
+     }
+    ]
+   }
+  },
+  {
+   "name": "gemini flash steps up to pro",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": [
+          {
+           "text": "planning",
+           "thought": true
+          },
+          {
+           "text": "Hello "
+          },
+          {
+           "text": "there"
+          }
+         ]
+        }
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 120,
+       "cachedContentTokenCount": 20,
+       "candidatesTokenCount": 30,
+       "thoughtsTokenCount": 5
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Hello "
+     },
+     {
+      "type": "text",
+      "text": "there"
+     }
+    ],
+    "usage": {
+     "input_tokens": 100,
+     "output_tokens": 35,
+     "cache_read_input_tokens": 20,
+     "cache_creation_input_tokens": 0
+    },
+    "model": "gemini-2.5-pro",
+    "gemini": null
+   }
+  },
+  {
+   "name": "gemini pro empty three times",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-pro",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "error": "Gemini kept returning empty replies. Try the run again."
+   }
+  },
+  {
+   "name": "gemini key rejected",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "status": 400,
+     "json": {
+      "error": {
+       "message": "API key not valid. Please pass a valid API key."
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "error": "The workspace's Gemini key was rejected. An admin can check or replace it under Connections."
+   }
+  },
+  {
+   "name": "gemini quota five times",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "status": 429,
+     "json": {
+      "error": {
+       "message": "quota"
+      }
+     }
+    },
+    {
+     "status": 429,
+     "json": {
+      "error": {
+       "message": "quota"
+      }
+     }
+    },
+    {
+     "status": 429,
+     "json": {
+      "error": {
+       "message": "quota"
+      }
+     }
+    },
+    {
+     "status": 429,
+     "json": {
+      "error": {
+       "message": "quota"
+      }
+     }
+    },
+    {
+     "status": 429,
+     "json": {
+      "error": {
+       "message": "quota"
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "error": "The Gemini key has hit its rate limit or quota. Wait a minute and try again, or raise the quota in Google AI Studio."
+   }
+  },
+  {
+   "name": "gemini out of room",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "MAX_TOKENS"
+       }
+      ]
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "error": "Gemini ran out of room before answering. Try again, or give the agent fewer steps per run."
+   }
+  },
+  {
+   "name": "gemini blocked",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "json": {
+      "promptFeedback": {
+       "blockReason": "SAFETY"
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "error": "Gemini returned no answer (SAFETY)."
+   }
+  },
+  {
+   "name": "gemini odd status",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "status": 409,
+     "json": {
+      "error": {
+       "message": "conflict"
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "Follow the instructions exactly."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Write it."
+         }
+        ]
+       }
+      ],
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "error": "The model call failed (409): conflict"
+   }
+  },
+  {
+   "name": "anthropic ok",
+   "access": {
+    "engine": "anthropic",
+    "apiKey": "ak",
+    "model": "claude-sonnet-5-5",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "json": {
+      "content": [
+       {
+        "type": "text",
+        "text": "Hi"
+       },
+       {
+        "type": "thinking",
+        "thinking": "x"
+       }
+      ],
+      "usage": {
+       "input_tokens": 11,
+       "output_tokens": 7,
+       "cache_read_input_tokens": 3,
+       "cache_creation_input_tokens": 2
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ]
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Hi"
+     }
+    ],
+    "usage": {
+     "input_tokens": 11,
+     "output_tokens": 7,
+     "cache_read_input_tokens": 3,
+     "cache_creation_input_tokens": 2
+    },
+    "model": null,
+    "gemini": null
+   }
+  },
+  {
+   "name": "anthropic empty then ok",
+   "access": {
+    "engine": "anthropic",
+    "apiKey": "ak",
+    "model": "claude-sonnet-5-5",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "json": {
+      "content": []
+     }
+    },
+    {
+     "json": {
+      "content": [
+       {
+        "type": "text",
+        "text": "Hi"
+       },
+       {
+        "type": "thinking",
+        "thinking": "x"
+       }
+      ],
+      "usage": {
+       "input_tokens": 11,
+       "output_tokens": 7,
+       "cache_read_input_tokens": 3,
+       "cache_creation_input_tokens": 2
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ]
+     }
+    },
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       },
+       {
+        "role": "user",
+        "content": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+       }
+      ]
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Hi"
+     }
+    ],
+    "usage": {
+     "input_tokens": 11,
+     "output_tokens": 7,
+     "cache_read_input_tokens": 3,
+     "cache_creation_input_tokens": 2
+    },
+    "model": null,
+    "gemini": null
+   }
+  },
+  {
+   "name": "anthropic overloaded five times",
+   "access": {
+    "engine": "anthropic",
+    "apiKey": "ak",
+    "model": "claude-sonnet-5-5",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "status": 529,
+     "json": {
+      "error": {
+       "message": "Overloaded"
+      }
+     }
+    },
+    {
+     "status": 529,
+     "json": {
+      "error": {
+       "message": "Overloaded"
+      }
+     }
+    },
+    {
+     "status": 529,
+     "json": {
+      "error": {
+       "message": "Overloaded"
+      }
+     }
+    },
+    {
+     "status": 529,
+     "json": {
+      "error": {
+       "message": "Overloaded"
+      }
+     }
+    },
+    {
+     "status": 529,
+     "json": {
+      "error": {
+       "message": "Overloaded"
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ]
+     }
+    },
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ]
+     }
+    },
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ]
+     }
+    },
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ]
+     }
+    },
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ]
+     }
+    }
+   ],
+   "result": {
+    "error": "Anthropic is unavailable right now. Try again in a few minutes."
+   }
+  },
+  {
+   "name": "anthropic out of credit",
+   "access": {
+    "engine": "anthropic",
+    "apiKey": "ak",
+    "model": "claude-sonnet-5-5",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "status": 400,
+     "json": {
+      "error": {
+       "message": "Your credit balance is too low to access the API."
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ]
+     }
+    }
+   ],
+   "result": {
+    "error": "The Anthropic account behind this workspace's key has run out of credit or quota. An admin can add credit with Anthropic, or choose another provider for the agent."
+   }
+  },
+  {
+   "name": "anthropic unknown model",
+   "access": {
+    "engine": "anthropic",
+    "apiKey": "ak",
+    "model": "claude-sonnet-5-5",
+    "source": "connection"
+   },
+   "answers": [
+    {
+     "status": 404,
+     "json": {
+      "error": {
+       "message": "model: claude-x"
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "Follow the instructions exactly.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ]
+     }
+    }
+   ],
+   "result": {
+    "error": "Anthropic does not know that model or deployment (model: claude-x). Check the model in the builder, or the deployment under Connections."
+   }
+  },
+  {
+   "name": "openai ok",
+   "access": {
+    "engine": "openai",
+    "apiKey": "ok",
+    "model": "gpt-4.1",
+    "source": "connection",
+    "baseUrl": "https://api.openai.com/v1"
+   },
+   "answers": [
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "content": "Hi"
+        }
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 50,
+       "completion_tokens": 9,
+       "prompt_tokens_details": {
+        "cached_tokens": 10
+       }
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "Follow the instructions exactly."
+       },
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Hi"
+     }
+    ],
+    "usage": {
+     "input_tokens": 40,
+     "output_tokens": 9,
+     "cache_read_input_tokens": 10,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": null
+   }
+  },
+  {
+   "name": "openai rejected",
+   "access": {
+    "engine": "openai",
+    "apiKey": "ok",
+    "model": "gpt-4.1",
+    "source": "connection",
+    "baseUrl": "https://api.openai.com/v1"
+   },
+   "answers": [
+    {
+     "status": 401,
+     "json": {
+      "error": {
+       "message": "Incorrect API key provided"
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "Follow the instructions exactly."
+       },
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    }
+   ],
+   "result": {
+    "error": "The workspace's OpenAI key was rejected. An admin can check or replace it under Connections."
+   }
+  },
+  {
+   "name": "openai empty three times",
+   "access": {
+    "engine": "openai",
+    "apiKey": "ok",
+    "model": "gpt-4.1",
+    "source": "connection",
+    "baseUrl": "https://api.openai.com/v1"
+   },
+   "answers": [
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "content": ""
+        },
+        "finish_reason": "length"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {}
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "choices": []
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "Follow the instructions exactly."
+       },
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    },
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "Follow the instructions exactly."
+       },
+       {
+        "role": "user",
+        "content": "Write it."
+       },
+       {
+        "role": "user",
+        "content": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    },
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "Follow the instructions exactly."
+       },
+       {
+        "role": "user",
+        "content": "Write it."
+       },
+       {
+        "role": "user",
+        "content": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    }
+   ],
+   "result": {
+    "error": "OpenAI returned an empty reply. Try the run again."
+   }
+  },
+  {
+   "name": "azure ok",
+   "access": {
+    "engine": "azure_openai",
+    "apiKey": "zk",
+    "model": "gpt 4o",
+    "source": "connection",
+    "baseUrl": "https://res.openai.azure.com/openai/deployments/gpt%204o",
+    "apiVersion": "2024-10-21"
+   },
+   "answers": [
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "content": "Hi"
+        }
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 50,
+       "completion_tokens": 9,
+       "prompt_tokens_details": {
+        "cached_tokens": 10
+       }
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://res.openai.azure.com/openai/deployments/gpt%204o/chat/completions?api-version=2024-10-21",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "api-key": "zk"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "Follow the instructions exactly."
+       },
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ],
+      "max_completion_tokens": 8192
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Hi"
+     }
+    ],
+    "usage": {
+     "input_tokens": 40,
+     "output_tokens": 9,
+     "cache_read_input_tokens": 10,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": null
+   }
+  },
+  {
+   "name": "compatible ok",
+   "access": {
+    "engine": "openai_compatible",
+    "apiKey": "",
+    "model": "llama3.1",
+    "source": "connection",
+    "baseUrl": "http://10.0.0.5:11434/v1"
+   },
+   "answers": [
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "content": "Hi"
+        }
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 50,
+       "completion_tokens": 9,
+       "prompt_tokens_details": {
+        "cached_tokens": 10
+       }
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "http://10.0.0.5:11434/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "Follow the instructions exactly."
+       },
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ],
+      "model": "llama3.1",
+      "max_tokens": 4096,
+      "temperature": 0.2
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Hi"
+     }
+    ],
+    "usage": {
+     "input_tokens": 40,
+     "output_tokens": 9,
+     "cache_read_input_tokens": 10,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": null
+   }
+  },
+  {
+   "name": "compatible forbidden",
+   "access": {
+    "engine": "openai_compatible",
+    "apiKey": "",
+    "model": "llama3.1",
+    "source": "connection",
+    "baseUrl": "http://10.0.0.5:11434/v1"
+   },
+   "answers": [
+    {
+     "status": 403,
+     "json": {
+      "message": "region not allowed"
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "http://10.0.0.5:11434/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "Follow the instructions exactly."
+       },
+       {
+        "role": "user",
+        "content": "Write it."
+       }
+      ],
+      "model": "llama3.1",
+      "max_tokens": 4096,
+      "temperature": 0.2
+     }
+    }
+   ],
+   "result": {
+    "error": "The workspace's The model service key is not allowed to do this (region not allowed)."
+   }
+  }
+ ],
+ "drafts": [
+  {
+   "name": "plain",
+   "brief": "Check for duplicate invoices before paying.",
+   "reply": "{\"label\":\"Duplicate Invoice Check\",\"description\":\"When paying.\",\"instructions\":\"1. Look.\"}",
+   "prompt": "You write reusable skills for AI agents. A skill is one piece of know-how a team has written down: how they do a specific kind of work, in their own words. It is instruction, not capability — it never describes calling an API, sending mail or querying a database, because the agent's tools already cover that.\n\nTurn the description below into one skill.\n\nRULES\n- label: a short human name, title case, at most six words.\n- description: ONE sentence saying when an agent should reach for this skill. An agent decides whether to open the skill on this line alone, so it must state the trigger, not praise the skill.\n- instructions: markdown. The actual procedure, conventions, definitions, worked rules, edge cases and things to avoid. Use headings and numbered or bulleted steps. Be concrete and specific; write what a competent new colleague would need told. No preamble, no restating the description, no sign-off.\n- Do not invent facts about the team that the description does not support. Where a detail is needed but unknown, leave a clearly marked placeholder in square brackets.\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"label\":\"\",\"description\":\"\",\"instructions\":\"\"}\n\nDESCRIPTION\nCheck for duplicate invoices before paying.",
+   "opts": {
+    "maxTokens": 4000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "skill_writing",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "draft": {
+     "label": "Duplicate Invoice Check",
+     "name": "duplicate-invoice-check",
+     "description": "When paying.",
+     "instructions": "1. Look."
+    }
+   }
+  },
+  {
+   "name": "fenced with chatter",
+   "brief": "Month-end close.",
+   "reply": "Sure!\n```json\n{\"label\":\"Close\",\"description\":\"d\",\"instructions\":\"# Steps\\n1. a\"}\n```\nDone.",
+   "prompt": "You write reusable skills for AI agents. A skill is one piece of know-how a team has written down: how they do a specific kind of work, in their own words. It is instruction, not capability — it never describes calling an API, sending mail or querying a database, because the agent's tools already cover that.\n\nTurn the description below into one skill.\n\nRULES\n- label: a short human name, title case, at most six words.\n- description: ONE sentence saying when an agent should reach for this skill. An agent decides whether to open the skill on this line alone, so it must state the trigger, not praise the skill.\n- instructions: markdown. The actual procedure, conventions, definitions, worked rules, edge cases and things to avoid. Use headings and numbered or bulleted steps. Be concrete and specific; write what a competent new colleague would need told. No preamble, no restating the description, no sign-off.\n- Do not invent facts about the team that the description does not support. Where a detail is needed but unknown, leave a clearly marked placeholder in square brackets.\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"label\":\"\",\"description\":\"\",\"instructions\":\"\"}\n\nDESCRIPTION\nMonth-end close.",
+   "opts": {
+    "maxTokens": 4000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "skill_writing",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "draft": {
+     "label": "Close",
+     "name": "close",
+     "description": "d",
+     "instructions": "# Steps\n1. a"
+    }
+   }
+  },
+  {
+   "name": "fields missing",
+   "brief": "x",
+   "reply": "{}",
+   "prompt": "You write reusable skills for AI agents. A skill is one piece of know-how a team has written down: how they do a specific kind of work, in their own words. It is instruction, not capability — it never describes calling an API, sending mail or querying a database, because the agent's tools already cover that.\n\nTurn the description below into one skill.\n\nRULES\n- label: a short human name, title case, at most six words.\n- description: ONE sentence saying when an agent should reach for this skill. An agent decides whether to open the skill on this line alone, so it must state the trigger, not praise the skill.\n- instructions: markdown. The actual procedure, conventions, definitions, worked rules, edge cases and things to avoid. Use headings and numbered or bulleted steps. Be concrete and specific; write what a competent new colleague would need told. No preamble, no restating the description, no sign-off.\n- Do not invent facts about the team that the description does not support. Where a detail is needed but unknown, leave a clearly marked placeholder in square brackets.\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"label\":\"\",\"description\":\"\",\"instructions\":\"\"}\n\nDESCRIPTION\nx",
+   "opts": {
+    "maxTokens": 4000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "skill_writing",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "draft": {
+     "label": "Untitled skill",
+     "name": "untitled-skill",
+     "description": "",
+     "instructions": ""
+    }
+   }
+  },
+  {
+   "name": "long label",
+   "brief": "y",
+   "reply": "{\"label\":\"LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL😀\",\"description\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"instructions\":\"i\"}",
+   "prompt": "You write reusable skills for AI agents. A skill is one piece of know-how a team has written down: how they do a specific kind of work, in their own words. It is instruction, not capability — it never describes calling an API, sending mail or querying a database, because the agent's tools already cover that.\n\nTurn the description below into one skill.\n\nRULES\n- label: a short human name, title case, at most six words.\n- description: ONE sentence saying when an agent should reach for this skill. An agent decides whether to open the skill on this line alone, so it must state the trigger, not praise the skill.\n- instructions: markdown. The actual procedure, conventions, definitions, worked rules, edge cases and things to avoid. Use headings and numbered or bulleted steps. Be concrete and specific; write what a competent new colleague would need told. No preamble, no restating the description, no sign-off.\n- Do not invent facts about the team that the description does not support. Where a detail is needed but unknown, leave a clearly marked placeholder in square brackets.\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"label\":\"\",\"description\":\"\",\"instructions\":\"\"}\n\nDESCRIPTION\ny",
+   "opts": {
+    "maxTokens": 4000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "skill_writing",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "draft": {
+     "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+     "name": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+     "description": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "instructions": "i"
+    }
+   }
+  },
+  {
+   "name": "not a skill",
+   "brief": "z",
+   "reply": "Sorry, I can't help with that.",
+   "prompt": "You write reusable skills for AI agents. A skill is one piece of know-how a team has written down: how they do a specific kind of work, in their own words. It is instruction, not capability — it never describes calling an API, sending mail or querying a database, because the agent's tools already cover that.\n\nTurn the description below into one skill.\n\nRULES\n- label: a short human name, title case, at most six words.\n- description: ONE sentence saying when an agent should reach for this skill. An agent decides whether to open the skill on this line alone, so it must state the trigger, not praise the skill.\n- instructions: markdown. The actual procedure, conventions, definitions, worked rules, edge cases and things to avoid. Use headings and numbered or bulleted steps. Be concrete and specific; write what a competent new colleague would need told. No preamble, no restating the description, no sign-off.\n- Do not invent facts about the team that the description does not support. Where a detail is needed but unknown, leave a clearly marked placeholder in square brackets.\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"label\":\"\",\"description\":\"\",\"instructions\":\"\"}\n\nDESCRIPTION\nz",
+   "opts": {
+    "maxTokens": 4000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "skill_writing",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "error": "The model did not return a specification."
+   }
+  },
+  {
+   "name": "numbers",
+   "brief": "n",
+   "reply": "{\"label\": 42, \"description\": 0, \"instructions\": true}",
+   "prompt": "You write reusable skills for AI agents. A skill is one piece of know-how a team has written down: how they do a specific kind of work, in their own words. It is instruction, not capability — it never describes calling an API, sending mail or querying a database, because the agent's tools already cover that.\n\nTurn the description below into one skill.\n\nRULES\n- label: a short human name, title case, at most six words.\n- description: ONE sentence saying when an agent should reach for this skill. An agent decides whether to open the skill on this line alone, so it must state the trigger, not praise the skill.\n- instructions: markdown. The actual procedure, conventions, definitions, worked rules, edge cases and things to avoid. Use headings and numbered or bulleted steps. Be concrete and specific; write what a competent new colleague would need told. No preamble, no restating the description, no sign-off.\n- Do not invent facts about the team that the description does not support. Where a detail is needed but unknown, leave a clearly marked placeholder in square brackets.\n- Reply with ONLY the JSON object. No prose, no code fences.\n\nSCHEMA\n{\"label\":\"\",\"description\":\"\",\"instructions\":\"\"}\n\nDESCRIPTION\nn",
+   "opts": {
+    "maxTokens": 4000,
+    "meter": {
+     "orgId": "org-1",
+     "feature": "skill_writing",
+     "userId": "user-1"
+    }
+   },
+   "result": {
+    "draft": {
+     "label": "42",
+     "name": "42",
+     "description": "",
+     "instructions": "true"
+    }
+   }
+  }
+ ]
+}

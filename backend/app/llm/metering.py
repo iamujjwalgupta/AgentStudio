@@ -1,0 +1,192 @@
+"""Token metering: every model call is recorded in usage_events and checked against
+the workspace's limits before it is made. A port of checkLimits,
+assertWithinLimits, announce and recordUsage in src/lib/metering.ts, with their
+messages.
+
+Limits sit on a model key or on one agent, per calendar month or day in the workspace
+timezone, in tokens and/or dollars; whichever is reached first applies. The owner and
+approvers are told once per threshold per period: at 80% when a call crosses it, at
+100% when the next call is refused."""
+
+import math
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+import structlog
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.domain.pricing import cost_of
+from app.domain.providers import PROVIDER_LABEL
+from app.llm.calls import Usage
+from app.notify import approver_emails, notify
+from app.repositories.usage import limits_for, period_starts, share_of, used_since
+
+log = structlog.get_logger()
+
+
+class LimitError(Exception):
+    """A usage limit is reached: the call was not made."""
+
+
+@dataclass
+class Meter:
+    """What a model call is for, so it is recorded against the right things."""
+
+    org_id: str
+    feature: str  # agent_run | drafting | skill_writing | web_search | sandbox | key_test
+    agent_id: str | None = None
+    run_id: str | None = None
+    user_id: str | None = None
+
+
+def _round(x: float) -> int:
+    """Math.round: halves go up."""
+    return math.floor(x + 0.5)
+
+
+def _thousands(n: float) -> str:
+    """toLocaleString("en-US") for a whole number."""
+    return f"{_round(n):,}"
+
+
+def _who(limit: dict[str, Any], agent_name: str | None, fallback: str) -> str:
+    if limit["scope"] == "provider":
+        return f"The {PROVIDER_LABEL.get(limit['target'], limit['target'])} key"
+    return f"The agent “{agent_name or fallback}”"
+
+
+async def _agent_name(session: AsyncSession, limit: dict[str, Any]) -> str | None:
+    if limit["scope"] != "agent":
+        return None
+    row = (await session.execute(text("select name from agents where id::text = :i"), {"i": limit["target"]})).first()
+    return row[0] if row else None
+
+
+async def _applying(session: AsyncSession, org_id: str, provider: str, agent_id: str | None) -> list[dict[str, Any]]:
+    return [
+        lim
+        for lim in await limits_for(session, org_id)
+        if (lim["scope"] == "provider" and lim["target"] == provider)
+        or (lim["scope"] == "agent" and agent_id and lim["target"] == agent_id)
+    ]
+
+
+async def _announce(
+    session: AsyncSession,
+    secret: str,
+    org_id: str,
+    limit: dict[str, Any],
+    level: int,
+    since: datetime,
+    used: dict[str, float],
+    agent_name: str | None,
+) -> None:
+    """Once per threshold per period: the insert does nothing if it was already sent."""
+    of = " / ".join(
+        x
+        for x in (
+            f"{_thousands(limit['max_tokens'])} tokens" if limit["max_tokens"] else "",
+            f"${limit['max_usd']:.2f}" if limit["max_usd"] else "",
+        )
+        if x
+    )
+    detail = f"{_thousands(used['tokens'])} tokens · ${used['usd']:.2f} of {of}"
+    row = (
+        await session.execute(
+            text(
+                """insert into usage_alerts (org_id, scope, target, period, level, period_start, detail)
+                   values (cast(:o as uuid), :s, :t, :p, :l, :since, :d) on conflict do nothing returning id"""
+            ),
+            {
+                "o": org_id,
+                "s": limit["scope"],
+                "t": limit["target"],
+                "p": limit["period"],
+                "l": level,
+                "since": since,
+                "d": detail,
+            },
+        )  # fmt: skip
+    ).first()
+    if not row:
+        return
+    await session.commit()
+    name = _who(limit, agent_name, "an agent")
+    await notify(
+        session,
+        secret,
+        org_id,
+        event="spend_cap",
+        to=await approver_emails(session, org_id),
+        subject=f"{name} has reached its usage limit" if level == 100 else f"{name} has used 80% of its usage limit",
+        body=f"{name} has used {detail} this {limit['period']}.\n\n"
+        + (
+            "New model calls on it are being refused until the limit is raised under Usage & limits, "
+            "or the period turns."
+            if level == 100
+            else "Nothing is blocked yet. Review it under Usage & limits if this is more than expected."
+        ),
+    )
+
+
+async def assert_within_limits(
+    session: AsyncSession, secret: str, org_id: str, provider: str, agent_id: str | None = None
+) -> None:
+    """Raises LimitError when a call on this key, by this agent, must not go ahead.
+    Checked before every model call, so a long run cannot carry the workspace past one."""
+    limits = await _applying(session, org_id, provider, agent_id)
+    if not limits:
+        return
+    starts = await period_starts(session, org_id)
+    for limit in limits:
+        since = starts["day"] if limit["period"] == "day" else starts["month"]
+        used = await used_since(session, org_id, limit["scope"], limit["target"], since)
+        if share_of(limit, used) >= 1:
+            agent_name = await _agent_name(session, limit)
+            await _announce(session, secret, org_id, limit, 100, since, used, agent_name)
+            who = _who(limit, agent_name, "this agent")
+            period = "daily" if limit["period"] == "day" else "monthly"
+            resets = "tomorrow" if limit["period"] == "day" else "next month"
+            raise LimitError(
+                f"{who} has reached its {period} usage limit, so the call was stopped. An admin can raise it under "
+                f"Usage & limits, or it resets {resets}."
+            )
+
+
+async def record_usage(session: AsyncSession, secret: str, meter: Meter, provider: str, model: str, u: Usage) -> None:
+    """Records one model call, then sends the 80% warning when it crossed it. Never
+    raises: metering must not break the work it measures."""
+    if not (u.input or u.output or u.cache_read or u.cache_write):
+        return
+    try:
+        async with session.begin_nested():
+            await session.execute(
+                text(
+                    """insert into usage_events (org_id, provider, model, feature, agent_id, run_id, user_id,
+                                                 input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+                                                 cost_usd)
+                       values (cast(:o as uuid), :p, :m, :f, cast(:a as uuid), cast(:r as uuid), cast(:u as uuid),
+                               :i, :out, :cr, :cw, :cost)"""
+                ),
+                {
+                    "o": meter.org_id, "p": provider, "m": model or "", "f": meter.feature, "a": meter.agent_id,
+                    "r": meter.run_id, "u": meter.user_id, "i": u.input, "out": u.output, "cr": u.cache_read,
+                    "cw": u.cache_write, "cost": cost_of(model or "", u.input, u.output, u.cache_read, u.cache_write),
+                },
+            )  # fmt: skip
+        await session.commit()
+        limits = await _applying(session, meter.org_id, provider, meter.agent_id)
+        if not limits:
+            return
+        starts = await period_starts(session, meter.org_id)
+        for limit in limits:
+            since = starts["day"] if limit["period"] == "day" else starts["month"]
+            used = await used_since(session, meter.org_id, limit["scope"], limit["target"], since)
+            if 0.8 <= share_of(limit, used) < 1:
+                await _announce(
+                    session, secret, meter.org_id, limit, 80, since, used, await _agent_name(session, limit)
+                )
+    except Exception:  # noqa: BLE001 - see the docstring
+        log.warning("usage_recording_failed", feature=meter.feature)

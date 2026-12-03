@@ -60,3 +60,16 @@ def rate_for(model: str) -> tuple[Rate, bool]:
         return RATES[family[0]], True
     # An unlisted Gemini model is priced like Flash rather than like Claude.
     return RATES["gemini-2.5-flash" if model.startswith("gemini") else FALLBACK_MODEL], False
+
+
+def cost_of(model: str, input_tokens: int, output_tokens: int, cache_read: int = 0, cache_write: int = 0) -> float:
+    """What a call cost in US dollars, as costOf in src/lib/pricing.ts: cached input
+    written at 1.25x the input rate, read at 0.1x."""
+    rate, _known = rate_for(model)
+    per = 1_000_000
+    return (
+        input_tokens * (rate.input / per)
+        + output_tokens * (rate.output / per)
+        + cache_write * (rate.input / per) * CACHE_WRITE_MULTIPLIER
+        + cache_read * (rate.input / per) * CACHE_READ_MULTIPLIER
+    )
