@@ -2,7 +2,8 @@
 
 Sign-in sets the same cookie the Next.js app sets, so with a shared database and
 AUTH_SECRET a person signed in here is signed in there too, and the other way round.
-Registration and invitations stay in the Next.js app for now.
+Registration, including signing up through an invitation link, stays in the Next.js
+app for now (invitations themselves are in app/api/members.py).
 """
 
 from fastapi import APIRouter, HTTPException, Request, Response
