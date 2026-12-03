@@ -5,6 +5,7 @@ for drafting a skill. The vectors are recorded from the Next.js code itself by
 tests/fixtures/make_model_vectors.mjs."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -31,8 +32,19 @@ def _access(a: dict[str, Any]) -> Access:
     )
 
 
-@pytest.mark.parametrize("v", VECTORS["steps"], ids=lambda v: v["name"])
-async def test_model_steps_match_nextjs(v):
+ANY_ID = re.compile(r"^(gm_|call_)[0-9a-f]{20}$")
+
+
+def _any_id(v: Any) -> Any:
+    """Ids the code makes up are random: written as "<id>", as the vectors are."""
+    if isinstance(v, dict):
+        return {k: "<id>" if k == "id" and isinstance(x, str) and ANY_ID.match(x) else _any_id(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_any_id(x) for x in v]
+    return v
+
+
+async def _run(v: dict[str, Any], system: str, messages: list[Any], tools: list[Any] | None) -> tuple[list, dict]:
     answers = list(v["answers"])
     sent: list[dict[str, Any]] = []
 
@@ -50,13 +62,7 @@ async def test_model_steps_match_nextjs(v):
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         try:
-            out = await model_step(
-                http,
-                _access(v["access"]),
-                "Follow the instructions exactly.",
-                [{"role": "user", "content": "Write it."}],
-                4000,
-            )
+            out = await model_step(http, _access(v["access"]), system, messages, 4000, tools)
             u = out.usage
             result: dict[str, Any] = {
                 "content": out.content,
@@ -71,7 +77,21 @@ async def test_model_steps_match_nextjs(v):
             }
         except Exception as e:  # noqa: BLE001 - errors are part of what is compared
             result = {"error": str(e)}
+    return sent, _any_id(result)
 
+
+@pytest.mark.parametrize("v", VECTORS["steps"], ids=lambda v: v["name"])
+async def test_model_steps_match_nextjs(v):
+    sent, result = await _run(v, "Follow the instructions exactly.", [{"role": "user", "content": "Write it."}], None)
+    assert sent == v["requests"]
+    assert result == v["result"]
+
+
+@pytest.mark.parametrize("v", VECTORS["toolSteps"], ids=lambda v: v["name"])
+async def test_steps_with_tools_match_nextjs(v):
+    """A run's transcript (tool calls, results, errors, Gemini's own parts) goes out as
+    the Next.js code sends it, and tool calls come back in the same shape."""
+    sent, result = await _run(v, "You are an agent.", v["messages"], v["tools"])
     assert sent == v["requests"]
     assert result == v["result"]
 

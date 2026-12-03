@@ -1,11 +1,12 @@
 """One step of a conversation with a model: a port of modelStep, geminiStep,
 geminiOnce and withRetries in src/lib/models.ts, with their messages.
 
-Plain text turns for now (drafting); tool calls come with the run engine. Patience
-is the same as in Next.js: a passing network or service fault is retried up to 4
-times, waiting longer each time; an unusable reply (empty, or a malformed tool call)
-is asked again up to twice with a note that is not kept; and a Gemini Flash model
-that still cannot answer gets that one step on Pro."""
+Tool calls are in the app's message shape (Anthropic's): tool_use blocks on the
+assistant turn, tool_result blocks in the next user turn. Patience is the same as in
+Next.js: a passing network or service fault is retried up to 4 times, waiting longer
+each time; an unusable reply (empty, or a malformed tool call) is asked again up to
+twice with a note that is not kept; and a Gemini Flash model that still cannot
+answer gets that one step on Pro."""
 
 import asyncio
 import re
@@ -14,9 +15,9 @@ from urllib.parse import quote
 
 import httpx
 
-from app.export.js import slice16
+from app.export.js import slice16, stringify, truthy
 from app.llm.access import Access
-from app.llm.calls import ModelCallError, StepOut, Usage, anthropic_once, openai_once
+from app.llm.calls import ModelCallError, StepOut, Usage, _as_text, anthropic_once, new_call_id, openai_once
 
 RETRY_NOTE = (
     "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make "
@@ -50,25 +51,92 @@ def _gemini_error(status: int, message: str) -> ModelCallError:
     return ModelCallError(text, status=status, transient=status == 429 or status >= 500)
 
 
-def _gemini_contents(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Plain turns in Gemini's terms: user and model, each a text part."""
-    out = []
+def _gemini_contents(messages: list[dict[str, Any]], plain: bool = False) -> list[dict[str, Any]]:
+    """The conversation in Gemini's terms: user/model turns of parts, tool results as
+    functionResponse."""
+    name_of: dict[Any, Any] = {}
     for m in messages:
-        if m["role"] == "assistant":
-            if m.get("content"):
-                out.append({"role": "model", "parts": [{"text": m["content"]}]})
-        else:
-            out.append({"role": "user", "parts": [{"text": m.get("content") or "Begin."}]})
-    return out
+        if m.get("role") == "assistant" and isinstance(m.get("content"), list):
+            for b in m["content"]:
+                if b.get("type") == "tool_use":
+                    name_of[b.get("id")] = b.get("name")
+    contents: list[dict[str, Any]] = []
+    for m in messages:
+        content = m.get("content")
+        if m.get("role") == "assistant":
+            # Gemini's own parts carry thought signatures, which only the model that wrote them accepts.
+            saved = m.get("gemini")
+            if not plain and isinstance(saved, list) and saved:
+                parts = saved
+            else:
+                blocks = content if isinstance(content, list) else [{"type": "text", "text": _as_text(content)}]
+                parts = []
+                for b in blocks:
+                    if b.get("type") == "text" and truthy(b.get("text")):
+                        parts.append({"text": b["text"]})
+                    elif b.get("type") == "tool_use":
+                        args = b.get("input")
+                        parts.append({"functionCall": {"name": b.get("name"), "args": {} if args is None else args}})
+            if parts:
+                contents.append({"role": "model", "parts": parts})
+            continue
+        if isinstance(content, str):
+            contents.append({"role": "user", "parts": [{"text": content or "Begin."}]})
+            continue
+        parts = []
+        for b in content or []:
+            if b.get("type") == "tool_result":
+                body = b["content"] if isinstance(b.get("content"), str) else stringify(b.get("content"))
+                parts.append(
+                    {
+                        "functionResponse": {
+                            "name": name_of.get(b.get("tool_use_id")) or "tool",
+                            "response": {"error": body} if truthy(b.get("is_error")) else {"result": body},
+                        }
+                    }
+                )
+            elif b.get("type") == "text" and truthy(b.get("text")):
+                parts.append({"text": b["text"]})
+        if parts:
+            contents.append({"role": "user", "parts": parts})
+    return contents
 
 
 async def gemini_once(
-    http: httpx.AsyncClient, a: Access, system: str, messages: list[dict[str, Any]], max_tokens: int
+    http: httpx.AsyncClient,
+    a: Access,
+    system: str,
+    messages: list[dict[str, Any]],
+    max_tokens: int,
+    tools: list[dict[str, Any]] | None = None,
+    plain: bool = False,
 ) -> StepOut:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{quote(a.model, safe="-_.!~*'()")}:generateContent"
     body = {
         "system_instruction": {"parts": [{"text": system}]},
-        "contents": _gemini_contents(messages),
+        "contents": _gemini_contents(messages, plain),
+        **(
+            {
+                "tools": [
+                    {
+                        "functionDeclarations": [
+                            {
+                                "name": t["name"],
+                                "description": t["description"],
+                                "parametersJsonSchema": t["input_schema"],
+                            }
+                            for t in tools
+                        ]
+                    }
+                ],
+                # Held to the declared functions and their schemas. Without this, Flash
+                # splits a large call into made-up ones or returns a malformed call about
+                # one time in three; with it, it still answers in plain text when done.
+                "toolConfig": {"functionCallingConfig": {"mode": "VALIDATED"}},
+            }
+            if tools
+            else {}
+        ),
         # Gemini's thinking counts against the output budget, so it gets plenty of room.
         "generationConfig": {"temperature": 0.2, "maxOutputTokens": max(8192, max_tokens)},
     }
@@ -100,7 +168,21 @@ async def gemini_once(
             if why == "MAX_TOKENS"
             else f"Gemini returned no answer ({why})."
         )
-    content = [{"type": "text", "text": p["text"]} for p in parts if p.get("text") and not p.get("thought")]
+    content: list[dict[str, Any]] = []
+    for p in parts:
+        if truthy(p.get("functionCall")):
+            fc = p["functionCall"]
+            args = fc.get("args")
+            content.append(
+                {
+                    "type": "tool_use",
+                    "id": new_call_id("gm_"),
+                    "name": fc.get("name"),
+                    "input": {} if args is None else args,
+                }
+            )
+        elif truthy(p.get("text")) and not truthy(p.get("thought")):
+            content.append({"type": "text", "text": p["text"]})
     meta = data.get("usageMetadata") or {}
     cached = meta.get("cachedContentTokenCount") or 0
     usage = Usage(
@@ -113,14 +195,19 @@ async def gemini_once(
 
 
 async def _gemini_step(
-    http: httpx.AsyncClient, a: Access, system: str, messages: list[dict[str, Any]], max_tokens: int
+    http: httpx.AsyncClient,
+    a: Access,
+    system: str,
+    messages: list[dict[str, Any]],
+    max_tokens: int,
+    tools: list[dict[str, Any]],
 ) -> StepOut:
     last: Exception | None = None
     unusable = transient = 0
     for _attempt in range(7):
         try:
             asked = [*messages, {"role": "user", "content": RETRY_NOTE}] if unusable else messages
-            return await gemini_once(http, a, system, asked, max_tokens)
+            return await gemini_once(http, a, system, asked, max_tokens, tools)
         except ModelCallError as e:
             last = e
             if e.transient and transient < 4:
@@ -137,7 +224,13 @@ async def _gemini_step(
                 stronger = "gemini-2.5-pro"
                 try:
                     out = await gemini_once(
-                        http, Access(**{**a.__dict__, "model": stronger}), system, messages, max_tokens
+                        http,
+                        Access(**{**a.__dict__, "model": stronger}),
+                        system,
+                        messages,
+                        max_tokens,
+                        tools,
+                        plain=True,
                     )
                     out.gemini, out.model = None, stronger
                     return out
@@ -149,13 +242,19 @@ async def _gemini_step(
 
 
 async def _with_retries(
-    once: Any, http: httpx.AsyncClient, a: Access, system: str, messages: list[dict[str, Any]], max_tokens: int
+    once: Any,
+    http: httpx.AsyncClient,
+    a: Access,
+    system: str,
+    messages: list[dict[str, Any]],
+    max_tokens: int,
+    tools: list[dict[str, Any]],
 ) -> StepOut:
     transient = unusable = 0
     asked = messages
     while True:
         try:
-            return await once(http, a, system, asked, max_tokens)
+            return await once(http, a, system, asked, max_tokens, tools)
         except ModelCallError as e:
             if e.transient and transient < 4:
                 transient += 1
@@ -169,11 +268,18 @@ async def _with_retries(
 
 
 async def model_step(
-    http: httpx.AsyncClient, a: Access, system: str, messages: list[dict[str, Any]], max_tokens: int = 0
+    http: httpx.AsyncClient,
+    a: Access,
+    system: str,
+    messages: list[dict[str, Any]],
+    max_tokens: int = 0,
+    tools: list[dict[str, Any]] | None = None,
 ) -> StepOut:
-    """One reply from the provider the access names."""
+    """One reply from the provider the access names. `tools` are definitions in the
+    form {name, description, input_schema}."""
+    t = tools or []
     if a.engine == "anthropic":
-        return await _with_retries(anthropic_once, http, a, system, messages, max_tokens)
+        return await _with_retries(anthropic_once, http, a, system, messages, max_tokens, t)
     if a.engine in ("openai", "azure_openai", "openai_compatible"):
-        return await _with_retries(openai_once, http, a, system, messages, max_tokens)
-    return await _gemini_step(http, a, system, messages, max_tokens)
+        return await _with_retries(openai_once, http, a, system, messages, max_tokens, t)
+    return await _gemini_step(http, a, system, messages, max_tokens, t)

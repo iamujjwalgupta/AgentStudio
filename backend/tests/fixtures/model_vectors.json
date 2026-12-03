@@ -2270,5 +2270,4890 @@
     }
    }
   }
+ ],
+ "toolSteps": [
+  {
+   "name": "gemini run with tools",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "t3",
+       "name": "sql_query",
+       "input": {}
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t3",
+       "content": "ok"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": "Plain earlier answer."
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": [
+          {
+           "text": "thinking",
+           "thought": true
+          },
+          {
+           "text": "Querying."
+          },
+          {
+           "functionCall": {
+            "name": "sql_query",
+            "args": {
+             "sql": "select 3"
+            }
+           },
+           "thoughtSignature": "abc"
+          },
+          {
+           "functionCall": {
+            "name": "present_result"
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 900,
+       "candidatesTokenCount": 40
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "You are an agent."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Check the payment run."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Looking at the ledger."
+         },
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 1",
+            "limit": 5
+           }
+          }
+         },
+         {
+          "functionCall": {
+           "name": "present_result",
+           "args": {
+            "title": "Ünïcode ✓",
+            "nested": {
+             "a": [
+              1,
+              2.5,
+              null,
+              true
+             ]
+            }
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "[{\"n\":1}]"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "present_result",
+           "response": {
+            "error": "No action called x"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "tool",
+           "response": {
+            "result": "{\"rows\":[1,2]}"
+           }
+          }
+         },
+         {
+          "text": "Also check vendors."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {}
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "ok"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Begin."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Plain earlier answer."
+         }
+        ]
+       }
+      ],
+      "tools": [
+       {
+        "functionDeclarations": [
+         {
+          "name": "sql_query",
+          "description": "Run a read-only SQL SELECT.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "sql": {
+             "type": "string"
+            },
+            "limit": {
+             "type": "number"
+            }
+           }
+          }
+         },
+         {
+          "name": "present_result",
+          "description": "Present the result.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "title": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "title"
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "toolConfig": {
+       "functionCallingConfig": {
+        "mode": "VALIDATED"
+       }
+      },
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Querying."
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "sql_query",
+      "input": {
+       "sql": "select 3"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "present_result",
+      "input": {}
+     }
+    ],
+    "usage": {
+     "input_tokens": 900,
+     "output_tokens": 40,
+     "cache_read_input_tokens": 0,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": [
+     {
+      "text": "thinking",
+      "thought": true
+     },
+     {
+      "text": "Querying."
+     },
+     {
+      "functionCall": {
+       "name": "sql_query",
+       "args": {
+        "sql": "select 3"
+       }
+      },
+      "thoughtSignature": "abc"
+     },
+     {
+      "functionCall": {
+       "name": "present_result"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "gemini run with saved parts",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "gm_x",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 2"
+       }
+      }
+     ],
+     "gemini": [
+      {
+       "functionCall": {
+        "name": "sql_query",
+        "args": {
+         "sql": "select 2"
+        }
+       },
+       "thoughtSignature": "c2ln"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "gm_x",
+       "content": "two"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": [
+          {
+           "text": "thinking",
+           "thought": true
+          },
+          {
+           "text": "Querying."
+          },
+          {
+           "functionCall": {
+            "name": "sql_query",
+            "args": {
+             "sql": "select 3"
+            }
+           },
+           "thoughtSignature": "abc"
+          },
+          {
+           "functionCall": {
+            "name": "present_result"
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 900,
+       "candidatesTokenCount": 40
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "You are an agent."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Check the payment run."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Looking at the ledger."
+         },
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 1",
+            "limit": 5
+           }
+          }
+         },
+         {
+          "functionCall": {
+           "name": "present_result",
+           "args": {
+            "title": "Ünïcode ✓",
+            "nested": {
+             "a": [
+              1,
+              2.5,
+              null,
+              true
+             ]
+            }
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "[{\"n\":1}]"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "present_result",
+           "response": {
+            "error": "No action called x"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "tool",
+           "response": {
+            "result": "{\"rows\":[1,2]}"
+           }
+          }
+         },
+         {
+          "text": "Also check vendors."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 2"
+           }
+          },
+          "thoughtSignature": "c2ln"
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "two"
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "tools": [
+       {
+        "functionDeclarations": [
+         {
+          "name": "sql_query",
+          "description": "Run a read-only SQL SELECT.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "sql": {
+             "type": "string"
+            },
+            "limit": {
+             "type": "number"
+            }
+           }
+          }
+         },
+         {
+          "name": "present_result",
+          "description": "Present the result.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "title": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "title"
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "toolConfig": {
+       "functionCallingConfig": {
+        "mode": "VALIDATED"
+       }
+      },
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Querying."
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "sql_query",
+      "input": {
+       "sql": "select 3"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "present_result",
+      "input": {}
+     }
+    ],
+    "usage": {
+     "input_tokens": 900,
+     "output_tokens": 40,
+     "cache_read_input_tokens": 0,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": [
+     {
+      "text": "thinking",
+      "thought": true
+     },
+     {
+      "text": "Querying."
+     },
+     {
+      "functionCall": {
+       "name": "sql_query",
+       "args": {
+        "sql": "select 3"
+       }
+      },
+      "thoughtSignature": "abc"
+     },
+     {
+      "functionCall": {
+       "name": "present_result"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "gemini flash to pro drops saved parts",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-flash",
+    "source": "connection"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "gm_x",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 2"
+       }
+      }
+     ],
+     "gemini": [
+      {
+       "functionCall": {
+        "name": "sql_query",
+        "args": {
+         "sql": "select 2"
+        }
+       },
+       "thoughtSignature": "c2ln"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "gm_x",
+       "content": "two"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "STOP"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": [
+          {
+           "text": "thinking",
+           "thought": true
+          },
+          {
+           "text": "Querying."
+          },
+          {
+           "functionCall": {
+            "name": "sql_query",
+            "args": {
+             "sql": "select 3"
+            }
+           },
+           "thoughtSignature": "abc"
+          },
+          {
+           "functionCall": {
+            "name": "present_result"
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 900,
+       "candidatesTokenCount": 40
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "You are an agent."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Check the payment run."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Looking at the ledger."
+         },
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 1",
+            "limit": 5
+           }
+          }
+         },
+         {
+          "functionCall": {
+           "name": "present_result",
+           "args": {
+            "title": "Ünïcode ✓",
+            "nested": {
+             "a": [
+              1,
+              2.5,
+              null,
+              true
+             ]
+            }
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "[{\"n\":1}]"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "present_result",
+           "response": {
+            "error": "No action called x"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "tool",
+           "response": {
+            "result": "{\"rows\":[1,2]}"
+           }
+          }
+         },
+         {
+          "text": "Also check vendors."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 2"
+           }
+          },
+          "thoughtSignature": "c2ln"
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "two"
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "tools": [
+       {
+        "functionDeclarations": [
+         {
+          "name": "sql_query",
+          "description": "Run a read-only SQL SELECT.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "sql": {
+             "type": "string"
+            },
+            "limit": {
+             "type": "number"
+            }
+           }
+          }
+         },
+         {
+          "name": "present_result",
+          "description": "Present the result.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "title": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "title"
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "toolConfig": {
+       "functionCallingConfig": {
+        "mode": "VALIDATED"
+       }
+      },
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "You are an agent."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Check the payment run."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Looking at the ledger."
+         },
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 1",
+            "limit": 5
+           }
+          }
+         },
+         {
+          "functionCall": {
+           "name": "present_result",
+           "args": {
+            "title": "Ünïcode ✓",
+            "nested": {
+             "a": [
+              1,
+              2.5,
+              null,
+              true
+             ]
+            }
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "[{\"n\":1}]"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "present_result",
+           "response": {
+            "error": "No action called x"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "tool",
+           "response": {
+            "result": "{\"rows\":[1,2]}"
+           }
+          }
+         },
+         {
+          "text": "Also check vendors."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 2"
+           }
+          },
+          "thoughtSignature": "c2ln"
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "two"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+         }
+        ]
+       }
+      ],
+      "tools": [
+       {
+        "functionDeclarations": [
+         {
+          "name": "sql_query",
+          "description": "Run a read-only SQL SELECT.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "sql": {
+             "type": "string"
+            },
+            "limit": {
+             "type": "number"
+            }
+           }
+          }
+         },
+         {
+          "name": "present_result",
+          "description": "Present the result.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "title": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "title"
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "toolConfig": {
+       "functionCallingConfig": {
+        "mode": "VALIDATED"
+       }
+      },
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "You are an agent."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Check the payment run."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Looking at the ledger."
+         },
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 1",
+            "limit": 5
+           }
+          }
+         },
+         {
+          "functionCall": {
+           "name": "present_result",
+           "args": {
+            "title": "Ünïcode ✓",
+            "nested": {
+             "a": [
+              1,
+              2.5,
+              null,
+              true
+             ]
+            }
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "[{\"n\":1}]"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "present_result",
+           "response": {
+            "error": "No action called x"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "tool",
+           "response": {
+            "result": "{\"rows\":[1,2]}"
+           }
+          }
+         },
+         {
+          "text": "Also check vendors."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 2"
+           }
+          },
+          "thoughtSignature": "c2ln"
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "two"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+         }
+        ]
+       }
+      ],
+      "tools": [
+       {
+        "functionDeclarations": [
+         {
+          "name": "sql_query",
+          "description": "Run a read-only SQL SELECT.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "sql": {
+             "type": "string"
+            },
+            "limit": {
+             "type": "number"
+            }
+           }
+          }
+         },
+         {
+          "name": "present_result",
+          "description": "Present the result.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "title": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "title"
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "toolConfig": {
+       "functionCallingConfig": {
+        "mode": "VALIDATED"
+       }
+      },
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "You are an agent."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Check the payment run."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Looking at the ledger."
+         },
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 1",
+            "limit": 5
+           }
+          }
+         },
+         {
+          "functionCall": {
+           "name": "present_result",
+           "args": {
+            "title": "Ünïcode ✓",
+            "nested": {
+             "a": [
+              1,
+              2.5,
+              null,
+              true
+             ]
+            }
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "[{\"n\":1}]"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "present_result",
+           "response": {
+            "error": "No action called x"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "tool",
+           "response": {
+            "result": "{\"rows\":[1,2]}"
+           }
+          }
+         },
+         {
+          "text": "Also check vendors."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 2"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "two"
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "tools": [
+       {
+        "functionDeclarations": [
+         {
+          "name": "sql_query",
+          "description": "Run a read-only SQL SELECT.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "sql": {
+             "type": "string"
+            },
+            "limit": {
+             "type": "number"
+            }
+           }
+          }
+         },
+         {
+          "name": "present_result",
+          "description": "Present the result.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "title": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "title"
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "toolConfig": {
+       "functionCallingConfig": {
+        "mode": "VALIDATED"
+       }
+      },
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Querying."
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "sql_query",
+      "input": {
+       "sql": "select 3"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "present_result",
+      "input": {}
+     }
+    ],
+    "usage": {
+     "input_tokens": 900,
+     "output_tokens": 40,
+     "cache_read_input_tokens": 0,
+     "cache_creation_input_tokens": 0
+    },
+    "model": "gemini-2.5-pro",
+    "gemini": null
+   }
+  },
+  {
+   "name": "gemini malformed call",
+   "access": {
+    "engine": "gemini",
+    "apiKey": "gk",
+    "model": "gemini-2.5-pro",
+    "source": "connection"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "t3",
+       "name": "sql_query",
+       "input": {}
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t3",
+       "content": "ok"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": "Plain earlier answer."
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": []
+        },
+        "finishReason": "MALFORMED_FUNCTION_CALL"
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "candidates": [
+       {
+        "content": {
+         "parts": [
+          {
+           "text": "thinking",
+           "thought": true
+          },
+          {
+           "text": "Querying."
+          },
+          {
+           "functionCall": {
+            "name": "sql_query",
+            "args": {
+             "sql": "select 3"
+            }
+           },
+           "thoughtSignature": "abc"
+          },
+          {
+           "functionCall": {
+            "name": "present_result"
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "usageMetadata": {
+       "promptTokenCount": 900,
+       "candidatesTokenCount": 40
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "You are an agent."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Check the payment run."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Looking at the ledger."
+         },
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 1",
+            "limit": 5
+           }
+          }
+         },
+         {
+          "functionCall": {
+           "name": "present_result",
+           "args": {
+            "title": "Ünïcode ✓",
+            "nested": {
+             "a": [
+              1,
+              2.5,
+              null,
+              true
+             ]
+            }
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "[{\"n\":1}]"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "present_result",
+           "response": {
+            "error": "No action called x"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "tool",
+           "response": {
+            "result": "{\"rows\":[1,2]}"
+           }
+          }
+         },
+         {
+          "text": "Also check vendors."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {}
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "ok"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Begin."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Plain earlier answer."
+         }
+        ]
+       }
+      ],
+      "tools": [
+       {
+        "functionDeclarations": [
+         {
+          "name": "sql_query",
+          "description": "Run a read-only SQL SELECT.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "sql": {
+             "type": "string"
+            },
+            "limit": {
+             "type": "number"
+            }
+           }
+          }
+         },
+         {
+          "name": "present_result",
+          "description": "Present the result.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "title": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "title"
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "toolConfig": {
+       "functionCallingConfig": {
+        "mode": "VALIDATED"
+       }
+      },
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    },
+    {
+     "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "gk"
+     },
+     "body": {
+      "system_instruction": {
+       "parts": [
+        {
+         "text": "You are an agent."
+        }
+       ]
+      },
+      "contents": [
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Check the payment run."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Looking at the ledger."
+         },
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {
+            "sql": "select 1",
+            "limit": 5
+           }
+          }
+         },
+         {
+          "functionCall": {
+           "name": "present_result",
+           "args": {
+            "title": "Ünïcode ✓",
+            "nested": {
+             "a": [
+              1,
+              2.5,
+              null,
+              true
+             ]
+            }
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "[{\"n\":1}]"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "present_result",
+           "response": {
+            "error": "No action called x"
+           }
+          }
+         },
+         {
+          "functionResponse": {
+           "name": "tool",
+           "response": {
+            "result": "{\"rows\":[1,2]}"
+           }
+          }
+         },
+         {
+          "text": "Also check vendors."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "functionCall": {
+           "name": "sql_query",
+           "args": {}
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "functionResponse": {
+           "name": "sql_query",
+           "response": {
+            "result": "ok"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Begin."
+         }
+        ]
+       },
+       {
+        "role": "model",
+        "parts": [
+         {
+          "text": "Plain earlier answer."
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "parts": [
+         {
+          "text": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+         }
+        ]
+       }
+      ],
+      "tools": [
+       {
+        "functionDeclarations": [
+         {
+          "name": "sql_query",
+          "description": "Run a read-only SQL SELECT.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "sql": {
+             "type": "string"
+            },
+            "limit": {
+             "type": "number"
+            }
+           }
+          }
+         },
+         {
+          "name": "present_result",
+          "description": "Present the result.",
+          "parametersJsonSchema": {
+           "type": "object",
+           "properties": {
+            "title": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "title"
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "toolConfig": {
+       "functionCallingConfig": {
+        "mode": "VALIDATED"
+       }
+      },
+      "generationConfig": {
+       "temperature": 0.2,
+       "maxOutputTokens": 8192
+      }
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Querying."
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "sql_query",
+      "input": {
+       "sql": "select 3"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "present_result",
+      "input": {}
+     }
+    ],
+    "usage": {
+     "input_tokens": 900,
+     "output_tokens": 40,
+     "cache_read_input_tokens": 0,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": [
+     {
+      "text": "thinking",
+      "thought": true
+     },
+     {
+      "text": "Querying."
+     },
+     {
+      "functionCall": {
+       "name": "sql_query",
+       "args": {
+        "sql": "select 3"
+       }
+      },
+      "thoughtSignature": "abc"
+     },
+     {
+      "functionCall": {
+       "name": "present_result"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "anthropic run with tools",
+   "access": {
+    "engine": "anthropic",
+    "apiKey": "ak",
+    "model": "claude-sonnet-5-5",
+    "source": "connection"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "gm_x",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 2"
+       }
+      }
+     ],
+     "gemini": [
+      {
+       "functionCall": {
+        "name": "sql_query",
+        "args": {
+         "sql": "select 2"
+        }
+       },
+       "thoughtSignature": "c2ln"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "gm_x",
+       "content": "two"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "content": [
+       {
+        "type": "text",
+        "text": "Querying."
+       },
+       {
+        "type": "tool_use",
+        "id": "toolu_1",
+        "name": "sql_query",
+        "input": {
+         "sql": "select 3"
+        }
+       }
+      ],
+      "usage": {
+       "input_tokens": 500,
+       "output_tokens": 20
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.anthropic.com/v1/messages",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "x-api-key": "ak",
+      "anthropic-version": "2023-06-01"
+     },
+     "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 4096,
+      "system": [
+       {
+        "type": "text",
+        "text": "You are an agent.",
+        "cache_control": {
+         "type": "ephemeral"
+        }
+       }
+      ],
+      "messages": [
+       {
+        "role": "user",
+        "content": "Check the payment run."
+       },
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Looking at the ledger."
+         },
+         {
+          "type": "tool_use",
+          "id": "t1",
+          "name": "sql_query",
+          "input": {
+           "sql": "select 1",
+           "limit": 5
+          }
+         },
+         {
+          "type": "tool_use",
+          "id": "t2",
+          "name": "present_result",
+          "input": {
+           "title": "Ünïcode ✓",
+           "nested": {
+            "a": [
+             1,
+             2.5,
+             null,
+             true
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "t1",
+          "content": "[{\"n\":1}]"
+         },
+         {
+          "type": "tool_result",
+          "tool_use_id": "t2",
+          "is_error": true,
+          "content": "No action called x"
+         },
+         {
+          "type": "tool_result",
+          "tool_use_id": "t9",
+          "content": {
+           "rows": [
+            1,
+            2
+           ]
+          }
+         },
+         {
+          "type": "text",
+          "text": "Also check vendors."
+         },
+         {
+          "type": "text",
+          "text": ""
+         }
+        ]
+       },
+       {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "gm_x",
+          "name": "sql_query",
+          "input": {
+           "sql": "select 2"
+          }
+         }
+        ]
+       },
+       {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "gm_x",
+          "content": "two"
+         }
+        ]
+       }
+      ],
+      "tools": [
+       {
+        "name": "sql_query",
+        "description": "Run a read-only SQL SELECT.",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "sql": {
+           "type": "string"
+          },
+          "limit": {
+           "type": "number"
+          }
+         }
+        }
+       },
+       {
+        "name": "present_result",
+        "description": "Present the result.",
+        "input_schema": {
+         "type": "object",
+         "properties": {
+          "title": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "title"
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "Querying."
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_1",
+      "name": "sql_query",
+      "input": {
+       "sql": "select 3"
+      }
+     }
+    ],
+    "usage": {
+     "input_tokens": 500,
+     "output_tokens": 20,
+     "cache_read_input_tokens": 0,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": null
+   }
+  },
+  {
+   "name": "openai run with tools",
+   "access": {
+    "engine": "openai",
+    "apiKey": "ok",
+    "model": "gpt-4.1",
+    "source": "connection",
+    "baseUrl": "https://api.openai.com/v1"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "t3",
+       "name": "sql_query",
+       "input": {}
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t3",
+       "content": "ok"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": "Plain earlier answer."
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "content": null,
+         "tool_calls": [
+          {
+           "id": "call_abc",
+           "type": "function",
+           "function": {
+            "name": "sql_query",
+            "arguments": "{\"sql\":\"select 3\",\"limit\":1.0}"
+           }
+          },
+          {
+           "type": "function",
+           "function": {
+            "name": "present_result",
+            "arguments": ""
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 300,
+       "completion_tokens": 12
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "You are an agent."
+       },
+       {
+        "role": "user",
+        "content": "Check the payment run."
+       },
+       {
+        "role": "assistant",
+        "content": "Looking at the ledger.",
+        "tool_calls": [
+         {
+          "id": "t1",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{\"sql\":\"select 1\",\"limit\":5}"
+          }
+         },
+         {
+          "id": "t2",
+          "type": "function",
+          "function": {
+           "name": "present_result",
+           "arguments": "{\"title\":\"Ünïcode ✓\",\"nested\":{\"a\":[1,2.5,null,true]}}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t1",
+        "content": "[{\"n\":1}]"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t2",
+        "content": "Error: No action called x"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t9",
+        "content": "{\"rows\":[1,2]}"
+       },
+       {
+        "role": "user",
+        "content": "Also check vendors."
+       },
+       {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+         {
+          "id": "t3",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t3",
+        "content": "ok"
+       },
+       {
+        "role": "assistant",
+        "content": null
+       },
+       {
+        "role": "user",
+        "content": "Begin."
+       },
+       {
+        "role": "assistant",
+        "content": "Plain earlier answer."
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "sql_query",
+         "description": "Run a read-only SQL SELECT.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "sql": {
+            "type": "string"
+           },
+           "limit": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       },
+       {
+        "type": "function",
+        "function": {
+         "name": "present_result",
+         "description": "Present the result.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "title"
+          ]
+         }
+        }
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "call_abc",
+      "name": "sql_query",
+      "input": {
+       "sql": "select 3",
+       "limit": 1
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "present_result",
+      "input": {}
+     }
+    ],
+    "usage": {
+     "input_tokens": 300,
+     "output_tokens": 12,
+     "cache_read_input_tokens": 0,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": null
+   }
+  },
+  {
+   "name": "openai bad arguments then ok",
+   "access": {
+    "engine": "openai",
+    "apiKey": "ok",
+    "model": "gpt-4.1",
+    "source": "connection",
+    "baseUrl": "https://api.openai.com/v1"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "t3",
+       "name": "sql_query",
+       "input": {}
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t3",
+       "content": "ok"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": "Plain earlier answer."
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "tool_calls": [
+          {
+           "id": "c1",
+           "function": {
+            "name": "sql_query",
+            "arguments": "{\"sql\": "
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "content": null,
+         "tool_calls": [
+          {
+           "id": "call_abc",
+           "type": "function",
+           "function": {
+            "name": "sql_query",
+            "arguments": "{\"sql\":\"select 3\",\"limit\":1.0}"
+           }
+          },
+          {
+           "type": "function",
+           "function": {
+            "name": "present_result",
+            "arguments": ""
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 300,
+       "completion_tokens": 12
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "You are an agent."
+       },
+       {
+        "role": "user",
+        "content": "Check the payment run."
+       },
+       {
+        "role": "assistant",
+        "content": "Looking at the ledger.",
+        "tool_calls": [
+         {
+          "id": "t1",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{\"sql\":\"select 1\",\"limit\":5}"
+          }
+         },
+         {
+          "id": "t2",
+          "type": "function",
+          "function": {
+           "name": "present_result",
+           "arguments": "{\"title\":\"Ünïcode ✓\",\"nested\":{\"a\":[1,2.5,null,true]}}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t1",
+        "content": "[{\"n\":1}]"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t2",
+        "content": "Error: No action called x"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t9",
+        "content": "{\"rows\":[1,2]}"
+       },
+       {
+        "role": "user",
+        "content": "Also check vendors."
+       },
+       {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+         {
+          "id": "t3",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t3",
+        "content": "ok"
+       },
+       {
+        "role": "assistant",
+        "content": null
+       },
+       {
+        "role": "user",
+        "content": "Begin."
+       },
+       {
+        "role": "assistant",
+        "content": "Plain earlier answer."
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "sql_query",
+         "description": "Run a read-only SQL SELECT.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "sql": {
+            "type": "string"
+           },
+           "limit": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       },
+       {
+        "type": "function",
+        "function": {
+         "name": "present_result",
+         "description": "Present the result.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "title"
+          ]
+         }
+        }
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    },
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "You are an agent."
+       },
+       {
+        "role": "user",
+        "content": "Check the payment run."
+       },
+       {
+        "role": "assistant",
+        "content": "Looking at the ledger.",
+        "tool_calls": [
+         {
+          "id": "t1",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{\"sql\":\"select 1\",\"limit\":5}"
+          }
+         },
+         {
+          "id": "t2",
+          "type": "function",
+          "function": {
+           "name": "present_result",
+           "arguments": "{\"title\":\"Ünïcode ✓\",\"nested\":{\"a\":[1,2.5,null,true]}}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t1",
+        "content": "[{\"n\":1}]"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t2",
+        "content": "Error: No action called x"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t9",
+        "content": "{\"rows\":[1,2]}"
+       },
+       {
+        "role": "user",
+        "content": "Also check vendors."
+       },
+       {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+         {
+          "id": "t3",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t3",
+        "content": "ok"
+       },
+       {
+        "role": "assistant",
+        "content": null
+       },
+       {
+        "role": "user",
+        "content": "Begin."
+       },
+       {
+        "role": "assistant",
+        "content": "Plain earlier answer."
+       },
+       {
+        "role": "user",
+        "content": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "sql_query",
+         "description": "Run a read-only SQL SELECT.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "sql": {
+            "type": "string"
+           },
+           "limit": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       },
+       {
+        "type": "function",
+        "function": {
+         "name": "present_result",
+         "description": "Present the result.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "title"
+          ]
+         }
+        }
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "call_abc",
+      "name": "sql_query",
+      "input": {
+       "sql": "select 3",
+       "limit": 1
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "present_result",
+      "input": {}
+     }
+    ],
+    "usage": {
+     "input_tokens": 300,
+     "output_tokens": 12,
+     "cache_read_input_tokens": 0,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": null
+   }
+  },
+  {
+   "name": "openai NaN arguments three times",
+   "access": {
+    "engine": "openai",
+    "apiKey": "ok",
+    "model": "gpt-4.1",
+    "source": "connection",
+    "baseUrl": "https://api.openai.com/v1"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "t3",
+       "name": "sql_query",
+       "input": {}
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t3",
+       "content": "ok"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": "Plain earlier answer."
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "tool_calls": [
+          {
+           "id": "c1",
+           "function": {
+            "name": "sql_query",
+            "arguments": "{\"limit\": NaN}"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "tool_calls": [
+          {
+           "id": "c1",
+           "function": {
+            "name": "sql_query",
+            "arguments": "{\"limit\": NaN}"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "tool_calls": [
+          {
+           "id": "c1",
+           "function": {
+            "name": "sql_query",
+            "arguments": "{\"limit\": NaN}"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "You are an agent."
+       },
+       {
+        "role": "user",
+        "content": "Check the payment run."
+       },
+       {
+        "role": "assistant",
+        "content": "Looking at the ledger.",
+        "tool_calls": [
+         {
+          "id": "t1",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{\"sql\":\"select 1\",\"limit\":5}"
+          }
+         },
+         {
+          "id": "t2",
+          "type": "function",
+          "function": {
+           "name": "present_result",
+           "arguments": "{\"title\":\"Ünïcode ✓\",\"nested\":{\"a\":[1,2.5,null,true]}}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t1",
+        "content": "[{\"n\":1}]"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t2",
+        "content": "Error: No action called x"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t9",
+        "content": "{\"rows\":[1,2]}"
+       },
+       {
+        "role": "user",
+        "content": "Also check vendors."
+       },
+       {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+         {
+          "id": "t3",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t3",
+        "content": "ok"
+       },
+       {
+        "role": "assistant",
+        "content": null
+       },
+       {
+        "role": "user",
+        "content": "Begin."
+       },
+       {
+        "role": "assistant",
+        "content": "Plain earlier answer."
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "sql_query",
+         "description": "Run a read-only SQL SELECT.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "sql": {
+            "type": "string"
+           },
+           "limit": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       },
+       {
+        "type": "function",
+        "function": {
+         "name": "present_result",
+         "description": "Present the result.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "title"
+          ]
+         }
+        }
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    },
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "You are an agent."
+       },
+       {
+        "role": "user",
+        "content": "Check the payment run."
+       },
+       {
+        "role": "assistant",
+        "content": "Looking at the ledger.",
+        "tool_calls": [
+         {
+          "id": "t1",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{\"sql\":\"select 1\",\"limit\":5}"
+          }
+         },
+         {
+          "id": "t2",
+          "type": "function",
+          "function": {
+           "name": "present_result",
+           "arguments": "{\"title\":\"Ünïcode ✓\",\"nested\":{\"a\":[1,2.5,null,true]}}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t1",
+        "content": "[{\"n\":1}]"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t2",
+        "content": "Error: No action called x"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t9",
+        "content": "{\"rows\":[1,2]}"
+       },
+       {
+        "role": "user",
+        "content": "Also check vendors."
+       },
+       {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+         {
+          "id": "t3",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t3",
+        "content": "ok"
+       },
+       {
+        "role": "assistant",
+        "content": null
+       },
+       {
+        "role": "user",
+        "content": "Begin."
+       },
+       {
+        "role": "assistant",
+        "content": "Plain earlier answer."
+       },
+       {
+        "role": "user",
+        "content": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "sql_query",
+         "description": "Run a read-only SQL SELECT.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "sql": {
+            "type": "string"
+           },
+           "limit": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       },
+       {
+        "type": "function",
+        "function": {
+         "name": "present_result",
+         "description": "Present the result.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "title"
+          ]
+         }
+        }
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    },
+    {
+     "url": "https://api.openai.com/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "authorization": "Bearer ok"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "You are an agent."
+       },
+       {
+        "role": "user",
+        "content": "Check the payment run."
+       },
+       {
+        "role": "assistant",
+        "content": "Looking at the ledger.",
+        "tool_calls": [
+         {
+          "id": "t1",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{\"sql\":\"select 1\",\"limit\":5}"
+          }
+         },
+         {
+          "id": "t2",
+          "type": "function",
+          "function": {
+           "name": "present_result",
+           "arguments": "{\"title\":\"Ünïcode ✓\",\"nested\":{\"a\":[1,2.5,null,true]}}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t1",
+        "content": "[{\"n\":1}]"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t2",
+        "content": "Error: No action called x"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t9",
+        "content": "{\"rows\":[1,2]}"
+       },
+       {
+        "role": "user",
+        "content": "Also check vendors."
+       },
+       {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+         {
+          "id": "t3",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t3",
+        "content": "ok"
+       },
+       {
+        "role": "assistant",
+        "content": null
+       },
+       {
+        "role": "user",
+        "content": "Begin."
+       },
+       {
+        "role": "assistant",
+        "content": "Plain earlier answer."
+       },
+       {
+        "role": "user",
+        "content": "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make the next tool call again with valid arguments, using only the tools you were given. If the arguments were very long, shorten them — for example refer to work you saved earlier instead of repeating it."
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "sql_query",
+         "description": "Run a read-only SQL SELECT.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "sql": {
+            "type": "string"
+           },
+           "limit": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       },
+       {
+        "type": "function",
+        "function": {
+         "name": "present_result",
+         "description": "Present the result.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "title"
+          ]
+         }
+        }
+       }
+      ],
+      "model": "gpt-4.1",
+      "max_completion_tokens": 8192
+     }
+    }
+   ],
+   "result": {
+    "error": "OpenAI sent a tool call whose arguments were not valid JSON."
+   }
+  },
+  {
+   "name": "azure run with tools",
+   "access": {
+    "engine": "azure_openai",
+    "apiKey": "zk",
+    "model": "gpt 4o",
+    "source": "connection",
+    "baseUrl": "https://res.openai.azure.com/openai/deployments/gpt%204o",
+    "apiVersion": "2024-10-21"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "t3",
+       "name": "sql_query",
+       "input": {}
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t3",
+       "content": "ok"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": "Plain earlier answer."
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "content": null,
+         "tool_calls": [
+          {
+           "id": "call_abc",
+           "type": "function",
+           "function": {
+            "name": "sql_query",
+            "arguments": "{\"sql\":\"select 3\",\"limit\":1.0}"
+           }
+          },
+          {
+           "type": "function",
+           "function": {
+            "name": "present_result",
+            "arguments": ""
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 300,
+       "completion_tokens": 12
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "https://res.openai.azure.com/openai/deployments/gpt%204o/chat/completions?api-version=2024-10-21",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json",
+      "api-key": "zk"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "You are an agent."
+       },
+       {
+        "role": "user",
+        "content": "Check the payment run."
+       },
+       {
+        "role": "assistant",
+        "content": "Looking at the ledger.",
+        "tool_calls": [
+         {
+          "id": "t1",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{\"sql\":\"select 1\",\"limit\":5}"
+          }
+         },
+         {
+          "id": "t2",
+          "type": "function",
+          "function": {
+           "name": "present_result",
+           "arguments": "{\"title\":\"Ünïcode ✓\",\"nested\":{\"a\":[1,2.5,null,true]}}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t1",
+        "content": "[{\"n\":1}]"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t2",
+        "content": "Error: No action called x"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t9",
+        "content": "{\"rows\":[1,2]}"
+       },
+       {
+        "role": "user",
+        "content": "Also check vendors."
+       },
+       {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+         {
+          "id": "t3",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t3",
+        "content": "ok"
+       },
+       {
+        "role": "assistant",
+        "content": null
+       },
+       {
+        "role": "user",
+        "content": "Begin."
+       },
+       {
+        "role": "assistant",
+        "content": "Plain earlier answer."
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "sql_query",
+         "description": "Run a read-only SQL SELECT.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "sql": {
+            "type": "string"
+           },
+           "limit": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       },
+       {
+        "type": "function",
+        "function": {
+         "name": "present_result",
+         "description": "Present the result.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "title"
+          ]
+         }
+        }
+       }
+      ],
+      "max_completion_tokens": 8192
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "call_abc",
+      "name": "sql_query",
+      "input": {
+       "sql": "select 3",
+       "limit": 1
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "present_result",
+      "input": {}
+     }
+    ],
+    "usage": {
+     "input_tokens": 300,
+     "output_tokens": 12,
+     "cache_read_input_tokens": 0,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": null
+   }
+  },
+  {
+   "name": "compatible run with tools",
+   "access": {
+    "engine": "openai_compatible",
+    "apiKey": "",
+    "model": "llama3.1",
+    "source": "connection",
+    "baseUrl": "http://10.0.0.5:11434/v1"
+   },
+   "messages": [
+    {
+     "role": "user",
+     "content": "Check the payment run."
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Looking at the ledger."
+      },
+      {
+       "type": "tool_use",
+       "id": "t1",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 1",
+        "limit": 5
+       }
+      },
+      {
+       "type": "tool_use",
+       "id": "t2",
+       "name": "present_result",
+       "input": {
+        "title": "Ünïcode ✓",
+        "nested": {
+         "a": [
+          1,
+          2.5,
+          null,
+          true
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "t1",
+       "content": "[{\"n\":1}]"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t2",
+       "is_error": true,
+       "content": "No action called x"
+      },
+      {
+       "type": "tool_result",
+       "tool_use_id": "t9",
+       "content": {
+        "rows": [
+         1,
+         2
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "text": "Also check vendors."
+      },
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "gm_x",
+       "name": "sql_query",
+       "input": {
+        "sql": "select 2"
+       }
+      }
+     ],
+     "gemini": [
+      {
+       "functionCall": {
+        "name": "sql_query",
+        "args": {
+         "sql": "select 2"
+        }
+       },
+       "thoughtSignature": "c2ln"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "gm_x",
+       "content": "two"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "name": "sql_query",
+     "description": "Run a read-only SQL SELECT.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "limit": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    {
+     "name": "present_result",
+     "description": "Present the result.",
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   ],
+   "answers": [
+    {
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "content": null,
+         "tool_calls": [
+          {
+           "id": "call_abc",
+           "type": "function",
+           "function": {
+            "name": "sql_query",
+            "arguments": "{\"sql\":\"select 3\",\"limit\":1.0}"
+           }
+          },
+          {
+           "type": "function",
+           "function": {
+            "name": "present_result",
+            "arguments": ""
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 300,
+       "completion_tokens": 12
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "url": "http://10.0.0.5:11434/v1/chat/completions",
+     "method": "POST",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "messages": [
+       {
+        "role": "system",
+        "content": "You are an agent."
+       },
+       {
+        "role": "user",
+        "content": "Check the payment run."
+       },
+       {
+        "role": "assistant",
+        "content": "Looking at the ledger.",
+        "tool_calls": [
+         {
+          "id": "t1",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{\"sql\":\"select 1\",\"limit\":5}"
+          }
+         },
+         {
+          "id": "t2",
+          "type": "function",
+          "function": {
+           "name": "present_result",
+           "arguments": "{\"title\":\"Ünïcode ✓\",\"nested\":{\"a\":[1,2.5,null,true]}}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t1",
+        "content": "[{\"n\":1}]"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t2",
+        "content": "Error: No action called x"
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "t9",
+        "content": "{\"rows\":[1,2]}"
+       },
+       {
+        "role": "user",
+        "content": "Also check vendors."
+       },
+       {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+         {
+          "id": "gm_x",
+          "type": "function",
+          "function": {
+           "name": "sql_query",
+           "arguments": "{\"sql\":\"select 2\"}"
+          }
+         }
+        ]
+       },
+       {
+        "role": "tool",
+        "tool_call_id": "gm_x",
+        "content": "two"
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "sql_query",
+         "description": "Run a read-only SQL SELECT.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "sql": {
+            "type": "string"
+           },
+           "limit": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       },
+       {
+        "type": "function",
+        "function": {
+         "name": "present_result",
+         "description": "Present the result.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "title"
+          ]
+         }
+        }
+       }
+      ],
+      "model": "llama3.1",
+      "max_tokens": 4096,
+      "temperature": 0.2
+     }
+    }
+   ],
+   "result": {
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "call_abc",
+      "name": "sql_query",
+      "input": {
+       "sql": "select 3",
+       "limit": 1
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "<id>",
+      "name": "present_result",
+      "input": {}
+     }
+    ],
+    "usage": {
+     "input_tokens": 300,
+     "output_tokens": 12,
+     "cache_read_input_tokens": 0,
+     "cache_creation_input_tokens": 0
+    },
+    "model": null,
+    "gemini": null
+   }
+  }
  ]
 }

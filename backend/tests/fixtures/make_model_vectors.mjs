@@ -122,5 +122,75 @@ for (const [name, brief, text] of drafts) {
   draftVectors.push({ name, brief, reply: text, prompt: c?.prompt ?? null, opts: c?.opts ?? null, result });
 }
 
-writeFileSync(join(rootPath, "backend/tests/fixtures/model_vectors.json"), JSON.stringify({ steps: stepVectors, drafts: draftVectors }, null, 1) + "\n");
-console.log(`wrote backend/tests/fixtures/model_vectors.json: ${stepVectors.length} model steps, ${draftVectors.length} drafts`);
+// Steps with tools: a run's transcript (tool calls, results, errors, Gemini's saved
+// parts) going out, and tool calls coming back. Ids the code makes up are random,
+// so they are written as "<id>".
+const TOOLS = [
+  { name: "sql_query", description: "Run a read-only SQL SELECT.", input_schema: { type: "object", properties: { sql: { type: "string" }, limit: { type: "number" } } } },
+  { name: "present_result", description: "Present the result.", input_schema: { type: "object", properties: { title: { type: "string" } }, required: ["title"] } },
+];
+const RUN = [
+  { role: "user", content: "Check the payment run." },
+  {
+    role: "assistant",
+    content: [
+      { type: "text", text: "Looking at the ledger." },
+      { type: "tool_use", id: "t1", name: "sql_query", input: { sql: "select 1", limit: 5 } },
+      { type: "tool_use", id: "t2", name: "present_result", input: { title: "Ünïcode ✓", nested: { a: [1, 2.5, null, true] } } },
+    ],
+  },
+  {
+    role: "user",
+    content: [
+      { type: "tool_result", tool_use_id: "t1", content: "[{\"n\":1}]" },
+      { type: "tool_result", tool_use_id: "t2", is_error: true, content: "No action called x" },
+      { type: "tool_result", tool_use_id: "t9", content: { rows: [1, 2] } },
+      { type: "text", text: "Also check vendors." },
+      { type: "text", text: "" },
+    ],
+  },
+  { role: "assistant", content: [{ type: "tool_use", id: "t3", name: "sql_query", input: {} }] },
+  { role: "user", content: [{ type: "tool_result", tool_use_id: "t3", content: "ok" }] },
+  { role: "assistant", content: [{ type: "text", text: "" }] },
+  { role: "user", content: "" },
+  { role: "assistant", content: "Plain earlier answer." },
+];
+const RUN_GEMINI = [
+  ...RUN.slice(0, 3),
+  { role: "assistant", content: [{ type: "tool_use", id: "gm_x", name: "sql_query", input: { sql: "select 2" } }], gemini: [{ functionCall: { name: "sql_query", args: { sql: "select 2" } }, thoughtSignature: "c2ln" }] },
+  { role: "user", content: [{ type: "tool_result", tool_use_id: "gm_x", content: "two" }] },
+];
+const G_CALL = { json: { candidates: [{ content: { parts: [{ text: "thinking", thought: true }, { text: "Querying." }, { functionCall: { name: "sql_query", args: { sql: "select 3" } }, thoughtSignature: "abc" }, { functionCall: { name: "present_result" } }] } }], usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 40 } } };
+const A_CALL = { json: { content: [{ type: "text", text: "Querying." }, { type: "tool_use", id: "toolu_1", name: "sql_query", input: { sql: "select 3" } }], usage: { input_tokens: 500, output_tokens: 20 } } };
+const O_CALL = { json: { choices: [{ message: { content: null, tool_calls: [{ id: "call_abc", type: "function", function: { name: "sql_query", arguments: "{\"sql\":\"select 3\",\"limit\":1.0}" } }, { type: "function", function: { name: "present_result", arguments: "" } }] } }], usage: { prompt_tokens: 300, completion_tokens: 12 } } };
+const O_BAD_ARGS = { json: { choices: [{ message: { tool_calls: [{ id: "c1", function: { name: "sql_query", arguments: "{\"sql\": " } }] } }] } };
+const O_NAN_ARGS = { json: { choices: [{ message: { tool_calls: [{ id: "c1", function: { name: "sql_query", arguments: "{\"limit\": NaN}" } }] } }] } };
+const toolSteps = [
+  ["gemini run with tools", gemini(), RUN, [G_CALL]],
+  ["gemini run with saved parts", gemini(), RUN_GEMINI, [G_CALL]],
+  ["gemini flash to pro drops saved parts", gemini(), RUN_GEMINI, [G_EMPTY, G_EMPTY, G_EMPTY, G_CALL]],
+  ["gemini malformed call", gemini("gemini-2.5-pro"), RUN, [{ json: { candidates: [{ content: { parts: [] }, finishReason: "MALFORMED_FUNCTION_CALL" }] } }, G_CALL]],
+  ["anthropic run with tools", anthropic, RUN_GEMINI, [A_CALL]],
+  ["openai run with tools", openai, RUN, [O_CALL]],
+  ["openai bad arguments then ok", openai, RUN, [O_BAD_ARGS, O_CALL]],
+  ["openai NaN arguments three times", openai, RUN, [O_NAN_ARGS, O_NAN_ARGS, O_NAN_ARGS]],
+  ["azure run with tools", azure, RUN, [O_CALL]],
+  ["compatible run with tools", compatible, RUN_GEMINI, [O_CALL]],
+];
+const anyId = (v) => JSON.parse(JSON.stringify(v), (k, x) => (k === "id" && typeof x === "string" && /^(gm_|call_)[0-9a-f]{20}$/.test(x) ? "<id>" : x));
+const toolVectors = [];
+for (const [name, access, messages, answers] of toolSteps) {
+  queue = answers.map((a) => ({ ...a }));
+  seen = [];
+  let result;
+  try {
+    const out = await modelStep(access, { system: "You are an agent.", messages, tools: TOOLS, maxTokens: 4000 });
+    result = anyId({ content: out.content, usage: out.usage, model: out.model ?? null, gemini: out.gemini ?? null });
+  } catch (e) {
+    result = { error: String(e?.message || e) };
+  }
+  toolVectors.push({ name, access, messages, tools: TOOLS, answers, requests: seen, result });
+}
+
+writeFileSync(join(rootPath, "backend/tests/fixtures/model_vectors.json"), JSON.stringify({ steps: stepVectors, drafts: draftVectors, toolSteps: toolVectors }, null, 1) + "\n");
+console.log(`wrote backend/tests/fixtures/model_vectors.json: ${stepVectors.length} model steps, ${draftVectors.length} drafts, ${toolVectors.length} steps with tools`);
