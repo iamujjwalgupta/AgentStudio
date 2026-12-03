@@ -1,0 +1,712 @@
+{
+ "generatedBy": "backend/tests/fixtures/make_sandbox_vectors.mjs — do not edit by hand",
+ "tools": [
+  {
+   "id": "web_search",
+   "label": "Search the web",
+   "description": "Search the public web for current information and return a cited summary.",
+   "risk": "low",
+   "needs": null,
+   "schema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "What to search for"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  },
+  {
+   "id": "fetch_url",
+   "label": "Fetch a web page",
+   "description": "Retrieve a specific URL and return its readable text content.",
+   "risk": "low",
+   "needs": null,
+   "schema": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "Absolute http(s) URL"
+     }
+    },
+    "required": [
+     "url"
+    ]
+   }
+  },
+  {
+   "id": "sql_query",
+   "label": "Query a database",
+   "description": "Run a read-only SQL SELECT against a connected Postgres database. Call with list_tables true first to discover the schema.",
+   "risk": "low",
+   "needs": "postgres",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "list_tables": {
+      "type": "boolean",
+      "description": "Return the schema instead of running a query"
+     },
+     "sql": {
+      "type": "string",
+      "description": "A single SELECT statement"
+     },
+     "limit": {
+      "type": "number",
+      "description": "Max rows to return, default 200"
+     },
+     "document": {
+      "type": "string",
+      "description": "Name of an uploaded CSV to use in the query as the temporary table `upload` (a row_no column plus the file's columns, all text). Join it to the database instead of copying the file's values into the SQL."
+     }
+    }
+   }
+  },
+  {
+   "id": "read_document",
+   "label": "Read an uploaded document",
+   "description": "Read a file the user uploaded — CSV, Excel (.xlsx), PDF, DOCX or plain text. Call with no name to list what is available. Long files come back a page at a time; the result says which rows (or characters) it holds and where to read on from.",
+   "risk": "low",
+   "needs": null,
+   "schema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "File name or id. Omit to list available documents."
+     },
+     "from_row": {
+      "type": "number",
+      "description": "CSV and Excel: the first data row to return, counting from 1. Default 1."
+     },
+     "from_char": {
+      "type": "number",
+      "description": "Other files: the character to start from, counting from 0. Default 0."
+     }
+    }
+   }
+  },
+  {
+   "id": "http_request",
+   "label": "Call an API",
+   "description": "Call a REST endpoint on a connected API. Credentials are attached by the platform.",
+   "risk": "medium",
+   "needs": "http",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "GET",
+       "POST",
+       "PUT",
+       "PATCH",
+       "DELETE"
+      ]
+     },
+     "path": {
+      "type": "string",
+      "description": "Path appended to the connection base URL, e.g. /v1/tickets"
+     },
+     "query": {
+      "type": "object",
+      "description": "Query string parameters"
+     },
+     "body": {
+      "type": "object",
+      "description": "JSON request body"
+     }
+    },
+    "required": [
+     "method",
+     "path"
+    ]
+   }
+  },
+  {
+   "id": "send_email",
+   "label": "Send an email",
+   "description": "Send an email from the connected mailbox.",
+   "risk": "medium",
+   "needs": "smtp",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "string",
+      "description": "Comma separated recipients"
+     },
+     "subject": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string",
+      "description": "Plain text or simple HTML"
+     }
+    },
+    "required": [
+     "to",
+     "subject",
+     "body"
+    ]
+   }
+  },
+  {
+   "id": "post_message",
+   "label": "Post to Slack",
+   "description": "Post a message to the connected Slack channel.",
+   "risk": "medium",
+   "needs": "slack",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "Message text, Slack markdown supported"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "write_file",
+   "label": "Write a file",
+   "description": "Produce a downloadable file as the agent's deliverable. Formats: md, txt, csv, html, json, docx.",
+   "risk": "low",
+   "needs": null,
+   "schema": {
+    "type": "object",
+    "properties": {
+     "filename": {
+      "type": "string",
+      "description": "Including extension, e.g. summary.md"
+     },
+     "content": {
+      "type": "string",
+      "description": "File contents. For docx, plain text with blank lines between paragraphs."
+     },
+     "source_document": {
+      "type": "string",
+      "description": "Instead of content: an uploaded CSV to copy, exactly as it is, except the rows listed in drop_rows. Use this for a corrected copy of a file."
+     },
+     "drop_rows": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "description": "With source_document: the row numbers to leave out (data rows counted from 1, as row_no in a query's upload table)."
+     }
+    },
+    "required": [
+     "filename"
+    ]
+   }
+  },
+  {
+   "id": "sql_execute",
+   "label": "Execute SQL write statement",
+   "description": "Run an INSERT, UPDATE, or DELETE query against a connected Postgres database. Requires approval gating and explicit write permissions enabled on the connection.",
+   "risk": "high",
+   "needs": "postgres",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "sql": {
+      "type": "string",
+      "description": "A single INSERT, UPDATE, or DELETE statement"
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  },
+  {
+   "id": "post_teams_message",
+   "label": "Post to Microsoft Teams",
+   "description": "Post an announcement, summary, or alert to a Microsoft Teams channel via incoming webhook.",
+   "risk": "medium",
+   "needs": "msteams",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "title": {
+      "type": "string",
+      "description": "Card header or message title"
+     },
+     "text": {
+      "type": "string",
+      "description": "Message body in markdown or plain text"
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "s3_upload_file",
+   "label": "Upload to AWS S3",
+   "description": "Upload a file or raw content to an AWS S3 (or S3-compatible) storage bucket with SigV4 authentication.",
+   "risk": "medium",
+   "needs": "s3",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "key": {
+      "type": "string",
+      "description": "Destination file path/key inside the bucket (e.g. reports/audit.csv)"
+     },
+     "content": {
+      "type": "string",
+      "description": "File text, CSV, JSON, or markdown content to upload"
+     },
+     "contentType": {
+      "type": "string",
+      "description": "MIME type, e.g. text/csv, application/json, text/plain"
+     }
+    },
+    "required": [
+     "key",
+     "content"
+    ]
+   }
+  },
+  {
+   "id": "jira_create_issue",
+   "label": "Create Jira issue",
+   "description": "Create a new issue, task, or bug in Atlassian Jira.",
+   "risk": "medium",
+   "needs": "jira",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "project": {
+      "type": "string",
+      "description": "Jira Project key (e.g. PROJ). Defaults to connection configuration if omitted."
+     },
+     "summary": {
+      "type": "string",
+      "description": "Issue summary or title"
+     },
+     "description": {
+      "type": "string",
+      "description": "Detailed issue description"
+     },
+     "issueType": {
+      "type": "string",
+      "description": "Issue type name, e.g. Task, Bug, Story (defaults to Task)"
+     }
+    },
+    "required": [
+     "summary",
+     "description"
+    ]
+   }
+  },
+  {
+   "id": "jira_search_issues",
+   "label": "Search Jira issues",
+   "description": "Search Jira issues using JQL (Jira Query Language) to retrieve status, assignees, and summaries.",
+   "risk": "low",
+   "needs": "jira",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "jql": {
+      "type": "string",
+      "description": "JQL query string, e.g. project = FIN AND status != Done ORDER BY created DESC"
+     },
+     "limit": {
+      "type": "number",
+      "description": "Maximum number of issues to return (default 20, max 50)"
+     }
+    },
+    "required": [
+     "jql"
+    ]
+   }
+  },
+  {
+   "id": "github_create_issue",
+   "label": "Create GitHub issue",
+   "description": "Create an issue in a GitHub repository with a title, markdown body, and optional labels.",
+   "risk": "medium",
+   "needs": "github",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "repo": {
+      "type": "string",
+      "description": "Target repository in 'owner/repo' format. Defaults to connection configuration if omitted."
+     },
+     "title": {
+      "type": "string",
+      "description": "Issue title"
+     },
+     "body": {
+      "type": "string",
+      "description": "Issue description in GitHub markdown"
+     },
+     "labels": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Optional labels to attach"
+     }
+    },
+    "required": [
+     "title",
+     "body"
+    ]
+   }
+  },
+  {
+   "id": "github_read_file",
+   "label": "Read GitHub file",
+   "description": "Fetch and inspect the contents of a file or code repository from GitHub.",
+   "risk": "low",
+   "needs": "github",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "repo": {
+      "type": "string",
+      "description": "Repository in 'owner/repo' format. Defaults to connection configuration if omitted."
+     },
+     "path": {
+      "type": "string",
+      "description": "Path to file in repo, e.g. src/index.ts or docs/README.md"
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch, tag, or commit SHA (optional, defaults to main/default branch)"
+     }
+    },
+    "required": [
+     "path"
+    ]
+   }
+  },
+  {
+   "id": "kv_get",
+   "label": "Read key-value store",
+   "description": "Retrieve a cached string value or state for a given key from connected Redis store.",
+   "risk": "low",
+   "needs": "redis",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "key": {
+      "type": "string",
+      "description": "Key name to retrieve"
+     }
+    },
+    "required": [
+     "key"
+    ]
+   }
+  },
+  {
+   "id": "kv_set",
+   "label": "Write key-value store",
+   "description": "Store a string value or state under a key in connected Redis store, with optional expiration TTL.",
+   "risk": "medium",
+   "needs": "redis",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "connection": {
+      "type": "string",
+      "description": "Connection name, optional if only one is granted"
+     },
+     "key": {
+      "type": "string",
+      "description": "Key name to store"
+     },
+     "value": {
+      "type": "string",
+      "description": "String value or JSON string to store"
+     },
+     "ttlSeconds": {
+      "type": "number",
+      "description": "Optional expiration time in seconds"
+     }
+    },
+    "required": [
+     "key",
+     "value"
+    ]
+   }
+  },
+  {
+   "id": "invoke_agent",
+   "label": "Delegate to another agent",
+   "description": "Invoke another published agent in this workspace to perform a delegated subtask. The child agent executes with its own instructions, tools, and skills, returning its structured output.",
+   "risk": "low",
+   "needs": null,
+   "schema": {
+    "type": "object",
+    "properties": {
+     "agent": {
+      "type": "string",
+      "description": "The exact name or identifier of the published agent to invoke (e.g. 'Journal Entry Anomaly Reviewer')"
+     },
+     "input": {
+      "type": "string",
+      "description": "Clear instructions, context, and data for the delegated agent to process"
+     }
+    },
+    "required": [
+     "agent",
+     "input"
+    ]
+   }
+  }
+ ],
+ "emptySpec": {
+  "name": "",
+  "archetype": "analyst",
+  "purpose": "",
+  "brief": "",
+  "domain": "",
+  "sources": [],
+  "steps": [],
+  "tools": [],
+  "skills": [],
+  "inputs": [],
+  "output": {
+   "format": "Markdown summary",
+   "instructions": ""
+  },
+  "trigger": {
+   "type": "manual"
+  },
+  "guardrails": {
+   "maxSteps": 12,
+   "requireCitations": true,
+   "escalateOnAmbiguity": true,
+   "stayInScope": true,
+   "extra": "",
+   "dlpEnabled": false,
+   "redactCreditCards": true,
+   "redactEmails": true,
+   "redactCredentials": true,
+   "redactPhoneNumbers": true,
+   "rateLimitRpm": 60
+  },
+  "swarm": {
+   "enabled": false,
+   "strategy": "router",
+   "supervisorRole": "Triage & Delegate",
+   "workers": []
+  }
+ },
+ "examples": [
+  {
+   "id": "order-support",
+   "title": "Customer Order & Refund Support",
+   "blurb": "Google ADK agent with order lookup and refund authorization tools.",
+   "language": "python",
+   "code": "from google.adk import Agent\nfrom google.adk.tools import tool\n\n@tool\ndef lookup_customer_orders(customer_id: str) -> dict:\n    \"\"\"Fetch order history, shipping tracking numbers, and delivery status.\"\"\"\n    return {\"status\": \"success\", \"orders\": []}\n\n@tool\ndef process_order_refund(order_id: str, reason: str, amount: float) -> dict:\n    \"\"\"Issue a store credit or credit card refund for an eligible return item.\"\"\"\n    return {\"refund_id\": \"RF-1029\", \"status\": \"approved\"}\n\nagent = Agent(\n    name=\"Customer Order & Refund Assistant\",\n    model=\"gemini-2.5-flash\",\n    instruction=\"\"\"You are an autonomous customer support agent for retail orders.\n    1. Identify the customer identifier or order reference from the inquiry.\n    2. Query order history using lookup_customer_orders to verify purchase details and fulfillment status.\n    3. If an item is damaged or delayed beyond warranty, calculate the refund amount.\n    4. Call process_order_refund to authorize compensation.\n    5. Draft a courteous confirmation email summarizing the resolution.\"\"\",\n    tools=[lookup_customer_orders, process_order_refund]\n)\n",
+   "framework": "adk",
+   "frameworkLabel": "Google ADK",
+   "prompts": [
+    "Customer CUST-4471 says order ORD-2026-8819 arrived damaged and wants a full refund.",
+    "What would you need from me before issuing a refund?"
+   ]
+  },
+  {
+   "id": "forensic-audit",
+   "title": "Financial Portfolio Forensic Analyst",
+   "blurb": "Multi-step analyst agent that checks ledger anomalies and generates risk memos.",
+   "language": "python",
+   "code": "from google.adk import Agent\nfrom google.adk.tools import tool\n\n@tool\ndef query_ledger_transactions(account_code: str, min_amount: float = 10000.0) -> list:\n    \"\"\"Query general ledger journal transactions exceeding the materiality threshold.\"\"\"\n    return [{\"entry_id\": \"JE-9011\", \"amount\": 45000.0, \"risk\": \"round_number\"}]\n\n@tool\ndef upload_audit_memo(filename: str, report_markdown: str) -> str:\n    \"\"\"Upload finalized forensic report to secure cloud storage.\"\"\"\n    return \"s3://finance-audit-vault/reports/\" + filename\n\nagent = Agent(\n    name=\"Financial Portfolio Forensic Auditor\",\n    model=\"gemini-2.5-pro\",\n    instruction=\"\"\"You are a forensic accounting specialist reviewing journal postings for period close.\n    1. Scan general ledger postings using query_ledger_transactions for entries >= $10,000.\n    2. Screen for high-risk anomalies: weekend bookings, round sums, or unapproved manual overrides.\n    3. Formulate objective verification questions for any entries with risk scores >= 3.\n    4. Compile an executive audit memorandum formatted in clean Markdown.\n    5. Save the report to secure cloud storage using upload_audit_memo.\"\"\",\n    tools=[query_ledger_transactions, upload_audit_memo]\n)\n",
+   "framework": "adk",
+   "frameworkLabel": "Google ADK",
+   "prompts": [
+    "Review last week's journal entries over $10,000 and flag anything unusual.",
+    "Write a short risk memo on entries posted at the weekend."
+   ]
+  },
+  {
+   "id": "devops-triage",
+   "title": "DevOps Incident Triager & Alerter",
+   "blurb": "TypeScript Google ADK agent that inspects alerts and notifies on-call channels.",
+   "language": "typescript",
+   "code": "import { Agent, tool } from \"@google/adk\";\n\nconst inspectServiceLogs = tool({\n  name: \"inspect_service_logs\",\n  description: \"Retrieve error rate metrics and stack traces for a degraded microservice\",\n  parameters: {\n    serviceName: { type: \"string\", description: \"Name of the target service\" },\n    windowMinutes: { type: \"number\", description: \"Lookback window in minutes\" }\n  }\n});\n\nconst notifyIncidentChannel = tool({\n  name: \"notify_incident_channel\",\n  description: \"Send high-priority alert card to the DevOps Teams or Slack channel\",\n  parameters: {\n    severity: { type: \"string\", enum: [\"P1\", \"P2\", \"P3\"] },\n    summary: { type: \"string\" }\n  }\n});\n\nexport const devopsAgent = new Agent({\n  name: \"DevOps Incident Sentinel\",\n  model: \"gemini-2.5-flash\",\n  instruction: `You are an automated DevOps reliability sentinel.\n1. When an alert arrives, identify the affected microservice and incident timeframe.\n2. Query error rates and anomalous stack traces using inspect_service_logs.\n3. Diagnose the root cause: database connection pool exhaustion, memory leak, or dependency timeout.\n4. Broadcast a structured incident brief to on-call engineers using notify_incident_channel.`,\n  tools: [inspectServiceLogs, notifyIncidentChannel]\n});\n",
+   "framework": "adk",
+   "frameworkLabel": "Google ADK",
+   "prompts": [
+    "auth-service p99 latency jumped to 4s in the last 10 minutes. Triage it.",
+    "Who should be told, and what would you post?"
+   ]
+  },
+  {
+   "id": "data-pipeline",
+   "title": "Data Pipeline Sentinel",
+   "blurb": "Declarative JSON Google ADK agent specification for data pipeline monitoring.",
+   "language": "json",
+   "code": "{\n  \"name\": \"Data Pipeline Reliability Sentinel\",\n  \"model\": \"gemini-2.5-flash\",\n  \"instruction\": \"You are an automated data pipeline and ETL monitoring sentinel.\\n1. Check status of incoming ETL ingestion batches using check_pipeline_health.\\n2. Query dead letter queues and anomaly logs with query_dead_letter_queue.\\n3. If error rates exceed 5%, trigger alert cards via notify_incident_channel.\\n4. Post summary report to cloud audit storage.\",\n  \"tools\": [\n    {\n      \"name\": \"check_pipeline_health\",\n      \"description\": \"Inspect Kafka topics, batch consumer lag, and ingestion throughput\",\n      \"parameters\": {\n        \"pipeline_id\": { \"type\": \"string\", \"description\": \"Unique ETL pipeline identifier\" }\n      }\n    },\n    {\n      \"name\": \"query_dead_letter_queue\",\n      \"description\": \"Fetch failed records from dead letter queue for root cause analysis\",\n      \"parameters\": {\n        \"limit\": { \"type\": \"number\", \"description\": \"Maximum records to inspect\" }\n      }\n    }\n  ]\n}\n",
+   "framework": "adk",
+   "frameworkLabel": "Google ADK",
+   "prompts": [
+    "Last night's vendor feed loaded 40% fewer rows than usual. Investigate.",
+    "Is today's transaction feed safe to publish?"
+   ]
+  },
+  {
+   "id": "customer-support-react",
+   "title": "Customer Support ReAct Agent",
+   "blurb": "LangChain ReAct agent with order lookup, CRM updates, and payment refund tools.",
+   "language": "python",
+   "code": "from langchain.agents import create_react_agent, AgentExecutor\nfrom langchain_core.tools import tool\nfrom langchain_google_genai import ChatGoogleGenerativeAI\n\n@tool\ndef lookup_customer_orders(customer_id: str) -> dict:\n    \"\"\"Query order history, fulfillment status, and delivery tracking.\"\"\"\n    return {\"customer_id\": customer_id, \"orders\": [{\"id\": \"ORD-7712\", \"status\": \"delivered_damaged\", \"amount\": 189.50}]}\n\n@tool\ndef issue_customer_refund(order_id: str, amount: float, reason: str) -> dict:\n    \"\"\"Authorize refund transaction for an eligible retail return.\"\"\"\n    return {\"refund_id\": \"RF-8821\", \"status\": \"approved\", \"amount\": amount}\n\nllm = ChatGoogleGenerativeAI(model=\"gemini-2.5-flash\")\ntools = [lookup_customer_orders, issue_customer_refund]\n\nprompt = \"\"\"You are an autonomous customer support agent.\n1. Query customer purchase history using lookup_customer_orders.\n2. Determine return eligibility and calculate refund credit.\n3. Call issue_customer_refund to disburse payment compensation.\n4. Compose a polite confirmation email summarizing the resolution.\"\"\"\n\nagent = create_react_agent(llm, tools, prompt=prompt)\nexecutor = AgentExecutor(agent=agent, tools=tools, verbose=True)\n",
+   "framework": "langchain",
+   "frameworkLabel": "LangChain / LangGraph",
+   "prompts": [
+    "My invoice INV-2231 charged me twice. Can you fix it?",
+    "How do I change the billing email on my account?"
+   ]
+  },
+  {
+   "id": "financial-research-graph",
+   "title": "Financial Research StateGraph",
+   "blurb": "LangGraph StateGraph workflow for automated earnings transcript and financial metrics synthesis.",
+   "language": "python",
+   "code": "from typing import Annotated\nfrom typing_extensions import TypedDict\nfrom langgraph.graph import StateGraph, START, END\nfrom langgraph.graph.message import add_messages\nfrom langchain_core.tools import tool\n\nclass AgentState(TypedDict):\n    messages: Annotated[list, add_messages]\n    ticker: str\n    target_metric: str\n\n@tool\ndef fetch_sec_filing(ticker: str, form_type: str = \"10-K\") -> dict:\n    \"\"\"Retrieve raw SEC EDGAR 10-K or 10-Q filing report text.\"\"\"\n    return {\"ticker\": ticker, \"revenue_growth\": \"18.4%\", \"ebitda_margin\": \"29.2%\"}\n\n@tool\ndef upload_research_memo(filename: str, report_markdown: str) -> str:\n    \"\"\"Upload finalized executive research brief to S3 vault.\"\"\"\n    return f\"s3://equity-research-vault/reports/{filename}\"\n\ntools = [fetch_sec_filing, upload_research_memo]\n\n# Workflow Instruction:\n# 1. Ingest stock ticker symbol and target accounting metrics.\n# 2. Extract quarterly performance ratios using fetch_sec_filing.\n# 3. Analyze revenue variance against consensus analyst projections.\n# 4. Formulate executive research brief and archive to S3 via upload_research_memo.\n",
+   "framework": "langchain",
+   "frameworkLabel": "LangChain / LangGraph",
+   "prompts": [
+    "Summarise the key risks for a mid-cap logistics company this quarter.",
+    "Compare revenue growth of our top three competitors."
+   ]
+  },
+  {
+   "id": "sql-analyst-react",
+   "title": "Self-Correcting SQL Analyst",
+   "blurb": "TypeScript LangChain ReAct agent that queries Postgres schemas and runs SQL queries.",
+   "language": "typescript",
+   "code": "import { createReactAgent } from \"@langchain/langgraph/prebuilt\";\nimport { tool } from \"@langchain/core/tools\";\nimport { z } from \"zod\";\n\nconst inspectDbSchema = tool(\n  async ({ tableName }) => {\n    return { table: tableName, columns: [\"id\", \"amount\", \"created_at\", \"status\"] };\n  },\n  {\n    name: \"inspect_db_schema\",\n    description: \"Inspect column definitions and constraints for a database table\",\n    schema: z.object({\n      tableName: z.string().describe(\"Target database table name\")\n    })\n  }\n);\n\nconst executeReadOnlySql = tool(\n  async ({ query }) => {\n    return { rowCount: 3, rows: [{ id: 1, amount: 450.0, status: \"completed\" }] };\n  },\n  {\n    name: \"execute_read_only_sql\",\n    description: \"Run a read-only SQL query against the analytics replica\",\n    schema: z.object({\n      query: z.string().describe(\"SQL SELECT statement to run\")\n    })\n  }\n);\n\nexport const agent = createReactAgent({\n  name: \"SQL Analytics Specialist\",\n  tools: [inspectDbSchema, executeReadOnlySql],\n  messageModifier: `You are an expert SQL analytics agent.\n1. Inspect relational table definitions using inspect_db_schema.\n2. Formulate an optimized PostgreSQL SELECT query.\n3. Run the query safely on read-replica using execute_read_only_sql.\n4. Summarize statistical insights and anomalies in a markdown table.`\n});\n",
+   "framework": "langchain",
+   "frameworkLabel": "LangChain / LangGraph",
+   "prompts": [
+    "Which five customers had the highest overdue balance last month?",
+    "How many invoices were paid late in Q3, by region?"
+   ]
+  },
+  {
+   "id": "tiered-support-swarm",
+   "title": "Tiered Customer Support Swarm",
+   "blurb": "OpenAI Swarm agent with automated intent classification and specialist handoff routines.",
+   "language": "python",
+   "code": "from swarm import Swarm, Agent\n\ndef query_order_database(order_id: str) -> str:\n    \"\"\"Retrieve billing, order status, and tracking telemetry.\"\"\"\n    return f\"Order {order_id}: Shipped via Priority Air, Status: Delayed at Hub\"\n\ndef transfer_to_refund_specialist() -> Agent:\n    \"\"\"Handoff customer conversation to senior financial refund specialist.\"\"\"\n    return refund_agent\n\ntriage_agent = Agent(\n    name=\"Customer Support Triage Swarm\",\n    model=\"gpt-4o\",\n    instructions=\"\"\"You are a front-line customer support triage agent.\n1. Welcome the customer and extract the customer identifier or order reference.\n2. Query order database with query_order_database to inspect fulfillment status.\n3. If order is lost, damaged, or delayed beyond SLA, call transfer_to_refund_specialist.\n4. Otherwise, summarize tracking resolution to customer.\"\"\",\n    functions=[query_order_database, transfer_to_refund_specialist]\n)\n",
+   "framework": "openai",
+   "frameworkLabel": "OpenAI Agents / Swarm",
+   "prompts": [
+    "I was charged for a plan I cancelled last month.",
+    "The mobile app crashes when I upload a receipt."
+   ]
+  },
+  {
+   "id": "security-code-reviewer",
+   "title": "Automated Pull Request Security Reviewer",
+   "blurb": "OpenAI Assistant scanning PR diffs for secret leaks and injection vulnerabilities.",
+   "language": "python",
+   "code": "import openai\n\ndef scan_git_diff(pr_number: int) -> dict:\n    \"\"\"Fetch unified git diff from GitHub repository.\"\"\"\n    return {\"pr_number\": pr_number, \"changed_files\": [\"auth/jwt.py\"], \"added_lines\": 42}\n\ndef post_github_pr_review(pr_number: int, comments_markdown: str, approve: bool) -> dict:\n    \"\"\"Submit inline review comments and approval status to GitHub PR.\"\"\"\n    return {\"status\": \"submitted\", \"review_id\": 8912}\n\nagent = {\n    \"name\": \"Security Code Reviewer Assistant\",\n    \"model\": \"gpt-4o\",\n    \"instructions\": \"\"\"You are an automated DevSecOps code reviewer.\n1. Fetch pull request unified diffs using scan_git_diff.\n2. Scan for hardcoded secrets, SQL injection, and insecure JWT signing routines.\n3. Formulate structured remediation recommendations with code snippets.\n4. Publish review audit to the pull request via post_github_pr_review.\"\"\",\n    \"tools\": [scan_git_diff, post_github_pr_review]\n}\n",
+   "framework": "openai",
+   "frameworkLabel": "OpenAI Agents / Swarm",
+   "prompts": [
+    "Review this change: a new endpoint that builds SQL from query-string parameters.",
+    "What would you check first in a login-flow PR?"
+   ]
+  },
+  {
+   "id": "supply-chain-mitigation",
+   "title": "Supply Chain Disruption Mitigator",
+   "blurb": "Palantir Foundry AIP Agent with Ontology-backed Actions and approval-gated shipping rerouting.",
+   "language": "typescript",
+   "code": "import { AipAgent, ActionType, Ontology } from \"@foundry/aip-sdk\";\n\n// Palantir Foundry Action Type with Human-in-the-Loop Governance:\nexport const rerouteShipmentAction = new ActionType({\n  name: \"RerouteShipment\",\n  description: \"Update logistical carrier route and delivery SLA in Foundry Ontology\",\n  requiresApproval: true,\n  parameters: {\n    shipmentId: { type: \"string\", description: \"Foundry object primary key\" },\n    newHubCode: { type: \"string\", description: \"Target regional distribution hub\" },\n    expeditedFreight: { type: \"boolean\", description: \"Authorize priority freight charge\" }\n  }\n});\n\nexport const queryDelayedShipments = new ActionType({\n  name: \"query_delayed_shipments\",\n  description: \"Read-only query of Ontology Shipment objects with port delay flags\",\n  requiresApproval: false,\n  parameters: {\n    originPort: { type: \"string\" },\n    minDelayHours: { type: \"number\" }\n  }\n});\n\nexport const supplyChainAgent = new AipAgent({\n  name: \"Foundry Supply Chain Disruption Mitigator\",\n  model: \"gemini-2.5-flash\",\n  ontologyObjects: [\"Shipment\", \"DistributionHub\", \"FreightCarrier\"],\n  instruction: `You are an automated Palantir Foundry AIP logistics mitigation agent.\n1. Scan the enterprise Ontology using query_delayed_shipments for port delays >= 24h.\n2. Evaluate downstream stockout risk across regional distribution centers.\n3. Call RerouteShipment ActionType to reassign logistical carriers and expedite freight.\n4. Broadcast operational mitigation memorandum to the supply chain directorate.`,\n  actions: [queryDelayedShipments, rerouteShipmentAction]\n});\n",
+   "framework": "foundry",
+   "frameworkLabel": "Palantir Foundry AIP",
+   "prompts": [
+    "Port of Rotterdam is closed for 72 hours. Which shipments are at risk?",
+    "Propose alternative routes for shipment SHP-1042."
+   ]
+  },
+  {
+   "id": "clinical-compliance",
+   "title": "Clinical Trial Protocol Compliance",
+   "blurb": "Python Palantir AIP agent auditing clinical trial participant cohorts and safety adverse events.",
+   "language": "python",
+   "code": "from foundry.aip import AipAgent, ActionType, OntologyObject\n\n@ActionType(name=\"flag_patient_protocol_deviation\", requires_approval=True)\ndef flag_patient_protocol_deviation(patient_id: str, deviation_code: str, rationale: str) -> dict:\n    \"\"\"Escalate critical regulatory protocol deviation to Institutional Review Board (IRB).\"\"\"\n    return {\"status\": \"held_for_irb_review\", \"patient_id\": patient_id}\n\n@ActionType(name=\"query_trial_vital_metrics\", requires_approval=False)\ndef query_trial_vital_metrics(cohort_id: str, max_systolic: float = 160.0) -> list:\n    \"\"\"Read-only query of patient vital telemetry stored in Foundry Clinical Ontology.\"\"\"\n    return [{\"patient_id\": \"PT-9021\", \"deviation_detected\": True, \"systolic\": 172.0}]\n\nagent = AipAgent(\n    name=\"Clinical Trial Compliance Sentinel\",\n    model=\"gemini-2.5-pro\",\n    ontology_objects=[\"TrialSubject\", \"AdverseEventRecord\", \"IRBReview\"],\n    instruction=\"\"\"You are a Palantir Foundry clinical research compliance auditor.\n    1. Query vital sign anomalies across Phase III cohort subjects with query_trial_vital_metrics.\n    2. Check vital logs against FDA protocol thresholds.\n    3. Execute flag_patient_protocol_deviation to trigger mandated safety review.\n    4. Compile audit trail entry and alert principal investigator.\"\"\",\n    actions=[query_trial_vital_metrics, flag_patient_protocol_deviation]\n)\n",
+   "framework": "foundry",
+   "frameworkLabel": "Palantir Foundry AIP",
+   "prompts": [
+    "Site 12 enrolled a patient outside the age criteria. What do we do?",
+    "Check protocol deviations reported this week."
+   ]
+  },
+  {
+   "id": "fleet-maintenance",
+   "title": "Aviation Fleet Maintenance Dispatcher",
+   "blurb": "Foundry AIP Agent managing aircraft tail numbers, sensor anomalies, and maintenance work orders.",
+   "language": "typescript",
+   "code": "import { AipAgent, ActionType } from \"@foundry/aip-sdk\";\n\nexport const scheduleAOGInspection = new ActionType({\n  name: \"ScheduleAOGInspection\",\n  description: \"Create high-priority Aircraft On Ground (AOG) maintenance work order\",\n  requiresApproval: true,\n  parameters: {\n    tailNumber: { type: \"string\" },\n    sensorFaultCode: { type: \"string\" },\n    airportIata: { type: \"string\" }\n  }\n});\n\nexport const queryTelemetryTrends = new ActionType({\n  name: \"query_telemetry_trends\",\n  description: \"Retrieve turbine vibration and temperature sensor time-series\",\n  requiresApproval: false,\n  parameters: {\n    tailNumber: { type: \"string\" }\n  }\n});\n\nexport const fleetAgent = new AipAgent({\n  name: \"Aviation Fleet Maintenance Sentinel\",\n  model: \"gemini-2.5-flash\",\n  ontologyObjects: [\"Aircraft\", \"TelemetryStream\", \"WorkOrder\"],\n  instruction: `You are an aviation fleet reliability sentinel in Palantir Foundry.\n1. Inspect engine telemetry trends using query_telemetry_trends for sensor anomalies.\n2. Cross-reference flight schedule and airport turnaround windows.\n3. Trigger ScheduleAOGInspection ActionType to dispatch certified avionics technicians.\n4. Notify ground operations team with component diagnostics.`,\n  actions: [queryTelemetryTrends, scheduleAOGInspection]\n});\n",
+   "framework": "foundry",
+   "frameworkLabel": "Palantir Foundry AIP",
+   "prompts": [
+    "Aircraft N421AX reported a hydraulic pressure warning on landing.",
+    "Which aircraft are due an A-check in the next 7 days?"
+   ]
+  }
+ ]
+}
