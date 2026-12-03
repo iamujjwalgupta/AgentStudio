@@ -10,10 +10,15 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, Session
 from app.domain.connection_types import CONNECTION_GROUPS, CONNECTION_TYPES, powers
+from app.domain.providers import PROVIDER_LABEL
+from app.integrations.testers import test_connection
+from app.llm.access import AccessError, Keys, workspace_key_access
+from app.llm.calls import test_workspace_key
 from app.repositories.connections import (
     IN_USE,
     IS_WORKSPACE_KEY,
@@ -23,10 +28,19 @@ from app.repositories.connections import (
     get_owned,
     history,
     list_connections,
+    record_test,
     remove_connection,
 )
-from app.repositories.workspace_key import workspace_key
+from app.repositories.identity import write_audit
+from app.repositories.workspace_key import (
+    set_workspace_key,
+    value_of,
+    workspace_key,
+    workspace_key_for,
+    workspace_key_options,
+)
 from app.schemas.identity import Me
+from app.security.crypto import decrypt
 
 router = APIRouter(tags=["connections"])
 
@@ -150,3 +164,100 @@ async def get_history(connection_id: str, user: CurrentUser, session: Session) -
     if not conn:
         raise HTTPException(status_code=404, detail="Not found")
     return {"activity": await history(session, user.org_id, conn["id"])}
+
+
+def _keys(request: Request) -> Keys:
+    settings = request.app.state.settings
+    return Keys(
+        secret=settings.auth_secret.get_secret_value(),
+        server_gemini_key=settings.server_gemini_key,
+        allow_private_model_urls=settings.allow_private_model_urls,
+    )
+
+
+@router.post("/connections/{connection_id}", operation_id="testConnection")
+async def post_test(connection_id: str, request: Request, user: CurrentUser, session: Session) -> dict:
+    """Prove the credential works before an agent depends on it. The result is kept on
+    the connection (config.lastTest) and in the audit trail. Messaging tests post a
+    real test message."""
+    conn = await get_owned(session, user.org_id, _uuid_or_none(connection_id))
+    if not conn:
+        raise HTTPException(status_code=404, detail="Not found")
+    keys = _keys(request)
+    secret = decrypt(conn["secret_enc"], keys.secret) if conn["secret_enc"] else ""
+    result = await test_connection(session, request.app.state.http, keys, user.org_id, conn, secret)
+    await record_test(
+        session,
+        org_id=user.org_id,
+        user_id=user.id,
+        user_name=user.name,
+        connection_id=conn["id"],
+        ok=result["ok"],
+        detail=result["detail"],
+    )
+    await session.commit()
+    return result
+
+
+# ── the workspace AI key ────────────────────────────────────────────────────
+
+AI_KEY_FORBIDDEN = "Only the workspace owner and admins can see or change the workspace AI key."
+
+
+@router.get("/workspace/ai-key", operation_id="workspaceAiKey")
+async def get_ai_key(request: Request, user: CurrentUser, session: Session) -> dict:
+    """The key drafting runs on, and the keys it could be. Owner and admins only."""
+    if not user.can_manage_members:
+        raise HTTPException(status_code=403, detail=AI_KEY_FORBIDDEN)
+    server = bool(request.app.state.settings.server_gemini_key)
+    key = await workspace_key(session, user.org_id, server_gemini_key=server)
+    await session.commit()  # the first read records the workspace's default
+    options = await workspace_key_options(session, user.org_id, server_gemini_key=server)
+    value = value_of(key)
+    # A chosen key that is no longer among the options (removed, env unset) leaves drafting off.
+    return {"value": value, "broken": bool(value) and not any(o["value"] == value for o in options), "options": options}
+
+
+class AiKeyIn(BaseModel):
+    value: Any = None
+
+
+@router.put("/workspace/ai-key", operation_id="setWorkspaceAiKey", response_model=None)
+async def put_ai_key(body: AiKeyIn, request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
+    """Choose the workspace AI key. It is tested first and only saved when it works,
+    so drafting is never pointed at a key that is already failing."""
+    if not user.can_manage_members:
+        raise HTTPException(status_code=403, detail=AI_KEY_FORBIDDEN)
+    server = bool(request.app.state.settings.server_gemini_key)
+    chosen = (
+        await workspace_key_for(session, user.org_id, body.value, server_gemini_key=server)
+        if isinstance(body.value, str)
+        else None
+    )
+    if not chosen:
+        raise HTTPException(status_code=400, detail="Choose one of this workspace's model keys.")
+    try:
+        access = await workspace_key_access(session, user.org_id, chosen, _keys(request))
+        test = await test_workspace_key(request.app.state.http, access)
+    except AccessError as e:
+        test = {"ok": False, "detail": str(e)}
+    if not test["ok"]:
+        return JSONResponse(
+            status_code=400, content={"detail": f"Not saved: the key did not work. {test['detail']}", "test": test}
+        )
+    before = await workspace_key(session, user.org_id, server_gemini_key=server)
+    options = await workspace_key_options(session, user.org_id, server_gemini_key=server)
+
+    def label_of(k: dict[str, str] | None) -> str:
+        if not k:
+            return "none"
+        found = next((o["label"] for o in options if o["value"] == value_of(k)), None)
+        return found or PROVIDER_LABEL[k["provider"]]
+
+    await set_workspace_key(session, user.org_id, chosen)
+    await write_audit(
+        session, user.org_id, user.id, user.name, "Changed workspace AI key", "org", user.org_id,
+        {"from": label_of(before), "to": label_of(chosen), "test": test["detail"]},
+    )  # fmt: skip
+    await session.commit()
+    return {"ok": True, "value": value_of(chosen), "test": test}

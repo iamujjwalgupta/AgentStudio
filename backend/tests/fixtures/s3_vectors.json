@@ -1,0 +1,123 @@
+[
+  {
+    "input": {
+      "method": "GET",
+      "path": "/",
+      "queryParams": {
+        "max-keys": "1"
+      },
+      "payload": "",
+      "config": {
+        "bucket": "finance-reports",
+        "region": "us-east-1",
+        "accessKeyId": "AKIAIOSFODNN7EXAMPLE"
+      },
+      "secretAccessKey": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    },
+    "at": "2026-11-20T09:08:07.654Z",
+    "url": "https://finance-reports.s3.amazonaws.com/?max-keys=1",
+    "headers": {
+      "host": "finance-reports.s3.amazonaws.com",
+      "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "x-amz-date": "20261120T090807Z",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261120/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=df4f9135f7280cdd80e7e67ca12128b868fe3c065e1913e1176a7c4ced214375"
+    }
+  },
+  {
+    "input": {
+      "method": "GET",
+      "path": "/",
+      "queryParams": {
+        "max-keys": "1"
+      },
+      "payload": "",
+      "config": {
+        "bucket": " reports ",
+        "region": " eu-west-2 ",
+        "accessKeyId": " AKIA2 "
+      },
+      "secretAccessKey": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    },
+    "at": "2026-11-20T09:08:07.654Z",
+    "url": "https://reports.s3.eu-west-2.amazonaws.com/?max-keys=1",
+    "headers": {
+      "host": "reports.s3.eu-west-2.amazonaws.com",
+      "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "x-amz-date": "20261120T090807Z",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIA2/20261120/eu-west-2/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=7ac049bc5d0bdb6c5e480141b7fade6ed77f6aa59645dcd1dbd887ab33aaefb4"
+    }
+  },
+  {
+    "input": {
+      "method": "GET",
+      "path": "/",
+      "queryParams": {
+        "max-keys": "1"
+      },
+      "payload": "",
+      "config": {
+        "bucket": "b",
+        "region": "auto",
+        "accessKeyId": "K",
+        "endpoint": "https://acc.r2.cloudflarestorage.com/"
+      },
+      "secretAccessKey": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    },
+    "at": "2026-11-20T09:08:07.654Z",
+    "url": "https://acc.r2.cloudflarestorage.com/b/?max-keys=1",
+    "headers": {
+      "host": "acc.r2.cloudflarestorage.com",
+      "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "x-amz-date": "20261120T090807Z",
+      "authorization": "AWS4-HMAC-SHA256 Credential=K/20261120/auto/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=54411af0c61a07a8ea438e6efb5d9b49433d63d8a6a8204b2127fa277cbb7414"
+    }
+  },
+  {
+    "input": {
+      "method": "GET",
+      "path": "/",
+      "queryParams": {
+        "max-keys": "1",
+        "prefix": "a b/c"
+      },
+      "payload": "",
+      "config": {
+        "bucket": "b",
+        "accessKeyId": "K",
+        "endpoint": "minio.example:9000"
+      },
+      "secretAccessKey": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    },
+    "at": "2026-11-20T09:08:07.654Z",
+    "url": "https://minio.example:9000/b/?max-keys=1&prefix=a%20b%2Fc",
+    "headers": {
+      "host": "minio.example:9000",
+      "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "x-amz-date": "20261120T090807Z",
+      "authorization": "AWS4-HMAC-SHA256 Credential=K/20261120/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=fd7008ec495296fccb33f739368d41b35b19f0c44997a11fa52a3d773483164e"
+    }
+  },
+  {
+    "input": {
+      "method": "PUT",
+      "path": "reports/q3 summary.csv",
+      "payload": "a,b\n1,2\n",
+      "contentType": "text/csv",
+      "config": {
+        "bucket": "b",
+        "region": "ap-south-1",
+        "accessKeyId": "K"
+      },
+      "secretAccessKey": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    },
+    "at": "2026-11-20T09:08:07.654Z",
+    "url": "https://b.s3.ap-south-1.amazonaws.com/reports/q3 summary.csv",
+    "headers": {
+      "host": "b.s3.ap-south-1.amazonaws.com",
+      "x-amz-content-sha256": "492d5ea496056f1a6a6592241032fab764c321596317930b4fa0e1e8bc3b7470",
+      "x-amz-date": "20261120T090807Z",
+      "content-type": "text/csv",
+      "authorization": "AWS4-HMAC-SHA256 Credential=K/20261120/ap-south-1/s3/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=97681ef147a869c1f83dcaf4e52a05da49cb6ce39a1154094a3bb1b7476f0578"
+    }
+  }
+]

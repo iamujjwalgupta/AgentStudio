@@ -50,8 +50,14 @@ def make_settings(**overrides: Any) -> Settings:
 def client_for() -> Callable[..., Any]:
     """Build an app from settings, run its start-up, and give an HTTP client for it."""
 
-    def factory(*, legacy: Callable[[httpx.Request], httpx.Response] | None = None, **overrides: Any) -> Any:
-        """`legacy` answers, in place of the Next.js app, what is handed to it."""
+    def factory(
+        *,
+        legacy: Callable[[httpx.Request], httpx.Response] | None = None,
+        outside: Callable[[httpx.Request], httpx.Response] | None = None,
+        **overrides: Any,
+    ) -> Any:
+        """`legacy` answers, in place of the Next.js app, what is handed to it;
+        `outside` answers in place of the services the app calls (app.state.http)."""
         app = create_app(make_settings(**overrides))
 
         class _Ctx:
@@ -63,6 +69,9 @@ def client_for() -> Callable[..., Any]:
                     app.state.legacy = httpx.AsyncClient(
                         base_url="http://legacy.test", transport=httpx.MockTransport(legacy)
                     )
+                if outside is not None:
+                    await app.state.http.aclose()
+                    app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(outside), follow_redirects=True)
                 self._client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
                 return self._client
 

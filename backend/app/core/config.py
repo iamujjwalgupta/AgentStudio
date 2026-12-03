@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # A server-wide Gemini key, as the Next.js app's GEMINI_API_KEY: workspaces without
     # their own Gemini connection run on it, so Usage shows Gemini as configured.
     gemini_api_key: SecretStr | None = None
+    # Lets an AI model service on a private address (a self-hosted Ollama) be used,
+    # as the Next.js app's ALLOW_PRIVATE_MODEL_URLS. Off: such addresses are refused.
+    allow_private_model_urls: bool = False
 
     @property
     def migration_url(self) -> str:
