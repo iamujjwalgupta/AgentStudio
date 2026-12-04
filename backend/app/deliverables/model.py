@@ -460,34 +460,43 @@ def normalize(raw: Any, now: datetime | None = None) -> dict[str, Any]:
     if not generated:
         d = now or datetime.now(UTC)
         generated = d.strftime("%Y-%m-%dT%H:%M:%S.") + f"{d.microsecond // 1000:03d}Z"
-    return _with(
-        {"title": _str(_get(r, "title"), 140) or "Result"},
-        subtitle=_str(_get(r, "subtitle"), 200) if _str(_get(r, "subtitle")) else None,
-        summary=_str(_get(r, "summary"), 1500) if _str(_get(r, "summary")) else None,
-    ) | {
-        "currency": currency if rx(r"^[A-Z]{3}$").search(currency) else "INR",
-        "kpis": kpis,
-        "charts": charts,
-        "tables": tables,
-        "findings": [
-            _with(
-                {"tone": as_tone(_get(f, "tone")), "title": _str(_get(f, "title"), 200)},
-                detail=_str(_get(f, "detail"), 600) if _str(_get(f, "detail")) else None,
-            )
-            for f in arr("findings")
-            if _truthy(f) and _str(_get(f, "title"))
-        ][:12],
-        "actions": [
-            _with(
-                {"text": _str(text_of(a), 300)},
-                owner=_str(_get(a, "owner"), 80) if _str(_get(a, "owner")) else None,
-            )
-            for a in arr("actions")
-            if _truthy(a) and _str(text_of(a))
-        ][:12],
-        "sources": [s for s in (_str(s, 120) for s in arr("sources")) if s][:6],
-        "generatedAt": generated,
-    }
+    return (
+        _with(
+            {"title": _str(_get(r, "title"), 140) or "Result"},
+            subtitle=_str(_get(r, "subtitle"), 200) if _str(_get(r, "subtitle")) else None,
+            summary=_str(_get(r, "summary"), 1500) if _str(_get(r, "summary")) else None,
+        )
+        | {
+            "currency": currency if rx(r"^[A-Z]{3}$").search(currency) else "INR",
+            "kpis": kpis,
+            "charts": charts,
+            "tables": tables,
+            "findings": [
+                _with(
+                    {"tone": as_tone(_get(f, "tone")), "title": _str(_get(f, "title"), 200)},
+                    detail=_str(_get(f, "detail"), 600) if _str(_get(f, "detail")) else None,
+                )
+                for f in arr("findings")
+                if _truthy(f) and _str(_get(f, "title"))
+            ][:12],
+            "actions": [
+                _with(
+                    {"text": _str(text_of(a), 300)},
+                    owner=_str(_get(a, "owner"), 80) if _str(_get(a, "owner")) else None,
+                )
+                for a in arr("actions")
+                if _truthy(a) and _str(text_of(a))
+            ][:12],
+            "sources": [s for s in (_str(s, 120) for s in arr("sources")) if s][:6],
+            "generatedAt": generated,
+        }
+        | (
+            # How it is shown first: a summary card (the default) or the full dashboard (when
+            # the agent's output is a dashboard, or the user asked for one). Absent on results
+            # made before, which keep showing as dashboards.
+            {"view": _get(r, "view")} if _get(r, "view") in ("summary", "dashboard") else {}
+        )
+    )
 
 
 def js_number_out(n: float) -> int | float:

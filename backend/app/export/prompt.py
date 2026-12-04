@@ -136,6 +136,37 @@ PRESENT = (
 FINAL = (
     "When you have finished, write the deliverable as your final message. Do not describe what you would do — do it."
 )
+# Summary first (the platform's default since Phase 0): the user sees the files the agent
+# wrote and a short card; tables open on request, from what was stored, without asking
+# the model again. The dashboard is for agents whose output is one, or users who ask.
+SUMMARY = (
+    "When the work is done, call present_result once. The user sees it first as a short summary card beside any "
+    "files you wrote, and opens your tables on request, so give: summary — one sentence saying what you found and "
+    "did; 2–4 headline figures (kpis); the detail tables a reader may want to open (what was removed, held, flagged, "
+    "matched…), each titled for what it lists; and next actions with owners. Give every figure and table as a sql "
+    "query, so it is exact — never type numbers in. No charts. Then write a final message of one or two sentences: "
+    "the card and your files carry the detail. Do not describe what you would do — do it."
+)
+SUMMARY_FOLLOW_UP = (
+    "If your answer has figures or a list worth seeing, call present_result once with a one-sentence summary and the "
+    "figures and tables as sql queries, so they are exact; then reply in a sentence or two. For a short answer, just "
+    "reply briefly. Never type numbers in that you have not retrieved."
+)
+DASHBOARD = PRESENT  # the full dashboard: an agent whose output is one, or a user who asked
+DASHBOARD_FOLLOW_UP = (
+    "The user asked for a dashboard or chart: call present_result once with the figures, 1–3 charts and the tables "
+    "as sql queries, so they are exact. Never type numbers in that you have not retrieved."
+)
+
+
+def result_instruction(view: str | None, follow_up: bool) -> str | None:
+    """The platform's instruction for presenting the result, by view; None keeps the
+    Next.js wording (PRESENT, PRESENT_FOLLOW_UP)."""
+    if view == "summary":
+        return SUMMARY_FOLLOW_UP if follow_up else SUMMARY
+    if view == "dashboard":
+        return DASHBOARD_FOLLOW_UP if follow_up else DASHBOARD
+    return None
 
 
 def build_system_prompt(
@@ -145,6 +176,7 @@ def build_system_prompt(
     *,
     present_result: bool = False,
     follow_up: bool = False,
+    view: str | None = None,
 ) -> str:
     """buildSystemPrompt(spec, connectionNames, skills, {presentResult, followUp})."""
     skills = skills or []
@@ -180,7 +212,8 @@ def build_system_prompt(
         "DELIVERABLE",
         f"Format: {text(get(output, 'format'))}.{f' {text(instructions)}' if truthy(instructions) else ''}",
         FOLLOW_UP if follow_up else "",
-        PRESENT_FOLLOW_UP if present_result and follow_up else PRESENT if present_result else FINAL,
+        (result_instruction(view, follow_up) if present_result else None)
+        or (PRESENT_FOLLOW_UP if present_result and follow_up else PRESENT if present_result else FINAL),
         "",
         "OPERATING RULES",
         "- Use the tools provided. Never invent data you have not retrieved.",

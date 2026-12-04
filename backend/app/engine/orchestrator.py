@@ -16,6 +16,7 @@ import asyncio
 import contextlib
 import logging
 import math
+import re
 import time
 from typing import Any
 
@@ -56,6 +57,19 @@ FIGURES_RULE = (
     "answer, must be one your queries or documents returned in this run. Never type a figure in or work it out by "
     "hand: query it (a total with select sum(...)). Figures that no query returned are refused."
 )
+
+
+_ASKS_FOR_DASHBOARD = re.compile(r"\b(dashboard|charts?|graphs?|visuali[sz]e)\b", re.I)
+
+
+def result_view(spec: dict[str, Any], message: str) -> str:
+    """How a run's result is shown first: the full dashboard when the agent's output is a
+    dashboard or the user asked for one in their own words; otherwise a summary card,
+    beside the files the run wrote (the default since Phase 0)."""
+    raw = spec.get("output")
+    output: dict[str, Any] = raw if isinstance(raw, dict) else {}
+    fmt = text(output.get("type") or output.get("format") or "")
+    return "dashboard" if re.search(r"dashboard", fmt, re.I) or _ASKS_FOR_DASHBOARD.search(message) else "summary"
 
 
 BUDGET_WARNING_STEPS = 3
@@ -441,7 +455,12 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 r=run_id,
             )
             follow_up = bool(r and r["f"])
-        system = build_system_prompt(spec, connection_names, ctx.skills, present_result=True, follow_up=follow_up)
+        asked = await deps.one("select message from runs where id = cast(:r as uuid)", r=run_id)
+        view = result_view(spec, text((asked or {}).get("message") or ""))
+        ctx.extra["result_view"] = view
+        system = build_system_prompt(
+            spec, connection_names, ctx.skills, present_result=True, follow_up=follow_up, view=view
+        )
         if ctx.extra.get("queries_data"):
             system += FIGURES_RULE
     except Exception as e:  # noqa: BLE001

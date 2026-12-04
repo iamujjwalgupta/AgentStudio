@@ -758,7 +758,10 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
         )
 
     sources = [s for s in [connection_name, *(document_name.split(", ") if document_name else [])] if s]
-    d = normalize({**input, "kpis": kpis, "charts": charts, "tables": tables, "sources": sources})
+    # Shown first as a summary card or as the full dashboard: the platform decides (the
+    # agent's output and the user's request), not the agent (orchestrator.result_view).
+    view = ctx.extra.get("result_view")
+    d = normalize({**input, "kpis": kpis, "charts": charts, "tables": tables, "sources": sources, "view": view})
     row = await ctx.deps.one(
         """insert into deliverables (org_id, run_id, agent_id, spec)
            values (cast(:o as uuid), cast(:r as uuid), cast(:a as uuid), cast(:s as jsonb)) returning id::text as id""",
@@ -768,7 +771,25 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
         s=stringify(d),
     )
     assert row is not None
-    no_charts = not d["charts"] and len(d["kpis"]) >= 3 and len(d["tables"]) > 0
+    # A dashboard (not a summary card) with a full set of figures and nothing drawn reads
+    # as a report: it is shown as it is, and the agent is asked once more.
+    no_charts = view != "summary" and not d["charts"] and len(d["kpis"]) >= 3 and len(d["tables"]) > 0
+    if no_charts:
+        note = (
+            "Shown, but with no charts. Call present_result again with the same content plus 1–3 charts (each with a "
+            "sql query) that make the pattern visible — for example value by reason or by vendor as a bar, or the "
+            "split of the total as a donut. The newer one replaces this. Then write your final message."
+        )
+    elif view == "summary":
+        note = (
+            "The user now sees this as a summary card beside your files; your tables open on request. Use these exact "
+            "figures, and end with one or two sentences: do not repeat the figures or tables."
+        )
+    else:
+        note = (
+            "The user now sees this as a dashboard with Excel, PDF and PowerPoint downloads. Use these exact "
+            "figures in your final message, and keep it short: the dashboard carries the detail."
+        )
     return {
         "deliverable": row["id"],
         "shown": {
@@ -776,16 +797,7 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
             "charts": [f"{c['title']} ({len(c['categories'])} points)" for c in d["charts"]],
             "tables": [f"{t['title']}: {len(t['rows'])} rows" for t in d["tables"]],
         },
-        # A full set of figures with nothing drawn reads as a report, not a dashboard: it is
-        # shown as it is, and the agent is asked once more.
-        "note": (
-            "Shown, but with no charts. Call present_result again with the same content plus 1–3 charts (each with a "
-            "sql query) that make the pattern visible — for example value by reason or by vendor as a bar, or the "
-            "split of the total as a donut. The newer one replaces this. Then write your final message."
-            if no_charts
-            else "The user now sees this as a dashboard with Excel, PDF and PowerPoint downloads. Use these exact "
-            "figures in your final message, and keep it short: the dashboard carries the detail."
-        ),
+        "note": note,
     }
 
 

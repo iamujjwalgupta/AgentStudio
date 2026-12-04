@@ -114,8 +114,10 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
     )
     approvals = await _rows(
         session,
-        """select id::text as id, run_id::text as run_id, tool, payload, impact, status, comment from approvals
-            where run_id = any(cast(:ids as uuid[])) order by created_at""",
+        """select a.id::text as id, a.run_id::text as run_id, a.tool, a.payload, a.impact, a.status, a.comment,
+                  u.name as decided_by_name
+             from approvals a left join users u on u.id = a.decided_by
+            where a.run_id = any(cast(:ids as uuid[])) order by a.created_at""",
         ids=ids,
     )
     # The files each turn wrote: shown first in the turn, as its deliverable.
@@ -190,6 +192,7 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
                         "impact": a["impact"],
                         "status": a["status"],
                         "comment": a["comment"] if a["comment"] is not None else None,
+                        "decidedByName": a["decided_by_name"],
                         "blocked": blocked,
                         "selfWouldApprove": eligible and mine and others == 0,
                     }
