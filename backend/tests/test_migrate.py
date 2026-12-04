@@ -7,7 +7,7 @@ import json
 import pytest
 from sqlalchemy import create_engine
 
-from app.db.migrate import SNAPSHOT, compare, live_schema, plan, state_of
+from app.db.migrate import SNAPSHOT, compare, head_schema, live_schema, plan, state_of
 from tests.conftest import TEST_DATABASE_URL, needs_db
 
 EXPECTED = {
@@ -46,8 +46,9 @@ def test_managed_and_empty_databases_upgrade(state):
 @needs_db
 def test_the_snapshot_is_the_schema_alembic_builds():
     """The test database is built by `alembic upgrade head` (CI does it), so it must match
-    the snapshot exactly; regenerate with `python -m app.db.migrate --snapshot` after a
-    migration that changes tables or columns."""
+    the baseline's snapshot plus what later migrations add (AFTER_BASELINE in
+    app/db/migrate.py) exactly. A migration that changes tables or columns adds its
+    change there; the snapshot itself stays the baseline's."""
     engine = create_engine(TEST_DATABASE_URL.replace("+asyncpg", "+psycopg"))
     try:
         with engine.connect() as conn:
@@ -56,4 +57,6 @@ def test_the_snapshot_is_the_schema_alembic_builds():
     finally:
         engine.dispose()
     assert state == "managed" and version
-    assert live == json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    assert live == head_schema()
+    # The baseline alone is what a Next.js-built database is held to before stamping.
+    assert compare(live, json.loads(SNAPSHOT.read_text(encoding="utf-8")))["missing"] == []

@@ -157,6 +157,30 @@ async def test_the_summary_ignores_the_status_filter(ws):
     ]
 
 
+async def test_completed_runs_that_need_review_are_counted_and_listed_apart(ws, seed):
+    w = ws["run"]
+    ok = await w(ws["matcher"], status="completed", took=60, input_text="Agreed")
+    flagged = await w(ws["matcher"], status="completed", took=60, input_text="Disagreed")
+    unreviewed = await w(ws["closer"], status="completed", took=60, input_text="Before reviews")
+    await seed.sql(
+        "update runs set review = cast(:v as jsonb) where id = cast(:r as uuid)",
+        r=ok, v='{"status": "passed", "issues": []}',
+    )  # fmt: skip
+    await seed.sql(
+        "update runs set review = cast(:v as jsonb) where id = cast(:r as uuid)",
+        r=flagged, v='{"status": "needs_review", "issues": [{"check": "copies", "message": "x"}]}',
+    )  # fmt: skip
+    async with ws["as"]() as client:
+        body = (await client.get("/api/runs/list?summary=1")).json()
+        review = (await client.get("/api/runs/list?status=needs_review")).json()
+        succeeded = (await client.get("/api/runs/list?status=completed")).json()
+    # Succeeded means completed and not marked for review; runs from before reviews count.
+    assert (body["summary"]["completed"], body["summary"]["needs_review"]) == (2, 1)
+    assert [r["id"] for r in review["runs"]] == [flagged]
+    assert review["runs"][0]["review_status"] == "needs_review"
+    assert sorted(r["id"] for r in succeeded["runs"]) == sorted([ok, unreviewed])
+
+
 async def test_only_this_workspace(ws, seed):
     theirs = await seed.agent(ws["other"]["org"], "Not yours")
     await ws["run"](theirs, org=ws["other"]["org"])

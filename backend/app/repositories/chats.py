@@ -95,7 +95,7 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
     """The conversation turn by turn, with each turn's steps, result and held actions."""
     runs = await _rows(
         session,
-        f"""select id::text as id, message, inputs, status, dry_run, output, error, started_at, ended_at,
+        f"""select id::text as id, message, inputs, status, dry_run, output, error, review, started_at, ended_at,
                    started_by::text as started_by,
                    (status = 'running' and started_at < now() - interval '{STUCK_MINUTES} minutes') as stuck
               from runs where chat_id = cast(:c as uuid) and org_id = cast(:o as uuid) order by started_at asc""",
@@ -159,6 +159,8 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
                 "dryRun": bool(r["dry_run"]),
                 "output": r["output"],
                 "error": r["error"],
+                # Completed, but its outputs disagree with its records (app/engine/review.py).
+                "review": r["review"],
                 "startedAt": to_iso_string(r["started_at"]),
                 "endedAt": to_iso_string(r["ended_at"]) if r["ended_at"] else None,
                 "steps": [

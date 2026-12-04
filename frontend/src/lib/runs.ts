@@ -7,8 +7,15 @@ export const RUN_STATUS: Record<string, { label: string; cls: string; dot: strin
   failed: { label: "Failed", cls: "red", dot: "bad" },
   rejected: { label: "Finished, an action was rejected", cls: "grey", dot: "bad" },
   stuck: { label: "Stopped responding", cls: "red", dot: "bad" },
+  // Completed, but what it produced disagrees with what it did: check before relying on it.
+  needs_review: { label: "Completed – needs review", cls: "amber", dot: "wait" },
 };
-export const statusOf = (status: string, stuck?: boolean) => RUN_STATUS[stuck ? "stuck" : status] ?? { label: status, cls: "grey", dot: "" };
+export const statusOf = (status: string, stuck?: boolean, review?: string | null) =>
+  RUN_STATUS[stuck ? "stuck" : status === "completed" && review === "needs_review" ? "needs_review" : status] ?? {
+    label: status,
+    cls: "grey",
+    dot: "",
+  };
 
 export const TRIGGER: Record<string, string> = {
   manual: "Manual",

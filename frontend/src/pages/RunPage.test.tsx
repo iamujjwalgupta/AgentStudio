@@ -181,3 +181,30 @@ test("a run that is not there", async () => {
   renderApp("/runs/gone");
   expect(await screen.findByText(/This run was not found/)).toBeTruthy();
 });
+
+test("a completed run whose outputs disagree with what it did says so first", async () => {
+  const issues = [
+    { check: "copies", message: "The result says 15 lines were removed, but checked.csv leaves out 0." },
+    { check: "figures", message: "The answer states figures no query or document in this run returned: ₹5,83,73,832.41." },
+  ];
+  fakeApi({
+    extra: { "GET /api/runs/r1": () => ({ body: { ...RUN, run: { ...RUN.run, review: { status: "needs_review", issues } } } }) },
+  });
+  renderApp("/runs/r1");
+  const panel = await screen.findByRole("alert", { name: "Needs review" });
+  expect(within(panel).getByText(/Completed – needs review\./)).toBeTruthy();
+  expect(within(panel).getByText(issues[0]!.message)).toBeTruthy();
+  expect(within(panel).getByText(issues[1]!.message)).toBeTruthy();
+  expect(screen.getAllByText("Completed – needs review").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Succeeded")).toBeNull();
+});
+
+test("a completed run that passed its review reads as succeeded", async () => {
+  fakeApi({
+    extra: { "GET /api/runs/r1": () => ({ body: { ...RUN, run: { ...RUN.run, review: { status: "passed", issues: [] } } } }) },
+  });
+  renderApp("/runs/r1");
+  expect(await screen.findByRole("heading", { name: "Payment checker", level: 1 })).toBeTruthy();
+  expect(screen.getAllByText("Succeeded").length).toBeGreaterThan(0);
+  expect(screen.queryByRole("alert", { name: "Needs review" })).toBeNull();
+});

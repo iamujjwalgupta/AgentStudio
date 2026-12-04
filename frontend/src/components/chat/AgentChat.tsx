@@ -18,6 +18,7 @@ export type ChatTurn = {
   dryRun: boolean;
   output: string | null;
   error: string | null;
+  review?: { status: "passed" | "needs_review"; issues: { check: string; message: string }[] } | null;
   startedAt: string;
   endedAt: string | null;
   steps: { kind: string; tool: string | null; title: string; status: string; ms: number }[];
@@ -592,7 +593,12 @@ function Turn({
   const [showSteps, setShowSteps] = useState(false);
   const [copied, setCopied] = useState(false);
   const working = t.status === "running" && !t.stuck;
-  const s = t.stuck ? { label: "Stopped", cls: "bad" } : STATUS[t.status] ?? { label: t.status, cls: "" };
+  const needsReview = t.status === "completed" && t.review?.status === "needs_review";
+  const s = t.stuck
+    ? { label: "Stopped", cls: "bad" }
+    : needsReview
+      ? { label: "Done – needs review", cls: "wait" }
+      : STATUS[t.status] ?? { label: t.status, cls: "" };
   const pending = t.approvals.filter((a) => a.status === "pending");
   const decided = t.approvals.filter((a) => a.status !== "pending");
   const toolSteps = t.steps.filter((x) => x.kind === "tool");
@@ -640,6 +646,20 @@ function Turn({
             <div className="ch-banner bad"><AlertIcon size={14} /> This turn never finished — most likely the server restarted. Ask again to retry.</div>
           )}
           {t.error && !t.stuck && <div className="ch-banner bad"><AlertIcon size={14} /> {t.error}</div>}
+          {needsReview && (
+            <div className="ch-banner warn ch-review" role="alert">
+              <AlertIcon size={14} />
+              <div>
+                <b>Needs review.</b> What this answer and its files say disagrees with what the agent did. Check these
+                before relying on them:
+                <ul>
+                  {t.review!.issues.map((i, n) => (
+                    <li key={n}>{i.message}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
 
           {pending.map((a) => (
             <section key={a.id} className="ch-approval">

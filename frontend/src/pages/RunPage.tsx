@@ -165,7 +165,7 @@ export function RunPage() {
   }
 
   const { run, approvals, parentRun, childRuns, deliverable } = q.data;
-  const s = statusOf(run.status, run.stuck);
+  const s = statusOf(run.status, run.stuck, run.review?.status);
   const kind = triggerKind(run);
   const pending = approvals.filter((a) => a.status === "pending");
   const decided = approvals.filter((a) => a.status !== "pending");
@@ -265,6 +265,22 @@ export function RunPage() {
         </div>
       </header>
 
+      {run.review?.status === "needs_review" && (
+        <section className="rv-review" role="alert" aria-label="Needs review">
+          <div className="rv-review-head">
+            <AlertIcon size={14} />
+            <span>
+              <b>Completed – needs review.</b> What this run produced disagrees with what it did. Check these before
+              relying on its results or files:
+            </span>
+          </div>
+          <ul>
+            {run.review.issues.map((i, n) => (
+              <li key={n}>{i.message}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {running && (
         <div className="rv-banner live">
           <span className="al-dot live" /> Working — this page updates as each step finishes.

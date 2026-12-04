@@ -24,6 +24,7 @@ from app.domain.providers import DEFAULT_PROVIDER, PROVIDER_LABEL
 from app.engine.context import Deps, ToolContext, message_of
 from app.engine.figures import queries_data, refusal, run_known, untraced
 from app.engine.guardrails import check_rate_limit, dlp_options, mask_pii
+from app.engine.review import review_run
 from app.engine.run_input import effective_gate, raised_by_floor
 from app.export.js import UNDEFINED, num_str, slice16, stringify, text, trim, truthy
 from app.export.prompt import build_system_prompt, normalise_inputs
@@ -961,15 +962,20 @@ async def finish(
     effective = output
     if effective and spec is not None and truthy(_guardrails(spec).get("dlpEnabled")):
         effective = mask_pii(effective, dlp_options(_guardrails(spec)))["text"]
+    # A completed run is reviewed against its records first, and the review is saved with
+    # the completion itself: a run is never seen completed without it.
+    review = await _review(deps, run_id, effective) if status == "completed" else None
     # Cost is priced now and stored, so a later rate change never rewrites history.
     cost = cost_of(u["model"], u["in"], u["out"], u["cache_read"], u["cache_write"])
-    await deps.q(
+    row = await deps.one(
         """update runs set status = :status, output = :output, error = :error, ended_at = now(), locked_at = null,
                   model = coalesce(:model, model),
                   input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
                   cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
-                  cost_usd = cost_usd + cast(:cost as numeric)
-            where id = cast(:r as uuid)""",
+                  cost_usd = cost_usd + cast(:cost as numeric),
+                  review = coalesce(cast(:review as jsonb), review)
+            where id = cast(:r as uuid)
+            returning org_id::text as org_id""",
         r=run_id,
         status=status,
         output=effective,
@@ -980,7 +986,28 @@ async def finish(
         cr=u["cache_read"],
         cw=u["cache_write"],
         cost=num_str(cost),
+        review=stringify(review) if review else None,
     )
+    if row and review and review["status"] == "needs_review":
+        await deps.audit(
+            row["org_id"],
+            {"name": "agent"},
+            "Run needs review",
+            "run",
+            run_id,
+            {"issues": [i["message"] for i in review["issues"]]},
+        )
     # A team run's own ending (app/engine/swarm.py) is not announced, as in the TypeScript.
     if status == "failed" and announce:
         await announce_failure(deps, run_id, error)
+
+
+async def _review(deps: Deps, run_id: str, output: str | None) -> dict[str, Any] | None:
+    """Compares a completed run's outputs with its records (app/engine/review.py). A run
+    that needs review is still completed; a check that cannot run leaves it unreviewed,
+    never failed."""
+    try:
+        return await review_run(deps, run_id, output)
+    except Exception:  # noqa: BLE001
+        log.exception("run review failed", extra={"run_id": run_id})
+        return None

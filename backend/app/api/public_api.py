@@ -112,7 +112,7 @@ async def run_result(deps: Deps, run_id: str, origin: str) -> dict[str, Any] | N
     is one, and what it is waiting for when an action is held for a person."""
     run = await deps.one(
         """select r.id::text as id, r.agent_id::text as agent_id, a.name as agent_name, r.version, r.status, r.spec,
-                  r.output, r.error, r.dry_run, r.model, r.input_tokens, r.output_tokens, r.cost_usd,
+                  r.output, r.error, r.review, r.dry_run, r.model, r.input_tokens, r.output_tokens, r.cost_usd,
                   r.started_at, r.ended_at
              from runs r join agents a on a.id = r.agent_id where r.id = cast(:r as uuid)""",
         r=run_id,
@@ -145,6 +145,13 @@ async def run_result(deps: Deps, run_id: str, origin: str) -> dict[str, Any] | N
         "message": MESSAGES.get(run["status"], "The run failed."),
         "output": output,
         "error": run["error"],
+        # Completed runs only: "passed", or "needs_review" with what disagrees. A caller
+        # acting on the output automatically should hold off until a person has looked.
+        "review": (
+            {"status": run["review"].get("status"), "issues": run["review"].get("issues") or []}
+            if isinstance(run["review"], dict)
+            else None
+        ),
         "waitingFor": [
             {
                 "action": TOOLS[h["tool"]].label if h["tool"] in TOOLS else h["tool"],

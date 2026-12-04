@@ -42,6 +42,22 @@ OPTIONAL_TABLES = {"agent_eval_suites", "agent_eval_runs"}
 
 Schema = dict[str, dict[str, dict[str, str]]]  # table -> column -> {"type", "nullable"}
 
+# What migrations after the baseline add. The snapshot stays the baseline's (0001): it
+# decides whether a Next.js-built database can be stamped at 0001, which it could not
+# if it listed columns that only a later migration creates. A database at head has the
+# snapshot's columns plus these.
+AFTER_BASELINE: Schema = {
+    "runs": {"review": {"type": "jsonb", "nullable": "YES"}},  # 0002
+}
+
+
+def head_schema() -> Schema:
+    """The schema `alembic upgrade head` builds: the baseline plus later migrations."""
+    out: Schema = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    for table, columns in AFTER_BASELINE.items():
+        out.setdefault(table, {}).update(columns)
+    return out
+
 
 def live_schema(conn: Connection) -> Schema:
     """The tables and columns in the connection's schema (its search_path's first)."""

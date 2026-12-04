@@ -84,6 +84,7 @@ export function RunsPage() {
         { key: "awaiting_approval", label: "Waiting for approval", value: summary.waiting, tone: summary.waiting ? "warn" : "" },
         { key: "failed", label: "Failed", value: summary.failed, tone: summary.failed ? "warn" : "" },
         { key: "completed", label: "Succeeded", value: summary.completed, tone: "ok" },
+        ...(summary.needs_review ? [{ key: "needs_review", label: "Needs review", value: summary.needs_review, tone: "warn" }] : []),
         ...(summary.stuck ? [{ key: "stuck", label: "Stopped responding", value: summary.stuck, tone: "warn" }] : []),
       ]
     : [];
@@ -229,7 +230,7 @@ export function RunsPage() {
             <div>Cost</div>
           </div>
           {rows.map((r) => {
-            const s = statusOf(r.status, r.stuck);
+            const s = statusOf(r.status, r.stuck, r.review_status);
             return (
               <div
                 key={r.id}

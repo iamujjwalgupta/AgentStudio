@@ -166,3 +166,15 @@ test("nothing in the period, or nothing matching", async () => {
   fireEvent.click(screen.getByRole("button", { name: /Failed/ }));
   expect(await screen.findByText("Nothing matches")).toBeTruthy();
 });
+
+test("completed runs whose outputs need review are counted, marked and can be listed alone", async () => {
+  const rows = [run({ id: "r1", review_status: "needs_review" }), run({ id: "r5", review_status: "passed", input: "Another run" })];
+  const api = runsApi(rows, { ...SUMMARY, completed: 2, needs_review: 1 });
+  fakeApi({ extra: api.handlers });
+  renderApp("/runs");
+  await screen.findAllByText("Check this week's payment run");
+  expect(within(rowOf("Check this week's payment run")).getByText("Completed – needs review")).toBeTruthy();
+  expect(within(rowOf("Another run")).getByText("Succeeded")).toBeTruthy();
+  fireEvent.click(within(screen.getByRole("group", { name: "Run summary" })).getByRole("button", { name: /Needs review/ }));
+  await waitFor(() => expect(api.asked.at(-1)!.get("status")).toBe("needs_review"));
+});

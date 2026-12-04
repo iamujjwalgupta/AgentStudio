@@ -78,6 +78,11 @@ def _where(org_id: str, f: RunFilters, with_status: bool = True) -> tuple[str, d
             cond.append(f"r.status = 'running' and r.started_at < now() - interval '{STUCK_MINUTES} minutes'")
         elif f.status == "running":
             cond.append(f"r.status = 'running' and r.started_at >= now() - interval '{STUCK_MINUTES} minutes'")
+        elif f.status == "needs_review":
+            cond.append("r.status = 'completed' and r.review->>'status' = 'needs_review'")
+        elif f.status == "completed":
+            # Succeeded: completed, and not marked for review.
+            cond.append("r.status = 'completed' and coalesce(r.review->>'status', '') <> 'needs_review'")
         else:
             cond.append("r.status = :status")
             params["status"] = f.status
@@ -99,6 +104,7 @@ async def list_runs(session: AsyncSession, org_id: str, f: RunFilters) -> dict[s
                                (coalesce(r.input_tokens,0) + coalesce(r.output_tokens,0)
                                 + coalesce(r.cache_read_tokens,0) + coalesce(r.cache_write_tokens,0))::int as tokens,
                                coalesce(r.dry_run, false) as dry_run, r.parent_run_id::text,
+                               r.review->>'status' as review_status,
                                (select count(*)::int from run_steps s where s.run_id = r.id) as steps,
                                (select count(*)::int from approvals ap
                                  where ap.run_id = r.id and ap.status = 'pending') as waiting,
@@ -141,7 +147,10 @@ async def run_summary(session: AsyncSession, org_id: str, f: RunFilters) -> dict
                           count(*) filter (where r.status = 'awaiting_approval')::int as waiting,
                           count(*) filter (where r.status = 'failed')::int as failed,
                           count(*) filter (where r.status = 'rejected')::int as rejected,
-                          count(*) filter (where r.status = 'completed')::int as completed,
+                          count(*) filter (where r.status = 'completed'
+                            and coalesce(r.review->>'status', '') <> 'needs_review')::int as completed,
+                          count(*) filter (where r.status = 'completed'
+                            and r.review->>'status' = 'needs_review')::int as needs_review,
                           coalesce(sum(r.cost_usd), 0)::float8 as cost,
                           coalesce(avg(extract(epoch from (r.ended_at - r.started_at)))
                             filter (where r.ended_at is not null), 0)::float8 as avg_seconds

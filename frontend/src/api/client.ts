@@ -266,6 +266,15 @@ export type RunRow = {
   steps: number;
   waiting: number;
   stuck: boolean;
+  review_status?: RunReview["status"] | null;
+};
+
+/** Whether a completed run's outputs agree with what it did (app/engine/review.py). */
+export type RunReview = {
+  status: "passed" | "needs_review";
+  issues: { check: string; message: string }[];
+  checked?: string[];
+  at?: string;
 };
 
 export type RunSummary = {
@@ -276,6 +285,7 @@ export type RunSummary = {
   failed: number;
   rejected: number;
   completed: number;
+  needs_review?: number;
   cost: number;
   avg_seconds: number;
   agents: { id: string; name: string; n: number }[];
@@ -608,6 +618,7 @@ export type RunDetail = {
     inputs: Record<string, unknown> | null;
     output: string | null;
     error: string | null;
+    review?: RunReview | null;
     version: number | null;
     model: string | null;
     started_at: string;

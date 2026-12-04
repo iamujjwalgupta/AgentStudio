@@ -174,3 +174,33 @@ test("an agent that is not there", async () => {
   renderApp("/agents/zz/chat");
   expect(await screen.findByText("Agent not found")).toBeTruthy();
 });
+
+test("a finished turn whose outputs disagree with what the agent did is marked for review", async () => {
+  const reviewed = {
+    ...TURN,
+    status: "completed",
+    endedAt: "2026-12-02T14:38:00.000Z",
+    approvals: [],
+    review: {
+      status: "needs_review",
+      issues: [{ check: "copies", message: "The result says 15 lines were removed, but checked.csv leaves out 0." }],
+    },
+  };
+  fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: CHATS } }),
+      "GET /api/chats/c1": () => ({ body: { chat: { id: "c1" }, turns: [reviewed] } }),
+    },
+  });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={["/agents/a1/chat?c=c1"]}>
+        <Routes />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText(/Done – needs review/)).toBeTruthy();
+  const banner = screen.getByRole("alert");
+  expect(banner.textContent).toContain("The result says 15 lines were removed, but checked.csv leaves out 0.");
+});
