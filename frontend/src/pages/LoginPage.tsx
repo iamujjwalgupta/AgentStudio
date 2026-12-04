@@ -1,75 +1,32 @@
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { useLogin, useMe } from "@/api/queries";
+import { ME_KEY, useMe } from "@/api/queries";
+import LoginScreen from "@/components/login/LoginScreen";
 
 /**
- * Sign in with an existing Agent Studio account. Same accounts and same session as
- * the current app: signing in here signs you in there too. Creating an account and
- * accepting invitations still happen in the current app.
+ * Signing in, signing up, and joining a workspace through an invitation link. A port of
+ * src/app/login/page.tsx: someone already signed in goes straight on, unless they
+ * followed an invitation link (they may be joining with another account).
  */
 export function LoginPage() {
   const me = useMe();
-  const login = useLogin();
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from || "/";
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [missing, setMissing] = useState("");
+  const from = (location.state as { from?: string } | null)?.from || "/agents";
+  const invite = new URLSearchParams(location.search).get("invite");
 
-  if (me.data) return <Navigate to={from} replace />;
+  if (me.data && !invite) return <Navigate to={from} replace />;
 
   return (
-    <div className="auth-page">
-      <form
-        className="panel auth-card"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!email.trim() || !password) {
-            setMissing("Enter your email address and password.");
-            return;
-          }
-          setMissing("");
-          login.mutate({ email: email.trim(), password }, { onSuccess: () => navigate(from, { replace: true }) });
-        }}
-      >
-        <div className="eyebrow">Agent Studio</div>
-        <h1 className="auth-title">Sign in</h1>
-        <p className="help">Use the same email and password as in the current Agent Studio.</p>
-
-        <label className="field">
-          <span className="eyebrow bare">Email</span>
-          <input
-            className="input"
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoFocus
-          />
-        </label>
-        <label className="field">
-          <span className="eyebrow bare">Password</span>
-          <input
-            className="input"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-
-        {(missing || login.isError) && (
-          <p className="error" role="alert">
-            {missing || login.error?.message}
-          </p>
-        )}
-
-        <button className="btn btn-primary auth-submit" type="submit" disabled={login.isPending}>
-          {login.isPending ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
-    </div>
+    <LoginScreen
+      invite={invite}
+      onSignedIn={() => {
+        // The new session: who is signed in, and every workspace they may now see.
+        qc.removeQueries();
+        void qc.invalidateQueries({ queryKey: ME_KEY });
+        navigate(from, { replace: true });
+      }}
+    />
   );
 }

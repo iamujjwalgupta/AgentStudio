@@ -2,13 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Invitation, Member } from "@/api/client";
 import { useChangeRole, useInviteMember, useMembers, useRemoveMember, useWithdrawInvitation } from "@/api/queries";
 import { CheckIcon, CopyIcon, CrossIcon, MoreIcon, TrashIcon } from "@/components/icons";
-import { legacy } from "@/lib/agents";
 
 /**
  * Members: who is in the workspace, their roles, and invitations waiting to be
  * accepted. The Next.js app's MembersManager. Only the owner changes roles or removes
- * people; the owner and admins invite. Signing up through an invitation link still
- * happens in the current app, so the link points there.
+ * people; the owner and admins invite. The invitation link opens this app's sign-in
+ * page, where signing up or signing in joins the workspace.
  */
 
 const ROLES: { id: string; label: string; blurb: string }[] = [
@@ -429,8 +428,8 @@ function InviteDialog({ inviteDays, onClose }: { inviteDays: number; onClose: ()
   function send() {
     invite.mutate(
       { email, role },
-      // The link is to the current app, where signing up through it happens.
-      { onSuccess: (j) => setSent({ email: email.trim().toLowerCase(), link: legacy(j.link), hasAccount: j.hasAccount }) },
+      // This app's sign-in page, where signing up or signing in through it joins.
+      { onSuccess: (j) => setSent({ email: email.trim().toLowerCase(), link: `${window.location.origin}${j.link}`, hasAccount: j.hasAccount }) },
     );
   }
 

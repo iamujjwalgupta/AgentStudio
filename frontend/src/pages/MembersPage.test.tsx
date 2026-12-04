@@ -161,7 +161,7 @@ test("inviting someone gives a link to the current app, where they sign up", asy
   fireEvent.click(within(dialog).getByRole("radio", { name: /Admin/ }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Create invitation" }));
   expect(await within(dialog).findByText("Invitation created for new.one@example.test")).toBeTruthy();
-  expect(within(dialog).getByText("http://localhost:3000/login?invite=tok123")).toBeTruthy();
+  expect(within(dialog).getByText("http://localhost:5190/login?invite=tok123")).toBeTruthy();
   expect(api.sent.at(-1)).toEqual({ method: "POST", path: "/api/members", body: { email: "New.One@Example.test", role: "admin" } });
 });
 

@@ -47,7 +47,7 @@ async def test_wrong_password_and_unknown_email_get_the_same_answer(api, seed):
         a = await client.post("/api/auth/login", json={"email": ann["email"], "password": "wrong-password"})
         b = await client.post("/api/auth/login", json={"email": "nobody@example.test", "password": "wrong-password"})
     assert a.status_code == b.status_code == 401
-    assert a.json() == b.json() == {"detail": "That email and password do not match."}
+    assert a.json() == b.json() == {"error": "That email and password do not match."}
     assert "set-cookie" not in a.headers
 
 
@@ -59,7 +59,7 @@ async def test_five_failures_lock_the_account_for_that_ip(api, seed):
                 await client.post("/api/auth/login", json={"email": ann["email"], "password": "nope"})
             ).status_code == 401
         r = await client.post("/api/auth/login", json={"email": ann["email"], "password": PASSWORD})
-    assert r.status_code == 429 and "Too many failed attempts" in r.json()["detail"]
+    assert r.status_code == 429 and "Too many failed attempts" in r.json()["error"]
 
 
 async def test_approver_in_a_second_workspace(api, seed):
@@ -99,7 +99,7 @@ async def test_someone_removed_from_every_workspace_cannot_sign_in_or_use_a_sess
         await seed.sql("delete from memberships where user_id = cast(:u as uuid)", u=ann["id"])
         assert (await client.get("/api/me")).status_code == 401
         r = await client.post("/api/auth/login", json={"email": ann["email"], "password": PASSWORD})
-    assert r.status_code == 403 and "isn't a member of any workspace" in r.json()["detail"]
+    assert r.status_code == 403 and "isn't a member of any workspace" in r.json()["error"]
 
 
 async def test_sign_in_is_recorded_in_the_audit_trail_of_the_workspace_being_viewed(api, seed):
@@ -134,9 +134,8 @@ async def test_the_nextjs_request_shape_is_accepted(api, seed):
             await client.post("/api/auth", json={"action": "login", "email": ann["email"], "password": PASSWORD})
         ).status_code == 200
         assert (await client.get("/api/me")).status_code == 200
-        assert (
-            await client.post("/api/auth", json={"action": "register", "email": "x@y.z", "password": "p"})
-        ).status_code == 501
+        r = await client.post("/api/auth", json={"action": "register", "email": "x@y.z", "password": "p"})
+        assert (r.status_code, r.json()) == (400, {"error": "Use a password of at least 8 characters."})
         assert (await client.post("/api/auth", json={"action": "logout"})).status_code == 200
 
 

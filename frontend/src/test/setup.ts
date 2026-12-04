@@ -8,6 +8,19 @@ configure({ asyncUtilTimeout: 5000 });
 
 // jsdom lays nothing out, so it has no scrollIntoView; browsers all do.
 Element.prototype.scrollIntoView ??= () => {};
+// Nor media queries (the sign-in page asks about reduced motion) or a canvas to draw on.
+window.matchMedia ??= (query: string) =>
+  ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }) as MediaQueryList;
+HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
 
 afterEach(() => {
   cleanup();

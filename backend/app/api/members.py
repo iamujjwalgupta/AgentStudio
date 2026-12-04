@@ -2,8 +2,8 @@
 the signed-in person (the banner across the top of every page). Same paths, rules,
 messages and answers as the Next.js app (src/app/api/members, src/app/api/invitations).
 
-Signing up through an invitation link stays in the Next.js app for now, so the link
-in the email points there."""
+The invitation link leads to the sign-in page (APP_URL), where signing up or signing
+in joins the workspace (app/api/auth.py)."""
 
 import uuid
 from typing import Any
@@ -75,7 +75,8 @@ async def invite_member(body: InviteIn, request: Request, user: CurrentUser, ses
 
     inv, path = made["invitation"], f"/login?invite={made['token']}"
     settings = request.app.state.settings
-    link = settings.legacy_app_url.rstrip("/") + path
+    # The new app's sign-in page, which signs up or signs in and joins.
+    link = (settings.app_url or "http://localhost:5190").rstrip("/") + path
     await notify(
         session,
         settings.auth_secret.get_secret_value(),

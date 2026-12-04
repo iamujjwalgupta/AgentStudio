@@ -21,6 +21,7 @@ import "./styles/sandbox.css";
 import "./styles/deliverable.css";
 import "./styles/builder.css";
 import "./styles/chat.css";
+import "./styles/login.css";
 import "./styles/app.css";
 
 const queryClient = new QueryClient({
