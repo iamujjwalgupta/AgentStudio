@@ -87,7 +87,7 @@ test("each key shows its usage, its limits and where it is heading", async () =>
   expect(screen.getByText(/This month runs from 01 Dec to 31 Dec/)).toBeTruthy();
 });
 
-test("links open agents in the current app and runs here, adding a key here; exports come from the new API", async () => {
+test("links open agents and runs here, adding a key here; exports come from the new API", async () => {
   fakeApi({ extra: usageApi({ ...DATA, providers: [{ ...DATA.providers[0]!, configured: false, calls: 0 }] }).handlers });
   renderApp("/usage");
   await screen.findByRole("region", { name: "Google Gemini" });
@@ -95,7 +95,7 @@ test("links open agents in the current app and runs here, adding a key here; exp
   // Connections is in this app now.
   expect(screen.getByRole("link", { name: "Add the key" }).getAttribute("href")).toBe("/connections?add=gemini");
   const limits = screen.getByRole("region", { name: "Limits" });
-  expect(within(limits).getByRole("link", { name: "Invoice matcher" }).getAttribute("href")).toBe("http://localhost:3000/agents/a-1");
+  expect(within(limits).getByRole("link", { name: "Invoice matcher" }).getAttribute("href")).toBe("/agents/a-1");
   const runs = screen.getByRole("region", { name: "Heaviest runs" });
   expect(within(runs).getByRole("link").getAttribute("href")).toBe("/runs/r-1");
   expect(runs.textContent).toContain("awaiting approval");
@@ -108,7 +108,7 @@ test("the breakdowns, the chart's key and range, and the alerts", async () => {
   fakeApi({ extra: api.handlers });
   renderApp("/usage");
   const where = await screen.findByRole("region", { name: "Where the tokens went" });
-  expect(within(where).getByRole("link", { name: "Invoice matcher" }).getAttribute("href")).toBe("http://localhost:3000/agents/a-1");
+  expect(within(where).getByRole("link", { name: "Invoice matcher" }).getAttribute("href")).toBe("/agents/a-1");
   fireEvent.click(within(where).getByRole("button", { name: "Person" }));
   expect(where.textContent).toContain("Scheduled or system2 calls");
   fireEvent.click(within(where).getByRole("button", { name: "Model" }));

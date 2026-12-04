@@ -76,10 +76,10 @@ test("a finished run: what it was asked, what it did, its answer and the summary
   expect(screen.getByText("Query a database, Open a skill")).toBeTruthy();
   expect(screen.getByText("$0.0042")).toBeTruthy();
   expect(screen.getByText("“Not on Slack”")).toBeTruthy();
-  // Runs and the run form are here; the agent's own page is still in the current app.
+  // Runs, the run form and the agent's own page are all here.
   expect(screen.getByRole("link", { name: /Vendor checker/ }).getAttribute("href")).toBe("/runs/c1");
   expect(screen.getByRole("link", { name: /Run again/ }).getAttribute("href")).toBe("/agents/a1/run");
-  expect(screen.getByRole("link", { name: "Open agent" }).getAttribute("href")).toBe("http://localhost:3000/agents/a1");
+  expect(screen.getByRole("link", { name: "Open agent" }).getAttribute("href")).toBe("/agents/a1");
   // Details of a step on request.
   fireEvent.click(screen.getAllByText("Show details")[0]!);
   expect(screen.getByText("Got back")).toBeTruthy();

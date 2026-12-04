@@ -261,7 +261,7 @@ export function ApprovalsPage() {
                     </div>
                     <h2>{current.tool_label}</h2>
                     <div className="apx-meta">
-                      <a href={legacy(`/agents/${current.agent_id}`)}>{current.agent_name}</a>
+                      <Link to={`/agents/${current.agent_id}`}>{current.agent_name}</Link>
                       <span>·</span>
                       <Link to={`/runs/${current.run_id}`}>Open the run</Link>
                       {current.started_by_name && (
@@ -397,7 +397,7 @@ export function ApprovalsPage() {
                       {a.tool_label}
                     </span>
                     <div className="al-desc">
-                      <a href={legacy(`/agents/${a.agent_id}`)}>{a.agent_name}</a>
+                      <Link to={`/agents/${a.agent_id}`}>{a.agent_name}</Link>
                     </div>
                   </div>
                   <div>

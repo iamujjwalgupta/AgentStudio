@@ -220,7 +220,7 @@ export function RunPage() {
       <nav className="rv-crumbs">
         <Link to="/runs">Runs</Link>
         <span>›</span>
-        <a href={legacy(`/agents/${run.agent_id}`)}>{run.agent_name}</a>
+        <Link to={`/agents/${run.agent_id}`}>{run.agent_name}</Link>
       </nav>
       <header className="rv-head">
         <div className="grow">
@@ -254,9 +254,9 @@ export function RunPage() {
           )}
         </div>
         <div className="rv-head-actions">
-          <a href={legacy(`/agents/${run.agent_id}`)} className="btn btn-ghost">
+          <Link to={`/agents/${run.agent_id}`} className="btn btn-ghost">
             Open agent
-          </a>
+          </Link>
           {run.chat_id ? (
             <a href={legacy(`/agents/${run.agent_id}/chat?c=${run.chat_id}`)} className="btn btn-primary">
               <ChatIcon size={13} /> Back to the conversation

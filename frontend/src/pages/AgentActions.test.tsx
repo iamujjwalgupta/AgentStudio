@@ -66,7 +66,8 @@ test("the eye button opens the quick look; a link in the row does not", async ()
     extra: { ...listApi(), "GET /api/agents/a2/summary": () => ({ status: 404, body: { detail: "Not found" } }) },
   });
   renderApp("/agents");
-  fireEvent.click(await screen.findByRole("link", { name: "Close checker" }));
+  // The name is a link to the agent's page, not a way to open the quick look.
+  expect((await screen.findByRole("link", { name: "Close checker" })).getAttribute("href")).toBe("/agents/a2");
   expect(peek()).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Quick look at Close checker" }));
   const panel = await screen.findByRole("dialog", { name: "Agent quick look" });

@@ -103,14 +103,14 @@ test("an offer waiting for you says who sent what, and accepting adds a draft", 
   const earlier = screen.getByRole("table", { name: "Earlier offers" });
   expect(within(earlier).getByText("Withdrawn by sender")).toBeTruthy();
   expect(within(earlier).getByRole("link", { name: "Open agent" }).getAttribute("href")).toBe(
-    "http://localhost:3000/agents/kept",
+    "/agents/kept",
   );
 
   fireEvent.click(within(card).getByRole("button", { name: /Accept into Cat Co/ }));
   const note = await screen.findByRole("status");
   expect(note.textContent).toContain("“Invoice matcher” is now a draft in Cat Co.");
   expect(within(note).getByRole("link", { name: "Open the agent" }).getAttribute("href")).toBe(
-    "http://localhost:3000/agents/new-agent",
+    "/agents/new-agent",
   );
   expect(s.calls).toEqual(["accept i1"]);
   // Read again: the card has gone into the history, and the rail's count is refreshed.
@@ -145,7 +145,7 @@ test("with nothing received it opens on what was sent, and an offer can be withd
   expect(screen.getByRole("tab", { name: /Sent/ }).getAttribute("aria-selected")).toBe("true");
   expect(within(sent).getByText("Draft · “have a look”")).toBeTruthy();
   expect(within(sent).getByText("dan@example.test · Dan Ltd")).toBeTruthy();
-  expect(within(sent).getByText("Close checker").getAttribute("href")).toBe("http://localhost:3000/agents/a9");
+  expect(within(sent).getByText("Close checker").getAttribute("href")).toBe("/agents/a9");
 
   fireEvent.click(within(sent).getByRole("button", { name: "Withdraw" }));
   const dialog = screen.getByRole("dialog", { name: "Withdraw “Close checker”?" });

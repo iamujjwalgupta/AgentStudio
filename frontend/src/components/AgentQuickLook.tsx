@@ -105,9 +105,9 @@ export function AgentQuickLook({ id, timezone, onClose }: { id: string; timezone
             )}
 
             <div className="al-peek-foot">
-              <a href={legacy(`/agents/${a.id}`)} className="btn">
+              <Link to={`/agents/${a.id}`} className="btn">
                 Open builder
-              </a>
+              </Link>
               {a.status !== "retired" && (
                 <>
                   <Link to={`/agents/${a.id}/run`} className="btn">

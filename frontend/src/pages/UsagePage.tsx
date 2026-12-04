@@ -4,7 +4,6 @@ import { PROVIDER_NAME, type LimitChange, type ProviderId, type UsageLimit } fro
 import { useSaveLimit, useUsage } from "@/api/queries";
 import { AlertIcon, CheckIcon, CrossIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import { KindIcon } from "@/components/ConnectorIcons";
-import { legacy } from "@/lib/agents";
 
 /**
  * Usage & limits: every model call the workspace makes, per key, against the limits
@@ -340,7 +339,7 @@ export function UsagePage() {
               <div key={`${l.scope}-${l.target}-${l.period}`} className="ux-tr ux-limits-row" role="row">
                 <span className="ux-on">
                   {l.scope === "provider" ? <KindIcon kind={l.target} size={16} /> : <span className="ux-agent-dot" />}
-                  {l.scope === "agent" ? <a href={legacy(`/agents/${l.target}`)}>{l.name}</a> : l.name}
+                  {l.scope === "agent" ? <Link to={`/agents/${l.target}`}>{l.name}</Link> : l.name}
                 </span>
                 <span>{l.period === "day" ? "Daily" : "Monthly"}</span>
                 <span>{limitText(l)}</span>
@@ -398,7 +397,7 @@ export function UsagePage() {
                 ? data.byAgent.map((r) => ({
                     key: r.id,
                     name: r.name,
-                    href: legacy(`/agents/${r.id}`),
+                    href: `/agents/${r.id}`,
                     sub: `${r.runs} ${r.runs === 1 ? "run" : "runs"}`,
                     tokens: r.tokens,
                     usd: r.usd,
@@ -575,7 +574,7 @@ function Breakdown({ rows }: { rows: { key: string; name: string; href?: string;
       {rows.map((r) => (
         <li key={r.key}>
           <span className="grow">
-            {r.href ? <a href={r.href}>{r.name}</a> : <b>{r.name}</b>}
+            {r.href ? <Link to={r.href}>{r.name}</Link> : <b>{r.name}</b>}
             <span>{r.sub}</span>
           </span>
           <span className="ux-share">

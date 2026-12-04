@@ -5,7 +5,6 @@
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import JSZip from "jszip";
-import { vi } from "vitest";
 import { fakeApi, renderApp } from "@/test/renderApp";
 
 const EXAMPLES = [
@@ -126,11 +125,9 @@ test("no Gemini key: nothing is simulated, and the way to add one", async () => 
   expect(screen.getByRole("link", { name: "Add the Gemini key" }).getAttribute("href")).toBe("/connections?add=gemini");
 });
 
-test("adding it as a draft opens the draft in the builder (still in the current app)", async () => {
+test("adding it as a draft opens the draft in the builder", async () => {
   const api = sandboxApi();
-  fakeApi({ extra: api.handlers });
-  const went: string[] = [];
-  vi.stubGlobal("location", { ...window.location, assign: (u: string) => went.push(u) });
+  const { calls } = fakeApi({ extra: api.handlers });
   renderApp("/sandbox");
   await readExample();
   // The tool with no match becomes "Send an email": a medium-risk action, so it needs approval.
@@ -141,7 +138,7 @@ test("adding it as a draft opens the draft in the builder (still in the current 
   expect(dialog.textContent).toContain("Actions it gets (2)");
   expect(dialog.textContent).toContain("add a connection for Email (SMTP)");
   fireEvent.click(within(dialog).getByRole("button", { name: "Create draft and open it" }));
-  await waitFor(() => expect(went).toEqual(["http://localhost:3000/agents/a-77"]));
+  await waitFor(() => expect(calls).toContain("GET /api/agents/a-77/page"));
   expect(api.sent.at(-1)).toEqual({
     method: "POST",
     path: "/api/sandbox/promote",

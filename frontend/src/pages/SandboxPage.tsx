@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/api/client";
 import { AlertIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, CrossIcon, SparkIcon, UploadIcon, WrenchIcon } from "@/components/icons";
-import { legacy } from "@/lib/agents";
 
 /**
  * The Sandbox: bring in an agent built with Google ADK, LangChain, OpenAI Agents or
@@ -82,6 +81,7 @@ function FwTag({ fw }: { fw: Framework }) {
 }
 
 function SandboxWorkbench({ initialFramework = "" }: { initialFramework?: string }) {
+  const navigate = useNavigate();
   const [stage, setStage] = useState<"import" | "check" | "test">("import");
 
   // ---- import --------------------------------------------------------------------
@@ -700,8 +700,7 @@ function SandboxWorkbench({ initialFramework = "" }: { initialFramework?: string
               throw new Error(e.message || "The draft could not be created.");
             });
             if (!j?.agentId) throw new Error("The draft could not be created.");
-            // The builder has not moved yet: the draft opens in the current app.
-            window.location.assign(legacy(`/agents/${j.agentId}`));
+            navigate(`/agents/${j.agentId}`);
           }}
         />
       )}

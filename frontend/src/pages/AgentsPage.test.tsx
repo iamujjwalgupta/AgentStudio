@@ -5,7 +5,7 @@ import { fakeApi, renderApp } from "@/test/renderApp";
 const listCalls = (calls: string[]) =>
   calls.filter((c) => c.startsWith("GET /api/agents/list") && c.includes("meta=0")).map((c) => new URL(c.slice(4), "http://x").searchParams);
 
-test("home opens the Agents list, with the summary, rows and links into the current app", async () => {
+test("home opens the Agents list, with the summary, rows and links to each agent", async () => {
   fakeApi({ extra: listApi() });
   const app = renderApp("/");
   expect(await screen.findByText("Invoice matcher")).toBeTruthy();
@@ -22,7 +22,7 @@ test("home opens the Agents list, with the summary, rows and links into the curr
   expect(within(invoice).getByText("v1 live")).toBeTruthy();
   expect(within(invoice).getByText("2 waiting").getAttribute("href")).toBe("http://localhost:3000/approvals");
   expect(within(invoice).getByText(/^next /).textContent).toBe("next Thu 03 Dec, 14:30"); // Asia/Kolkata
-  expect(screen.getByText("Invoice matcher").getAttribute("href")).toBe("http://localhost:3000/agents/a1");
+  expect(screen.getByText("Invoice matcher").getAttribute("href")).toBe("/agents/a1");
   expect(within(invoice).getByText("Chat").closest("a")!.getAttribute("href")).toBe("http://localhost:3000/agents/a1/chat");
 
   const notes = screen.getByText("Board notes").closest("[role=row]") as HTMLElement;
@@ -94,7 +94,7 @@ test("an empty workspace says how to start", async () => {
   fakeApi();
   renderApp("/agents");
   expect(await screen.findByText("Nothing here yet")).toBeTruthy();
-  expect(screen.getAllByText("New agent")[0]!.getAttribute("href")).toBe("http://localhost:3000/agents/new");
+  expect(screen.getAllByText("New agent")[0]!.getAttribute("href")).toBe("/agents/new");
 });
 
 test("paging asks for the next page and keeps it in the address", async () => {

@@ -1,9 +1,9 @@
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type AgentListPage, type IncomingShare } from "@/api/client";
 import { useDecideShare, useShareAgent, useShares, useWithdrawShare } from "@/api/queries";
 import { AlertIcon, CheckIcon, CrossIcon, ShareIcon } from "@/components/icons";
-import { legacy } from "@/lib/agents";
 
 /**
  * Shares: agents sent to you from other workspaces (cards to accept or decline,
@@ -72,7 +72,7 @@ export function SharesPage() {
         onSuccess: (r) =>
           setNotice({
             text: `“${s.agent_name}” is now a draft in ${workspace}. Give it your own connections before publishing.`,
-            href: r.agentId ? legacy(`/agents/${r.agentId}`) : undefined,
+            href: r.agentId ? `/agents/${r.agentId}` : undefined,
             link: "Open the agent",
           }),
       },
@@ -106,9 +106,9 @@ export function SharesPage() {
         <div className="sh-notice" role="status">
           <CheckIcon size={13} /> <span className="grow">{notice.text}</span>
           {notice.href && (
-            <a href={notice.href} className="btn btn-sm">
+            <Link to={notice.href} className="btn btn-sm">
               {notice.link}
-            </a>
+            </Link>
           )}
           <button className="sh-x" onClick={() => setNotice(null)} aria-label="Dismiss">
             <CrossIcon size={11} />
@@ -280,9 +280,9 @@ export function SharesPage() {
                     <div className="al-small">{day(s.decided_at)}</div>
                     <div className="al-actions">
                       {s.status === "accepted" && s.accepted_agent_id && (
-                        <a href={legacy(`/agents/${s.accepted_agent_id}`)} className="btn sm al-run">
+                        <Link to={`/agents/${s.accepted_agent_id}`} className="btn sm al-run">
                           Open agent
-                        </a>
+                        </Link>
                       )}
                     </div>
                   </div>
@@ -317,9 +317,9 @@ export function SharesPage() {
           {outgoing.map((s) => (
             <div key={s.id} className="al-row" role="row" style={{ cursor: "default" }}>
               <div className="al-main">
-                <a href={legacy(`/agents/${s.agent_id}`)} className="al-name">
+                <Link to={`/agents/${s.agent_id}`} className="al-name">
                   {s.agent_name}
-                </a>
+                </Link>
                 <div className="al-desc">
                   {s.source_version ? `Published v${s.source_version}` : "Draft"}
                   {s.note ? ` · “${s.note}”` : ""}

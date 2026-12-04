@@ -1,6 +1,6 @@
 import { useIsMutating } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { AgentListParams, AgentRow, Me } from "@/api/client";
 import { DELETE_AGENT_KEY, useAgentList, useAgentListMeta, useSetRetired } from "@/api/queries";
 import { useCurrentUser } from "@/app/RequireAuth";
@@ -260,9 +260,9 @@ export function AgentsPage() {
         <a className="btn btn-ghost" href={legacy("/sandbox")}>
           Import an agent
         </a>
-        <a className="btn btn-primary" href={legacy("/agents/new")}>
+        <Link className="btn btn-primary" to={"/agents/new"}>
           New agent
-        </a>
+        </Link>
       </div>
     </header>
   );
@@ -289,9 +289,9 @@ export function AgentsPage() {
         <div className="empty">
           <h3>Nothing here yet</h3>
           <p>Start with something you do every week. Describe it once and it runs on its own.</p>
-          <a className="btn btn-primary" href={legacy("/agents/new")}>
+          <Link className="btn btn-primary" to={"/agents/new"}>
             New agent
-          </a>
+          </Link>
         </div>
       </div>
     );
@@ -533,9 +533,9 @@ export function AgentsPage() {
                 onClick={(e) => openPeek(e, a)}
               >
                 <div className="al-main">
-                  <a href={legacy(`/agents/${a.id}`)} className="al-name" title={a.name}>
+                  <Link to={`/agents/${a.id}`} className="al-name" title={a.name}>
                     {a.name}
-                  </a>
+                  </Link>
                   <div className="al-desc" title={a.description || undefined}>
                     {a.description || "No description yet"}
                   </div>
@@ -578,9 +578,9 @@ export function AgentsPage() {
                   <DomainTags a={a} />
                   <span className={`pill ${s.cls}`}>{s.label}</span>
                 </div>
-                <a href={legacy(`/agents/${a.id}`)} className="al-card-name" title={a.name}>
+                <Link to={`/agents/${a.id}`} className="al-card-name" title={a.name}>
                   {a.name}
-                </a>
+                </Link>
                 <p className="al-card-desc" title={a.description || undefined}>
                   {a.description || "No description yet"}
                 </p>

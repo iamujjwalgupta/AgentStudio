@@ -82,8 +82,8 @@ test("events are grouped by day, autosaves fold into one row, and each says who,
 
   const published = rowOf("Published agent");
   expect(published.textContent).toContain("Ann Lee·Agent·version 3");
-  // An agent opens in the current app; members are here.
-  expect(within(published).getByText("Invoice matcher").getAttribute("href")).toBe("http://localhost:3000/agents/a-1");
+  // An agent and a member both open here.
+  expect(within(published).getByText("Invoice matcher").getAttribute("href")).toBe("/agents/a-1");
   expect(within(rowOf("Changed a member's role")).getByText("bob@x.io").getAttribute("href")).toBe("/members");
   expect(rowOf("Changed a member's role").textContent).toContain("Access");
 
@@ -145,7 +145,7 @@ test("an event opens with its details, each save, and what else happened to the 
   const drawer = screen.getByRole("dialog");
   expect(drawer.textContent).toContain("Agent · 3 saves");
   expect(within(drawer).getByText("Each save · 3")).toBeTruthy();
-  expect(within(drawer).getByRole("link", { name: /Open agent/ }).getAttribute("href")).toBe("http://localhost:3000/agents/a-1");
+  expect(within(drawer).getByRole("link", { name: /Open agent/ }).getAttribute("href")).toBe("/agents/a-1");
   // The history leaves out the rows already open.
   await waitFor(() => expect(drawer.querySelector(".au-history")).toBeTruthy());
   expect([...drawer.querySelectorAll(".au-history b")].map((b) => b.textContent)).toEqual(["Published agent", "Created agent"]);

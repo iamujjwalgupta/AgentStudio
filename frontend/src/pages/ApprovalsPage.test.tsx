@@ -83,7 +83,7 @@ test("the inbox shows what each held action would do, and approving lets it happ
   const detail = screen.getByRole("region", { name: "Selected approval" });
   expect(within(detail).getByRole("heading", { name: "Send an email" })).toBeTruthy();
   expect(within(detail).getByText("Medium risk")).toBeTruthy();
-  expect(within(detail).getByText("Invoice matcher").getAttribute("href")).toBe("http://localhost:3000/agents/a1");
+  expect(within(detail).getByText("Invoice matcher").getAttribute("href")).toBe("/agents/a1");
   expect(within(detail).getByText("Open the run").getAttribute("href")).toBe("/runs/r1");
   expect(within(detail).getByText("Close coordinator").getAttribute("href")).toBe("/runs/r0");
   expect(detail.textContent).toContain("started by Bob");

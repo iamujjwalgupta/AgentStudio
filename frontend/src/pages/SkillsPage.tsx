@@ -17,7 +17,6 @@ import {
 } from "@/components/icons";
 import { Pagination } from "@/components/Pagination";
 import { SkillMarkdown } from "@/components/SkillMarkdown";
-import { legacy } from "@/lib/agents";
 import { downloadSkillMarkdown } from "@/lib/skillExport";
 
 /**
@@ -626,14 +625,14 @@ function SkillDrawer({
               <ul className="sk-agents">
                 {agents.map((a) => (
                   <li key={a.id}>
-                    <a href={legacy(`/agents/${a.id}`)} className="grow">
+                    <Link to={`/agents/${a.id}`} className="grow">
                       <b>{a.name}</b>
                       <span>
                         {a.in_live && a.published_ver ? `Live in v${a.published_ver}` : ""}
                         {a.in_live && a.in_draft ? " · " : ""}
                         {a.in_draft ? (a.in_live ? "and in the draft" : "In the draft only — not live yet") : a.in_live ? " · removed from the draft" : ""}
                       </span>
-                    </a>
+                    </Link>
                     <span className={`sk-pill ${a.status === "published" ? "green" : a.status === "retired" ? "grey" : "muted"}`}>{a.status}</span>
                   </li>
                 ))}

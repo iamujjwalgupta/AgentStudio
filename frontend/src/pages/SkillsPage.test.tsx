@@ -98,7 +98,7 @@ test("the skills, with how many agents hold each, and the numbers that filter th
   expect([...document.querySelectorAll(".sk-name b")].map((b) => b.textContent)).toEqual(["Ticket triage", "Bank reconciliation"]);
 });
 
-test("a skill's panel: what agents see, who holds it (opening in the current app), and its history", async () => {
+test("a skill's panel: what agents see, who holds it, and its history", async () => {
   fakeApi({ extra: skillsApi().handlers });
   renderApp("/skills");
   fireEvent.click(await screen.findByText("Bank reconciliation"));
@@ -107,7 +107,7 @@ test("a skill's panel: what agents see, who holds it (opening in the current app
   expect(within(panel).getByRole("heading", { name: "Matching" })).toBeTruthy(); // rendered markdown
   fireEvent.click(within(panel).getByRole("tab", { name: /Agents/ }));
   const agent = await within(panel).findByRole("link", { name: /Invoice matcher/ });
-  expect(agent.getAttribute("href")).toBe("http://localhost:3000/agents/a1");
+  expect(agent.getAttribute("href")).toBe("/agents/a1");
   expect(agent.textContent).toContain("Live in v4 · and in the draft");
   fireEvent.click(within(panel).getByRole("tab", { name: "History" }));
   expect(await within(panel).findByText("Renamed from bank-rec")).toBeTruthy();

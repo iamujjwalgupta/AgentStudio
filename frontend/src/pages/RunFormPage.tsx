@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, type RunInput, uploadDocument } from "@/api/client";
 import { useRunForm, useStartRun } from "@/api/queries";
-import { legacy } from "@/lib/agents";
 
 /**
  * How a person actually uses an agent: a port of the Next.js app's run form
@@ -93,9 +92,9 @@ export function RunFormPage() {
           <h1>{agentName}</h1>
           <p className="sub">{spec.purpose || "Give it what it needs, then set it going."}</p>
         </div>
-        <a className="btn" href={legacy(`/agents/${agentId}`)}>
+        <Link className="btn" to={`/agents/${agentId}`}>
           Open in the builder
-        </a>
+        </Link>
       </header>
 
       {!published && (

@@ -177,7 +177,7 @@ test("a connection's drawer: settings, the agents on it, history, and testing it
   expect(drawer.textContent).toContain("Allow write statementsYes");
   expect(drawer.textContent).toContain("Connection stringStored, encrypted");
   expect(drawer.textContent).toContain("Powers: Query a database · Execute SQL write statement");
-  expect(within(drawer).getByRole("link", { name: "Invoice matcher" }).getAttribute("href")).toBe("http://localhost:3000/agents/a-1");
+  expect(within(drawer).getByRole("link", { name: "Invoice matcher" }).getAttribute("href")).toBe("/agents/a-1");
   expect(await within(drawer).findByText("Tested · worked")).toBeTruthy();
 
   fireEvent.click(within(drawer).getByRole("button", { name: "Test connection" }));

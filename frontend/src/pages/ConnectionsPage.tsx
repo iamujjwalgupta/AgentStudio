@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { Connection, ConnectionType, ConnectionTypes, LastTest } from "@/api/client";
 import {
   useConnectionActivity,
@@ -14,7 +14,6 @@ import {
 import { useCurrentUser } from "@/app/RequireAuth";
 import { KindIcon } from "@/components/ConnectorIcons";
 import { AlertIcon, CheckIcon, ClockIcon, CrossIcon, GridIcon, ListIcon, PencilIcon, SearchIcon, TrashIcon } from "@/components/icons";
-import { legacy } from "@/lib/agents";
 import { HEALTH_LABEL, type Health, ago, healthOf, problemOf, whereOf } from "@/lib/connections";
 
 /**
@@ -633,7 +632,7 @@ function ConnectionDrawer({
                   <ul className="cx-agents">
                     {agents.slice(0, 100).map((a) => (
                       <li key={a.id}>
-                        <a href={legacy(`/agents/${a.id}`)}>{a.name}</a>
+                        <Link to={`/agents/${a.id}`}>{a.name}</Link>
                         <span className={`cx-agent-st ${a.status}`}>
                           {a.status === "published" ? "Live" : a.status === "retired" ? "Retired" : "Draft"}
                         </span>

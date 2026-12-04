@@ -19,7 +19,7 @@ import {
   TrashIcon,
   WrenchIcon,
 } from "@/components/icons";
-import { legacy } from "@/lib/agents";
+import { inApp, legacy } from "@/lib/agents";
 
 /**
  * The audit trail: who did what, and when, grouped by day, with back-to-back saves
@@ -55,9 +55,8 @@ const PERIODS = [
 ];
 
 /** Pages that have moved to this app open here; the rest open in the current app. */
-const MOVED = new Set(["/members", "/api-keys"]);
 function Target({ href, className, children, onClick }: { href: string; className: string; children: ReactNode; onClick?: (e: MouseEvent) => void }) {
-  return MOVED.has(href) ? (
+  return inApp(href) ? (
     <Link to={href} className={className} onClick={onClick}>
       {children}
     </Link>
