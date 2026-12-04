@@ -44,3 +44,29 @@ async def test_an_agent_near_its_step_budget_is_told_to_finish(api, seed, tmp_pa
 @pytest.mark.parametrize("left", [1, 2, 3])
 def test_any_count_is_said(left):
     assert budget_warning({}, left).startswith(f"You have {left} steps left")
+
+
+@needs_db
+async def test_at_the_budget_the_agent_may_still_answer_and_the_run_is_marked_for_review(
+    api, seed, tmp_path, monkeypatch
+):
+    # maxSteps 1: stopped after 5 model calls; the 6th has no tools and must answer.
+    monkeypatch.setattr(test_figures, "SPEC", {**test_figures.SPEC, "guardrails": {"maxSteps": 1}})
+    replies = [call(("query_files", {"sql": TOTAL}))] * 5 + [say("Total ₹2,57,501.00; nothing else was checked.")]
+    body, sent, _ = await _run(api, seed, tmp_path, replies)
+
+    assert body["run"]["status"] == "completed", body["run"]["error"]
+    assert body["run"]["output"] == "Total ₹2,57,501.00; nothing else was checked."
+    last = sent[-1]
+    assert "tools" not in last or not last["tools"]
+    assert "Your steps are used up" in str(last["contents"][-1])
+    assert body["run"]["review"]["status"] == "needs_review"
+    assert body["run"]["review"]["issues"][0]["check"] == "budget"
+
+
+@needs_db
+async def test_an_agent_that_still_does_not_answer_fails(api, seed, tmp_path, monkeypatch):
+    monkeypatch.setattr(test_figures, "SPEC", {**test_figures.SPEC, "guardrails": {"maxSteps": 1}})
+    replies = [call(("query_files", {"sql": TOTAL}))] * 5 + [say("")]
+    body, _, _ = await _run(api, seed, tmp_path, replies)
+    assert (body["run"]["status"], body["run"]["error"]) == ("failed", "The run exceeded its step budget.")

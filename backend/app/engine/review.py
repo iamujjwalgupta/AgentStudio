@@ -97,6 +97,16 @@ async def review_run(deps: Any, run_id: str, output: str | None = None) -> dict[
     def issue(check: str, message: str) -> None:
         issues.append({"check": check, "message": message})
 
+    # ── budget ──
+    state = run["state"] if isinstance(run.get("state"), dict) else {}
+    if state.get("budgetExhausted"):
+        checked.append("budget")
+        issue(
+            "budget",
+            "The run used its whole step budget: its answer was written when the budget ran out, without further "
+            "checks.",
+        )
+
     # ── figures ──
     if queries_data(spec):
         checked.append("figures")

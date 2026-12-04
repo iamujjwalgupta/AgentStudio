@@ -73,6 +73,10 @@ def result_view(spec: dict[str, Any], message: str) -> str:
 
 
 BUDGET_WARNING_STEPS = 3
+BUDGET_SPENT = (
+    "Your steps are used up and no tools are left. Give your final answer now, in one or two sentences: what you "
+    "found and did, and what you could not finish."
+)
 
 
 def budget_warning(spec: dict[str, Any], left: int) -> str:
@@ -525,6 +529,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             "checked": checked,
             "figuresChecked": figures_checked,
             "budgetWarned": budget_warned,
+            **({"budgetExhausted": True} if state.get("budgetExhausted") else {}),
             **({"untracedFigures": state["untracedFigures"]} if state.get("untracedFigures") else {}),
         }
 
@@ -542,9 +547,16 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 await finish(deps, run_id, "failed", None, str(e), usage())
                 return
 
+            # At the budget, one last call without tools: the agent can only answer, so a run
+            # that has made its files ends with an answer, marked for review (Phase 0, B05).
+            in_grace = False
             if steps >= max_steps + 4:
-                await finish(deps, run_id, "failed", None, "The run exceeded its step budget.", usage())
-                return
+                if state.get("budgetExhausted") or not messages:
+                    await finish(deps, run_id, "failed", None, "The run exceeded its step budget.", usage())
+                    return
+                in_grace = True
+                state["budgetExhausted"] = True
+                _append_note(messages, BUDGET_SPENT)
 
             # Three steps before the run would be stopped, the agent is told to finish: a run
             # stopped at its budget ends with nothing for the user (Phase 0, case B05).
@@ -553,7 +565,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 _append_note(messages, budget_warning(spec, int(max_steps + 4 - steps)))
 
             t0 = time.monotonic()
-            res = await model_step(deps.http, access, system, messages, 4000, tools)
+            res = await model_step(deps.http, access, system, messages, 4000, [] if in_grace else tools)
             async with deps.session() as s:
                 await record_usage(
                     s,
@@ -574,7 +586,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             messages.append(
                 {"role": "assistant", "content": res.content, **({"gemini": res.gemini} if res.gemini else {})}
             )
-            tool_uses = [b for b in res.content if b.get("type") == "tool_use"]
+            tool_uses = [] if in_grace else [b for b in res.content if b.get("type") == "tool_use"]
             reply = trim("\n".join(text(b.get("text")) for b in res.content if b.get("type") == "text"))
 
             # A reply that only announces the next piece of work is not a deliverable: the
@@ -583,16 +595,18 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             reached = None if tool_uses else stopped_at_step(reply, total_steps)
             announcing = (
                 not tool_uses
+                and not in_grace
                 and nudges < 3
                 and steps < max_steps + 2
                 and (announces_work(reply) or reached is not None)
             )
-            untried = unused_actions(spec, messages) if not tool_uses and not announcing and not checked else []
+            looks_final = not tool_uses and not announcing and not checked and not in_grace
+            untried = unused_actions(spec, messages) if looks_final else []
             # A final answer stating figures no query returned is sent back once.
             stated: list[str] = []
             if not tool_uses and not announcing and not untried and reply and ctx.extra.get("queries_data"):
                 stated = untraced(reply, await run_known(deps, run_id))
-            retry_figures = bool(stated) and not figures_checked and steps < max_steps + 2
+            retry_figures = bool(stated) and not figures_checked and steps < max_steps + 2 and not in_grace
 
             if reply:
                 await add_step(
@@ -648,6 +662,13 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 continue
             if stated:
                 state["untracedFigures"] = stated
+                await _save_state(deps, run_id, snapshot())
+
+            if in_grace:
+                if not reply:
+                    await finish(deps, run_id, "failed", None, "The run exceeded its step budget.", usage())
+                    return
+                # Recorded for the review: the answer was written when the budget ran out.
                 await _save_state(deps, run_id, snapshot())
 
             if not tool_uses:
