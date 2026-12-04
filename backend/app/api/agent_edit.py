@@ -250,7 +250,14 @@ async def publish(agent_id: str, request: Request, user: CurrentUser, session: S
     fails = await edit.publish_checks(session, user.org_id, spec, Deps.of(request.app).keys)
     if fails:
         return JSONResponse({"error": " ".join(fails)}, status_code=400)
-    nxt = (agent["published_ver"] or 0) + 1
+    # After the highest version saved, not the live one: a version can exist above the live
+    # one (Phase 0's test copy was reset to v1 with a v2 kept), and reusing its number fails.
+    highest = (
+        await session.execute(
+            text("select max(version) from agent_versions where agent_id = cast(:a as uuid)"), {"a": agent_id}
+        )
+    ).scalar()
+    nxt = max(agent["published_ver"] or 0, highest or 0) + 1
     await session.execute(
         text(
             """insert into agent_versions (agent_id, version, spec, note, created_by)

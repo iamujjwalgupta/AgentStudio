@@ -94,6 +94,31 @@ async def test_saving_and_publishing(ws, seed):
     assert trail == [("Saved draft", {"name": "AP checker"})]
 
 
+async def test_publishing_numbers_after_the_highest_version_kept(ws, seed, monkeypatch):
+    # Phase 0's test copy of agent B: reset to v1 live with a v2 still saved; publishing as v2 failed.
+    from app.repositories import agent_edit
+
+    async def passes(*_: object) -> list[str]:
+        return []
+
+    monkeypatch.setattr(agent_edit, "publish_checks", passes)
+    await seed.sql(
+        """insert into agent_versions (agent_id, version, spec, created_by)
+           values (cast(:a as uuid), 2, cast(:s as jsonb), cast(:u as uuid))""",
+        a=ws["other"],
+        s=json.dumps(SPEC),
+        u=ws["ann"]["id"],
+    )
+    await seed.sql("update agents set published_ver = 1 where id = cast(:a as uuid)", a=ws["other"])
+    async with ws["as"](ws["ann"]) as client:
+        r = await client.post(f"/api/agents/{ws['other']}/publish", json={"note": "Word report"})
+    assert r.status_code == 200 and r.json()["version"] == 3
+    versions = await seed.sql(
+        "select version from agent_versions where agent_id = cast(:a as uuid) order by version", a=ws["other"]
+    )
+    assert versions == [(1,), (2,), (3,)]
+
+
 async def test_the_new_agent_page_data(ws, seed):
     live = {**SPEC, "brief": "Check vendor payments.", "domain": "Finance · AP (Accounts payable)"}
     await seed.agent(ws["ann"]["org"], "Live AP", spec=live)
