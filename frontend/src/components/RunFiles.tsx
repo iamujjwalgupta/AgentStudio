@@ -43,7 +43,7 @@ export function RunFiles({ files, declared }: { files: RunOutput[]; declared?: s
   return (
     <div className="rf" role="list" aria-label="Files from this run">
       {ordered.map((f) => (
-        <div key={f.id} role="listitem" className={`rf-card${f.id === main ? " main" : ""}`}>
+        <div key={f.id} role="listitem" className={`rf-card${f.id === main ? " is-main" : ""}`}>
           <span className={`rf-icon ${f.ext}`} aria-hidden="true">
             {f.ext.toUpperCase() || "FILE"}
           </span>
