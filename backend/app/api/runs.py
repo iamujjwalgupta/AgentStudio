@@ -22,6 +22,7 @@ from app.engine.run_start import Refused, is_uuid, start_agent_run
 from app.export.js import stringify
 from app.export.prompt import normalise_inputs
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, other_approver_count, own_run_reason
+from app.repositories.run_outputs import run_outputs
 from app.repositories.runs import STUCK_MINUTES, RunFilters, list_runs, run_summary
 from app.tools.catalog import TOOLS
 
@@ -183,6 +184,8 @@ async def get_run(run_id: str, user: CurrentUser, session: Session) -> dict | JS
             order by created_at desc limit 1""",
         r=run_id,
     )
+    # The files it wrote: its deliverables, shown first (documents first).
+    outputs = (await run_outputs(session, user.org_id, [run_id])).get(run_id, [])
     return {
         "run": run,
         "steps": steps,
@@ -190,6 +193,7 @@ async def get_run(run_id: str, user: CurrentUser, session: Session) -> dict | JS
         "parentRun": parent,
         "childRuns": children,
         "deliverable": deliverable,
+        "outputs": outputs,
     }
 
 

@@ -18,6 +18,7 @@ from app.export.js import text as js_text
 from app.export.js import trim as js_trim
 from app.export.prompt import normalise_inputs
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, other_approver_count
+from app.repositories.run_outputs import run_outputs
 from app.repositories.runs import STUCK_MINUTES
 from app.tools.catalog import TOOLS
 
@@ -117,6 +118,8 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
             where run_id = any(cast(:ids as uuid[])) order by created_at""",
         ids=ids,
     )
+    # The files each turn wrote: shown first in the turn, as its deliverable.
+    outputs = await run_outputs(session, user.org_id, ids)
     deliverables = await _rows(
         session,
         """select distinct on (run_id) id::text as id, run_id::text as run_id, spec from deliverables
@@ -153,6 +156,7 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
                 "runId": r["id"],
                 "message": r["message"] if r["message"] is not None else "",
                 "files": given,
+                "outputs": outputs.get(r["id"], []),
                 "values": values,
                 "status": r["status"],
                 "stuck": bool(r["stuck"]),

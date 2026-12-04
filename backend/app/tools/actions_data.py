@@ -626,13 +626,16 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
 
     size = await asyncio.to_thread(save)
     row = await ctx.deps.one(
-        """insert into documents (org_id, name, mime, path, size_bytes, uploaded_by)
-           values (cast(:o as uuid), :n, 'generated', :p, :s, cast(:u as uuid)) returning id::text as id""",
+        """insert into documents (org_id, name, mime, path, size_bytes, uploaded_by, run_id)
+           values (cast(:o as uuid), :n, 'generated', :p, :s, cast(:u as uuid), cast(:r as uuid))
+           returning id::text as id""",
         o=ctx.org_id,
         n=safe,
         p=str(target),
         s=size,
         u=ctx.user_id,
+        # The run's own deliverable: shown first on its page and in the conversation.
+        r=ctx.run_id,
     )
     assert row is not None
     return {

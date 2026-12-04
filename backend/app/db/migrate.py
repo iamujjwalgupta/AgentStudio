@@ -49,6 +49,7 @@ Schema = dict[str, dict[str, dict[str, str]]]  # table -> column -> {"type", "nu
 AFTER_BASELINE: Schema = {
     "runs": {"review": {"type": "jsonb", "nullable": "YES"}},  # 0002
     "approvals": {"impact": {"type": "jsonb", "nullable": "YES"}},  # 0003
+    "documents": {"run_id": {"type": "uuid", "nullable": "YES"}},  # 0004
 }
 
 
