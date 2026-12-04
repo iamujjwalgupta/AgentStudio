@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import text
 
 from app.api.deps import CurrentUser, Session
+from app.domain.output import contract_of
 from app.domain.schedule import to_iso_string
 from app.domain.spec import empty_spec
 from app.engine.context import Deps
@@ -194,6 +195,8 @@ async def get_run(run_id: str, user: CurrentUser, session: Session) -> dict | JS
         "childRuns": children,
         "deliverable": deliverable,
         "outputs": outputs,
+        # What the run was to hand back (app/domain/output.py): its main deliverable is shown first.
+        "contract": contract_of(run["spec"] if isinstance(run["spec"], dict) else {}).as_json(),
     }
 
 

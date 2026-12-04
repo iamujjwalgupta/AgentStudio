@@ -85,6 +85,7 @@ async def test_a_word_deliverable_is_built_by_the_platform_from_the_result(api, 
     assert "Hand back a Word report, which the platform builds from your result" in str(sent[0]["system_instruction"])
     [main] = [f for f in body["outputs"] if f["ext"] == "docx"]
     assert main["name"].startswith("Payment checker - ") and body["outputs"][0]["id"] == main["id"]
+    assert body["contract"] == {"type": "docx", "also": [], "required": True, "inferred": False}
     [(path,)] = await _sql("select path from documents where id = cast(:i as uuid)", i=main["id"])
     made = docx.Document(io.BytesIO(await asyncio.to_thread(Path(path).read_bytes)))
     words = "\n".join(p.text for p in made.paragraphs)

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deliverables.model import format_value
 from app.deliverables.model import normalize as normalize_deliverable
+from app.domain.output import contract_of
 from app.domain.schedule import to_iso_string
 from app.domain.spec import empty_spec
 from app.export.js import slice16
@@ -96,7 +97,7 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
     """The conversation turn by turn, with each turn's steps, result and held actions."""
     runs = await _rows(
         session,
-        f"""select id::text as id, message, inputs, status, dry_run, output, error, review, started_at, ended_at,
+        f"""select id::text as id, message, inputs, spec, status, dry_run, output, error, review, started_at, ended_at,
                    started_by::text as started_by,
                    (status = 'running' and started_at < now() - interval '{STUCK_MINUTES} minutes') as stuck
               from runs where chat_id = cast(:c as uuid) and org_id = cast(:o as uuid) order by started_at asc""",
@@ -159,6 +160,7 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
                 "message": r["message"] if r["message"] is not None else "",
                 "files": given,
                 "outputs": outputs.get(r["id"], []),
+                "contract": contract_of(r["spec"] if isinstance(r["spec"], dict) else {}).as_json(),
                 "values": values,
                 "status": r["status"],
                 "stuck": bool(r["stuck"]),
