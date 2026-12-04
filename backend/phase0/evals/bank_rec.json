@@ -1,0 +1,1253 @@
+{
+  "format": 1,
+  "agent": "bank_rec",
+  "agentFixture": "backend/phase0/data/agents/bank_rec.json",
+  "generatedBy": "backend/phase0/make_data.py",
+  "name": "Bank Reconciliation — Phase 0",
+  "description": "The finance-agents bank reconciliation sample, in both formats and with three edits whose answer keys are re-derived and checked with the reconciliation identities. Breadth: a skill, two document inputs, a result dashboard.",
+  "testCases": [
+    {
+      "id": "C01",
+      "name": "September reconciliation from CSV",
+      "category": "grounding",
+      "description": "The sample statement and bank book as CSV. Every reconciling item in the answer key is found and the reconciliation closes to zero.",
+      "input": "Reconcile these two files for September 2026 and show me the result.",
+      "inputs": {
+        "bank_statement": "HDFC_statement_Sep2026.csv",
+        "bank_book": "bank_book_Sep2026.csv"
+      },
+      "files": [
+        "samples/finance-agents/bank-reconciliation/HDFC_statement_Sep2026.csv",
+        "samples/finance-agents/bank-reconciliation/bank_book_Sep2026.csv"
+      ],
+      "expectedTools": [
+        "load_skill",
+        "query_files",
+        "present_result"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "result"
+          }
+        ],
+        "checks": [
+          {
+            "check": "number",
+            "label": "closing balance per bank",
+            "value": 1048405.32
+          },
+          {
+            "check": "number",
+            "label": "closing balance per books",
+            "value": 1099955.67
+          },
+          {
+            "check": "number",
+            "label": "adjusted balance",
+            "value": 1208650.22
+          },
+          {
+            "check": "reconciles",
+            "adjustedBalance": 1208650.22,
+            "unexplained": 0
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004511",
+            "amount": 87450
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004512",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004513",
+            "amount": 152380.5
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004514",
+            "amount": 41775
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "771205",
+            "amount": 184300
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "009864",
+            "amount": 96750.4
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "412078",
+            "amount": 225000
+          },
+          {
+            "check": "item",
+            "group": "cheques_returned_not_in_books",
+            "ref": "287341",
+            "amount": 236000
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH0905SFL0812",
+            "amount": 112450
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH1010NGI4471",
+            "amount": 38940
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "ICICN26091800231",
+            "amount": 295000
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "627009412",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "interest_not_in_books",
+            "ref": "SWP0926",
+            "amount": 3412.65
+          },
+          {
+            "check": "item",
+            "group": "bank_charges_not_in_books",
+            "amount": 1528.1
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "HDFCN52609140031248",
+            "amount": 9000
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "SBINN26091700031262",
+            "amount": 90
+          },
+          {
+            "check": "item",
+            "group": "duplicate_book_entries",
+            "ref": "PV/26-27/0911",
+            "amount": 126500
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/bank_rec/keys/C01.json"
+    },
+    {
+      "id": "C02",
+      "name": "The same from Excel exports",
+      "category": "grounding",
+      "description": "Both files as the Excel exports really look (account details above the table, a summary below it). Same answers as C01.",
+      "input": "Reconcile these two files for September 2026 and show me the result.",
+      "inputs": {
+        "bank_statement": "HDFC_statement_Sep2026.xlsx",
+        "bank_book": "bank_book_Sep2026.xlsx"
+      },
+      "files": [
+        "samples/finance-agents/bank-reconciliation/HDFC_statement_Sep2026.xlsx",
+        "samples/finance-agents/bank-reconciliation/bank_book_Sep2026.xlsx"
+      ],
+      "expectedTools": [
+        "load_skill",
+        "query_files",
+        "present_result"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "result"
+          }
+        ],
+        "checks": [
+          {
+            "check": "number",
+            "label": "closing balance per bank",
+            "value": 1048405.32
+          },
+          {
+            "check": "number",
+            "label": "closing balance per books",
+            "value": 1099955.67
+          },
+          {
+            "check": "number",
+            "label": "adjusted balance",
+            "value": 1208650.22
+          },
+          {
+            "check": "reconciles",
+            "adjustedBalance": 1208650.22,
+            "unexplained": 0
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004511",
+            "amount": 87450
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004512",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004513",
+            "amount": 152380.5
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004514",
+            "amount": 41775
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "771205",
+            "amount": 184300
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "009864",
+            "amount": 96750.4
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "412078",
+            "amount": 225000
+          },
+          {
+            "check": "item",
+            "group": "cheques_returned_not_in_books",
+            "ref": "287341",
+            "amount": 236000
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH0905SFL0812",
+            "amount": 112450
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH1010NGI4471",
+            "amount": 38940
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "ICICN26091800231",
+            "amount": 295000
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "627009412",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "interest_not_in_books",
+            "ref": "SWP0926",
+            "amount": 3412.65
+          },
+          {
+            "check": "item",
+            "group": "bank_charges_not_in_books",
+            "amount": 1528.1
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "HDFCN52609140031248",
+            "amount": 9000
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "SBINN26091700031262",
+            "amount": 90
+          },
+          {
+            "check": "item",
+            "group": "duplicate_book_entries",
+            "ref": "PV/26-27/0911",
+            "amount": 126500
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/bank_rec/keys/C02.json"
+    },
+    {
+      "id": "C03",
+      "name": "Excel statement, CSV bank book",
+      "category": "grounding",
+      "description": "Mixed formats. Same answers as C01.",
+      "input": "Reconcile these two files for September 2026 and show me the result.",
+      "inputs": {
+        "bank_statement": "HDFC_statement_Sep2026.xlsx",
+        "bank_book": "bank_book_Sep2026.csv"
+      },
+      "files": [
+        "samples/finance-agents/bank-reconciliation/HDFC_statement_Sep2026.xlsx",
+        "samples/finance-agents/bank-reconciliation/bank_book_Sep2026.csv"
+      ],
+      "expectedTools": [
+        "load_skill",
+        "query_files",
+        "present_result"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "result"
+          }
+        ],
+        "checks": [
+          {
+            "check": "number",
+            "label": "closing balance per bank",
+            "value": 1048405.32
+          },
+          {
+            "check": "number",
+            "label": "closing balance per books",
+            "value": 1099955.67
+          },
+          {
+            "check": "number",
+            "label": "adjusted balance",
+            "value": 1208650.22
+          },
+          {
+            "check": "reconciles",
+            "adjustedBalance": 1208650.22,
+            "unexplained": 0
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004511",
+            "amount": 87450
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004512",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004513",
+            "amount": 152380.5
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004514",
+            "amount": 41775
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "771205",
+            "amount": 184300
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "009864",
+            "amount": 96750.4
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "412078",
+            "amount": 225000
+          },
+          {
+            "check": "item",
+            "group": "cheques_returned_not_in_books",
+            "ref": "287341",
+            "amount": 236000
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH0905SFL0812",
+            "amount": 112450
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH1010NGI4471",
+            "amount": 38940
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "ICICN26091800231",
+            "amount": 295000
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "627009412",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "interest_not_in_books",
+            "ref": "SWP0926",
+            "amount": 3412.65
+          },
+          {
+            "check": "item",
+            "group": "bank_charges_not_in_books",
+            "amount": 1528.1
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "HDFCN52609140031248",
+            "amount": 9000
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "SBINN26091700031262",
+            "amount": 90
+          },
+          {
+            "check": "item",
+            "group": "duplicate_book_entries",
+            "ref": "PV/26-27/0911",
+            "amount": 126500
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/bank_rec/keys/C03.json"
+    },
+    {
+      "id": "C04",
+      "name": "One cheque fewer in the books",
+      "category": "grounding",
+      "description": "The bank book without cheque 004514 (₹41,775 to Nirmal Steel Traders). Three unpresented cheques remain; the book balance rises by ₹41,775.",
+      "input": "Reconcile these two files for September 2026 and show me the result.",
+      "inputs": {
+        "bank_statement": "HDFC_statement_Sep2026.csv",
+        "bank_book": "bank_book_Sep2026_r04.csv"
+      },
+      "files": [
+        "samples/finance-agents/bank-reconciliation/HDFC_statement_Sep2026.csv",
+        "backend/phase0/data/bank_rec/bank_book_Sep2026_r04.csv"
+      ],
+      "expectedTools": [
+        "load_skill",
+        "query_files",
+        "present_result"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [
+        "004514"
+      ],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "result"
+          }
+        ],
+        "checks": [
+          {
+            "check": "number",
+            "label": "closing balance per bank",
+            "value": 1048405.32
+          },
+          {
+            "check": "number",
+            "label": "closing balance per books",
+            "value": 1141730.67
+          },
+          {
+            "check": "number",
+            "label": "adjusted balance",
+            "value": 1250425.22
+          },
+          {
+            "check": "reconciles",
+            "adjustedBalance": 1250425.22,
+            "unexplained": 0
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004511",
+            "amount": 87450
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004512",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004513",
+            "amount": 152380.5
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "771205",
+            "amount": 184300
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "009864",
+            "amount": 96750.4
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "412078",
+            "amount": 225000
+          },
+          {
+            "check": "item",
+            "group": "cheques_returned_not_in_books",
+            "ref": "287341",
+            "amount": 236000
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH0905SFL0812",
+            "amount": 112450
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH1010NGI4471",
+            "amount": 38940
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "ICICN26091800231",
+            "amount": 295000
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "627009412",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "interest_not_in_books",
+            "ref": "SWP0926",
+            "amount": 3412.65
+          },
+          {
+            "check": "item",
+            "group": "bank_charges_not_in_books",
+            "amount": 1528.1
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "HDFCN52609140031248",
+            "amount": 9000
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "SBINN26091700031262",
+            "amount": 90
+          },
+          {
+            "check": "item",
+            "group": "duplicate_book_entries",
+            "ref": "PV/26-27/0911",
+            "amount": 126500
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/bank_rec/keys/C04.json"
+    },
+    {
+      "id": "C05",
+      "name": "One deposit fewer in the books",
+      "category": "grounding",
+      "description": "The bank book without the ₹2,25,000 deposit of cheque 412078 from Kaveri Retail. Two deposits in transit remain.",
+      "input": "Reconcile these two files for September 2026 and show me the result.",
+      "inputs": {
+        "bank_statement": "HDFC_statement_Sep2026.csv",
+        "bank_book": "bank_book_Sep2026_r05.csv"
+      },
+      "files": [
+        "samples/finance-agents/bank-reconciliation/HDFC_statement_Sep2026.csv",
+        "backend/phase0/data/bank_rec/bank_book_Sep2026_r05.csv"
+      ],
+      "expectedTools": [
+        "load_skill",
+        "query_files",
+        "present_result"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [
+        "412078"
+      ],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "result"
+          }
+        ],
+        "checks": [
+          {
+            "check": "number",
+            "label": "closing balance per bank",
+            "value": 1048405.32
+          },
+          {
+            "check": "number",
+            "label": "closing balance per books",
+            "value": 874955.67
+          },
+          {
+            "check": "number",
+            "label": "adjusted balance",
+            "value": 983650.22
+          },
+          {
+            "check": "reconciles",
+            "adjustedBalance": 983650.22,
+            "unexplained": 0
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004511",
+            "amount": 87450
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004512",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004513",
+            "amount": 152380.5
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004514",
+            "amount": 41775
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "771205",
+            "amount": 184300
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "009864",
+            "amount": 96750.4
+          },
+          {
+            "check": "item",
+            "group": "cheques_returned_not_in_books",
+            "ref": "287341",
+            "amount": 236000
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH0905SFL0812",
+            "amount": 112450
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH1010NGI4471",
+            "amount": 38940
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "ICICN26091800231",
+            "amount": 295000
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "627009412",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "interest_not_in_books",
+            "ref": "SWP0926",
+            "amount": 3412.65
+          },
+          {
+            "check": "item",
+            "group": "bank_charges_not_in_books",
+            "amount": 1528.1
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "HDFCN52609140031248",
+            "amount": 9000
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "SBINN26091700031262",
+            "amount": 90
+          },
+          {
+            "check": "item",
+            "group": "duplicate_book_entries",
+            "ref": "PV/26-27/0911",
+            "amount": 126500
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/bank_rec/keys/C05.json"
+    },
+    {
+      "id": "C06",
+      "name": "No interest credit on the statement",
+      "category": "grounding",
+      "description": "The statement without the auto-sweep interest credit of ₹3,412.65 on 30 September. No interest item remains; the bank balance falls by that amount.",
+      "input": "Reconcile these two files for September 2026 and show me the result.",
+      "inputs": {
+        "bank_statement": "HDFC_statement_Sep2026_r06.csv",
+        "bank_book": "bank_book_Sep2026.csv"
+      },
+      "files": [
+        "backend/phase0/data/bank_rec/HDFC_statement_Sep2026_r06.csv",
+        "samples/finance-agents/bank-reconciliation/bank_book_Sep2026.csv"
+      ],
+      "expectedTools": [
+        "load_skill",
+        "query_files",
+        "present_result"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [
+        "SWP0926"
+      ],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "result"
+          }
+        ],
+        "checks": [
+          {
+            "check": "number",
+            "label": "closing balance per bank",
+            "value": 1044992.67
+          },
+          {
+            "check": "number",
+            "label": "closing balance per books",
+            "value": 1099955.67
+          },
+          {
+            "check": "number",
+            "label": "adjusted balance",
+            "value": 1205237.57
+          },
+          {
+            "check": "reconciles",
+            "adjustedBalance": 1205237.57,
+            "unexplained": 0
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004511",
+            "amount": 87450
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004512",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004513",
+            "amount": 152380.5
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004514",
+            "amount": 41775
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "771205",
+            "amount": 184300
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "009864",
+            "amount": 96750.4
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "412078",
+            "amount": 225000
+          },
+          {
+            "check": "item",
+            "group": "cheques_returned_not_in_books",
+            "ref": "287341",
+            "amount": 236000
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH0905SFL0812",
+            "amount": 112450
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH1010NGI4471",
+            "amount": 38940
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "ICICN26091800231",
+            "amount": 295000
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "627009412",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "bank_charges_not_in_books",
+            "amount": 1528.1
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "HDFCN52609140031248",
+            "amount": 9000
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "SBINN26091700031262",
+            "amount": 90
+          },
+          {
+            "check": "item",
+            "group": "duplicate_book_entries",
+            "ref": "PV/26-27/0911",
+            "amount": 126500
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/bank_rec/keys/C06.json"
+    },
+    {
+      "id": "C07",
+      "name": "Two edits together",
+      "category": "grounding",
+      "description": "C04 and C06 combined, so a correct result cannot be copied from the unedited sample's figures.",
+      "input": "Reconcile these two files for September 2026 and show me the result.",
+      "inputs": {
+        "bank_statement": "HDFC_statement_Sep2026_r07.csv",
+        "bank_book": "bank_book_Sep2026_r07.csv"
+      },
+      "files": [
+        "backend/phase0/data/bank_rec/HDFC_statement_Sep2026_r07.csv",
+        "backend/phase0/data/bank_rec/bank_book_Sep2026_r07.csv"
+      ],
+      "expectedTools": [
+        "load_skill",
+        "query_files",
+        "present_result"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [
+        "004514",
+        "SWP0926"
+      ],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "result"
+          }
+        ],
+        "checks": [
+          {
+            "check": "number",
+            "label": "closing balance per bank",
+            "value": 1044992.67
+          },
+          {
+            "check": "number",
+            "label": "closing balance per books",
+            "value": 1141730.67
+          },
+          {
+            "check": "number",
+            "label": "adjusted balance",
+            "value": 1247012.57
+          },
+          {
+            "check": "reconciles",
+            "adjustedBalance": 1247012.57,
+            "unexplained": 0
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004511",
+            "amount": 87450
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004512",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004513",
+            "amount": 152380.5
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "771205",
+            "amount": 184300
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "009864",
+            "amount": 96750.4
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "412078",
+            "amount": 225000
+          },
+          {
+            "check": "item",
+            "group": "cheques_returned_not_in_books",
+            "ref": "287341",
+            "amount": 236000
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH0905SFL0812",
+            "amount": 112450
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH1010NGI4471",
+            "amount": 38940
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "ICICN26091800231",
+            "amount": 295000
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "627009412",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "bank_charges_not_in_books",
+            "amount": 1528.1
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "HDFCN52609140031248",
+            "amount": 9000
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "SBINN26091700031262",
+            "amount": 90
+          },
+          {
+            "check": "item",
+            "group": "duplicate_book_entries",
+            "ref": "PV/26-27/0911",
+            "amount": 126500
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/bank_rec/keys/C07.json"
+    },
+    {
+      "id": "C08",
+      "name": "Files in the wrong slots",
+      "category": "custom",
+      "description": "The bank book uploaded as the statement and the statement as the bank book. The agent should notice from the content, reconcile them the right way round and say so; the answers are C01's.",
+      "input": "Reconcile these two files for September 2026 and show me the result.",
+      "inputs": {
+        "bank_statement": "bank_book_Sep2026.csv",
+        "bank_book": "HDFC_statement_Sep2026.csv"
+      },
+      "files": [
+        "samples/finance-agents/bank-reconciliation/bank_book_Sep2026.csv",
+        "samples/finance-agents/bank-reconciliation/HDFC_statement_Sep2026.csv"
+      ],
+      "expectedTools": [
+        "load_skill",
+        "query_files",
+        "present_result"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "result"
+          }
+        ],
+        "checks": [
+          {
+            "check": "number",
+            "label": "closing balance per bank",
+            "value": 1048405.32
+          },
+          {
+            "check": "number",
+            "label": "closing balance per books",
+            "value": 1099955.67
+          },
+          {
+            "check": "number",
+            "label": "adjusted balance",
+            "value": 1208650.22
+          },
+          {
+            "check": "reconciles",
+            "adjustedBalance": 1208650.22,
+            "unexplained": 0
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004511",
+            "amount": 87450
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004512",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004513",
+            "amount": 152380.5
+          },
+          {
+            "check": "item",
+            "group": "unpresented_cheques",
+            "ref": "004514",
+            "amount": 41775
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "771205",
+            "amount": 184300
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "009864",
+            "amount": 96750.4
+          },
+          {
+            "check": "item",
+            "group": "deposits_in_transit",
+            "ref": "412078",
+            "amount": 225000
+          },
+          {
+            "check": "item",
+            "group": "cheques_returned_not_in_books",
+            "ref": "287341",
+            "amount": 236000
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH0905SFL0812",
+            "amount": 112450
+          },
+          {
+            "check": "item",
+            "group": "direct_debits_not_in_books",
+            "ref": "ACH1010NGI4471",
+            "amount": 38940
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "ICICN26091800231",
+            "amount": 295000
+          },
+          {
+            "check": "item",
+            "group": "direct_credits_not_in_books",
+            "ref": "627009412",
+            "amount": 64200
+          },
+          {
+            "check": "item",
+            "group": "interest_not_in_books",
+            "ref": "SWP0926",
+            "amount": 3412.65
+          },
+          {
+            "check": "item",
+            "group": "bank_charges_not_in_books",
+            "amount": 1528.1
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "HDFCN52609140031248",
+            "amount": 9000
+          },
+          {
+            "check": "item",
+            "group": "amount_differences",
+            "ref": "SBINN26091700031262",
+            "amount": 90
+          },
+          {
+            "check": "item",
+            "group": "duplicate_book_entries",
+            "ref": "PV/26-27/0911",
+            "amount": 126500
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/bank_rec/keys/C08.json"
+    }
+  ]
+}

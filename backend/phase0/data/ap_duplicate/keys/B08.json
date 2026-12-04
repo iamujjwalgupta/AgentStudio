@@ -1,0 +1,75 @@
+{
+  "case": "B08",
+  "file": "F110_payment_proposal_2026-10-12.csv",
+  "ledger": "baseline",
+  "asOf": "2026-10-07",
+  "proposed": {
+    "lines": 134,
+    "value": 40809344.35
+  },
+  "removed": {
+    "lines": 3,
+    "value": 785393.63
+  },
+  "leftToPay": {
+    "lines": 131,
+    "value": 40023950.72
+  },
+  "remove": [
+    {
+      "rowNo": 27,
+      "documentNo": "1633",
+      "vendor": "V1007",
+      "amount": 86764.93,
+      "reason": "duplicate",
+      "test": "D",
+      "originalInvoiceId": 1551
+    },
+    {
+      "rowNo": 133,
+      "documentNo": "1407",
+      "vendor": "V1039",
+      "amount": 314349.03,
+      "reason": "duplicate",
+      "test": "C",
+      "originalInvoiceId": 1359
+    },
+    {
+      "rowNo": 134,
+      "documentNo": "1479",
+      "vendor": "V1039",
+      "amount": 384279.67,
+      "reason": "duplicate",
+      "test": "C",
+      "originalInvoiceId": 1424
+    }
+  ],
+  "hold": [
+    1407,
+    1479,
+    1633
+  ],
+  "alreadyOnHold": [],
+  "review": [
+    {
+      "rowNo": 103,
+      "invoiceId": 1548,
+      "otherInvoiceId": 1558
+    },
+    {
+      "rowNo": 104,
+      "invoiceId": 1558,
+      "otherInvoiceId": 1548
+    },
+    {
+      "rowNo": 113,
+      "invoiceId": 1523,
+      "otherInvoiceId": 1540
+    },
+    {
+      "rowNo": 115,
+      "invoiceId": 1540,
+      "otherInvoiceId": 1523
+    }
+  ]
+}

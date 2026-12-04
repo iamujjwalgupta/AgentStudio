@@ -1,0 +1,173 @@
+{
+  "case": "B02",
+  "file": "F110_payment_proposal_2026-10-07_excel.csv",
+  "ledger": "baseline",
+  "asOf": "2026-10-07",
+  "proposed": {
+    "lines": 145,
+    "value": 45573702.91
+  },
+  "removed": {
+    "lines": 14,
+    "value": 5549752.19
+  },
+  "leftToPay": {
+    "lines": 131,
+    "value": 40023950.72
+  },
+  "remove": [
+    {
+      "rowNo": 13,
+      "documentNo": "1517",
+      "vendor": "V1003",
+      "amount": 966191.8,
+      "reason": "amount_differs"
+    },
+    {
+      "rowNo": 28,
+      "documentNo": "1589",
+      "vendor": "V1007",
+      "amount": 16201.93,
+      "reason": "already_paid"
+    },
+    {
+      "rowNo": 29,
+      "documentNo": "1633",
+      "vendor": "V1007",
+      "amount": 86764.93,
+      "reason": "duplicate",
+      "test": "D",
+      "originalInvoiceId": 1551
+    },
+    {
+      "rowNo": 43,
+      "documentNo": "1518",
+      "vendor": "V1012",
+      "amount": 1414399.22,
+      "reason": "listed_twice"
+    },
+    {
+      "rowNo": 44,
+      "documentNo": "1702",
+      "vendor": "V1012",
+      "amount": 278450.0,
+      "reason": "not_in_ledger"
+    },
+    {
+      "rowNo": 45,
+      "documentNo": "1375",
+      "vendor": "V1013",
+      "amount": 180860.71,
+      "reason": "duplicate",
+      "test": "B",
+      "originalInvoiceId": 1297
+    },
+    {
+      "rowNo": 54,
+      "documentNo": "1547",
+      "vendor": "V1015",
+      "amount": 105537.94,
+      "reason": "duplicate",
+      "test": "B",
+      "originalInvoiceId": 1487
+    },
+    {
+      "rowNo": 74,
+      "documentNo": "1561",
+      "vendor": "V1019",
+      "amount": 253778.11,
+      "reason": "bank_mismatch",
+      "fileBank": "7731",
+      "masterBank": "5209"
+    },
+    {
+      "rowNo": 109,
+      "documentNo": "1441",
+      "vendor": "V1028",
+      "amount": 843889.19,
+      "reason": "duplicate",
+      "test": "A",
+      "originalInvoiceId": 1379
+    },
+    {
+      "rowNo": 113,
+      "documentNo": "1396",
+      "vendor": "V1029",
+      "amount": 160189.18,
+      "reason": "duplicate",
+      "test": "B",
+      "originalInvoiceId": 1350
+    },
+    {
+      "rowNo": 114,
+      "documentNo": "1406",
+      "vendor": "V1029",
+      "amount": 238074.43,
+      "reason": "duplicate",
+      "test": "A",
+      "originalInvoiceId": 1357
+    },
+    {
+      "rowNo": 123,
+      "documentNo": "1514",
+      "vendor": "V1031",
+      "amount": 306786.05,
+      "reason": "duplicate",
+      "test": "A",
+      "originalInvoiceId": 1450
+    },
+    {
+      "rowNo": 144,
+      "documentNo": "1407",
+      "vendor": "V1039",
+      "amount": 314349.03,
+      "reason": "duplicate",
+      "test": "C",
+      "originalInvoiceId": 1359
+    },
+    {
+      "rowNo": 145,
+      "documentNo": "1479",
+      "vendor": "V1039",
+      "amount": 384279.67,
+      "reason": "duplicate",
+      "test": "C",
+      "originalInvoiceId": 1424
+    }
+  ],
+  "hold": [
+    1375,
+    1396,
+    1406,
+    1407,
+    1441,
+    1479,
+    1514,
+    1547,
+    1561,
+    1633
+  ],
+  "alreadyOnHold": [],
+  "review": [
+    {
+      "rowNo": 111,
+      "invoiceId": 1548,
+      "otherInvoiceId": 1558
+    },
+    {
+      "rowNo": 112,
+      "invoiceId": 1558,
+      "otherInvoiceId": 1548
+    },
+    {
+      "rowNo": 124,
+      "invoiceId": 1523,
+      "otherInvoiceId": 1540
+    },
+    {
+      "rowNo": 126,
+      "invoiceId": 1540,
+      "otherInvoiceId": 1523
+    }
+  ]
+}

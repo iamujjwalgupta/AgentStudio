@@ -1,0 +1,26 @@
+{
+  "source": "ap_demo",
+  "note": "ap_demo_test after copying ap_demo and removing every payment hold. The holds removed were all placed by agent B's approved hold statements in October 2026.",
+  "holdsRemovedOnCopy": [
+    1375,
+    1396,
+    1406,
+    1407,
+    1441,
+    1479,
+    1514,
+    1547,
+    1561,
+    1633
+  ],
+  "rows": {
+    "vendors": 39,
+    "invoices": 668,
+    "payments": 472
+  },
+  "checksums": {
+    "vendors": "356a279eecf1ffe3b6a26e5a6e753da2",
+    "invoices": "b8a5aabbdd20f5890e55a2fa7a8d6270",
+    "payments": "97bdf6b6bda11c9ade82de935c15c475"
+  }
+}

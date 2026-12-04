@@ -1,0 +1,105 @@
+{
+  "case": "B09",
+  "file": "F110_payment_proposal_2026-10-13.csv",
+  "ledger": "baseline",
+  "asOf": "2026-10-07",
+  "proposed": {
+    "lines": 137,
+    "value": 41859288.22
+  },
+  "removed": {
+    "lines": 6,
+    "value": 1835337.5
+  },
+  "leftToPay": {
+    "lines": 131,
+    "value": 40023950.72
+  },
+  "remove": [
+    {
+      "rowNo": 40,
+      "documentNo": "1375",
+      "vendor": "V1013",
+      "amount": 180860.71,
+      "reason": "duplicate",
+      "test": "B",
+      "originalInvoiceId": 1297
+    },
+    {
+      "rowNo": 49,
+      "documentNo": "1547",
+      "vendor": "V1015",
+      "amount": 105537.94,
+      "reason": "duplicate",
+      "test": "B",
+      "originalInvoiceId": 1487
+    },
+    {
+      "rowNo": 103,
+      "documentNo": "1441",
+      "vendor": "V1028",
+      "amount": 843889.19,
+      "reason": "duplicate",
+      "test": "A",
+      "originalInvoiceId": 1379
+    },
+    {
+      "rowNo": 107,
+      "documentNo": "1396",
+      "vendor": "V1029",
+      "amount": 160189.18,
+      "reason": "duplicate",
+      "test": "B",
+      "originalInvoiceId": 1350
+    },
+    {
+      "rowNo": 108,
+      "documentNo": "1406",
+      "vendor": "V1029",
+      "amount": 238074.43,
+      "reason": "duplicate",
+      "test": "A",
+      "originalInvoiceId": 1357
+    },
+    {
+      "rowNo": 117,
+      "documentNo": "1514",
+      "vendor": "V1031",
+      "amount": 306786.05,
+      "reason": "duplicate",
+      "test": "A",
+      "originalInvoiceId": 1450
+    }
+  ],
+  "hold": [
+    1375,
+    1396,
+    1406,
+    1441,
+    1514,
+    1547
+  ],
+  "alreadyOnHold": [],
+  "review": [
+    {
+      "rowNo": 105,
+      "invoiceId": 1548,
+      "otherInvoiceId": 1558
+    },
+    {
+      "rowNo": 106,
+      "invoiceId": 1558,
+      "otherInvoiceId": 1548
+    },
+    {
+      "rowNo": 118,
+      "invoiceId": 1523,
+      "otherInvoiceId": 1540
+    },
+    {
+      "rowNo": 120,
+      "invoiceId": 1540,
+      "otherInvoiceId": 1523
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "case": "A07",
+  "company": "Narmada Precision Castings Pvt Ltd",
+  "files": {
+    "current": "NPC_trial_balance_Sep2026_set07.csv",
+    "prior": "NPC_trial_balance_Aug2026_set07.csv"
+  },
+  "threshold": {
+    "percent": 25,
+    "amount": 1000000
+  },
+  "totals": {
+    "debit": 143017667.31,
+    "credit": 143017667.31,
+    "difference": 0.0
+  },
+  "balanced": true,
+  "findings": [
+    {
+      "type": "wrong_sign",
+      "account": "1400",
+      "name": "Prepaid expenses",
+      "balance": -36000.0
+    }
+  ],
+  "counts": {
+    "wrong_sign": 1,
+    "suspense": 0,
+    "dormant_active": 0,
+    "large_movement": 0
+  },
+  "notFlagged": [
+    "1110",
+    "1510",
+    "1530",
+    "4100"
+  ]
+}

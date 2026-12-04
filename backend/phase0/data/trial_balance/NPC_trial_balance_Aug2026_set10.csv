@@ -1,0 +1,46 @@
+GL account,GL account name,Closing balance
+1000,Cash in hand,"45,200.00 Dr"
+1010,HDFC Bank current account,"12,48,650.22 Dr"
+1020,ICICI Bank current account,0.00 Dr
+1100,Trade receivables,"82,40,315.60 Dr"
+1110,Allowance for doubtful debts,"3,85,000.00 Cr"
+1150,Advances to suppliers,"4,12,500.00 Dr"
+1200,Inventory - raw materials,"56,73,210.45 Dr"
+1210,Inventory - finished goods,"38,90,455.10 Dr"
+1300,GST input credit,"6,85,320.18 Dr"
+1400,Prepaid expenses,"2,40,000.00 Dr"
+1500,Plant and machinery,"8,45,60,000.00 Dr"
+1510,Accumulated depreciation - plant and machinery,"2,78,45,600.00 Cr"
+1520,Furniture and fixtures,"18,75,000.00 Dr"
+1530,Accumulated depreciation - furniture and fixtures,"6,12,500.00 Cr"
+1600,Security deposits,"7,50,000.00 Dr"
+2000,Trade payables,"64,85,230.75 Cr"
+2100,GST output liability,"5,92,110.40 Cr"
+2110,TDS payable,"1,18,450.00 Cr"
+2200,Accrued expenses,"4,25,000.00 Cr"
+2300,Salaries payable,"18,62,400.00 Cr"
+2400,Term loan - Suraksha Finserv,"1,12,50,000.00 Cr"
+2900,Payroll clearing,0.00 Dr
+2910,GR/IR clearing,0.00 Dr
+2920,Bank in-transit clearing,0.00 Dr
+2930,Credit card settlement clearing,0.00 Dr
+2990,Suspense account,0.00 Dr
+2995,System migration suspense,"2,15,000.00 Cr"
+3000,Share capital,"1,00,00,000.00 Cr"
+3100,Retained earnings,"4,11,20,710.40 Cr"
+4000,Sales - domestic,"2,84,50,000.00 Cr"
+4010,Sales - export,"62,35,000.00 Cr"
+4100,Sales returns,"4,85,000.00 Dr"
+4200,Interest income,"1,24,500.00 Cr"
+5000,Raw materials consumed,"1,48,60,000.00 Dr"
+5100,Direct wages,"42,30,000.00 Dr"
+5200,Power and fuel,"13,40,000.00 Dr"
+6000,Salaries - administration,"28,75,000.00 Dr"
+6100,Rent,"9,60,000.00 Dr"
+6200,Travel and conveyance,"3,15,400.00 Dr"
+6300,Professional fees,"3,00,000.00 Dr"
+6400,Depreciation,"12,40,000.00 Dr"
+6500,Bank charges,"38,450.00 Dr"
+6600,Repairs and maintenance,"4,72,000.00 Dr"
+6700,Advertising and marketing,0.00 Dr
+6800,Interest on term loan,"9,85,000.00 Dr"

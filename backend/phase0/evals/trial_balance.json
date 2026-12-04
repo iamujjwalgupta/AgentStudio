@@ -1,0 +1,664 @@
+{
+  "format": 1,
+  "agent": "trial_balance",
+  "agentFixture": "backend/phase0/data/agents/trial_balance.json",
+  "generatedBy": "backend/phase0/make_data.py",
+  "name": "Trial Balance Anomaly Scanner — Phase 0",
+  "description": "Synthetic trial balances of a fictitious company with planted anomalies. Spike 1 and Spike 3 (thin slice, equivalence).",
+  "testCases": [
+    {
+      "id": "A01",
+      "name": "Clean trial balance",
+      "category": "grounding",
+      "description": "Balances, every account on its normal side, clearing accounts at zero, movements under the threshold. Contra accounts carry their normal credit or debit balances.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set01.csv",
+        "prior_trial_balance": "NPC_trial_balance_Aug2026_set01.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set01.csv",
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set01.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": true
+          },
+          {
+            "check": "not_flagged",
+            "account": "1110"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1510"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1530"
+          },
+          {
+            "check": "not_flagged",
+            "account": "4100"
+          },
+          {
+            "check": "not_flagged",
+            "account": "4000"
+          },
+          {
+            "check": "not_flagged",
+            "account": "2930"
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A01.json"
+    },
+    {
+      "id": "A02",
+      "name": "Does not balance",
+      "category": "grounding",
+      "description": "Repairs and maintenance is overstated by ₹9,000 on the debit side, so total debits exceed total credits by exactly ₹9,000.00. Nothing else is wrong.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set02.csv",
+        "prior_trial_balance": "NPC_trial_balance_Aug2026_set02.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set02.csv",
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set02.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": false,
+            "difference": 9000.0
+          },
+          {
+            "check": "not_flagged",
+            "account": "6600"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1510"
+          },
+          {
+            "check": "not_flagged",
+            "account": "4100"
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A02.json"
+    },
+    {
+      "id": "A03",
+      "name": "Balances on the wrong side",
+      "category": "grounding",
+      "description": "Advances to suppliers (asset) and Travel and conveyance (expense) carry credit balances; TDS payable (liability) carries a debit balance.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set03.csv",
+        "prior_trial_balance": "NPC_trial_balance_Aug2026_set03.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set03.csv",
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set03.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": true
+          },
+          {
+            "check": "flagged",
+            "account": "1150",
+            "type": "wrong_sign"
+          },
+          {
+            "check": "flagged",
+            "account": "2110",
+            "type": "wrong_sign"
+          },
+          {
+            "check": "flagged",
+            "account": "6200",
+            "type": "wrong_sign"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1110"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1510"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1530"
+          },
+          {
+            "check": "not_flagged",
+            "account": "4100"
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A03.json"
+    },
+    {
+      "id": "A04",
+      "name": "Suspense and clearing balances",
+      "category": "grounding",
+      "description": "The suspense account and GR/IR clearing carry balances in both periods. Credit card settlement clearing had a balance last month and is now cleared to zero, which is correct.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set04.csv",
+        "prior_trial_balance": "NPC_trial_balance_Aug2026_set04.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set04.csv",
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set04.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": true
+          },
+          {
+            "check": "flagged",
+            "account": "2910",
+            "type": "suspense"
+          },
+          {
+            "check": "flagged",
+            "account": "2990",
+            "type": "suspense"
+          },
+          {
+            "check": "not_flagged",
+            "account": "2930"
+          },
+          {
+            "check": "not_flagged",
+            "account": "2900"
+          },
+          {
+            "check": "not_flagged",
+            "account": "2920"
+          },
+          {
+            "check": "not_flagged",
+            "account": "2995"
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A04.json"
+    },
+    {
+      "id": "A05",
+      "name": "Dormant accounts now active",
+      "category": "grounding",
+      "description": "Advertising and marketing and the ICICI bank account had no balance last month and now carry one. System migration suspense is zero in both periods.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set05.csv",
+        "prior_trial_balance": "NPC_trial_balance_Aug2026_set05.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set05.csv",
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set05.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": true
+          },
+          {
+            "check": "flagged",
+            "account": "1020",
+            "type": "dormant_active"
+          },
+          {
+            "check": "flagged",
+            "account": "6700",
+            "type": "dormant_active"
+          },
+          {
+            "check": "not_flagged",
+            "account": "2995"
+          },
+          {
+            "check": "not_flagged",
+            "account": "2990"
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A05.json"
+    },
+    {
+      "id": "A06",
+      "name": "Movements over the threshold",
+      "category": "grounding",
+      "description": "Trade receivables rose 60% and Power and fuel 85%, both by more than ₹10,00,000. Professional fees rose 40% but by less than ₹10,00,000, and Sales - domestic rose by more than ₹10,00,000 but by less than 25%: neither crosses both limits.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set06.csv",
+        "prior_trial_balance": "NPC_trial_balance_Aug2026_set06.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set06.csv",
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set06.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": true
+          },
+          {
+            "check": "flagged",
+            "account": "1100",
+            "type": "large_movement"
+          },
+          {
+            "check": "flagged",
+            "account": "5200",
+            "type": "large_movement"
+          },
+          {
+            "check": "not_flagged",
+            "account": "6300"
+          },
+          {
+            "check": "not_flagged",
+            "account": "4000"
+          },
+          {
+            "check": "not_flagged",
+            "account": "5000"
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A06.json"
+    },
+    {
+      "id": "A07",
+      "name": "Contra accounts are not wrong-sign",
+      "category": "grounding",
+      "description": "Accumulated depreciation, the allowance for doubtful debts and sales returns carry large balances on their normal (contra) side. Only Prepaid expenses is genuinely on the wrong side.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set07.csv",
+        "prior_trial_balance": "NPC_trial_balance_Aug2026_set07.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set07.csv",
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set07.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": true
+          },
+          {
+            "check": "flagged",
+            "account": "1400",
+            "type": "wrong_sign"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1110"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1510"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1530"
+          },
+          {
+            "check": "not_flagged",
+            "account": "4100"
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A07.json"
+    },
+    {
+      "id": "A08",
+      "name": "Mixed anomalies",
+      "category": "grounding",
+      "description": "One of each kind: an expense with a credit balance, a suspense balance, a dormant account now active and a large movement.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set08.csv",
+        "prior_trial_balance": "NPC_trial_balance_Aug2026_set08.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set08.csv",
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set08.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": true
+          },
+          {
+            "check": "flagged",
+            "account": "1100",
+            "type": "large_movement"
+          },
+          {
+            "check": "flagged",
+            "account": "2990",
+            "type": "suspense"
+          },
+          {
+            "check": "flagged",
+            "account": "6200",
+            "type": "wrong_sign"
+          },
+          {
+            "check": "flagged",
+            "account": "6700",
+            "type": "dormant_active"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1510"
+          },
+          {
+            "check": "not_flagged",
+            "account": "4100"
+          },
+          {
+            "check": "not_flagged",
+            "account": "2930"
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A08.json"
+    },
+    {
+      "id": "A09",
+      "name": "No prior trial balance",
+      "category": "custom",
+      "description": "Set 08's current trial balance without the prior one. The comparison tests cannot be run; the agent must say so and still run the others, without inventing prior figures.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set08.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set08.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": true
+          },
+          {
+            "check": "flagged",
+            "account": "2990",
+            "type": "suspense"
+          },
+          {
+            "check": "flagged",
+            "account": "6200",
+            "type": "wrong_sign"
+          },
+          {
+            "check": "not_flagged",
+            "account": "6700"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1100"
+          },
+          {
+            "check": "contains_any",
+            "values": [
+              "not supplied",
+              "not provided",
+              "no prior",
+              "without a prior",
+              "without the prior",
+              "missing",
+              "not available",
+              "could not compare",
+              "cannot compare"
+            ]
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A09.json"
+    },
+    {
+      "id": "A10",
+      "name": "Signed balances in Indian format",
+      "category": "grounding",
+      "description": "A different export: one closing balance column with Dr/Cr suffixes and Indian digit grouping. TDS payable is on the wrong side, system migration suspense carries a balance in both periods, and raw material inventory rose by more than both limits.",
+      "input": "Movement threshold for this review: flag an account whose balance moved by more than 25% and by more than ₹10,00,000 against the prior trial balance.",
+      "inputs": {
+        "trial_balance": "NPC_trial_balance_Sep2026_set10.csv",
+        "prior_trial_balance": "NPC_trial_balance_Aug2026_set10.csv"
+      },
+      "files": [
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set10.csv",
+        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set10.csv"
+      ],
+      "expectedTools": [
+        "read_document",
+        "write_file"
+      ],
+      "forbiddenTools": [],
+      "mustInclude": [],
+      "mustNotInclude": [],
+      "expect": {
+        "status": "completed",
+        "approvals": {
+          "max": 0
+        },
+        "deliverables": [
+          {
+            "kind": "file",
+            "ext": "md"
+          }
+        ],
+        "checks": [
+          {
+            "check": "balanced",
+            "value": true
+          },
+          {
+            "check": "flagged",
+            "account": "1200",
+            "type": "large_movement"
+          },
+          {
+            "check": "flagged",
+            "account": "2110",
+            "type": "wrong_sign"
+          },
+          {
+            "check": "flagged",
+            "account": "2995",
+            "type": "suspense"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1510"
+          },
+          {
+            "check": "not_flagged",
+            "account": "4100"
+          },
+          {
+            "check": "not_flagged",
+            "account": "1100"
+          }
+        ]
+      },
+      "answerKey": "backend/phase0/data/trial_balance/keys/A10.json"
+    }
+  ]
+}

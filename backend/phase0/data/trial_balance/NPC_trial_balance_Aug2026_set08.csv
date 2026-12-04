@@ -1,0 +1,47 @@
+Account code,Account name,Debit,Credit
+1000,Cash in hand,45200.00,
+1010,HDFC Bank current account,1248650.22,
+1020,ICICI Bank current account,0.00,
+1100,Trade receivables,8240315.60,
+1110,Allowance for doubtful debts,,385000.00
+1150,Advances to suppliers,412500.00,
+1200,Inventory - raw materials,5673210.45,
+1210,Inventory - finished goods,3890455.10,
+1300,GST input credit,685320.18,
+1400,Prepaid expenses,240000.00,
+1500,Plant and machinery,84560000.00,
+1510,Accumulated depreciation - plant and machinery,,27845600.00
+1520,Furniture and fixtures,1875000.00,
+1530,Accumulated depreciation - furniture and fixtures,,612500.00
+1600,Security deposits,750000.00,
+2000,Trade payables,,6485230.75
+2100,GST output liability,,592110.40
+2110,TDS payable,,118450.00
+2200,Accrued expenses,,425000.00
+2300,Salaries payable,,1862400.00
+2400,Term loan - Suraksha Finserv,,11250000.00
+2900,Payroll clearing,0.00,
+2910,GR/IR clearing,0.00,
+2920,Bank in-transit clearing,0.00,
+2930,Credit card settlement clearing,0.00,
+2990,Suspense account,,120000.00
+2995,System migration suspense,0.00,
+3000,Share capital,,10000000.00
+3100,Retained earnings,,41215710.40
+4000,Sales - domestic,,28450000.00
+4010,Sales - export,,6235000.00
+4100,Sales returns,485000.00,
+4200,Interest income,,124500.00
+5000,Raw materials consumed,14860000.00,
+5100,Direct wages,4230000.00,
+5200,Power and fuel,1340000.00,
+6000,Salaries - administration,2875000.00,
+6100,Rent,960000.00,
+6200,Travel and conveyance,315400.00,
+6300,Professional fees,300000.00,
+6400,Depreciation,1240000.00,
+6500,Bank charges,38450.00,
+6600,Repairs and maintenance,472000.00,
+6700,Advertising and marketing,0.00,
+6800,Interest on term loan,985000.00,
+,Total,135721501.55,135721501.55

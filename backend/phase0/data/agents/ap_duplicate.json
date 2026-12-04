@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "source": {
+    "agentId": "aba79876-fb4e-412e-9c3d-85670116ce18",
+    "version": 3,
+    "exportedAt": "2026-12-04T09:50:11Z"
+  },
+  "agent": {
+    "name": "AP Duplicate Invoice Check",
+    "description": "Checks a proposed supplier payment run before release: removes lines that must not be paid and holds duplicates in the ledger.",
+    "archetype": "operator"
+  },
+  "spec": {
+    "name": "AP Duplicate Invoice Check",
+    "brief": "Before each supplier payment run is released, AP uploads the proposed payment run file (a CSV export of the payment proposal). Check every line against the AP Ledger: lines not in the ledger, already paid or on hold, with a different amount, listed twice, or paying a bank account that differs from the vendor master must come out of the run. Find duplicate invoices with our AP Duplicate Invoice Review procedure. Duplicates, and lines paying the wrong bank account, are put on payment hold in the ledger; a person approves every hold. Produce a report, and a checked copy of the payment run with the bad lines taken out.",
+    "model": "gemini-2.5-flash",
+    "steps": [
+      "Read the AP Duplicate Invoice Review skill, then read the whole payment run file (every page) and list the tables in the AP Ledger.",
+      "Reconcile the file with the ledger by querying with the file attached as the table upload: find the lines not in the ledger, already paid or on hold, with a different amount or bank account, or listed more than once, each by its row_no.",
+      "Run duplicate tests A to E from the skill, each as one query, for the invoices in the file (upload) against the ledger’s invoices of the last 180 days.",
+      "Only now, write out the complete findings: every line to remove with its row_no and reason, and from that list the hold list — every invoice removed as a duplicate (tests A–D) or for a bank-account mismatch.",
+      "Place payment holds with one UPDATE covering exactly the hold list (count them: the UPDATE must name as many invoices as the list has), each with a reason naming the test or both accounts, limited to invoices that are not paid.",
+      "Write two files: the report as Markdown (Remove from this run with row numbers and reasons, the run’s totals from queries, then Held, For review and To recover), and the checked payment run — a copy of the uploaded file with drop_rows built by one query from your findings. Then give the report’s summary as your final answer."
+    ],
+    "swarm": {
+      "enabled": false,
+      "workers": [],
+      "strategy": "router",
+      "supervisorRole": "Triage & Delegate"
+    },
+    "tools": [
+      {
+        "id": "read_document",
+        "gate": "auto"
+      },
+      {
+        "id": "sql_query",
+        "gate": "auto"
+      },
+      {
+        "id": "sql_execute",
+        "gate": "approval"
+      },
+      {
+        "id": "write_file",
+        "gate": "auto"
+      }
+    ],
+    "domain": "Manufacturing · P2P (Accounts Payable)",
+    "engine": "gemini",
+    "inputs": [
+      {
+        "key": "payment_run",
+        "hint": "The proposed payment run, exported as CSV",
+        "type": "file",
+        "label": "Payment run file",
+        "accept": [
+          "csv"
+        ],
+        "required": true
+      }
+    ],
+    "output": {
+      "format": "Markdown report and checked CSV",
+      "instructions": "Open with: lines and value proposed, removed and left to pay; invoices held. Then the tables."
+    },
+    "skills": [
+      "586160ff-63d2-4d0f-9ff1-1cf978103cc6"
+    ],
+    "purpose": "Checks a proposed supplier payment run before release: removes lines that must not be paid and holds duplicates in the ledger.",
+    "sources": [
+      {
+        "scope": "Vendors, invoices and payments. May set payment holds on invoices; nothing else.",
+        "connectionId": "ad80bbb3-d04c-4491-b3e0-aad02651c007"
+      }
+    ],
+    "trigger": {
+      "type": "manual"
+    },
+    "archetype": "operator",
+    "guardrails": {
+      "extra": "Never change amounts, statuses or vendor records. The only change this agent makes is a payment hold.",
+      "maxSteps": 22,
+      "dlpEnabled": false,
+      "stayInScope": true,
+      "rateLimitRpm": 60,
+      "redactEmails": true,
+      "requireCitations": true,
+      "redactCredentials": true,
+      "redactCreditCards": true,
+      "redactPhoneNumbers": true,
+      "escalateOnAmbiguity": true
+    }
+  },
+  "skills": [
+    {
+      "id": "586160ff-63d2-4d0f-9ff1-1cf978103cc6",
+      "name": "ap-duplicate-invoice-review",
+      "label": "AP Duplicate Invoice Review",
+      "description": "Use when checking supplier invoices awaiting payment for duplicates, deciding which to hold, which to send for review, and which were already paid twice.",
+      "instructions": "## Checking a payment run file\n\nWhen you are given a proposed payment run (an export such as an SAP F110 proposal), read every line of it, all pages, before judging anything. Check each line against the ledger and decide:\n\n| Finding | What to do |\n| :--- | :--- |\n| Document number not in the ledger | Remove from the run. Possible fictitious invoice: say so. |\n| Already paid in the ledger | Remove from the run. |\n| Already on payment hold in the ledger | Remove from the run. |\n| Amount differs from the ledger | Remove from the run. The ledger amount stands; the run must be corrected and proposed again. |\n| Same document listed more than once in the file | Keep the first line, remove the others. |\n| Vendor bank account differs from the vendor master | Remove from the run, **place a payment hold** with a reason naming both accounts, and escalate to treasury: possible bank-detail fraud. |\n| Duplicate, tests A–D below | Remove from the run and place a payment hold. |\n| Test E pair | Keep in the run, flag for an AP analyst. |\n\n**Working with the file.** Never copy the file's values into SQL by hand. Query the ledger with the file attached (the `document` option of *Query a database*): it becomes the temporary table `upload`, with `row_no` (its line number) and one text column per file column — `document_no`, `reference`, `vendor`, `amount`, `vendor_bank_last_4` and so on (the result lists them). Join it to the ledger: `upload.document_no::int = invoices.invoice_id`, `upload.vendor = vendors.vendor_id`, compare `upload.amount::numeric` with `invoices.amount` and `upload.vendor_bank_last_4` with `vendors.bank_account_last4`. *Reference* is the supplier's invoice number (`invoice_number`). An invoice's `status` is one of `posted`, `approved` or `paid`, in lower case; `payment_hold` is true when it is held. Name every finding by its `row_no`.\n\n**Totals** come from queries: `select count(*), sum(amount::numeric) from upload` for what was proposed, and the same with `where row_no in (…)` for what is removed.\n\n**The checked copy** of the payment run is *Write a file* with `source_document` set to the uploaded file and `drop_rows` set to the `row_no` of every line to remove — never retyped. For a document listed more than once, drop the later rows and keep the first.\n\nBuild the drop list with one query, not from memory: `select row_no, document_no from upload where document_no::int in (…every invoice you hold…) or row_no in (…every row the reconciliation found…) order by row_no`. Every invoice you hold comes out of the run. Then check it both ways before writing the copy: every row in the list is explained in your *Remove from this run* table, and every line of that table is in the list. The counts must match; a row you cannot explain must not be dropped.\n\n## What counts as a duplicate\n\nCompare every invoice that is not yet paid against all invoices from the last 180 days, paid or not. A pair is a suspected duplicate when it matches one of these tests.\n\n| Test | Match | Confidence |\n| :--- | :--- | :--- |\n| A. Exact | Same vendor, same invoice number, same amount | High |\n| B. Number keyed differently | Same vendor and amount; the invoice numbers have the same **digits** once everything else is removed, ignoring leading zeros | High |\n| C. Duplicate vendor record | Different vendor IDs that share a GSTIN or bank account, same amount, same invoice digits (as in B) | High |\n| D. Amount keyed wrongly | Same vendor, same invoice digits (as in B), amounts with the same digits in a different order (two adjacent digits swapped) | High |\n| E. Same amount, days apart | Same vendor and amount, different invoice digits, invoice dates 0–5 days apart | Review only |\n\n**Invoice digits.** INV-2041, INV2041, 2041, inv/02041 and INVBL2041 all have the digits 2041. In Postgres: `ltrim(regexp_replace(invoice_number, '[^0-9]', '', 'g'), '0')`. Remove only leading zeros, never zeros inside the number.\n\n**Test D in two steps.** SQL cannot easily spot swapped digits, so query pairs with the same vendor and invoice digits but different amounts, then check each pair yourself: keep it only if the two amounts contain exactly the same digits with one adjacent pair swapped (48,250.00 and 42,850.00).\n\n**Each pair once.** A pair belongs to the first test it matches, in the order A, B, C, D, E. Never list a pair under two tests, and never list the same invoice under two outcomes. The later-received invoice of a pair is the suspected duplicate; the earlier one is the original.\n\n## Running the tests\n\n- One simple SELECT per test: a self-join of `invoices` on that test's conditions, joined to `vendors` where it needs GSTIN or bank account. No UNION, no CTE chains, no multiple statements.\n- Days between two dates in Postgres: `abs(i1.invoice_date - i2.invoice_date)` (subtracting dates gives whole days; do not use EXTRACT or DATE_PART on it).\n- If a query fails, read the error, simplify it and run it again. A test whose query never succeeded is reported as **not completed**, with the error, never as \"nothing found\".\n\n## Not duplicates — do not flag\n\n- Recurring charges: the same vendor billing the same amount once a month with a new invoice number each month (rent, subscriptions, retainers). A gap of 25 days or more between them means recurring, not duplicate.\n- Credit notes: negative amounts, or numbers starting `CN`. They reduce what is owed.\n- The same invoice number at two unrelated vendors (different GSTIN and bank account). Numbering schemes overlap.\n\n## What to do with each finding\n\n- **High confidence (A–D), duplicate not yet paid:** place it on payment hold, with a reason naming the test and the original invoice, e.g. `Suspected duplicate of invoice 1450 (test A: exact)`. Never hold the original.\n- **Review only (test E):** do not hold. List it for an AP analyst to check with the vendor.\n- **Both invoices already paid:** a hold cannot help. List it once as a recovery: ask the vendor for a refund or a credit note.\n- **Already on payment hold** (`payment_hold` is true): do not hold it again. List it under \"Already on hold\" with its existing reason, so the team can see it is still unresolved.\n- Never change amounts, statuses or vendor records. A hold is the only change this review makes.\n\n## Report\n\nWhen checking a payment run, start with **Remove from this run** (each line with its reason), then the run's totals: lines and value proposed, removed, and left to pay. Then one table per outcome (Held, Already on hold, For review, To recover; leave out any that are empty), each row with: duplicate invoice ID, original invoice ID, vendor, invoice numbers, dates, amount, test, and payment status. Then the total value held, and anything the data could not settle.\n\nTake every total from the database (`select count(*), sum(amount) from invoices where invoice_id in (…)`), never by adding figures up yourself. Show amounts in INR with thousands separators, e.g. ₹26,20,731.13."
+    }
+  ],
+  "sources": [
+    {
+      "sourceConnectionId": "ad80bbb3-d04c-4491-b3e0-aad02651c007",
+      "name": "AP Ledger (ap_demo)",
+      "kind": "postgres",
+      "allowWrites": true,
+      "scope": "Vendors, invoices and payments. May set payment holds on invoices; nothing else."
+    }
+  ]
+}

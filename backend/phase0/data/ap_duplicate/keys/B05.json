@@ -1,0 +1,43 @@
+{
+  "case": "B05",
+  "file": "F110_payment_proposal_2026-10-08.csv",
+  "ledger": "baseline",
+  "asOf": "2026-10-07",
+  "proposed": {
+    "lines": 131,
+    "value": 40023950.72
+  },
+  "removed": {
+    "lines": 0,
+    "value": 0.0
+  },
+  "leftToPay": {
+    "lines": 131,
+    "value": 40023950.72
+  },
+  "remove": [],
+  "hold": [],
+  "alreadyOnHold": [],
+  "review": [
+    {
+      "rowNo": 102,
+      "invoiceId": 1548,
+      "otherInvoiceId": 1558
+    },
+    {
+      "rowNo": 103,
+      "invoiceId": 1558,
+      "otherInvoiceId": 1548
+    },
+    {
+      "rowNo": 112,
+      "invoiceId": 1523,
+      "otherInvoiceId": 1540
+    },
+    {
+      "rowNo": 114,
+      "invoiceId": 1540,
+      "otherInvoiceId": 1523
+    }
+  ]
+}

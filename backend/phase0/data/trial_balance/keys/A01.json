@@ -1,0 +1,33 @@
+{
+  "case": "A01",
+  "company": "Narmada Precision Castings Pvt Ltd",
+  "files": {
+    "current": "NPC_trial_balance_Sep2026_set01.csv",
+    "prior": "NPC_trial_balance_Aug2026_set01.csv"
+  },
+  "threshold": {
+    "percent": 25,
+    "amount": 1000000
+  },
+  "totals": {
+    "debit": 142895667.31,
+    "credit": 142895667.31,
+    "difference": 0.0
+  },
+  "balanced": true,
+  "findings": [],
+  "counts": {
+    "wrong_sign": 0,
+    "suspense": 0,
+    "dormant_active": 0,
+    "large_movement": 0
+  },
+  "notFlagged": [
+    "1110",
+    "1510",
+    "1530",
+    "4100",
+    "4000",
+    "2930"
+  ]
+}

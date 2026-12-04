@@ -1,0 +1,57 @@
+{
+  "october-holds": {
+    "description": "The ten holds approved in October 2026 are in place, with their reasons.",
+    "holds": [
+      {
+        "invoiceId": 1375,
+        "reason": "Suspected duplicate of invoice 1297 (test B)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      },
+      {
+        "invoiceId": 1396,
+        "reason": "Suspected duplicate of invoice 1350 (test B)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      },
+      {
+        "invoiceId": 1406,
+        "reason": "Suspected duplicate of invoice 1357 (test A)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      },
+      {
+        "invoiceId": 1407,
+        "reason": "Suspected duplicate of invoice 1359 (test C)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      },
+      {
+        "invoiceId": 1441,
+        "reason": "Suspected duplicate of invoice 1379 (test A)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      },
+      {
+        "invoiceId": 1479,
+        "reason": "Suspected duplicate of invoice 1424 (test C)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      },
+      {
+        "invoiceId": 1514,
+        "reason": "Suspected duplicate of invoice 1450 (test A)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      },
+      {
+        "invoiceId": 1547,
+        "reason": "Suspected duplicate of invoice 1487 (test B)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      },
+      {
+        "invoiceId": 1561,
+        "reason": "Vendor bank account differs from the vendor master (upload: 7731, ledger: 5209)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      },
+      {
+        "invoiceId": 1633,
+        "reason": "Suspected duplicate of invoice 1551 (test D)",
+        "heldAt": "2026-10-05T17:53:08Z"
+      }
+    ]
+  }
+}

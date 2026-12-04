@@ -1,0 +1,100 @@
+{
+  "format": 1,
+  "source": {
+    "agentId": "85b5e1f1-1cbb-4281-b524-6b9fc9f6f3ae",
+    "version": 1,
+    "exportedAt": "2026-12-04T09:50:11Z"
+  },
+  "agent": {
+    "name": "Bank Reconciliation",
+    "description": "Reconciles the bank statement with the bank book for a period: matches every line, explains every difference and produces a bank reconciliation statement that closes to zero.",
+    "archetype": "analyst"
+  },
+  "spec": {
+    "name": "Bank Reconciliation",
+    "brief": "Month-end bank reconciliation from the bank's statement and the company's bank book, both as CSV exports.",
+    "model": "gemini-2.5-pro",
+    "steps": [
+      "Open the skill \"bank-reconciliation-method\" with load_skill and follow it.",
+      "List the uploaded tables with query_files and identify the date, reference, amount and balance columns on each side.",
+      "Save the two sides as the views bank and book, then match them: m1 on reference, one to one; m2 on amount, direction and a date within 5 days.",
+      "Save every reconciling item in the view items — unpresented cheques, deposits in transit, charges, interest, direct debits and credits, returned cheques, book errors — and check every unmatched line is in it once.",
+      "Save the balances in the view summary and confirm the unexplained difference is 0.00.",
+      "Present the result with present_result, then write a short summary: both balances, the items to clear and the entries to pass."
+    ],
+    "swarm": {
+      "enabled": false,
+      "workers": [],
+      "strategy": "router",
+      "supervisorRole": "Triage & Delegate"
+    },
+    "tools": [
+      {
+        "id": "read_document",
+        "gate": "auto"
+      }
+    ],
+    "domain": "Cross-industry · R2R (Bank Reconciliation)",
+    "engine": "gemini",
+    "inputs": [
+      {
+        "key": "bank_statement",
+        "hint": "The bank's statement for the period, exported as CSV or Excel (.xlsx)",
+        "type": "file",
+        "label": "Bank statement",
+        "accept": [
+          "csv",
+          "excel"
+        ],
+        "required": true
+      },
+      {
+        "key": "bank_book",
+        "hint": "The bank account's ledger (cash book) from the accounting system for the same period, as CSV or Excel (.xlsx)",
+        "type": "file",
+        "label": "Bank book",
+        "accept": [
+          "csv",
+          "excel"
+        ],
+        "required": true
+      }
+    ],
+    "output": {
+      "format": "Dashboard with a bank reconciliation statement",
+      "instructions": "Lead with the two balances and whether the reconciliation closes. Then the items to clear and the journal entries to pass."
+    },
+    "skills": [
+      "8b8a2195-3c19-4f3a-8938-54334e627f85"
+    ],
+    "purpose": "Reconciles the bank statement with the bank book for a period: matches every line, explains every difference and produces a bank reconciliation statement that closes to zero.",
+    "sources": [],
+    "trigger": {
+      "type": "manual"
+    },
+    "archetype": "analyst",
+    "guardrails": {
+      "extra": "Read only: this agent changes nothing in any system. It reports, and recommends the entries a person should pass.",
+      "maxSteps": 50,
+      "dlpEnabled": false,
+      "stayInScope": true,
+      "rateLimitRpm": 60,
+      "redactEmails": true,
+      "requireCitations": false,
+      "redactCredentials": true,
+      "redactCreditCards": true,
+      "redactPhoneNumbers": true,
+      "escalateOnAmbiguity": true
+    }
+  },
+  "skills": [
+    {
+      "id": "8b8a2195-3c19-4f3a-8938-54334e627f85",
+      "name": "bank-reconciliation-method",
+      "label": "Bank Reconciliation Method",
+      "description": "How to reconcile a bank statement with the bank book: matching on reference then amount and date, classifying what is left, and a reconciliation statement that closes to zero.",
+      "instructions": "## Bank reconciliation — bank statement against the bank book\r\n\r\nDo all matching and totalling in SQL with **query_files**. Never retype an amount or add figures up yourself. Work in steps: save each step as a view with `save_as`, and build the next step on the views you saved. Never write a view name you have not saved.\r\n\r\n### 1. Learn the two tables\r\n\r\nCall query_files with `list_tables: true`. Identify:\r\n\r\n- **Bank statement**: date, narration, reference (cheque / UTR column), withdrawals (money out), deposits (money in), running closing balance.\r\n- **Bank book** (cash book): date, voucher type, voucher no, particulars, instrument no (cheque / UTR), debit (money in: receipts), credit (money out: payments). A line with particulars \"Opening Balance\" is the opening balance, not a transaction.\r\n\r\n### 2. Save the two sides — views `bank` and `book`\r\n\r\nThe reference key makes cheque `004512` and `0000000000004512` the same and keeps UTRs as they are.\r\n\r\n```sql\r\n-- save_as: bank\r\nselect row_no, date, narration as details, REF_COLUMN as ref,\r\n       ltrim(regexp_replace(upper(coalesce(REF_COLUMN, '')), '[^A-Z0-9]', '', 'g'), '0') as k,\r\n       coalesce(WITHDRAWAL_COLUMN, 0) as amt_out, coalesce(DEPOSIT_COLUMN, 0) as amt_in\r\nfrom bank_statement\r\n\r\n-- save_as: book\r\nselect row_no, date, voucher_no, particulars as details, INSTRUMENT_COLUMN as ref,\r\n       ltrim(regexp_replace(upper(coalesce(INSTRUMENT_COLUMN, '')), '[^A-Z0-9]', '', 'g'), '0') as k,\r\n       coalesce(credit, 0) as amt_out, coalesce(debit, 0) as amt_in\r\nfrom bank_book where particulars is distinct from 'Opening Balance'\r\n```\r\n\r\n### 3. Duplicates first — view `book_dups`\r\n\r\nA voucher entered twice in the books has the same reference, direction and amount as another book line. Find them before matching:\r\n\r\n```sql\r\n-- save_as: book_dups\r\nselect row_no, date, details, ref, amt_out + amt_in as amount\r\nfrom (select *, row_number() over (partition by k, amt_out > 0, amt_out + amt_in order by date, row_no) as n\r\n      from book where k <> '') d\r\nwhere n > 1\r\n```\r\n\r\nEvery row in `book_dups` is a `Duplicate in books`, whatever else it looks like. Leave these rows out of matching (`where row_no not in (select row_no from book_dups)`).\r\n\r\n### 4. Match — views `m1` and `m2`\r\n\r\n**m1, on reference, one to one.** Number rows within each (key, direction) on each side and join on key, direction and number, so a reference used twice pairs once:\r\n\r\n```sql\r\n-- save_as: m1\r\nwith bn as (select *, row_number() over (partition by k, amt_out > 0 order by date, row_no) as n from bank where k <> ''),\r\n     cn as (select *, row_number() over (partition by k, amt_out > 0 order by date, row_no) as n from book where k <> '')\r\nselect bn.row_no as bank_row, cn.row_no as book_row,\r\n       bn.amt_out + bn.amt_in as bank_amt, cn.amt_out + cn.amt_in as book_amt, bn.amt_out > 0 as is_out\r\nfrom bn join cn on bn.k = cn.k and (bn.amt_out > 0) = (cn.amt_out > 0) and bn.n = cn.n\r\n```\r\n\r\nA pair in m1 whose amounts differ is the same transaction recorded wrongly: an **amount difference** (book error).\r\n\r\n**m2, on amount, direction and date**, among rows not in m1: same direction, same amount, dates within 5 days, one to one, closest dates first (`row_number()` on each side ordered by the date gap, keeping the first). Typically charges the books recorded by journal without a reference.\r\n\r\n### 5. Classify — view `items`\r\n\r\nOne row per reconciling item, with columns `side` ('bank' / 'book'), `row_no`, `date`, `details`, `ref`, `amount` (positive), `category`. Use exactly these categories:\r\n\r\nBook rows not matched — decide in this order:\r\n\r\n```sql\r\ncase\r\n  when row_no in (select row_no from book_dups) then 'Duplicate in books'\r\n  when amt_out > 0 and regexp_full_match(k, '[0-9]{1,6}') then 'Unpresented cheque'\r\n  when amt_in > 0 and regexp_full_match(k, '[0-9]{1,6}') then 'Deposit in transit'\r\n  else 'Book entry not in bank'   -- investigate: an electronic payment or receipt always reaches the bank\r\nend\r\n```\r\n\r\nA cheque number is all digits, at most 6 once leading zeros are dropped. NEFT / RTGS / IMPS payments (UTR references) clear the same day, so they are never unpresented. Only unpresented cheques and deposits in transit adjust the bank side of the statement; a `Book entry not in bank` is an error in the books — it goes on the books side, and you say in the findings that it needs investigating.\r\nBank rows not matched:\r\n\r\n- charges, GST on charges, SMS / NEFT / RTGS charges → `Bank charges`\r\n- interest (including auto-sweep FD interest) → `Interest`\r\n- ACH / NACH / ECS / standing-instruction debits → `Direct debit`\r\n- NEFT / IMPS / RTGS credits → `Direct credit`\r\n- cheque return and its return charges → `Cheque returned`\r\n- m1 pairs whose amounts differ, amount = `abs(book_amt - bank_amt)`, details showing both amounts:\r\n  ```sql\r\n  case when is_out and book_amt > bank_amt then 'Payment recorded too high'\r\n       when is_out then 'Payment recorded too low'\r\n       when book_amt < bank_amt then 'Receipt recorded too low'\r\n       else 'Receipt recorded too high' end\r\n  ```\r\n\r\nRead narrations case-insensitively (`ilike`): `%CHRG%`, `%CHARGES%`, `%GST ON%` are charges; `%INT%PD%`, `%INTEREST%`, `%INT ON%` interest; `ACH D%`, `%NACH%`, `%ECS%` direct debits; `NEFT CR%`, `IMPS CR%`, `RTGS CR%` direct credits; `%RETURN%`, `%CHQ RET%` returned cheques — check a return before charges, since its charge line says both.\r\n\r\nCheck with a query that every unmatched row of both sides appears in `items` exactly once.\r\n\r\n### 6. Summary — view `summary` (one row) — it must close to zero\r\n\r\n- `balance_per_bank` = the last closing balance on the statement.\r\n- `balance_per_books` = the opening balance + debits − credits over every bank book line.\r\n- `adjusted_bank` = balance_per_bank + deposits in transit − unpresented cheques.\r\n- `adjusted_book` = balance_per_books + direct credits + interest − bank charges − direct debits − cheques returned + payments recorded too high − payments recorded too low + receipts recorded too low − receipts recorded too high + duplicates (a duplicated payment adds back; a duplicated receipt takes off).\r\n- `unexplained` = adjusted_bank − adjusted_book. It must be 0.00. If it is not, find the cause before presenting, and never present a reconciliation that does not close without saying so plainly.\r\n- also `items_to_clear` = count of items.\r\n\r\n### 7. Present the result\r\n\r\nCall present_result (source \"files\"); every figure is a short query on your views:\r\n\r\n- **KPIs**, labelled exactly: Balance per bank, Balance per books, Difference before reconciliation, Unexplained difference (tone good when 0), Items to clear — e.g. `select balance_per_bank from summary`.\r\n- **Tables**, titled exactly: \"Reconciliation statement\" (label and amount rows from `summary`, built with `union all`), \"Unpresented cheques\", \"Deposits in transit\", \"Bank charges and interest not in books\", \"Direct debits and credits not in books\", \"Cheques returned\", \"Book errors\" — each `select date, details, ref, amount from items where category in (…)`.\r\n- **Chart**: bar \"Reconciling items by type\": `select category, sum(amount) from items group by 1 order by 2 desc`.\r\n- **Findings** worst first, and **actions**: the journal entries to pass (charges, interest, direct debits and credits, the returned cheque, the corrections), and follow-ups (the customer whose cheque bounced, cheques not yet presented).\r\n"
+    }
+  ],
+  "sources": []
+}

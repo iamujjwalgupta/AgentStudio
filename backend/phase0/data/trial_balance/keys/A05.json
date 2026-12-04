@@ -1,0 +1,44 @@
+{
+  "case": "A05",
+  "company": "Narmada Precision Castings Pvt Ltd",
+  "files": {
+    "current": "NPC_trial_balance_Sep2026_set05.csv",
+    "prior": "NPC_trial_balance_Aug2026_set05.csv"
+  },
+  "threshold": {
+    "percent": 25,
+    "amount": 1000000
+  },
+  "totals": {
+    "debit": 143825667.31,
+    "credit": 143825667.31,
+    "difference": 0.0
+  },
+  "balanced": true,
+  "findings": [
+    {
+      "type": "dormant_active",
+      "account": "1020",
+      "name": "ICICI Bank current account",
+      "balance": 650000.0,
+      "prior": 0.0
+    },
+    {
+      "type": "dormant_active",
+      "account": "6700",
+      "name": "Advertising and marketing",
+      "balance": 280000.0,
+      "prior": 0.0
+    }
+  ],
+  "counts": {
+    "wrong_sign": 0,
+    "suspense": 0,
+    "dormant_active": 2,
+    "large_movement": 0
+  },
+  "notFlagged": [
+    "2995",
+    "2990"
+  ]
+}

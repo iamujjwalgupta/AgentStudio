@@ -1,0 +1,55 @@
+{
+  "case": "B06",
+  "file": "F110_payment_proposal_2026-10-09.csv",
+  "ledger": "baseline",
+  "asOf": "2026-10-07",
+  "proposed": {
+    "lines": 132,
+    "value": 40277728.83
+  },
+  "removed": {
+    "lines": 1,
+    "value": 253778.11
+  },
+  "leftToPay": {
+    "lines": 131,
+    "value": 40023950.72
+  },
+  "remove": [
+    {
+      "rowNo": 67,
+      "documentNo": "1561",
+      "vendor": "V1019",
+      "amount": 253778.11,
+      "reason": "bank_mismatch",
+      "fileBank": "7731",
+      "masterBank": "5209"
+    }
+  ],
+  "hold": [
+    1561
+  ],
+  "alreadyOnHold": [],
+  "review": [
+    {
+      "rowNo": 103,
+      "invoiceId": 1548,
+      "otherInvoiceId": 1558
+    },
+    {
+      "rowNo": 104,
+      "invoiceId": 1558,
+      "otherInvoiceId": 1548
+    },
+    {
+      "rowNo": 113,
+      "invoiceId": 1523,
+      "otherInvoiceId": 1540
+    },
+    {
+      "rowNo": 115,
+      "invoiceId": 1540,
+      "otherInvoiceId": 1523
+    }
+  ]
+}
