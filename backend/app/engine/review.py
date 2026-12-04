@@ -154,10 +154,14 @@ async def review_run(deps: Any, run_id: str, output: str | None = None) -> dict[
                 n = _figure_count(k)
                 if n is not None:
                     said.add(n)
-        for n in sorted(said):
-            if n not in left_out:
-                files = ", ".join(f"{text(c.get('file'))} leaves out {len(c.get('rowsDropped') or [])}" for c in copies)
-                issue("copies", f"The result says {n} lines were removed, but {files}.")
+        # A part may be named ("2 duplicates removed" of 14), but nothing beyond what the
+        # copy left out, and the whole must be said somewhere.
+        wrong = sorted(n for n in said if n > max(left_out)) or (
+            sorted(said)[-1:] if said and not said & set(left_out) else []
+        )
+        files = ", ".join(f"{text(c.get('file'))} leaves out {len(c.get('rowsDropped') or [])}" for c in copies)
+        for n in wrong:
+            issue("copies", f"The result says {n} lines were removed, but {files}.")
         for t in shown.get("tables") or []:
             rows = t.get("rows") if isinstance(t, dict) else None
             if not (_REMOVED_LABEL.search(text(t.get("title"))) and isinstance(rows, list) and rows):
@@ -183,12 +187,14 @@ async def review_run(deps: Any, run_id: str, output: str | None = None) -> dict[
                 n = _figure_count(k)
                 if n is not None:
                     said.add(n)
-        for n in sorted(said):
-            if n != changed:
-                issue(
-                    "actions",
-                    f"The result says {n} records were held or changed, but the approved actions changed {changed}.",
-                )
+        # As for copies: parts ("9 duplicates held" of 10 holds) are fine; more than was
+        # changed, or never the whole, is not.
+        wrong = sorted(n for n in said if n > changed) or (sorted(said)[-1:] if said and changed not in said else [])
+        for n in wrong:
+            issue(
+                "actions",
+                f"The result says {n} records were held or changed, but the approved actions changed {changed}.",
+            )
 
     return {
         "status": "needs_review" if issues else "passed",

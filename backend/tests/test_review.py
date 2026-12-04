@@ -60,6 +60,12 @@ async def test_holds_said_must_be_the_holds_made():
         }
     ]
     assert (await review_run(Records("10 invoices were placed on hold.", [executed]), "r"))["status"] == "passed"
+    # A part of the holds may be named, with the whole (agent B on Pro, case B01).
+    parts = "Holds Placed: 10 invoices.\nSuspected Duplicates Held in Ledger (9 Invoices, ₹26,20,731.13)"
+    assert (await review_run(Records(parts, [executed]), "r"))["status"] == "passed"
+    # Only parts, never the whole: something is missing.
+    only_part = await review_run(Records("9 invoices were held as duplicates.", [executed]), "r")
+    assert only_part["issues"][0]["message"].startswith("The result says 9 records")
     # Rejected: nothing changed, so nothing may be said to be held.
     rejected = Records("3 invoices put on hold.", [{"kind": "approval", "tool": "sql_execute", "status": "rejected"}])
     assert (await review_run(rejected, "r"))["issues"][0]["check"] == "actions"
