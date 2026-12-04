@@ -36,12 +36,14 @@ _LINES = r"(?:lines?|rows?|entries|records)\b(?!\s*\d)"
 _REMOVED = r"(?:removed|dropped|excluded|taken out|left out|struck out)"
 _RECORDS = r"(?:invoices?|records?|rows?|items?|entries|lines?)\b(?!\s*\d)"
 _CHANGED = r"(?:held|on (?:payment )?hold|placed on (?:payment )?hold|put on (?:payment )?hold|updated|changed)"
+# No other number between a count and what it says happened: in "131 rows kept, exactly
+# 14 rows dropped" only 14 were dropped.
 _REMOVED_CLAIMS = [
-    re.compile(rf"{_NUM}\s+{_LINES}[^.\n]{{0,60}}?\b{_REMOVED}", re.I),
+    re.compile(rf"{_NUM}\s+{_LINES}[^.\n\d]{{0,60}}?\b{_REMOVED}", re.I),
     re.compile(rf"\b{_REMOVED}\b[^\d\n]{{0,25}}{_NUM}\s+{_LINES}", re.I),
 ]
 _CHANGED_CLAIMS = [
-    re.compile(rf"{_NUM}\s+{_RECORDS}[^.\n]{{0,60}}?\b{_CHANGED}", re.I),
+    re.compile(rf"{_NUM}\s+{_RECORDS}[^.\n\d]{{0,60}}?\b{_CHANGED}", re.I),
     re.compile(rf"\b(?:holds?|held|updated|changed)\b[^\d\n]{{0,30}}{_NUM}\s+{_RECORDS}", re.I),
 ]
 _REMOVED_LABEL = re.compile(r"remov|drop|exclu|taken out|left out", re.I)

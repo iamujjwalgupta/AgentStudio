@@ -22,6 +22,9 @@ def test_reading_what_an_answer_says_was_removed_or_held():
     assert claims(run_2, _REMOVED_CLAIMS) == {1}
     assert claims("10 invoices were placed on payment hold; row 3 updated.", _CHANGED_CLAIMS) == {10}
     assert claims("Nothing was removed.", _REMOVED_CLAIMS) == set()
+    # Agent B on Gemini Pro, case B01: only 14 were dropped.
+    assert claims("Checked file (131 rows kept, exactly 14 rows dropped).", _REMOVED_CLAIMS) == {14}
+    assert claims("Removed from Run: 14 lines totaling ₹55,49,752.19", _REMOVED_CLAIMS) == {14}
 
 
 class Records:
