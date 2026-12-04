@@ -204,3 +204,48 @@ test("a finished turn whose outputs disagree with what the agent did is marked f
   const banner = screen.getByRole("alert");
   expect(banner.textContent).toContain("The result says 15 lines were removed, but checked.csv leaves out 0.");
 });
+
+test("a finished turn shows its files first and a short summary; the dashboard waits to be asked for", async () => {
+  const turn = {
+    ...TURN,
+    status: "completed",
+    endedAt: "2026-12-02T14:38:00.000Z",
+    output: "Done: 14 lines removed and 10 invoices held.",
+    approvals: [{ ...TURN.approvals[0]!, status: "approved", decidedByName: "Ann Lee", impact: { summary: "Set payment hold on 10 invoices" } }],
+    outputs: [{ id: "f1", name: "Payment run check.docx", ext: "docx", sizeBytes: 43008, url: "/api/documents/f1", createdAt: "2026-12-02T14:37:50.000Z" }],
+    deliverable: {
+      id: "d1",
+      spec: {
+        title: "Payment run check", summary: "14 of 145 lines removed; 10 invoices held.", currency: "INR",
+        kpis: [{ label: "Left to pay", value: 40023950.72, format: "currency" }], charts: [], findings: [], actions: [], sources: [],
+        tables: [{ title: "Removed lines", columns: [{ key: "row_no", label: "Row" }], rows: [{ row_no: 13 }] }],
+        generatedAt: "2026-12-02T14:38:00.000Z", view: "summary",
+      },
+    },
+  };
+  fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: CHATS } }),
+      "GET /api/chats/c1": () => ({ body: { chat: { id: "c1" }, turns: [turn] } }),
+    },
+  });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={["/agents/a1/chat?c=c1"]}>
+        <Routes />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const files = await screen.findByRole("list", { name: "Files from this run" });
+  expect(files.textContent).toContain("Payment run check.docx");
+  expect(files.textContent).toContain("Main deliverable");
+  const card = screen.getByRole("region", { name: "Result summary" });
+  expect(card.textContent).toContain("14 of 145 lines removed; 10 invoices held.");
+  expect(card.textContent).toContain("Set payment hold on 10 invoices — approved by Ann Lee");
+  // The agent's own words and the dashboard are there on request, not in the way.
+  expect(screen.queryByText("Done: 14 lines removed and 10 invoices held.")).toBeNull();
+  expect(document.querySelector(".ch-result")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Full answer" }));
+  expect(screen.getByText("Done: 14 lines removed and 10 invoices held.")).toBeTruthy();
+});

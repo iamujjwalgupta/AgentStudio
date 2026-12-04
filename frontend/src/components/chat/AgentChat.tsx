@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { SkillMarkdown } from "@/components/SkillMarkdown";
 import { ApprovalImpact, approvalTitle, type Impact } from "@/components/ApprovalImpact";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
+import { ResultSummary } from "@/components/ResultSummary";
+import { RunFiles, type RunOutput } from "@/components/RunFiles";
 import { AlertIcon, ChatIcon, CheckIcon, CopyIcon, CrossIcon, DocIcon, ShieldIcon, SparkIcon, TrashIcon, WrenchIcon } from "@/components/builder/agent-ui";
 import type { SpecInput } from "@/lib/builder/types";
 import type { Deliverable } from "@/lib/deliverable";
@@ -23,6 +25,8 @@ export type ChatTurn = {
   endedAt: string | null;
   steps: { kind: string; tool: string | null; title: string; status: string; ms: number }[];
   deliverable: { id: string; spec: Deliverable } | null;
+  /** The files this turn wrote, documents first. */
+  outputs?: RunOutput[];
   approvals: {
     id: string;
     tool: string;
@@ -30,6 +34,7 @@ export type ChatTurn = {
     risk: string;
     payload: any;
     impact?: Impact | null;
+    decidedByName?: string | null;
     status: string;
     comment: string | null;
     /** Why this person cannot decide it, when they cannot. */
@@ -592,6 +597,9 @@ function Turn({
   decide: (a: ChatTurn["approvals"][number], d: "approved" | "rejected") => void;
 }) {
   const [showSteps, setShowSteps] = useState(false);
+  // The result is shown as a summary card unless it is a dashboard (or one from before).
+  const summaryFirst = t.deliverable?.spec.view === "summary";
+  const [dashboard, setDashboard] = useState(false);
   const [copied, setCopied] = useState(false);
   const working = t.status === "running" && !t.stuck;
   const needsReview = t.status === "completed" && t.review?.status === "needs_review";
@@ -691,23 +699,44 @@ function Turn({
             </section>
           ))}
 
-          {t.output && (
-            <div className="ch-answer">
-              <SkillMarkdown source={t.output} className="ch-md" />
-            </div>
+          {/* File first: the files the turn wrote are its deliverable. */}
+          {t.outputs && t.outputs.length > 0 && <RunFiles files={t.outputs} />}
+
+          {summaryFirst && t.deliverable ? (
+            <>
+              <ResultSummary
+                d={t.deliverable.spec}
+                decisions={decided.map((a) => ({ title: approvalTitle(a), status: a.status, decidedBy: a.decidedByName, comment: a.comment }))}
+                answer={t.output ? <SkillMarkdown source={t.output} className="ch-md" /> : undefined}
+                dashboard={dashboard}
+                onDashboard={() => setDashboard(!dashboard)}
+              />
+              {dashboard && (
+                <div className="ch-result">
+                  <DeliverableView d={t.deliverable.spec} id={t.deliverable.id} compact fullHref={`/deliverables/${t.deliverable.id}`} />
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {t.output && (
+                <div className="ch-answer">
+                  <SkillMarkdown source={t.output} className="ch-md" />
+                </div>
+              )}
+              {t.deliverable && (
+                <div className="ch-result">
+                  <DeliverableView d={t.deliverable.spec} id={t.deliverable.id} compact fullHref={`/deliverables/${t.deliverable.id}`} />
+                </div>
+              )}
+            </>
           )}
 
-          {t.deliverable && (
-            <div className="ch-result">
-              <DeliverableView d={t.deliverable.spec} id={t.deliverable.id} compact fullHref={`/deliverables/${t.deliverable.id}`} />
-            </div>
-          )}
-
-          {decided.length > 0 && (
+          {decided.length > 0 && !summaryFirst && (
             <div className="ch-decided">
               {decided.map((a) => (
                 <span key={a.id} className={`ch-decision ${a.status}`}>
-                  {a.status === "approved" ? <CheckIcon size={11} /> : <CrossIcon size={9} />} {a.label} — {a.status}
+                  {a.status === "approved" ? <CheckIcon size={11} /> : <CrossIcon size={9} />} {approvalTitle(a)} — {a.status}
                   {a.comment ? <em> “{a.comment}”</em> : null}
                 </span>
               ))}

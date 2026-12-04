@@ -40,6 +40,8 @@ export type Deliverable = {
   /** Where the figures came from, for the footer: connection and file names. */
   sources: string[];
   generatedAt: string;
+  /** Shown first as a summary card (the default) or as the full dashboard; absent on older results (dashboard). */
+  view?: "summary" | "dashboard";
 };
 
 export const TABLE_ROW_CAP = 500;
@@ -201,6 +203,7 @@ export function normalizeDeliverable(raw: any): Deliverable {
       .map((a: any) => ({ text: str(a.text ?? a, 300), ...(str(a.owner) ? { owner: str(a.owner, 80) } : {}) })),
     sources: (Array.isArray(r.sources) ? r.sources : []).map((s: any) => str(s, 120)).filter(Boolean).slice(0, 6),
     generatedAt: str(r.generatedAt, 40) || new Date().toISOString(),
+    ...(r.view === "summary" || r.view === "dashboard" ? { view: r.view } : {}),
   };
 }
 

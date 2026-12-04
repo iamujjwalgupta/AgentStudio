@@ -5,6 +5,8 @@ import { ApiError, type RunApproval, type RunDetail, type RunStep } from "@/api/
 import { runKey, useDecideApproval, useRun } from "@/api/queries";
 import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
+import { ResultSummary } from "@/components/ResultSummary";
+import { RunFiles } from "@/components/RunFiles";
 import {
   AlertIcon,
   BookIcon,
@@ -112,6 +114,8 @@ export function RunPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ text: string; href?: string; link?: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // A summary result opens as its card; its dashboard on request, from what was stored.
+  const [showDashboard, setShowDashboard] = useState(false);
   // The correction being turned into a skill, while its dialog is open.
   const [teachFor, setTeachFor] = useState<CorrectionModalContext | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -165,6 +169,8 @@ export function RunPage() {
   }
 
   const { run, approvals, parentRun, childRuns, deliverable } = q.data;
+  const outputs = q.data.outputs ?? [];
+  const result = deliverable ? normalizeDeliverable(deliverable.spec) : null;
   const s = statusOf(run.status, run.stuck, run.review?.status);
   const kind = triggerKind(run);
   const pending = approvals.filter((a) => a.status === "pending");
@@ -326,14 +332,26 @@ export function RunPage() {
         </div>
       )}
 
-      {deliverable && (
-        <div className="rv-result">
-          <DeliverableView
-            d={normalizeDeliverable(deliverable.spec)}
-            id={deliverable.id}
-            compact
-            fullHref={`/deliverables/${deliverable.id}`}
+      {/* File first: the run's files, then its summary; the dashboard only when it is one, or asked for. */}
+      {outputs.length > 0 && (
+        <section className="rv-card rv-files" aria-label="Deliverables">
+          <h2 className="rv-label">Deliverables</h2>
+          <RunFiles files={outputs} />
+        </section>
+      )}
+      {result && result.view === "summary" && (
+        <div className="rv-summary">
+          <ResultSummary
+            d={result}
+            decisions={decided.map((a) => ({ title: approvalTitle(a), status: a.status, decidedBy: a.decided_by_name, comment: a.comment }))}
+            dashboard={showDashboard}
+            onDashboard={() => setShowDashboard(!showDashboard)}
           />
+        </div>
+      )}
+      {deliverable && result && (result.view !== "summary" || showDashboard) && (
+        <div className="rv-result">
+          <DeliverableView d={result} id={deliverable.id} compact fullHref={`/deliverables/${deliverable.id}`} />
         </div>
       )}
 

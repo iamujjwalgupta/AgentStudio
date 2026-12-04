@@ -208,3 +208,72 @@ test("a completed run that passed its review reads as succeeded", async () => {
   expect(screen.getAllByText("Succeeded").length).toBeGreaterThan(0);
   expect(screen.queryByRole("alert", { name: "Needs review" })).toBeNull();
 });
+
+const RESULT = {
+  title: "Payment run check",
+  summary: "Checked the 7 October payment run: 14 of 145 lines removed and 10 invoices put on payment hold.",
+  currency: "INR",
+  kpis: [
+    { label: "Proposed", value: 45573702.91, format: "currency", note: "145 lines" },
+    { label: "Left to pay", value: 40023950.72, format: "currency", note: "131 lines" },
+  ],
+  charts: [],
+  tables: [{ title: "Removed lines", columns: [{ key: "row_no", label: "Row" }, { key: "reason", label: "Reason" }], rows: [{ row_no: 13, reason: "Amount differs" }] }],
+  findings: [],
+  actions: [{ text: "Release the checked run", owner: "Treasury" }],
+  sources: [],
+  generatedAt: "2026-10-07T09:01:00.000Z",
+  view: "summary",
+};
+const FILES = [
+  { id: "f2", name: "checked.csv", ext: "csv", sizeBytes: 17230, url: "/api/documents/f2", createdAt: "2026-10-07T09:00:50.000Z", copyOf: { file: "run.csv", rowsKept: 131, rowsLeftOut: 14 } },
+  { id: "f1", name: "Payment run check.docx", ext: "docx", sizeBytes: 43008, url: "/api/documents/f1", createdAt: "2026-10-07T09:00:55.000Z" },
+];
+
+test("file first: the run's files lead, then a summary card from the stored result; detail and the dashboard open without asking again", async () => {
+  const approved = { ...RUN.approvals[0]!, status: "approved" as const, comment: null, tool: "sql_execute", tool_label: "Execute SQL write statement", impact: { summary: "Set payment hold on 10 invoices" } as any };
+  const { calls } = fakeApi({
+    extra: {
+      "GET /api/runs/r1": () => ({
+        body: { ...RUN, approvals: [approved], outputs: FILES, deliverable: { id: "d1", spec: RESULT, created_at: "2026-10-07T09:01:00.000Z" } },
+      }),
+    },
+  });
+  renderApp("/runs/r1");
+
+  const files = await screen.findByRole("list", { name: "Files from this run" });
+  const cards = within(files).getAllByRole("listitem");
+  // The document first, marked as the main deliverable; the checked copy says what it is.
+  expect(within(cards[0]!).getByText("Payment run check.docx")).toBeTruthy();
+  expect(within(cards[0]!).getByText("Main deliverable")).toBeTruthy();
+  expect(within(cards[0]!).getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/api/documents/f1");
+  expect(within(cards[1]!).getByText("Checked copy of run.csv · 131 of 145 lines kept, 14 left out")).toBeTruthy();
+
+  const card = screen.getByRole("region", { name: "Result summary" });
+  expect(within(card).getByText(RESULT.summary)).toBeTruthy();
+  expect(within(card).getByText("₹4,55,73,702.91")).toBeTruthy();
+  expect(within(card).getByText(/Set payment hold on 10 invoices — approved by Avi/)).toBeTruthy();
+  expect(within(card).getByText("Release the checked run (Treasury)")).toBeTruthy();
+  // No dashboard until asked for.
+  expect(document.querySelector(".rv-result")).toBeNull();
+
+  const before = calls.length;
+  fireEvent.click(within(card).getByRole("button", { name: "Removed lines (1)" }));
+  expect(within(card).getByText("Amount differs")).toBeTruthy();
+  fireEvent.click(within(card).getByRole("button", { name: "Show as dashboard" }));
+  expect(document.querySelector(".rv-result")).not.toBeNull();
+  // Both came from what was stored: nothing more was asked of the server, or the model.
+  expect(calls.length).toBe(before);
+});
+
+test("a result made as a dashboard is still shown as one", async () => {
+  fakeApi({
+    extra: {
+      "GET /api/runs/r1": () => ({ body: { ...RUN, deliverable: { id: "d1", spec: { ...RESULT, view: "dashboard" }, created_at: "2026-10-07T09:01:00.000Z" } } }),
+    },
+  });
+  renderApp("/runs/r1");
+  await screen.findByRole("heading", { name: "Payment checker", level: 1 });
+  expect(document.querySelector(".rv-result")).not.toBeNull();
+  expect(screen.queryByRole("region", { name: "Result summary" })).toBeNull();
+});

@@ -10,6 +10,7 @@ import "./styles/export.css";
 import "./styles/shares.css";
 import "./styles/approvals.css";
 import "./styles/runs.css";
+import "./styles/results.css";
 import "./styles/members.css";
 import "./styles/api-keys.css";
 import "./styles/audit.css";

@@ -122,7 +122,7 @@ export function DeliverableView({
   );
 }
 
-function TableCard({ t, currency, compact }: { t: Table; currency: string; compact: boolean }) {
+export function TableCard({ t, currency, compact }: { t: Table; currency: string; compact: boolean }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [all, setAll] = useState(false);
   const [query, setQuery] = useState("");

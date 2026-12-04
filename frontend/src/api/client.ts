@@ -1,4 +1,5 @@
 import type { Impact } from "@/components/ApprovalImpact";
+import type { RunOutput } from "@/components/RunFiles";
 // A small typed fetch wrapper for /api. It will be replaced by a client generated
 // from the backend's OpenAPI schema (/api/openapi.json) as endpoints move across.
 
@@ -647,6 +648,8 @@ export type RunDetail = {
     input: string | null;
   }[];
   deliverable: { id: string; spec: unknown; created_at: string } | null;
+  /** The files the run wrote, documents first: its deliverables. */
+  outputs?: RunOutput[];
 };
 
 /** A declared input of an agent, as the run form asks for it. */
