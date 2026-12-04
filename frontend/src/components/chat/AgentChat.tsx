@@ -5,6 +5,7 @@ import { ApprovalImpact, approvalTitle, type Impact } from "@/components/Approva
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
 import { ResultSummary } from "@/components/ResultSummary";
 import { RunFiles, type RunOutput } from "@/components/RunFiles";
+import { declaredExt, type Contract } from "@/lib/builder/output";
 import { AlertIcon, ChatIcon, CheckIcon, CopyIcon, CrossIcon, DocIcon, ShieldIcon, SparkIcon, TrashIcon, WrenchIcon } from "@/components/builder/agent-ui";
 import type { SpecInput } from "@/lib/builder/types";
 import type { Deliverable } from "@/lib/deliverable";
@@ -27,6 +28,8 @@ export type ChatTurn = {
   deliverable: { id: string; spec: Deliverable } | null;
   /** The files this turn wrote, documents first. */
   outputs?: RunOutput[];
+  /** What the turn was to hand back; its main file is marked. */
+  contract?: Contract;
   approvals: {
     id: string;
     tool: string;
@@ -700,7 +703,7 @@ function Turn({
           ))}
 
           {/* File first: the files the turn wrote are its deliverable. */}
-          {t.outputs && t.outputs.length > 0 && <RunFiles files={t.outputs} />}
+          {t.outputs && t.outputs.length > 0 && <RunFiles files={t.outputs} declared={declaredExt(t.contract)} />}
 
           {summaryFirst && t.deliverable ? (
             <>

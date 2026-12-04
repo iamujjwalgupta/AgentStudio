@@ -7,6 +7,7 @@ import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
 import { ResultSummary } from "@/components/ResultSummary";
 import { RunFiles } from "@/components/RunFiles";
+import { declaredExt } from "@/lib/builder/output";
 import {
   AlertIcon,
   BookIcon,
@@ -336,7 +337,7 @@ export function RunPage() {
       {outputs.length > 0 && (
         <section className="rv-card rv-files" aria-label="Deliverables">
           <h2 className="rv-label">Deliverables</h2>
-          <RunFiles files={outputs} />
+          <RunFiles files={outputs} declared={declaredExt(q.data.contract)} />
         </section>
       )}
       {result && result.view === "summary" && (

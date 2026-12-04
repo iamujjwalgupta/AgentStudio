@@ -1,7 +1,7 @@
 /**
  * The files a run wrote, shown first: they are its deliverable. Documents (Word, PDF,
  * Excel, PowerPoint) lead, and the main deliverable (the file the agent's output
- * promises; until output types exist, its first document) is marked. A corrected copy
+ * contract declares, lib/builder/output.ts; else its first document) is marked. A corrected copy
  * says what it is a copy of and how many lines it kept. Styles: results.css (rf-*).
  */
 

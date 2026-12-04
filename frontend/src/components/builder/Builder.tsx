@@ -8,6 +8,7 @@ import { KindIcon } from "@/components/ConnectorIcons";
 import { kindLabel } from "@/lib/builder/connectionTypes";
 import { formatDate, formatDateTime, formatWhen } from "@/lib/builder/format";
 import VersionDiff from "./VersionDiff";
+import { DeliverablePicker } from "./DeliverablePicker";
 import { diffSpecs, type Change } from "@/lib/builder/specDiff";
 import { ExportAgentDialog } from "@/components/ExportAgentDialog";
 import RunAgentModal from "./RunAgentModal";
@@ -18,8 +19,8 @@ import { downloadSkillMarkdown } from "@/lib/skillExport";
 import { parseSchedule, planFrom } from "@/lib/builder/schedule";
 import { SaveDraftDialog, useLeaveGuard } from "./LeaveGuard";
 import {
-  AlertIcon, ArchiveIcon, ArrowLeftIcon, ArrowRightIcon, BookIcon, BracesIcon, ChatIcon, CheckIcon, ChevronIcon, CloudIcon,
-  CalendarIcon, ClockIcon, CrossIcon, DocIcon, DomainTags, EyeIcon, FormIcon, LayersIcon, MailIcon, MoreIcon, PlugIcon, TableIcon, UploadIcon,
+  AlertIcon, ArchiveIcon, ArrowLeftIcon, ArrowRightIcon, BookIcon, ChatIcon, CheckIcon, ChevronIcon, CloudIcon,
+  CalendarIcon, ClockIcon, CrossIcon, DocIcon, DomainTags, EyeIcon, FormIcon, LayersIcon, MoreIcon, PlugIcon, UploadIcon,
   GridIcon, ListIcon, PencilIcon, RestoreIcon, RunIcon, SearchIcon, ShieldIcon, SparkIcon, TrashIcon, WrenchIcon, parseDomain,
 } from "./agent-ui";
 import type { SkillUsageRow, TaxonomyRow } from "@/lib/builder/agentList";
@@ -1901,16 +1902,6 @@ function classifySkill(label: string, desc: string): string {
   return "General";
 }
 
-/** Formats offered for the deliverable; the ones marked `file` are written with the Write a file action. */
-const FORMATS: { label: string; file: boolean }[] = [
-  { label: "Markdown report", file: false },
-  { label: "Excel / CSV table", file: true },
-  { label: "Word document", file: true },
-  { label: "Email draft", file: false },
-  { label: "Short answer", file: false },
-  { label: "JSON data", file: true },
-];
-
 /** Phrases for "how it should read"; a chip is on while its phrase is in the text. */
 const STYLE_CHIPS: { label: string; phrase: string }[] = [
   { label: "Summary first", phrase: "Lead with a short summary." },
@@ -2004,9 +1995,6 @@ function Instructions({
     steps.length === 0 ? "" : steps.length < 3 ? "Most agents need at least 3 steps." : steps.length > 8 ? "Long lists are harder to follow; consider merging steps." : "3–8 steps usually works best.";
 
   // ---- deliverable ----
-  const known = FORMATS.find((f) => f.label.toLowerCase() === spec.output.format.trim().toLowerCase());
-  const [otherFormat, setOtherFormat] = useState(!!spec.output.format.trim() && !known);
-  const needsFile = known?.file && !spec.tools.some((t) => t.id === "write_file");
   const writeFile = tools.find((t) => t.id === "write_file");
   const hasPhrase = (p: string) => spec.output.instructions.toLowerCase().includes(p.toLowerCase());
   const togglePhrase = (p: string) => {
@@ -2078,22 +2066,6 @@ function Instructions({
     return true;
   });
 
-  const FORMAT_ICON: Record<string, React.ReactNode> = {
-    "Markdown report": <DocIcon size={18} />,
-    "Excel / CSV table": <TableIcon size={18} />,
-    "Word document": <DocIcon size={18} />,
-    "Email draft": <MailIcon size={18} />,
-    "Short answer": <ChatIcon size={18} />,
-    "JSON data": <BracesIcon size={18} />,
-  };
-  const FORMAT_NOTE: Record<string, string> = {
-    "Markdown report": "Formatted text",
-    "Excel / CSV table": "Rows and columns",
-    "Word document": ".docx file",
-    "Email draft": "Ready to send",
-    "Short answer": "A few sentences",
-    "JSON data": "For other systems",
-  };
   const emptyCount = steps.filter((s) => !s.trim()).length;
 
   return (
@@ -2223,65 +2195,11 @@ function Instructions({
           <span className="ab-sec-ic"><DocIcon size={17} /></span>
           <div className="grow">
             <h3>The deliverable</h3>
-            <p>What it hands back at the end of a run, and how it should read.</p>
+            <p>What every run hands back, and how it should read. The main deliverable is shown first in the conversation and on the run page.</p>
           </div>
         </header>
-        <div className="ab-deliv">
-          <div>
-            <span className="ab-label">Format</span>
-            <div className="ab-formats">
-              {FORMATS.map((f) => (
-                <button
-                  key={f.label}
-                  type="button"
-                  className={`ab-format ${!otherFormat && known?.label === f.label ? "on" : ""}`}
-                  onClick={() => {
-                    setOtherFormat(false);
-                    set({ output: { ...spec.output, format: f.label } });
-                  }}
-                >
-                  <span className="ic">{FORMAT_ICON[f.label]}</span>
-                  <b>{f.label}</b>
-                  <span>{FORMAT_NOTE[f.label]}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`ab-format ${otherFormat ? "on" : ""}`}
-                onClick={() => {
-                  if (!otherFormat) set({ output: { ...spec.output, format: known ? "" : spec.output.format } });
-                  setOtherFormat(true);
-                }}
-              >
-                <span className="ic"><PencilIcon size={18} /></span>
-                <b>Other</b>
-                <span>Describe it</span>
-              </button>
-            </div>
-            {otherFormat && (
-              <input
-                className="input"
-                style={{ marginTop: 10 }}
-                autoFocus={!spec.output.format}
-                value={spec.output.format}
-                placeholder="e.g. Board pack commentary"
-                onChange={(e) => set({ output: { ...spec.output, format: e.target.value } })}
-              />
-            )}
-            {needsFile && writeFile && (
-              <div className="ab-hint warn" style={{ marginTop: 10, marginBottom: 0, alignItems: "center" }}>
-                <AlertIcon />
-                <span className="grow">A {known!.label.toLowerCase()} is written with the “{writeFile.label}” action, which is not granted.</span>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => set({ tools: [...spec.tools, { id: "write_file", gate: writeFile.risk === "low" ? "auto" : "approval" }] })}
-                >
-                  Grant it
-                </button>
-              </div>
-            )}
-          </div>
+        <DeliverablePicker spec={spec} set={set} writeFile={writeFile} />
+        <div className="ab-deliv-read">
           <div>
             <span className="ab-label">How it should read</span>
             <div className="ab-brief-chips">

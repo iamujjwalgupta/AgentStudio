@@ -1,3 +1,4 @@
+import type { Also, OutputType } from "./output";
 import type { ProviderId } from "./providers";
 
 export type Archetype = "analyst" | "author" | "operator" | "sentinel";
@@ -144,7 +145,18 @@ export type AgentSpec = {
    */
   skills: string[];
   inputs: SpecInput[];
-  output: { format: string; instructions: string };
+  /**
+   * What every run hands back (lib/builder/output.ts). `format` is the text older
+   * readers show; `type`, `also` and `required` are the contract. An agent saved
+   * before types has only `format`, from which a type is read.
+   */
+  output: {
+    format: string;
+    instructions: string;
+    type?: OutputType;
+    also?: Also[];
+    required?: boolean;
+  };
   trigger: {
     type: "manual" | "schedule" | "event";
     schedule?: string;
