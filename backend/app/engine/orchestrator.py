@@ -58,6 +58,35 @@ FIGURES_RULE = (
 )
 
 
+BUDGET_WARNING_STEPS = 3
+
+
+def budget_warning(spec: dict[str, Any], left: int) -> str:
+    """What an agent is told when its step budget is nearly spent: finish, with what the
+    spec says it delivers, rather than start anything new."""
+    granted = {t.get("id") for t in spec.get("tools") or [] if isinstance(t, dict)}
+    output = spec.get("output") if isinstance(spec.get("output"), dict) else {}
+    deliverable = text(output.get("format") or "") if output else ""
+    files = " Write the files your procedure requires now (write_file)." if "write_file" in granted else ""
+    return (
+        f"You have {left} steps left before this run is stopped. Use them to finish: do not start new checks."
+        f"{files} Then give your final answer"
+        f"{f' ({deliverable})' if deliverable else ''}, and say in it what you could not check."
+    )
+
+
+def _append_note(messages: list[dict[str, Any]], note: str) -> None:
+    """Adds a note to the message the model reads next (a tool result's message, or the
+    user's), keeping the turns alternating."""
+    last = messages[-1]
+    if last.get("role") != "user":
+        messages.append({"role": "user", "content": note})
+    elif isinstance(last.get("content"), list):
+        last["content"] = [*last["content"], {"type": "text", "text": note}]
+    else:
+        last["content"] = f"{text(last.get('content'))}\n\n{note}"
+
+
 def engine_of(spec: Any) -> str:
     """The provider an agent runs on: its own choice, else Gemini."""
     p = spec.get("provider") if isinstance(spec, dict) else None
@@ -454,6 +483,8 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
     # The final answer's figures are checked once against the run's data; an answer
     # that still states figures no query returned is recorded for review.
     figures_checked = truthy(state.get("figuresChecked"))
+    # Told once, three steps before the run would be stopped, to finish its deliverables.
+    budget_warned = truthy(state.get("budgetWarned"))
     unknown_calls = 0
     # The same call failing the same way, in a row: a model that loops on it is told
     # to change course, and stopped if it does not.
@@ -474,6 +505,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             "nudges": nudges,
             "checked": checked,
             "figuresChecked": figures_checked,
+            "budgetWarned": budget_warned,
             **({"untracedFigures": state["untracedFigures"]} if state.get("untracedFigures") else {}),
         }
 
@@ -494,6 +526,12 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             if steps >= max_steps + 4:
                 await finish(deps, run_id, "failed", None, "The run exceeded its step budget.", usage())
                 return
+
+            # Three steps before the run would be stopped, the agent is told to finish: a run
+            # stopped at its budget ends with nothing for the user (Phase 0, case B05).
+            if not budget_warned and (max_steps + 4) - steps <= BUDGET_WARNING_STEPS and messages:
+                budget_warned = True
+                _append_note(messages, budget_warning(spec, int(max_steps + 4 - steps)))
 
             t0 = time.monotonic()
             res = await model_step(deps.http, access, system, messages, 4000, tools)
@@ -928,6 +966,7 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
             "nudges": state.get("nudges") or 0,
             "checked": truthy(state.get("checked")),
             "figuresChecked": truthy(state.get("figuresChecked")),
+            "budgetWarned": truthy(state.get("budgetWarned")),
         },
     )
     # The lease is already held from the transition above.
