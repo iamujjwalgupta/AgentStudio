@@ -106,7 +106,10 @@ async def test_invoking_with_a_key_and_waiting_for_the_answer(api, ws, seed):
         r=run_id,
     )
     assert (trigger, started_by, key_name) == ("api", ws["ann"]["id"], "Payments bot")
-    started = await seed.sql("select actor_name from audit_events where action = 'Started run'")
+    started = await seed.sql(
+        "select actor_name from audit_events where action = 'Started run' and org_id = cast(:o as uuid)",
+        o=ws["ann"]["org"],
+    )
     assert started == [("API key “Payments bot”",)]
 
 

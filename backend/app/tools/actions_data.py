@@ -22,6 +22,7 @@ import asyncpg
 
 from app.deliverables.model import CHART_CATEGORY_CAP, TABLE_ROW_CAP, format_value, guess_format, humanize, normalize
 from app.engine.context import ToolContext, message_of
+from app.engine.figures import refusal, run_known, untraced, untraced_in
 from app.export.js import num_str, number, stringify, text, trim, truthy
 from app.sandbox.js import js_number, len16
 from app.security.crypto import decrypt
@@ -537,6 +538,11 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
         )  # noqa: E501
     elif content is None:
         raise RuntimeError("Give the file's content, or a source_document to copy.")
+    elif ctx.extra.get("queries_data"):
+        # What an agent writes may not state figures its data did not produce.
+        stated = untraced(content if isinstance(content, str) else text(content), await run_known(ctx.deps, ctx.run_id))
+        if stated:
+            raise RuntimeError(refusal(stated, "This file") + " Then write the file again.")
     if not isinstance(filename, str):
         raise TypeError(f'The "path" argument must be of type string. Received {stringify(filename)}')
     safe = re.sub(r"[^\w.\- ]+", "_", Path(filename.replace("\\", "/")).name, flags=re.ASCII)
@@ -593,6 +599,8 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
     needs_sql = any(
         isinstance(x, dict) and isinstance(x.get("sql"), str) and trim(x["sql"]) for x in [*kpis, *charts, *tables]
     )
+    # An agent that can query data gives every figure as a query: typed numbers are refused.
+    typed = _typed_figures(kpis, charts, tables) if ctx.extra.get("queries_data") else []
 
     # Figures with a query are read here, so what the user sees is what the data says.
     problems: list[str] = []
@@ -666,10 +674,18 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
                     await closed
             except Exception:  # noqa: BLE001
                 pass
+    if typed:
+        problems += [f"{t}: give it as a sql query; typed figures are not accepted" for t in typed]
+    elif ctx.extra.get("queries_data"):
+        known = await run_known(ctx.deps, ctx.run_id)
+        known.add([kpis, charts, tables])
+        stated = untraced_in(_result_texts(input, tables), known)
+        if stated:
+            problems.append(refusal(stated, "The title, summary, findings or actions"))
     if problems:
         raise RuntimeError(
-            "Some queries failed, so nothing was shown yet. Fix them and call present_result again:\n- "
-            + "\n- ".join(problems)
+            "Some figures or queries need fixing, so nothing was shown yet. Fix them and call present_result "
+            "again:\n- " + "\n- ".join(problems)
         )
 
     sources = [s for s in [connection_name, *(document_name.split(", ") if document_name else [])] if s]
@@ -702,6 +718,43 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
             "figures in your final message, and keep it short: the dashboard carries the detail."
         ),
     }
+
+
+def _has_number(v: Any) -> bool:
+    if isinstance(v, str):
+        return bool(re.search(r"\d", v))
+    return isinstance(v, int | float) and not isinstance(v, bool)
+
+
+def _typed_figures(kpis: list[Any], charts: list[Any], tables: list[Any]) -> list[str]:
+    """Figures given as typed numbers rather than as queries."""
+    out = []
+    for k in kpis:
+        if isinstance(k, dict) and not truthy(k.get("sql")) and _has_number(k.get("value")):
+            out.append(f'Figure "{text(k.get("label"))}"')
+    for c in charts:
+        if isinstance(c, dict) and not truthy(c.get("sql")) and c.get("series"):
+            out.append(f'Chart "{text(c.get("title"))}"')
+    for t in tables:
+        rows = t.get("rows") if isinstance(t, dict) and not truthy(t.get("sql")) else None
+        cells = [v for r in rows if isinstance(r, dict) for v in r.values()] if isinstance(rows, list) else []
+        if any(isinstance(v, int | float) and not isinstance(v, bool) for v in cells):
+            out.append(f'Table "{text(t.get("title"))}"')
+    return out
+
+
+def _result_texts(input: dict[str, Any], tables: list[Any]) -> list[str]:
+    """The words of a result: where a typed figure could still hide."""
+    out = [text(input.get(k)) for k in ("title", "subtitle", "summary") if truthy(input.get(k))]
+    findings = input.get("findings")
+    for f in findings if isinstance(findings, list) else []:
+        if isinstance(f, dict):
+            out += [text(f.get(k)) for k in ("title", "detail") if truthy(f.get(k))]
+    actions = input.get("actions")
+    for a in actions if isinstance(actions, list) else []:
+        out.append(text(a.get("text")) if isinstance(a, dict) else text(a))
+    out += [text(t.get("note")) for t in tables if isinstance(t, dict) and truthy(t.get("note"))]
+    return out
 
 
 def _or_zero(n: float) -> int | float:

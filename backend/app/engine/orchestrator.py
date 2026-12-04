@@ -22,6 +22,7 @@ from typing import Any
 from app.domain.pricing import cost_of
 from app.domain.providers import DEFAULT_PROVIDER, PROVIDER_LABEL
 from app.engine.context import Deps, ToolContext, message_of
+from app.engine.figures import queries_data, refusal, run_known, untraced
 from app.engine.guardrails import check_rate_limit, dlp_options, mask_pii
 from app.engine.run_input import effective_gate, raised_by_floor
 from app.export.js import UNDEFINED, num_str, slice16, stringify, text, trim, truthy
@@ -47,6 +48,13 @@ RUN_COLUMNS = """id::text as id, org_id::text as org_id, agent_id::text as agent
 # Runs started in this process and still being worked on, so they are not lost to
 # garbage collection before they finish.
 _running: set[asyncio.Task[Any]] = set()
+
+
+FIGURES_RULE = (
+    "\n- Every figure you state (amounts, totals, percentages), in the result, in files you write and in your "
+    "answer, must be one your queries or documents returned in this run. Never type a figure in or work it out by "
+    "hand: query it (a total with select sum(...)). Figures that no query returned are refused."
+)
 
 
 def engine_of(spec: Any) -> str:
@@ -327,6 +335,9 @@ async def load_context(
         provider_connection_id=pc if isinstance(pc, str) and pc else None,
         run_id=run_id,
         agent_id=agent_id,
+        # An agent that can query data states only figures its data produced: the
+        # dashboard, files it writes and its final answer are checked (app/engine/figures.py).
+        extra={"queries_data": queries_data(spec)},
     )
 
 
@@ -401,6 +412,8 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             )
             follow_up = bool(r and r["f"])
         system = build_system_prompt(spec, connection_names, ctx.skills, present_result=True, follow_up=follow_up)
+        if ctx.extra.get("queries_data"):
+            system += FIGURES_RULE
     except Exception as e:  # noqa: BLE001
         await finish(deps, run_id, "failed", None, message_of(e), NO_USAGE)
         return
@@ -437,6 +450,9 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
     steps: int = state.get("steps") or 0
     nudges: int = state.get("nudges") or 0
     checked = truthy(state.get("checked"))
+    # The final answer's figures are checked once against the run's data; an answer
+    # that still states figures no query returned is recorded for review.
+    figures_checked = truthy(state.get("figuresChecked"))
     unknown_calls = 0
     # The same call failing the same way, in a row: a model that loops on it is told
     # to change course, and stopped if it does not.
@@ -450,7 +466,15 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         return _usage(model, tok)
 
     def snapshot(partial: list[Any] | None = None) -> dict[str, Any]:
-        return {"messages": messages, "partial": partial or [], "steps": steps, "nudges": nudges, "checked": checked}
+        return {
+            "messages": messages,
+            "partial": partial or [],
+            "steps": steps,
+            "nudges": nudges,
+            "checked": checked,
+            "figuresChecked": figures_checked,
+            **({"untracedFigures": state["untracedFigures"]} if state.get("untracedFigures") else {}),
+        }
 
     heartbeat = asyncio.get_running_loop().create_task(_heartbeat(deps, run_id))
     try:
@@ -506,13 +530,18 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 and (announces_work(reply) or reached is not None)
             )
             untried = unused_actions(spec, messages) if not tool_uses and not announcing and not checked else []
+            # A final answer stating figures no query returned is sent back once.
+            stated: list[str] = []
+            if not tool_uses and not announcing and not untried and reply and ctx.extra.get("queries_data"):
+                stated = untraced(reply, await run_known(deps, run_id))
+            retry_figures = bool(stated) and not figures_checked and steps < max_steps + 2
 
             if reply:
                 await add_step(
                     deps,
                     run_id,
                     kind="model",
-                    title="Reasoning" if tool_uses or announcing or untried else "Deliverable",
+                    title="Reasoning" if tool_uses or announcing or untried or retry_figures else "Deliverable",
                     output={"text": reply},
                     duration_ms=_ms(t0),
                 )
@@ -553,6 +582,15 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 )
                 await _save_state(deps, run_id, snapshot())
                 continue
+
+            if retry_figures:
+                figures_checked = True
+                messages.append({"role": "user", "content": refusal(stated, "Your answer") + " Then answer again."})
+                await _save_state(deps, run_id, snapshot())
+                continue
+            if stated:
+                state["untracedFigures"] = stated
+                await _save_state(deps, run_id, snapshot())
 
             if not tool_uses:
                 await finish(deps, run_id, "completed", reply, None, usage(), spec)
@@ -864,6 +902,7 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
             "steps": state.get("steps", UNDEFINED),
             "nudges": state.get("nudges") or 0,
             "checked": truthy(state.get("checked")),
+            "figuresChecked": truthy(state.get("figuresChecked")),
         },
     )
     # The lease is already held from the transition above.

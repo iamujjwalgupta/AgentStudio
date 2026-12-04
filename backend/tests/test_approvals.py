@@ -223,7 +223,10 @@ async def test_who_may_decide(ws, seed):
     async with ws["as"](ws["bob"]) as client:
         r = await client.post(f"/api/approvals/{approval}", json={"decision": "approved"})
     assert (r.status_code, r.json()) == (403, {"error": CANNOT_DECIDE})
-    refused = await seed.sql("select detail from audit_events where action = 'Approval decision refused'")
+    refused = await seed.sql(
+        "select detail from audit_events where action = 'Approval decision refused' and org_id = cast(:o as uuid)",
+        o=ws["ann"]["org"],
+    )
     assert refused == [({"tool": "send_email", "runId": run, "reason": CANNOT_DECIDE},)]
     # Ava started that run, and Ann could decide it instead.
     async with ws["as"](ws["ava"]) as client:
@@ -251,7 +254,9 @@ async def test_deciding_alone_is_stamped_as_self_approved(api, seed):
     assert r.json() == {"ok": True, "runId": run, "selfApproved": True, "resumeError": None}
     [(self_approved,)] = await seed.sql("select self_approved from approvals where id = cast(:a as uuid)", a=approval)
     assert self_approved is True
-    trail = await seed.sql("select detail from audit_events where action = 'Approved action'")
+    trail = await seed.sql(
+        "select detail from audit_events where action = 'Approved action' and org_id = cast(:o as uuid)", o=solo["org"]
+    )
     assert trail == [({"tool": "send_email", "runId": run, "selfApproved": True},)]
 
 
