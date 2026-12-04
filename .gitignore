@@ -32,3 +32,6 @@ __pycache__/
 
 # React frontend (frontend/): build output
 frontend/dist/
+
+# Phase 0 eval run reports (local run ids)
+backend/phase0/results/
