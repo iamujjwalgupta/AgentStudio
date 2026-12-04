@@ -22,7 +22,7 @@ import asyncpg
 
 from app.deliverables.model import CHART_CATEGORY_CAP, TABLE_ROW_CAP, format_value, guess_format, humanize, normalize
 from app.engine.context import ToolContext, message_of
-from app.engine.figures import refusal, run_known, untraced, untraced_in
+from app.engine.figures import refusal, run_known, typed_in_query, untraced, untraced_in
 from app.export.js import num_str, number, stringify, text, trim, truthy
 from app.sandbox.js import js_number, len16
 from app.security.crypto import decrypt
@@ -667,6 +667,13 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
         problems += [f"{t}: give it as a sql query; typed figures are not accepted" for t in typed]
     elif ctx.extra.get("queries_data"):
         known = await run_known(ctx.deps, ctx.run_id)
+        for label, item in _queried(kpis, charts, tables):
+            consts = typed_in_query(item["sql"], {k: v for k, v in item.items() if k != "sql"}, known)
+            if consts:
+                problems.append(
+                    f"{label}: its query writes {', '.join(consts)} in as constants instead of reading them from the "
+                    "data; typed figures are not accepted"
+                )
         known.add([kpis, charts, tables])
         stated = untraced_in(_result_texts(input, tables), known)
         if stated:
@@ -827,6 +834,16 @@ def _typed_figures(kpis: list[Any], charts: list[Any], tables: list[Any]) -> lis
         cells = [v for r in rows if isinstance(r, dict) for v in r.values()] if isinstance(rows, list) else []
         if any(isinstance(v, int | float) and not isinstance(v, bool) for v in cells):
             out.append(f'Table "{text(t.get("title"))}"')
+    return out
+
+
+def _queried(kpis: list[Any], charts: list[Any], tables: list[Any]) -> list[tuple[str, dict[str, Any]]]:
+    """The parts of a result given as queries, with how each is named to the agent."""
+    out = []
+    for kind, key, items in (("Figure", "label", kpis), ("Chart", "title", charts), ("Table", "title", tables)):
+        for x in items:
+            if isinstance(x, dict) and truthy(x.get("sql")):
+                out.append((f'{kind} "{text(x.get(key))}"', x))
     return out
 
 

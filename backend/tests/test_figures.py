@@ -44,10 +44,13 @@ def test_a_figure_is_supported_as_written_or_rounded():
     assert Known().supports(figures_in("₹1,000.00")[0]) is False
 
 
-def test_numbers_in_data_are_read_however_written():
+def test_numbers_in_data_are_read_as_data_writes_them():
     known = Known()
-    known.add_text('INV-1,Acme Ltd,"1,25,000.50"\n{"n": 4.5E7}')
-    assert {Decimal("125000.50"), Decimal("4.5E7")} <= known.values
+    known.add_text('INV-1,Acme Ltd,"1,25,000.50"\n{"n": 957191.80, "id": "9b3e5a00-1c2d-4e5f-a300000b-7"}')
+    assert {Decimal("125000.50"), Decimal("957191.80")} <= known.values
+    # Hex ids are not figures: "3e5" is not 300000, and "a300000b" holds no 300000.
+    assert Decimal(300000) not in known.values
+    assert untraced("₹3,00,000.00", known) == ["₹3,00,000.00"]
 
 
 def test_agents_that_can_query_data():
@@ -221,3 +224,44 @@ async def _sql(sql: str, **params: Any) -> list[tuple]:
             return [tuple(r) for r in (await c.execute(text(sql), params)).all()]
     finally:
         await engine.dispose()
+
+
+def test_figures_typed_into_a_query_are_typed_figures():
+    from app.engine.figures import typed_in_query
+
+    known = Known()
+    known.add({"rows": [{"total": "45573702.91"}]})
+    chart = "select 'Proposed' as stage, 58373832.41 as amount union all select 'Removed', 5962408.82"
+    result = {"categories": ["Proposed", "Removed"], "series": [{"values": [58373832.41, 5962408.82]}]}
+    assert typed_in_query(chart, result, known) == ["5962408.82", "58373832.41"]
+    # A constant used to filter is not a figure the query returns.
+    assert typed_in_query("select count(*) from upload where amount::numeric > 100000", {"value": 12}, known) == []
+    # A constant the run's data already gave (a total read earlier) is not typed.
+    assert typed_in_query("select 45573702.91 as proposed", {"value": 45573702.91}, known) == []
+
+
+@needs_db
+async def test_a_dashboard_query_that_only_selects_constants_is_refused(api, seed, tmp_path):
+    typed = "select 'Proposed' as stage, 300000.00 as amount"
+    replies = [
+        call(("present_result", {"title": "Run", "charts": [{"title": "Run", "kind": "bar", "sql": typed}]})),
+        call(
+            (
+                "present_result",
+                {
+                    "title": "Run",
+                    "charts": [
+                        {"title": "Run", "kind": "bar", "sql": "select vendor, sum(amount) from payment_run group by 1"}
+                    ],
+                    "kpis": [{"label": "Large lines", "sql": "select count(*) from payment_run where amount > 100000"}],
+                },
+            )
+        ),
+        say("Shown."),
+        say("Shown."),
+    ]
+    body, sent, _ = await _run(api, seed, tmp_path, replies)
+
+    assert body["run"]["status"] == "completed", body["run"]["error"]
+    assert 'Chart "Run": its query writes 300000.00 in as constants' in _answer_to(sent, 1)
+    assert json.loads(_answer_to(sent, 2))["shown"]["figures"] == ["Large lines: 2"]

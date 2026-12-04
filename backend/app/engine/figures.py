@@ -34,8 +34,11 @@ _FIGURE = re.compile(
     rf"(?:\s?(?P<unit>{_UNIT}))?(?![\w/\-:]|\.\d|,\d)",
     re.IGNORECASE,
 )
-# Every number in data, however written: JSON numbers, 1,25,000.50, 4.5E7.
-_ANY_NUMBER = re.compile(r"\d+(?:,\d+)*(?:\.\d+)?(?:[eE][+-]?\d+)?")
+# Every number in data, as data writes it: JSON numbers, 1,25,000.50, 957191.80. Only
+# numbers that stand on their own: a hex id's "3e5" or "a300000b" is not a figure the
+# data gave (read as 300000, it once let an invented ₹3,00,000.00 through). Exponent
+# notation is not read: databases and JSON write amounts in full.
+_ANY_NUMBER = re.compile(r"(?<![A-Za-z0-9_.])\d+(?:,\d+)*(?:\.\d+)?(?![A-Za-z0-9_])")
 _SCALE = {
     "lakh": Decimal(10) ** 5, "lakhs": Decimal(10) ** 5, "lac": Decimal(10) ** 5, "lacs": Decimal(10) ** 5,
     "crore": Decimal(10) ** 7, "crores": Decimal(10) ** 7, "cr": Decimal(10) ** 7,
@@ -129,6 +132,39 @@ def untraced(text: str, known: Known) -> list[str]:
     return list(seen)
 
 
+_SQL_STRING = re.compile(r"'(?:[^']|'')*'")
+_SQL_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?![\w.])")
+
+
+def sql_constants(sql: str) -> set[Decimal]:
+    """Figure-like numbers written into a query (decimals, or five digits or more),
+    outside quoted strings."""
+    out: set[Decimal] = set()
+    for m in _SQL_NUMBER.finditer(_SQL_STRING.sub("''", sql or "")):
+        num = m.group(1)
+        if "." in num or len(num) >= 5:
+            out.add(Decimal(num))
+    return out
+
+
+def typed_in_query(sql: str, result: Any, known: Known) -> list[str]:
+    """Figures a query returns only because they are written into it as constants
+    (select 'Proposed', 58373832.41 union all …): typed figures in a query's clothing.
+    A constant the run's earlier data supports (a total read before) is not typed."""
+    consts = sql_constants(sql)
+    if not consts:
+        return []
+    returned = Known()
+    returned.add(result)
+    out = []
+    for c in sorted(consts):
+        decimals = -c.as_tuple().exponent if c.as_tuple().exponent < 0 else 0  # type: ignore[operator]
+        f = Figure(raw=str(c), value=c, decimals=int(decimals), scale=Decimal(1), percent=False)
+        if c in returned.values and not known.supports(f):
+            out.append(str(c))
+    return out
+
+
 def untraced_in(texts: Iterable[str], known: Known) -> list[str]:
     seen: dict[str, None] = {}
     for t in texts:
@@ -177,4 +213,15 @@ def refusal(untraced_figures: list[str], where: str) -> str:
     )
 
 
-__all__ = ["Figure", "Known", "figures_in", "queries_data", "refusal", "run_known", "untraced", "untraced_in"]
+__all__ = [
+    "Figure",
+    "Known",
+    "figures_in",
+    "queries_data",
+    "refusal",
+    "run_known",
+    "sql_constants",
+    "typed_in_query",
+    "untraced",
+    "untraced_in",
+]
