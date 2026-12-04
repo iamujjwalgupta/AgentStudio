@@ -31,7 +31,7 @@ from app.tools.file_sql import clean_select, open_file_session, run_files, save_
 from app.tools.file_tables import describe_tables, read_table_file, sql_names
 from app.tools.papa import parse as papa_parse
 from app.tools.papa import unparse
-from app.tools.registry import action
+from app.tools.registry import action, preflight
 
 # ── connections ──────────────────────────────────────────────────────────────────
 
@@ -323,8 +323,13 @@ async def sql_query(input: dict[str, Any], ctx: ToolContext) -> Any:
         await conn.close()
 
 
-@action("sql_execute")
-async def sql_execute(input: dict[str, Any], ctx: ToolContext) -> Any:
+_SQL_QUOTED = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|\$(\w*)\$.*?\$\1\$|--[^\n]*|/\*.*?\*/", re.S)
+
+
+def _write_statement(input: dict[str, Any], ctx: ToolContext) -> tuple[dict[str, Any], str]:
+    """The connection and the single write statement a sql_execute call carries out, or
+    why it cannot be carried out. Checked when the agent asks, before anyone is asked to
+    approve it, and again when it runs."""
     c = conn_of(ctx, "postgres", input.get("connection"))
     # The Connections form saves a checkbox (true); connections made before it may hold "yes".
     allow = config_of(c).get("allowWrites")
@@ -337,13 +342,26 @@ async def sql_execute(input: dict[str, Any], ctx: ToolContext) -> Any:
     trimmed = re.sub(r";+\s*$", "", file_sql.without_leading_comments(text(sql) if truthy(sql) else ""))
     if not trimmed:
         raise RuntimeError("SQL statement cannot be empty.")
-    if ";" in trimmed:
+    # A semicolon inside quotes or a comment is text, not a second statement: Phase 0
+    # found an approved hold refused for a reason reading "5209; possible fraud".
+    if ";" in _SQL_QUOTED.sub("", trimmed):
         raise RuntimeError("Multiple SQL statements in a single execution are prohibited for security.")
     if not re.match(r"^(insert\s+into|update\b|delete\s+from)\b", trimmed, re.I):
         raise RuntimeError(
             "Only INSERT, UPDATE, or DELETE statements are permitted with sql_execute. Use sql_query for read-only "
             "SELECT queries."
         )
+    return c, trimmed
+
+
+@preflight("sql_execute")
+async def sql_execute_check(input: dict[str, Any], ctx: ToolContext) -> None:
+    _write_statement(input, ctx)
+
+
+@action("sql_execute")
+async def sql_execute(input: dict[str, Any], ctx: ToolContext) -> Any:
+    c, trimmed = _write_statement(input, ctx)
     conn = await _connect(secret_of(ctx, c), 15)
     try:
         r = await pg_select(conn, trimmed)

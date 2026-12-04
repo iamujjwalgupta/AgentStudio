@@ -667,6 +667,30 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     continue
 
                 if gate_of(name) == "approval":
+                    # Nobody is asked to approve what the platform would refuse to carry out.
+                    try:
+                        await d.check(use.get("input"), ctx)
+                    except Exception as e:  # noqa: BLE001 - the model is told, and can fix it
+                        msg = message_of(e)
+                        results.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": use.get("id"),
+                                "is_error": True,
+                                "content": f"{msg} Nothing was sent for approval. Fix it and ask again.",
+                            }
+                        )
+                        await add_step(
+                            deps,
+                            run_id,
+                            kind="tool",
+                            tool=name,
+                            title=f"{d.label} — refused before approval",
+                            input=use.get("input"),
+                            output={"error": msg},
+                            status="error",
+                        )
+                        continue
                     await deps.q(
                         """insert into approvals (run_id, org_id, tool, tool_use_id, payload)
                            values (cast(:r as uuid), cast(:o as uuid), :t, :u, cast(:p as jsonb))""",

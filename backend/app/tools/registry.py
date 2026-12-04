@@ -22,6 +22,7 @@ _DEFS: dict[str, dict[str, Any]] = {
     d["id"]: d for d in json.loads((Path(__file__).parent / "definitions.json").read_text(encoding="utf-8"))
 }
 _RUNNERS: dict[str, Runner] = {}
+_PREFLIGHTS: dict[str, Runner] = {}
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,14 @@ class ToolDef:
             raise RuntimeError(f"The action {self.id} is not available in this version of Agent Studio.")
         return await runner(input if isinstance(input, dict) else {}, ctx)
 
+    async def check(self, input: Any, ctx: ToolContext) -> None:
+        """Raises if the action could not be carried out as asked. Run before a held action
+        is put to a person, so nobody approves what the platform would refuse."""
+        _load()
+        pre = _PREFLIGHTS.get(self.id)
+        if pre is not None:
+            await pre(input if isinstance(input, dict) else {}, ctx)
+
 
 def action(tool_id: str) -> Callable[[Runner], Runner]:
     """Registers the code that carries out an action."""
@@ -48,6 +57,18 @@ def action(tool_id: str) -> Callable[[Runner], Runner]:
     def register(fn: Runner) -> Runner:
         assert tool_id in TOOLS, tool_id
         _RUNNERS[tool_id] = fn
+        return fn
+
+    return register
+
+
+def preflight(tool_id: str) -> Callable[[Runner], Runner]:
+    """Registers the checks an action's request must pass before it is held for approval
+    (the same checks the action makes when carried out)."""
+
+    def register(fn: Runner) -> Runner:
+        assert tool_id in TOOLS, tool_id
+        _PREFLIGHTS[tool_id] = fn
         return fn
 
     return register
