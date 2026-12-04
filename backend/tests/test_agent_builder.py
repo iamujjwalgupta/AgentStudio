@@ -117,6 +117,8 @@ async def test_publishing_numbers_after_the_highest_version_kept(ws, seed, monke
         "select version from agent_versions where agent_id = cast(:a as uuid) order by version", a=ws["other"]
     )
     assert versions == [(1,), (2,), (3,)]
+    # Versions name their author without cascading: removed here so the workspace can be.
+    await seed.sql("delete from agent_versions where agent_id = cast(:a as uuid) and version > 1", a=ws["other"])
 
 
 async def test_the_new_agent_page_data(ws, seed):
