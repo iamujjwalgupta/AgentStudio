@@ -523,13 +523,8 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
     # retyped by the model, which drops and miscopies lines in long files.
     if truthy(source):
         t = await uploaded_table(ctx, source)
-        raw = input.get("drop_rows")
-        drop = []
-        for n in raw if isinstance(raw, list) else []:
-            f = number(n)
-            drop.append(math.floor(f) if math.isfinite(f) else f)
-        drop_set = set(drop)
-        dropped = sorted(int(n) for n in dict.fromkeys(drop) if isinstance(n, int) and 1 <= n <= len(t["rows"]))
+        dropped = await _rows_to_drop(ctx, input, source, len(t["rows"]))
+        drop_set = set(dropped)
         rows = [r for i, r in enumerate(t["rows"]) if i + 1 not in drop_set]
         kept = len(rows)
         content = (
@@ -608,13 +603,7 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
     connection_name = ""
     document_name = ""
     if needs_sql:
-        has_db = any(c["kind"] == "postgres" for c in ctx.connections.values())
-        if input.get("source") == "files" or (not has_db and input.get("source") != "database"):
-            fs = await open_file_session(await run_files(ctx), await saved_views(ctx))
-            session, document_name = fs, ", ".join(t.file for t in fs.tables)
-        else:
-            rs = await ReadOnlySession.open(ctx, input.get("connection"), input.get("document"))
-            session, connection_name, document_name = rs, rs.connection_name, rs.document_name or ""
+        session, connection_name, document_name = await _query_session(ctx, input)
     try:
 
         async def run(label: str, sql: Any, limit: int) -> dict[str, Any] | None:
@@ -718,6 +707,104 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
             "figures in your final message, and keep it short: the dashboard carries the detail."
         ),
     }
+
+
+async def _query_session(ctx: ToolContext, input: dict[str, Any]) -> tuple[Any, str, str]:
+    """Where a result's queries run: the agent's files, or its database (with an uploaded
+    file attached as the table upload). Returns the session, connection and file names."""
+    has_db = any(c["kind"] == "postgres" for c in ctx.connections.values())
+    if input.get("source") == "files" or (not has_db and input.get("source") != "database"):
+        fs = await open_file_session(await run_files(ctx), await saved_views(ctx))
+        return fs, "", ", ".join(t.file for t in fs.tables)
+    rs = await ReadOnlySession.open(ctx, input.get("connection"), input.get("document"))
+    return rs, rs.connection_name, rs.document_name or ""
+
+
+async def _close(session: Any) -> None:
+    try:
+        closed = session.close()
+        if asyncio.iscoroutine(closed):
+            await closed
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _row_numbers(rows: list[Any]) -> set[int] | None:
+    """The row_no of every row of a query's result, or None if it has no row_no column."""
+    out: set[int] = set()
+    for r in rows:
+        if not isinstance(r, dict) or "row_no" not in r:
+            return None
+        try:
+            out.add(int(text(r["row_no"])))
+        except ValueError:
+            return None
+    return out
+
+
+async def _queried_row_sets(ctx: ToolContext) -> list[set[int]]:
+    """The row numbers each query in this run returned (results with a row_no column)."""
+    sets = []
+    for s in await ctx.deps.q(
+        """select output from run_steps
+            where run_id = cast(:r as uuid) and kind = 'tool' and tool in ('sql_query', 'query_files')
+              and coalesce(status, '') <> 'error'""",
+        r=ctx.run_id,
+    ):
+        rows = s["output"].get("rows") if isinstance(s["output"], dict) else None
+        found = _row_numbers(rows) if isinstance(rows, list) and rows else None
+        if found:
+            sets.append(found)
+    return sets
+
+
+async def _rows_to_drop(ctx: ToolContext, input: dict[str, Any], source: Any, n_rows: int) -> list[int]:
+    """Which lines a corrected copy leaves out. Phase 0 found a "checked" payment run that
+    left out nothing, because no list was given, while the run reported 15 lines removed.
+
+    The list is required. Built by the platform from drop_rows_sql (a query returning the
+    row_no of every line to leave out), or given as drop_rows: then, for an agent that can
+    query data, it must be exactly the rows one of its queries returned."""
+    sql, raw = input.get("drop_rows_sql"), input.get("drop_rows")
+    if truthy(sql):
+        session, _, _ = await _query_session(
+            ctx, {"document": source, "connection": input.get("connection"), "source": input.get("source")}
+        )
+        try:
+            r = await session.select(sql, 100000)
+        except Exception as e:  # noqa: BLE001 - the agent is told, and can fix the query
+            raise RuntimeError(f"drop_rows_sql failed: {message_of(e)}") from e
+        finally:
+            await _close(session)
+        found = _row_numbers(r["rows"])
+        if found is None:
+            raise RuntimeError("drop_rows_sql must return a row_no column: the row number of every line to leave out.")
+        drop = sorted(found)
+    elif isinstance(raw, list):
+        drop = []
+        for n in raw:
+            f = number(n)
+            if not math.isfinite(f) or f != math.floor(f):
+                raise RuntimeError(f"drop_rows must be whole row numbers; {text(n)} is not one.")
+            drop.append(int(f))
+        drop = sorted(set(drop))
+        if drop and ctx.extra.get("queries_data") and set(drop) not in await _queried_row_sets(ctx):
+            raise RuntimeError(
+                "drop_rows must be exactly the row_no values one query returned, never a list typed by hand. Give "
+                "drop_rows_sql instead (a query returning row_no for every line to leave out, for example select "
+                "row_no from upload where ...), or run that query and pass exactly its rows."
+            )
+    else:
+        raise RuntimeError(
+            "Say which lines to leave out of the copy: drop_rows_sql (a query returning row_no for every line to "
+            "leave out), or drop_rows: [] to keep every line."
+        )
+    missing = [n for n in drop if not 1 <= n <= n_rows]
+    if missing:
+        raise RuntimeError(
+            f"Rows {', '.join(map(str, missing[:10]))} do not exist: the file has {n_rows} data rows, numbered from 1."
+        )
+    return drop
 
 
 def _has_number(v: Any) -> bool:

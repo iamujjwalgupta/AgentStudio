@@ -97,7 +97,16 @@ async def test_a_run_over_an_uploaded_file(api, seed, tmp_path):
                     "tables": [{"title": "Duplicates", "sql": "select * from dups"}],
                 },
             ),
-            ("write_file", {"filename": "clean.csv", "source_document": "payment_run.csv", "drop_rows": [3]}),
+            (
+                "write_file",
+                {
+                    "filename": "clean.csv",
+                    "source_document": "payment_run.csv",
+                    # The platform builds the list of lines to leave out from a query.
+                    "drop_rows_sql": "select b.row_no from payment_run a join payment_run b "
+                    "on a.amount = b.amount and a.row_no < b.row_no",
+                },
+            ),
         ),
         say("INV-3 repeats INV-1; a clean copy is ready."),
     ]

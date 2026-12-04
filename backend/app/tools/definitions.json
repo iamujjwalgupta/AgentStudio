@@ -209,14 +209,18 @@
     },
     "source_document": {
      "type": "string",
-     "description": "Instead of content: an uploaded CSV to copy, exactly as it is, except the rows listed in drop_rows. Use this for a corrected copy of a file."
+     "description": "Instead of content: an uploaded CSV to copy, exactly as it is, except the lines to leave out (drop_rows_sql or drop_rows, one of which is required). Use this for a corrected copy of a file."
+    },
+    "drop_rows_sql": {
+     "type": "string",
+     "description": "With source_document (preferred): a SELECT returning row_no for every line to leave out, run on the same data as your queries (the file is the table upload, or its own table name). The platform builds the list from it."
     },
     "drop_rows": {
      "type": "array",
      "items": {
       "type": "number"
      },
-     "description": "With source_document: the row numbers to leave out (data rows counted from 1, as row_no in a query's upload table)."
+     "description": "With source_document, instead of drop_rows_sql: the row numbers to leave out (data rows counted from 1, as row_no), exactly as one of your queries returned them; [] keeps every line."
     }
    },
    "required": [
