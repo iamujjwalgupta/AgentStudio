@@ -249,6 +249,10 @@ scope for the ADK work and needs its own decision.
 
 ## 6. Moving without a big bang
 
+> The phase order below is superseded by `docs/IMPLEMENTATION_ROADMAP.md`, which builds
+> skills, MCP, tracing, evals and durable execution into the platform first and brings in
+> the ADK adapter after them. The approach (two runtimes, parity gates) is unchanged.
+
 **Two runtimes side by side.** Each agent version gets `runtime: "classic" | "adk"`
 (default `classic`). Both read the same spec and write the same records. An agent moves by
 publishing a version with `runtime: "adk"`; moving back is publishing the previous version.
