@@ -36,6 +36,7 @@ from app.api import (
     runs,
     sandbox,
     shares,
+    skill_feedback,
     skills,
     usage,
     workspace,
@@ -118,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(audit.router, prefix="/api")
     app.include_router(usage.router, prefix="/api")
     app.include_router(connections.router, prefix="/api")
+    app.include_router(skill_feedback.router, prefix="/api")
     app.include_router(skills.router, prefix="/api")
     app.include_router(apps.router, prefix="/api")
     app.include_router(sandbox.router, prefix="/api")

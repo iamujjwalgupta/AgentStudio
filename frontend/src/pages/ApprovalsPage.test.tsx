@@ -119,9 +119,10 @@ test("rejecting tells the agent why; a run that cannot carry on is reported", as
   expect(api.sent[0]!.body).toEqual({ decision: "rejected", comment: "Use the finance list" });
 });
 
-test("reject and teach needs a note, then points to where the skill is made", async () => {
+test("reject and teach needs a note, then turns it into a skill for the agent", async () => {
   const api = approvalsApi([approval({})]);
-  fakeApi({ extra: withDecisions(api) });
+  const skill = skillApi();
+  fakeApi({ extra: { ...withDecisions(api), ...skill.handlers } });
   renderApp("/approvals");
   const detail = await screen.findByRole("region", { name: "Selected approval" });
   fireEvent.click(within(detail).getByRole("button", { name: /Reject and teach/ }));
@@ -130,11 +131,14 @@ test("reject and teach needs a note, then points to where the skill is made", as
 
   fireEvent.change(within(detail).getByLabelText(/^Note/), { target: { value: "Never email the whole company" } });
   fireEvent.click(within(detail).getByRole("button", { name: /Reject and teach/ }));
-  const note = await screen.findByRole("status");
-  expect(note.textContent).toContain("Rejected. Invoice matcher was told why");
-  expect(note.textContent).toContain("choose “Turn into a skill”");
-  expect(within(note).getByRole("link", { name: "Open Approvals there" }).getAttribute("href")).toBe("http://localhost:3000/approvals");
+  expect((await screen.findByRole("status")).textContent).toContain("Rejected. Invoice matcher was told why");
   expect(api.sent).toEqual([{ id: "ap1", body: { decision: "rejected", comment: "Never email the whole company" } }]);
+  // The note is drafted into a skill, which is saved to the library and given to the agent.
+  expect(await screen.findByDisplayValue("Finance List Rule")).toBeTruthy();
+  expect(skill.sent[0]).toMatchObject({ approvalId: "ap1", comment: "Never email the whole company" });
+  fireEvent.click(screen.getByRole("button", { name: "Save & Attach to Agent" }));
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Skill “Finance List Rule” created and attached to the agent for future runs."));
+  expect(skill.sent[1]).toMatchObject({ label: "Finance List Rule", instructions: "## Rule", attachImmediately: true });
 });
 
 test("a refusal from the server is shown, and nothing moves", async () => {
@@ -168,8 +172,8 @@ test("decided: search and filter the history", async () => {
   expect(within(table).getAllByRole("row")).toHaveLength(3);
   expect(within(table).getByText("self-approved")).toBeTruthy();
   expect(within(table).getAllByRole("link", { name: "Run" })[0]!.getAttribute("href")).toBe("/runs/r1");
-  // Only a rejection can be turned into a skill (in the current app).
-  expect(within(table).getAllByRole("link", { name: "Turn into a skill" })).toHaveLength(1);
+  // Only a rejection can be turned into a skill.
+  expect(within(table).getAllByRole("button", { name: "Turn into a skill" })).toHaveLength(1);
 
   fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "approved" } });
   expect(within(screen.getByRole("table", { name: "Decisions" })).getAllByRole("row")).toHaveLength(2);
@@ -239,3 +243,23 @@ test("…and not for others", async () => {
   await waitFor(() => expect(screen.queryByText(/Skill downloads/)).toBeNull());
   expect(calls.some((c) => c.includes("/api/skill-downloads"))).toBe(false);
 });
+
+/** /api/skills/synthesize and save-and-attach, answering as the backend does. */
+function skillApi() {
+  const sent: Record<string, unknown>[] = [];
+  return {
+    sent,
+    handlers: {
+      "POST /api/skills/synthesize": (init: RequestInit | undefined) => {
+        const body = JSON.parse(String(init?.body));
+        sent.push(body);
+        return { body: { draft: { label: "Finance List Rule", name: "finance-list-rule", description: "When emailing finance.", instructions: "## Rule" }, agentId: body.agentId ?? null } };
+      },
+      "POST /api/skills/save-and-attach": (init: RequestInit | undefined) => {
+        const body = JSON.parse(String(init?.body));
+        sent.push(body);
+        return { body: { skill: { id: "s9", label: body.label }, attached: true, agentName: "Invoice matcher" } };
+      },
+    },
+  };
+}

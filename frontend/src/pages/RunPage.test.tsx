@@ -110,11 +110,20 @@ test("approving a held action: the run carries on and the page shows it", async 
   expect(screen.queryByRole("heading", { name: "Send an email" })).toBeNull();
 });
 
-test("reject and teach asks for the note, then points to where skills are written", async () => {
+test("reject and teach asks for the note, then turns it into a skill", async () => {
+  const sent: Record<string, unknown>[] = [];
   fakeApi({
     extra: {
       "GET /api/runs/r1": () => ({ body: HELD }),
       "POST /api/approvals/ap1": () => ({ body: { ok: true, runId: "r1", selfApproved: false, resumeError: null } }),
+      "POST /api/skills/synthesize": (init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return { body: { draft: { label: "Vendor Check", name: "vendor-check", description: "d", instructions: "## Rule" }, agentId: "a1" } };
+      },
+      "POST /api/skills/save-and-attach": (init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return { body: { skill: { id: "s1", label: "Vendor Check" }, attached: false, agentName: null } };
+      },
     },
   });
   renderApp("/runs/r1");
@@ -123,10 +132,13 @@ test("reject and teach asks for the note, then points to where skills are writte
   expect(await screen.findByText(/Write what the agent got wrong in the note first/)).toBeTruthy();
   fireEvent.change(within(card).getByLabelText(/Note/), { target: { value: "Wrong vendor" } });
   fireEvent.click(within(card).getByRole("button", { name: /Reject and teach/ }));
-  expect(await screen.findByText(/To turn your note into a skill/)).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open Approvals there" }).getAttribute("href")).toBe(
-    "http://localhost:3000/approvals",
-  );
+  expect(await screen.findByDisplayValue("Vendor Check")).toBeTruthy();
+  // Drafted from the note, the rejected action and what the run was asked.
+  expect(sent[0]).toMatchObject({ approvalId: "ap1", comment: "Wrong vendor", agentId: "a1" });
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Save to Library" }));
+  expect(await screen.findByText("Skill “Vendor Check” created.")).toBeTruthy();
+  expect(sent[1]).toMatchObject({ label: "Vendor Check", attachImmediately: false });
 });
 
 test("a run that is still going: new steps arrive from its feed", async () => {

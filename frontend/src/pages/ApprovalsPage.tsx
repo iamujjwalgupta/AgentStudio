@@ -6,17 +6,14 @@ import { useCurrentUser } from "@/app/RequireAuth";
 import { ActionPreview } from "@/components/ActionPreview";
 import { AlertIcon, BookIcon, CheckIcon, ClockIcon, CrossIcon, ShieldIcon } from "@/components/icons";
 import { Pagination } from "@/components/Pagination";
+import SkillFromCorrectionModal, { type CorrectionModalContext } from "@/components/SkillFromCorrectionModal";
 import { SkillDownloadRequests } from "@/components/SkillDownloadRequests";
-import { legacy } from "@/lib/agents";
 
 /**
  * Approvals: actions agents have paused on until a person decides, what each would
  * do, and the decisions already made. The Next.js app's ApprovalsInbox.
  *
- * A decision is carried out by the current app (it runs the approved action and
- * resumes the run; the API hands it there). Two things stay there for now, linked
- * from here: turning a rejection into a skill ("teach"), and skill download
- * requests. Both belong to Skills, which has not moved.
+ * A rejection can be turned into a skill ("teach"), here or from the decided list.
  */
 
 const RISK: Record<string, { label: string; cls: string }> = {
@@ -47,6 +44,8 @@ export function ApprovalsPage() {
   const [tab, setTab] = useState<Tab>("pending");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState("");
+  // The correction being turned into a skill, while its dialog is open.
+  const [teachFor, setTeachFor] = useState<CorrectionModalContext | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string | null>(null);
   // Whose exact data is open: another selection shows its own preview, closed.
@@ -94,15 +93,10 @@ export function ApprovalsPage() {
             : decision === "approved"
               ? `Approved. ${a.agent_name} carried out “${a.tool_label}” and carried on.`
               : `Rejected. ${a.agent_name} was told why and carried on without it.`;
-          setNotice(
-            teach
-              ? {
-                  text: `${text} To turn your note into a skill, open this decision under Decided in the current app and choose “Turn into a skill”.`,
-                  href: legacy("/approvals"),
-                  link: "Open Approvals there",
-                }
-              : { text },
-          );
+          setNotice({ text });
+          if (teach) {
+            setTeachFor({ approvalId: a.id, agentId: a.agent_id, agentName: a.agent_name, tool: a.tool, payload: a.payload, comment: note });
+          }
         },
         onError: (e) => setError(e.message || "The decision could not be recorded."),
       },
@@ -330,7 +324,7 @@ export function ApprovalsPage() {
                         className="btn btn-ghost apx-teach"
                         onClick={() => run(current, "rejected", true)}
                         disabled={busy === current.id}
-                        title="Reject, then turn your note into a skill (in the current app) so the agent does it right next time"
+                        title="Reject, then turn your note into a skill so the agent does it right next time"
                       >
                         <BookIcon size={13} /> Reject and teach
                       </button>
@@ -416,14 +410,16 @@ export function ApprovalsPage() {
                       Run
                     </Link>
                     {a.status === "rejected" && (
-                      <a
+                      <button
                         className="icon-act"
-                        href={legacy("/approvals")}
-                        title="Turn this rejection into a skill (in the current app)"
+                        title="Turn this rejection into a skill"
                         aria-label="Turn into a skill"
+                        onClick={() =>
+                          setTeachFor({ approvalId: a.id, agentId: a.agent_id, agentName: a.agent_name, tool: a.tool, payload: a.payload, comment: a.comment || "The reviewer rejected this action." })
+                        }
                       >
                         <BookIcon size={14} />
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -447,6 +443,12 @@ export function ApprovalsPage() {
           </p>
         </>
       )}
+      <SkillFromCorrectionModal
+        isOpen={teachFor !== null}
+        onClose={() => setTeachFor(null)}
+        context={teachFor}
+        onSaved={(skill, attached) => setNotice({ text: `Skill “${skill.label}” created${attached ? " and attached to the agent for future runs" : ""}.` })}
+      />
     </div>
   );
 }

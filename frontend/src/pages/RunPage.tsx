@@ -18,8 +18,8 @@ import {
   SparkIcon,
   WrenchIcon,
 } from "@/components/icons";
+import SkillFromCorrectionModal, { type CorrectionModalContext } from "@/components/SkillFromCorrectionModal";
 import { SkillMarkdown } from "@/components/SkillMarkdown";
-import { legacy } from "@/lib/agents";
 import { normalizeDeliverable } from "@/lib/deliverable";
 import { duration, money, statusOf, tokensText, TRIGGER, triggerKind } from "@/lib/runs";
 
@@ -112,6 +112,8 @@ export function RunPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ text: string; href?: string; link?: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // The correction being turned into a skill, while its dialog is open.
+  const [teachFor, setTeachFor] = useState<CorrectionModalContext | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
   const [, tick] = useState(0);
@@ -189,16 +191,10 @@ export function RunPage() {
             : decision === "approved"
               ? "Approved. The run is carrying on."
               : "Rejected. The agent was told why and is carrying on without it.";
-          // Skills are still written in the current app: the decision is there, under Decided.
-          setNotice(
-            teach
-              ? {
-                  text: `${text} To turn your note into a skill, open this decision under Decided in the current app and choose “Turn into a skill”.`,
-                  href: legacy("/approvals"),
-                  link: "Open Approvals there",
-                }
-              : { text },
-          );
+          setNotice({ text });
+          if (teach) {
+            setTeachFor({ approvalId: a.id, agentId: run.agent_id, agentName: run.agent_name, tool: a.tool, payload: a.payload, comment: note, runInput: run.input });
+          }
           q.refetch();
         },
         onError: (e) => setActionError(e.message || "The decision could not be recorded."),
@@ -575,13 +571,16 @@ export function RunPage() {
                       {d.comment && <em>“{d.comment}”</em>}
                     </div>
                     {d.status === "rejected" && (
-                      <a
+                      <button
                         className="icon-act"
-                        href={legacy("/approvals")}
-                        title="Turn this rejection into a skill (in the current app, under Approvals → Decided)"
+                        title="Turn this rejection into a skill"
+                        aria-label="Turn into a skill"
+                        onClick={() =>
+                          setTeachFor({ approvalId: d.id, agentId: run.agent_id, agentName: run.agent_name, tool: d.tool, payload: d.payload, comment: d.comment || "Rejected by a reviewer.", runInput: run.input })
+                        }
                       >
                         <BookIcon size={14} />
-                      </a>
+                      </button>
                     )}
                   </li>
                 ))}
@@ -616,6 +615,12 @@ export function RunPage() {
           )}
         </aside>
       </div>
+      <SkillFromCorrectionModal
+        isOpen={teachFor !== null}
+        onClose={() => setTeachFor(null)}
+        context={teachFor}
+        onSaved={(skill, attached) => setNotice({ text: `Skill “${skill.label}” created${attached ? " and attached to the agent for future runs" : ""}.` })}
+      />
     </div>
   );
 }

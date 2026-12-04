@@ -127,6 +127,75 @@ def skill_from_reply(text: str) -> dict[str, str]:
     }
 
 
+def correction_prompt(ctx: dict[str, Any]) -> str:
+    """The prompt that turns a reviewer's correction into a skill (synthesizeSkillFromCorrection
+    in src/lib/ai.ts). `ctx`: agentName, agentPurpose, tool, payload, comment, runInput."""
+    from app.export.js import stringify, truthy
+
+    payload = ctx.get("payload")
+    payload_summary = (
+        (payload if isinstance(payload, str) else slice16(stringify(payload, indent=2), 2000))
+        if truthy(payload)
+        else "No parameters recorded."
+    )
+    run_input = ctx.get("runInput")
+    run_line = f'- Triggering Run Input: "{slice16(js_text(run_input), 500)}"' if truthy(run_input) else ""
+    purpose = js_text(ctx["agentPurpose"]) if truthy(ctx.get("agentPurpose")) else "General enterprise automation"
+    return f"""You encode human corrections and review feedback into reusable enterprise skills for AI agents.
+An AI agent paused at an approval gate and was rejected or corrected by a human reviewer.
+
+CONTEXT:
+- Agent Name: "{js_text(ctx.get("agentName"))}"
+- Agent Purpose: "{purpose}"
+{run_line}
+- Tool Attempted: "{js_text(ctx.get("tool"))}"
+- Action Parameters / Proposed Output:
+{payload_summary}
+
+HUMAN REVIEWER FEEDBACK / CORRECTION:
+"{js_text(ctx.get("comment"))}"
+
+GOAL:
+Synthesize this human correction into a clean, reusable Skill (Standard Operating Procedure) so that this agent—and others in this workspace—will adhere to this rule in future runs and avoid repeating the mistake.
+
+RULES:
+- label: short human name, title case, at most six words (e.g. "Tier-1 Accounts Receivable Chase Protocol" or "High-Value Payment Authorization Guardrail").
+- description: ONE sentence stating the operational trigger when an agent should reach for this skill. It must state the trigger, not praise the skill.
+- instructions: markdown SOP. Structure into clear sections:
+  ## Purpose & Core Rule
+  State the exact rule or constraint established by the human feedback.
+  ## Standard Operating Procedure
+  Step-by-step instructions on what the agent should do instead (ordering, checks, criteria, escalation paths).
+  ## Exceptions & Escalation
+  Edge cases, thresholds, or when human intervention is still required.
+- Do NOT mention tools (like calling an API or SQL query); write as procedural know-how.
+- Concrete, professional, specific to the domain.
+- Reply with ONLY the JSON object. No prose, no code fences.
+
+SCHEMA:
+{{"label":"","description":"","instructions":""}}"""  # noqa: E501
+
+
+async def draft_skill_from_correction(
+    session: AsyncSession, http: httpx.AsyncClient, keys: Keys, org_id: str, ctx: dict[str, Any], user_id: str | None
+) -> dict[str, str]:
+    """A skill drafted from why a reviewer rejected or corrected an action, so the agent
+    (and others) keep to the rule next time. Nothing is stored: the person reviews it."""
+    text = await draft_text(
+        session, http, keys, correction_prompt(ctx), max_tokens=4000,
+        meter=Meter(org_id=org_id, feature="skill_writing", user_id=user_id),
+    )  # fmt: skip
+    j = extract_json(text)
+    j = j if isinstance(j, dict) else {}
+    label = slice16(js_text(j.get("label") or "Corrective Operational Standard"), LABEL_MAX)
+    return {
+        "label": label,
+        "name": skill_name(label),
+        "description": slice16(js_text(j.get("description") or ""), DESCRIPTION_MAX),
+        "instructions": slice16(js_text(j.get("instructions") or ""), INSTRUCTIONS_MAX),
+    }
+
+
 async def draft_skill(
     session: AsyncSession, http: httpx.AsyncClient, keys: Keys, org_id: str, brief: str, user_id: str | None
 ) -> dict[str, str]:
