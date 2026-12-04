@@ -129,7 +129,10 @@ def main(argv: list[str]) -> int:
 def _run(engine: Any, argv: list[str]) -> int:
     if "--snapshot" in argv:
         with engine.connect() as conn:
-            SNAPSHOT.write_text(json.dumps(live_schema(conn), indent=1, sort_keys=True) + "\n", encoding="utf-8")
+            schema = live_schema(conn)
+        # LF on every machine, as the repository keeps it.
+        with SNAPSHOT.open("w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(schema, indent=1, sort_keys=True) + "\n")
         print(f"wrote {SNAPSHOT}")
         return 0
 
