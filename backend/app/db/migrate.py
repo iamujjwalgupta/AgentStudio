@@ -48,6 +48,7 @@ Schema = dict[str, dict[str, dict[str, str]]]  # table -> column -> {"type", "nu
 # snapshot's columns plus these.
 AFTER_BASELINE: Schema = {
     "runs": {"review": {"type": "jsonb", "nullable": "YES"}},  # 0002
+    "approvals": {"impact": {"type": "jsonb", "nullable": "YES"}},  # 0003
 }
 
 

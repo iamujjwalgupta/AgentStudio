@@ -241,10 +241,15 @@
     "sql": {
      "type": "string",
      "description": "A single INSERT, UPDATE, or DELETE statement"
+    },
+    "purpose": {
+     "type": "string",
+     "description": "One sentence for the person approving, in business terms: what this changes and why. They see it with the records it changes, worked out by the platform."
     }
    },
    "required": [
-    "sql"
+    "sql",
+    "purpose"
    ]
   }
  },

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { Approval } from "@/api/client";
 import { useApprovals, useDecideApproval, useSkillDownloads } from "@/api/queries";
 import { useCurrentUser } from "@/app/RequireAuth";
-import { ActionPreview } from "@/components/ActionPreview";
+import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
 import { AlertIcon, BookIcon, CheckIcon, ClockIcon, CrossIcon, ShieldIcon } from "@/components/icons";
 import { Pagination } from "@/components/Pagination";
 import SkillFromCorrectionModal, { type CorrectionModalContext } from "@/components/SkillFromCorrectionModal";
@@ -91,7 +91,7 @@ export function ApprovalsPage() {
           const text = r.resumeError
             ? `Recorded, but the run could not carry on: ${r.resumeError}`
             : decision === "approved"
-              ? `Approved. ${a.agent_name} carried out “${a.tool_label}” and carried on.`
+              ? `Approved. ${a.agent_name} carried out “${approvalTitle(a)}” and carried on.`
               : `Rejected. ${a.agent_name} was told why and carried on without it.`;
           setNotice({ text });
           if (teach) {
@@ -227,7 +227,7 @@ export function ApprovalsPage() {
                   <button className={a.id === selected ? "on" : ""} onClick={() => setSelected(a.id)} aria-pressed={a.id === selected}>
                     <span className={`apx-risk-dot ${a.tool_risk}`} title={RISK[a.tool_risk]?.label} />
                     <span className="grow">
-                      <b>{a.tool_label}</b>
+                      <b>{approvalTitle(a)}</b>
                       <span>{a.agent_name}</span>
                     </span>
                     <span className="apx-age">
@@ -253,7 +253,7 @@ export function ApprovalsPage() {
                         waiting {ago(current.created_at)} · since {when(current.created_at)}
                       </span>
                     </div>
-                    <h2>{current.tool_label}</h2>
+                    <h2>{approvalTitle(current)}</h2>
                     <div className="apx-meta">
                       <Link to={`/agents/${current.agent_id}`}>{current.agent_name}</Link>
                       <span>·</span>
@@ -288,12 +288,17 @@ export function ApprovalsPage() {
                 <div className="apx-block">
                   <span className="apx-label">What would happen if you approve</span>
                   <div className="apx-preview">
-                    <ActionPreview tool={current.tool} p={current.payload} />
+                    <ApprovalImpact tool={current.tool} payload={current.payload} impact={current.impact} toolLabel={current.tool_label} />
                   </div>
-                  <button className="apx-raw-toggle" onClick={() => setRawFor(showRaw ? null : current.id)}>
-                    {showRaw ? "Hide" : "Show"} the exact data
-                  </button>
-                  {showRaw && <pre className="apv-code">{JSON.stringify(current.payload, null, 2)}</pre>}
+                  {/* With an impact, the statement is already under Technical details. */}
+                  {!current.impact && (
+                    <>
+                      <button className="apx-raw-toggle" onClick={() => setRawFor(showRaw ? null : current.id)}>
+                        {showRaw ? "Hide" : "Show"} the exact data
+                      </button>
+                      {showRaw && <pre className="apv-code">{JSON.stringify(current.payload, null, 2)}</pre>}
+                    </>
+                  )}
                 </div>
 
                 {current.blocked ? (
@@ -388,7 +393,7 @@ export function ApprovalsPage() {
                 <div key={a.id} className="al-row" role="row" style={{ cursor: "default" }}>
                   <div className="al-main">
                     <span className="al-name" style={{ cursor: "default" }}>
-                      {a.tool_label}
+                      {approvalTitle(a)}
                     </span>
                     <div className="al-desc">
                       <Link to={`/agents/${a.agent_id}`}>{a.agent_name}</Link>

@@ -1,3 +1,4 @@
+import type { Impact } from "@/components/ApprovalImpact";
 // A small typed fetch wrapper for /api. It will be replaced by a client generated
 // from the backend's OpenAPI schema (/api/openapi.json) as endpoints move across.
 
@@ -223,6 +224,8 @@ export type Approval = {
   tool_label: string;
   tool_risk: "low" | "medium" | "high";
   payload: unknown;
+  /** What it would do, worked out by the platform from the data (held database changes). */
+  impact?: Impact | null;
   status: "pending" | "approved" | "rejected";
   comment: string | null;
   created_at: string;
@@ -594,6 +597,7 @@ export type RunApproval = {
   tool_label: string;
   tool_risk: "low" | "medium" | "high";
   payload: unknown;
+  impact?: Impact | null;
   status: "pending" | "approved" | "rejected";
   comment: string | null;
   decided_at: string | null;

@@ -42,13 +42,15 @@ class ToolDef:
             raise RuntimeError(f"The action {self.id} is not available in this version of Agent Studio.")
         return await runner(input if isinstance(input, dict) else {}, ctx)
 
-    async def check(self, input: Any, ctx: ToolContext) -> None:
+    async def check(self, input: Any, ctx: ToolContext) -> Any:
         """Raises if the action could not be carried out as asked. Run before a held action
-        is put to a person, so nobody approves what the platform would refuse."""
+        is put to a person, so nobody approves what the platform would refuse. Returns
+        what the action would do, where it can say (a database change's impact), or None."""
         _load()
         pre = _PREFLIGHTS.get(self.id)
-        if pre is not None:
-            await pre(input if isinstance(input, dict) else {}, ctx)
+        if pre is None:
+            return None
+        return await pre(input if isinstance(input, dict) else {}, ctx)
 
 
 def action(tool_id: str) -> Callable[[Runner], Runner]:

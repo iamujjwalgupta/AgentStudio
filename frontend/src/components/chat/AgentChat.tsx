@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { SkillMarkdown } from "@/components/SkillMarkdown";
-import { ActionPreview } from "@/components/ActionPreview";
+import { ApprovalImpact, approvalTitle, type Impact } from "@/components/ApprovalImpact";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
 import { AlertIcon, ChatIcon, CheckIcon, CopyIcon, CrossIcon, DocIcon, ShieldIcon, SparkIcon, TrashIcon, WrenchIcon } from "@/components/builder/agent-ui";
 import type { SpecInput } from "@/lib/builder/types";
@@ -29,6 +29,7 @@ export type ChatTurn = {
     label: string;
     risk: string;
     payload: any;
+    impact?: Impact | null;
     status: string;
     comment: string | null;
     /** Why this person cannot decide it, when they cannot. */
@@ -664,12 +665,12 @@ function Turn({
           {pending.map((a) => (
             <section key={a.id} className="ch-approval">
               <div className="ch-approval-head">
-                <ShieldIcon size={13} /> <b>{a.label}</b>
+                <ShieldIcon size={13} /> <b>{approvalTitle(a)}</b>
                 <span className={`apx-risk ${a.risk}`}>{a.risk === "high" ? "High risk" : a.risk === "low" ? "Low risk" : "Medium risk"}</span>
                 <span className="grow" />
                 <span className="ch-approval-kicker">Needs a decision</span>
               </div>
-              <div className="apx-preview"><ActionPreview tool={a.tool} p={a.payload} /></div>
+              <div className="apx-preview"><ApprovalImpact tool={a.tool} payload={a.payload} impact={a.impact} toolLabel={a.label} /></div>
               {a.blocked ? (
                 <div className="ch-approval-blocked"><ShieldIcon size={13} /> {a.blocked} <Link to="/approvals">Approvals →</Link></div>
               ) : (

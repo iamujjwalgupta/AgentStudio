@@ -263,3 +263,45 @@ function skillApi() {
     },
   };
 }
+
+test("a held database change leads with what it does to which records; the SQL is a technical detail", async () => {
+  const impact = {
+    kind: "update" as const,
+    table: "invoices",
+    count: 2,
+    key: ["invoice_id"],
+    identify: ["invoice_id", "vendor_id", "amount"],
+    changes: [
+      { column: "payment_hold", from: ["No"], to: ["Yes"] },
+      { column: "hold_reason", from: ["—"], to: ["Suspected duplicate of invoice 1357 (test A: exact)", "Vendor bank account differs (7731 vs 5209)"] },
+    ],
+    rows: [
+      { fields: { invoice_id: 1406, vendor_id: "V1029", amount: "238074.43" }, before: { payment_hold: false, hold_reason: null }, after: { payment_hold: true, hold_reason: "Suspected duplicate of invoice 1357 (test A: exact)" } },
+      { fields: { invoice_id: 1561, vendor_id: "V1019", amount: "253778.11" }, before: { payment_hold: false, hold_reason: null }, after: { payment_hold: true, hold_reason: "Vendor bank account differs (7731 vs 5209)" } },
+    ],
+    truncated: false,
+    total: { column: "amount", value: "491852.54" },
+    summary: "Set payment hold on 2 invoices",
+    connection: "AP Ledger",
+  };
+  const api = approvalsApi([
+    approval({ tool: "sql_execute", tool_label: "Execute SQL write statement", tool_risk: "high", impact,
+      payload: { sql: "update invoices set payment_hold = true where invoice_id in (1406, 1561)", purpose: "Hold a duplicate and a payment to a changed bank account." } }),
+  ]);
+  fakeApi({ extra: withDecisions(api) });
+  renderApp("/approvals");
+
+  const detail = await screen.findByRole("region", { name: "Selected approval" });
+  expect(within(detail).getByRole("heading", { name: "Set payment hold on 2 invoices" })).toBeTruthy();
+  expect(within(screen.getByRole("list", { name: "Waiting for a decision" })).getByText("Set payment hold on 2 invoices")).toBeTruthy();
+  expect(within(detail).getByText("Hold a duplicate and a payment to a changed bank account.")).toBeTruthy();
+  expect(within(detail).getByText("2 invoices")).toBeTruthy();
+  expect(within(detail).getByText("₹4,91,852.54")).toBeTruthy();
+  expect(within(detail).getByText("Payment hold", { selector: ".aim-chip b" }).closest(".aim-chip")!.textContent).toBe("Payment hold No → Yes");
+  expect(within(detail).getByText("Suspected duplicate of invoice 1357 (test A: exact)")).toBeTruthy();
+  // The tool's name is never the heading; the statement is under Technical details.
+  expect(within(detail).queryByRole("heading", { name: "Execute SQL write statement" })).toBeNull();
+  const tech = within(detail).getByText("Technical details").closest("details")!;
+  expect(tech.open).toBe(false);
+  expect(within(tech).getByText(/update invoices set payment_hold = true/)).toBeTruthy();
+});

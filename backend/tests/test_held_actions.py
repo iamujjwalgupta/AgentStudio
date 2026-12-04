@@ -18,6 +18,7 @@ from tests.conftest import PASSWORD, TEST_DATABASE_URL, needs_db
 from tests.test_figures import call, say
 
 TABLE = "zz_held_action_test"
+PURPOSE = "Hold the records whose bank account differs from the master."
 
 
 @pytest.fixture(autouse=True)
@@ -96,7 +97,7 @@ async def _wait(client: httpx.AsyncClient, run_id: str) -> dict:
 async def test_a_reason_with_a_semicolon_is_held_approved_and_carried_out(api, seed, scratch):
     hold = f"update {TABLE} set hold = true, reason = 'bank 7731 vs 5209; possible fraud' where id in (1, 2)"
     # The last reply answers the engine's look back at actions not used (present_result).
-    replies = [call(("sql_execute", {"sql": hold})), say("Held 2 records."), say("Held 2 records.")]
+    replies = [call(("sql_execute", {"sql": hold, "purpose": PURPOSE})), say("Held 2 records."), say("Held 2 records.")]
     ann, s, _ = await _start(api, seed, replies)
 
     async with api(outside=lambda _r: replies.pop(0)) as client:
@@ -105,6 +106,22 @@ async def test_a_reason_with_a_semicolon_is_held_approved_and_carried_out(api, s
         held = await _wait(client, run_id)
         assert held["run"]["status"] == "awaiting_approval"
         [approval] = held["approvals"]
+        # What the person sees first: the change, worked out from the data.
+        impact = approval["impact"]
+        assert impact["summary"] == "Set hold on 2 zz held action test"
+        assert (impact["count"], impact["key"], impact["keys"]) == (2, ["id"], [["1"], ["2"]])
+        assert impact["changes"] == [
+            {"column": "hold", "from": ["No"], "to": ["Yes"]},
+            {"column": "reason", "from": ["—"], "to": ["bank 7731 vs 5209; possible fraud"]},
+        ]
+        assert impact["rows"][0] == {
+            "fields": {"id": 1},
+            "before": {"hold": False, "reason": None},
+            "after": {"hold": True, "reason": "bank 7731 vs 5209; possible fraud"},
+        }
+        assert approval["payload"]["purpose"] == PURPOSE
+        # Nothing was changed by working it out.
+        assert await scratch() == [(1, False, None), (2, False, None), (3, False, None)]
         r = await client.post(f"/api/approvals/{approval['id']}", json={"decision": "approved"})
         assert r.json()["resumeError"] is None
         done = await _wait(client, run_id)
@@ -122,7 +139,17 @@ async def test_a_reason_with_a_semicolon_is_held_approved_and_carried_out(api, s
 @needs_db
 async def test_an_action_the_platform_would_refuse_is_never_put_to_a_person(api, seed, scratch):
     two = f"update {TABLE} set hold = true where id = 1; delete from {TABLE}"
-    replies = [call(("sql_execute", {"sql": two})), say("I could not place the hold."), say("Not held.")]
+    replies = [
+        call(("sql_execute", {"sql": two, "purpose": PURPOSE})),
+        # No purpose: the person approving would not know why.
+        call(("sql_execute", {"sql": f"update {TABLE} set hold = true where id = 1"})),
+        # Nothing to change: nobody is asked to approve nothing.
+        call(("sql_execute", {"sql": f"update {TABLE} set hold = true where id = 99", "purpose": PURPOSE})),
+        # A statement the database would refuse.
+        call(("sql_execute", {"sql": f"update {TABLE} set nope = true where id = 1", "purpose": PURPOSE})),
+        say("I could not place the hold."),
+        say("Not held."),
+    ]
     sent: list[dict] = []
 
     def outside(req: httpx.Request) -> httpx.Response:
@@ -137,8 +164,41 @@ async def test_an_action_the_platform_would_refuse_is_never_put_to_a_person(api,
 
     assert done["run"]["status"] == "completed"
     assert done["approvals"] == []
-    [refused] = [x for x in done["steps"] if x["tool"] == "sql_execute"]
-    assert (refused["title"], refused["status"]) == ("Execute SQL write statement — refused before approval", "error")
-    told = sent[1]["contents"][-1]["parts"][0]["functionResponse"]["response"]["error"]
-    assert "Multiple SQL statements" in told and "Nothing was sent for approval" in told
+    refused = [x for x in done["steps"] if x["tool"] == "sql_execute"]
+    assert {(x["title"], x["status"]) for x in refused} == {
+        ("Execute SQL write statement — refused before approval", "error")
+    }
+    told = [sent[n]["contents"][-1]["parts"][0]["functionResponse"]["response"]["error"] for n in (1, 2, 3, 4)]
+    assert "Multiple SQL statements" in told[0] and "Nothing was sent for approval" in told[0]
+    assert "Give purpose" in told[1]
+    assert "would change no records" in told[2]
+    assert "This change would fail" in told[3] and "nope" in told[3]
     assert await scratch() == [(1, False, None), (2, False, None), (3, False, None)]
+
+
+@needs_db
+async def test_an_approved_change_runs_only_on_the_records_approved(api, seed, scratch):
+    from sqlalchemy.ext.asyncio import create_async_engine as engine_for
+
+    hold = f"update {TABLE} set hold = true where hold = false and id < 3"
+    replies = [call(("sql_execute", {"sql": hold, "purpose": PURPOSE})), say("Could not hold."), say("Not held.")]
+    ann, s, _ = await _start(api, seed, replies)
+    async with api(outside=lambda _r: replies.pop(0)) as client:
+        assert (await client.post("/api/auth/login", json={"email": ann["email"], "password": PASSWORD})).is_success
+        run_id = (await client.post("/api/runs", json={"agentId": s["agent"]})).json()["runId"]
+        [approval] = (await _wait(client, run_id))["approvals"]
+        assert approval["impact"]["keys"] == [["1"], ["2"]]
+        # The data moves on between the approval request and the decision.
+        e = engine_for(TEST_DATABASE_URL)  # type: ignore[arg-type]
+        async with e.begin() as c:
+            await c.execute(text(f"update {TABLE} set hold = true where id = 2"))
+        await e.dispose()
+        r = await client.post(f"/api/approvals/{approval['id']}", json={"decision": "approved"})
+        assert r.json()["resumeError"] is None
+        done = await _wait(client, run_id)
+
+    # It would now change record 1 only, not the 1 and 2 approved: nothing is changed.
+    assert await scratch() == [(1, False, None), (2, True, None), (3, False, None)]
+    [failed] = [x for x in done["steps"] if x["tool"] == "sql_execute" and x["kind"] == "tool"]
+    assert failed["status"] == "error"
+    assert "no longer the ones approved (1 now, 2 approved), so nothing was changed" in failed["output"]["error"]

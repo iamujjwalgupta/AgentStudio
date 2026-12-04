@@ -132,3 +132,28 @@
   .apx-inbox { grid-template-columns: minmax(0, 1fr); }
   .apx-list { position: static; max-height: 280px; }
 }
+
+/* ---- the impact of a held change, worked out by the platform (ApprovalImpact) ---- */
+.aim { display: grid; gap: 12px; }
+.aim-why { margin: 0; font-size: 14px; color: var(--ink-2); line-height: 1.5; }
+.aim-why b { display: inline-block; margin-right: 8px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.aim-facts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+.aim-facts > div { padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; min-width: 120px; }
+.aim-facts dt { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.aim-facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.aim-changes { display: flex; flex-wrap: wrap; gap: 6px; }
+.aim-chip { padding: 5px 10px; border-radius: 999px; background: #eef3fb; color: var(--ink-2); font-size: 12.5px; }
+.aim-arrow { color: var(--muted); }
+.aim-dim { color: var(--muted); font-size: 12.5px; }
+.aim-table-wrap { overflow: auto; max-height: 360px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.aim-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.aim-table th { position: sticky; top: 0; background: #f6f8fc; text-align: left; font-weight: 600; color: var(--muted-2); padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.aim-table td { padding: 7px 10px; border-bottom: 1px solid var(--line-soft, #eef1f6); vertical-align: top; color: var(--ink-2); }
+.aim-table tr:last-child td { border-bottom: 0; }
+.aim-change .aim-before { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
+.aim-change .aim-after { font-weight: 500; }
+.aim-more { justify-self: start; background: none; border: 0; padding: 0; color: var(--link); font-size: 12.5px; cursor: pointer; }
+.aim-tech { border-top: 1px dashed var(--line); padding-top: 8px; }
+.aim-tech summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.aim-tech[open] summary { margin-bottom: 8px; }
+.aim-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

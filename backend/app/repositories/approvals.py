@@ -65,7 +65,7 @@ async def list_approvals(
             await session.execute(
                 text(
                     f"""select ap.id::text, ap.run_id::text, ap.org_id::text, ap.tool, ap.tool_use_id, ap.payload,
-                               ap.status, ap.comment, ap.decided_by::text, ap.decided_at, ap.created_at,
+                               ap.impact, ap.status, ap.comment, ap.decided_by::text, ap.decided_at, ap.created_at,
                                ap.self_approved, r.agent_id::text, r.started_by::text, r.parent_run_id::text,
                                a.name as agent_name, left(r.input, 1200) as run_input, r.status as run_status,
                                us.name as started_by_name, ud.name as decided_by_name, pa.name as parent_agent_name

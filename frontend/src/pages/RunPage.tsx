@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, type RunApproval, type RunDetail, type RunStep } from "@/api/client";
 import { runKey, useDecideApproval, useRun } from "@/api/queries";
-import { ActionPreview } from "@/components/ActionPreview";
+import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
 import {
   AlertIcon,
@@ -349,11 +349,11 @@ export function RunPage() {
                       <ShieldIcon size={12} /> Waiting for approval ·{" "}
                       <span className={`apx-risk ${a.tool_risk}`}>{RISK[a.tool_risk] ?? "Needs approval"}</span>
                     </span>
-                    <h2>{a.tool_label}</h2>
+                    <h2>{approvalTitle(a)}</h2>
                   </div>
                 </div>
                 <div className="apx-preview">
-                  <ActionPreview tool={a.tool} p={a.payload} />
+                  <ApprovalImpact tool={a.tool} payload={a.payload} impact={a.impact} toolLabel={a.tool_label} />
                 </div>
                 {a.blocked ? (
                   <div className="apx-blocked">
@@ -579,7 +579,7 @@ export function RunPage() {
                       {d.status === "approved" ? "Approved" : "Rejected"}
                     </span>
                     <div className="grow">
-                      <b>{d.tool_label}</b>
+                      <b>{approvalTitle(d)}</b>
                       <span>
                         {d.decided_by_name ? `by ${d.decided_by_name}` : ""}
                         {d.decided_at ? ` · ${when(d.decided_at)}` : ""}

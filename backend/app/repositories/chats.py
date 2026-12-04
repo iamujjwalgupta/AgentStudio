@@ -113,7 +113,7 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
     )
     approvals = await _rows(
         session,
-        """select id::text as id, run_id::text as run_id, tool, payload, status, comment from approvals
+        """select id::text as id, run_id::text as run_id, tool, payload, impact, status, comment from approvals
             where run_id = any(cast(:ids as uuid[])) order by created_at""",
         ids=ids,
     )
@@ -182,6 +182,8 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
                         "label": TOOLS[a["tool"]].label if a["tool"] in TOOLS else a["tool"],
                         "risk": TOOLS[a["tool"]].risk if a["tool"] in TOOLS else "medium",
                         "payload": a["payload"],
+                        # What it would do, worked out by the platform (app/tools/impact.py).
+                        "impact": a["impact"],
                         "status": a["status"],
                         "comment": a["comment"] if a["comment"] is not None else None,
                         "blocked": blocked,

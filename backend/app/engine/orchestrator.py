@@ -707,7 +707,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 if gate_of(name) == "approval":
                     # Nobody is asked to approve what the platform would refuse to carry out.
                     try:
-                        await d.check(use.get("input"), ctx)
+                        found = await d.check(use.get("input"), ctx)
                     except Exception as e:  # noqa: BLE001 - the model is told, and can fix it
                         msg = message_of(e)
                         results.append(
@@ -730,13 +730,16 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                         )
                         continue
                     await deps.q(
-                        """insert into approvals (run_id, org_id, tool, tool_use_id, payload)
-                           values (cast(:r as uuid), cast(:o as uuid), :t, :u, cast(:p as jsonb))""",
+                        """insert into approvals (run_id, org_id, tool, tool_use_id, payload, impact)
+                           values (cast(:r as uuid), cast(:o as uuid), :t, :u, cast(:p as jsonb),
+                                   cast(:im as jsonb))""",
                         r=run_id,
                         o=org_id,
                         t=name,
                         u=use.get("id"),
                         p=stringify(use.get("input")) if "input" in use else None,
+                        # What it would do, worked out by the platform: the approval card leads with it.
+                        im=stringify(found) if isinstance(found, dict) else None,
                     )
                     await add_step(
                         deps,
@@ -881,7 +884,7 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
     if not run:
         return
     decided = await deps.q(
-        """select tool, tool_use_id, payload, status, comment from approvals
+        """select tool, tool_use_id, payload, status, comment, impact from approvals
             where run_id = cast(:r as uuid) order by created_at asc""",
         r=run_id,
     )
@@ -926,7 +929,12 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
         try:
             if d is None:
                 raise TypeError("Cannot read properties of undefined (reading 'run')")
-            out = await d.run(a["payload"], ctx)
+            # An approved change must change exactly what was approved (app/tools/impact.py).
+            ctx.extra["approved_impact"] = a["impact"]
+            try:
+                out = await d.run(a["payload"], ctx)
+            finally:
+                ctx.extra.pop("approved_impact", None)
             results.append(
                 {"type": "tool_result", "tool_use_id": a["tool_use_id"], "content": slice16(stringify(out), 60000)}
             )

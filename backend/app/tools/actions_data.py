@@ -26,7 +26,7 @@ from app.engine.figures import refusal, run_known, typed_in_query, untraced, unt
 from app.export.js import num_str, number, stringify, text, trim, truthy
 from app.sandbox.js import js_number, len16
 from app.security.crypto import decrypt
-from app.tools import file_sql
+from app.tools import file_sql, impact
 from app.tools.file_sql import clean_select, open_file_session, run_files, save_view, saved_views
 from app.tools.file_tables import describe_tables, read_table_file, sql_names
 from app.tools.papa import parse as papa_parse
@@ -136,10 +136,10 @@ def pg_value(v: Any, type_name: str) -> Any:
     return v
 
 
-async def pg_select(conn: asyncpg.Connection, sql: str) -> dict[str, Any]:
+async def pg_select(conn: asyncpg.Connection, sql: str, *args: Any) -> dict[str, Any]:
     stmt = await conn.prepare(sql)
     attrs = stmt.get_attributes()
-    records = await stmt.fetch()
+    records = await stmt.fetch(*args)
     fields = [a.name for a in attrs]
     rows = [{a.name: pg_value(r[i], a.type.name) for i, a in enumerate(attrs)} for r in records]
     return {"fields": fields, "rows": rows, "status": stmt.get_statusmsg()}
@@ -355,13 +355,33 @@ def _write_statement(input: dict[str, Any], ctx: ToolContext) -> tuple[dict[str,
 
 
 @preflight("sql_execute")
-async def sql_execute_check(input: dict[str, Any], ctx: ToolContext) -> None:
-    _write_statement(input, ctx)
+async def sql_execute_check(input: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+    """Before a person is asked: the statement is valid, says what it is for, and its
+    impact is worked out from the data (app/tools/impact.py)."""
+    c, trimmed = _write_statement(input, ctx)
+    if not trim(text(input.get("purpose") or "")):
+        raise RuntimeError(
+            "Give purpose: one sentence for the person approving, in business terms, saying what this changes and "
+            "why (for example: hold 10 invoices found to be duplicates or paid to a changed bank account)."
+        )
+    dsn = secret_of(ctx, c)
+    tx, read = await _connect(dsn, 15), await _connect(dsn, 15)
+    try:
+        found = await impact.preview_write(tx, read, trimmed, pg_select)
+    except impact.ImpactError as e:
+        raise RuntimeError(str(e)) from e
+    finally:
+        await tx.close()
+        await read.close()
+    return {**found, "connection": c["name"]}
 
 
 @action("sql_execute")
 async def sql_execute(input: dict[str, Any], ctx: ToolContext) -> Any:
     c, trimmed = _write_statement(input, ctx)
+    approved = ctx.extra.get("approved_impact")
+    if isinstance(approved, dict) and approved.get("count"):
+        return await _execute_as_approved(c, trimmed, approved, ctx)
     conn = await _connect(secret_of(ctx, c), 15)
     try:
         r = await pg_select(conn, trimmed)
@@ -374,6 +394,38 @@ async def sql_execute(input: dict[str, Any], ctx: ToolContext) -> Any:
         }
     finally:
         await conn.close()
+
+
+async def _execute_as_approved(c: dict[str, Any], trimmed: str, approved: dict[str, Any], ctx: ToolContext) -> Any:
+    """Carries out an approved change only if it changes exactly the records that were
+    approved; otherwise nothing is changed and the agent is told why."""
+    conn = await _connect(secret_of(ctx, c), 15)
+    try:
+        t = conn.transaction()
+        await t.start()
+        try:
+            r = await pg_select(conn, impact.returning(trimmed))
+        except BaseException:
+            await t.rollback()
+            raise
+        if not impact.same_records(approved, r["rows"]):
+            await t.rollback()
+            raise RuntimeError(
+                f"The records this change would affect are no longer the ones approved ({len(r['rows'])} now, "
+                f"{approved.get('count')} approved), so nothing was changed. Check the data again and ask for a new "
+                "approval if the change is still needed."
+            )
+        await t.commit()
+    finally:
+        await conn.close()
+    status = (r["status"] or "").split()
+    return {
+        "connection": c["name"],
+        "command": status[0] if status else None,
+        "rowCount": len(r["rows"]),
+        "asApproved": True,
+        "rows": r["rows"][:50],
+    }
 
 
 def _csv_cell(v: Any) -> str:
