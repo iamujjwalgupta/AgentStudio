@@ -87,7 +87,7 @@ async def _start(request: Request, user: Any, **kw: Any) -> tuple[str, dict[str,
 @router.get("/agents/{agent_id}/chat", operation_id="chatPage", response_model=None)
 async def chat_page(agent_id: str, user: CurrentUser, session: Session) -> dict | JSONResponse:
     """What the chat page needs: the agent as the chat runs it, and what it asks for."""
-    agent = await c.chat_agent(session, user.org_id, agent_id) if is_uuid(agent_id) else None
+    agent = await c.chat_agent(session, user.org_id, str(agent_id)) if is_uuid(agent_id) else None
     if not agent:
         return JSONResponse(NOT_FOUND, status_code=404)
     try:
@@ -146,7 +146,7 @@ async def start_chat(request: Request, user: CurrentUser, session: Session) -> J
     if body is None:
         return JSONResponse({"error": "Send the message as JSON."}, status_code=400)
     agent_id = body.get("agentId")
-    agent = await c.chat_agent(session, user.org_id, agent_id) if is_uuid(agent_id) else None
+    agent = await c.chat_agent(session, user.org_id, str(agent_id)) if is_uuid(agent_id) else None
     if not agent:
         return JSONResponse({"error": "Agent not found"}, status_code=404)
 

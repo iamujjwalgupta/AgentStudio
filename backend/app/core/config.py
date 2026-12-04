@@ -53,6 +53,15 @@ class Settings(BaseSettings):
     # folder the API starts in (backend/), so the default is the repository's storage/.
     storage_dir: str = "../storage"
 
+    # Scheduled agents. POST /api/cron fires whatever is due when called with this
+    # secret (x-cron-secret), as the Next.js app's CRON_SECRET; unset, it refuses.
+    cron_secret: SecretStr | None = None
+    # Also fire them from inside this process, once a minute. Off by default, so a
+    # development API pointed at a shared database never fires anyone's schedules.
+    # Safe on several instances: due agents are claimed with `skip locked`.
+    scheduler_enabled: bool = False
+    scheduler_interval_seconds: float = 60
+
     @property
     def storage_root(self) -> Path:
         return Path(self.storage_dir).resolve()

@@ -26,6 +26,7 @@ from app.api import (
     auth,
     chats,
     connections,
+    cron,
     deliverables,
     dev,
     documents,
@@ -42,6 +43,8 @@ from app.api import (
 from app.core.config import Settings, get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
+from app.engine.context import Deps
+from app.engine.scheduler import scheduler_running
 from app.observability.langfuse import Tracing
 from app.security.login_limit import LoginLimiter
 
@@ -80,7 +83,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(30, connect=10), follow_redirects=True)
         log.info("app.started", env=settings.env, build=app.state.build)
         try:
-            yield
+            # Scheduled agents, fired from here when SCHEDULER_ENABLED is set.
+            async with scheduler_running(Deps.of(app), settings.scheduler_enabled, settings.scheduler_interval_seconds):
+                yield
         finally:
             await app.state.legacy.aclose()
             await app.state.http.aclose()
@@ -107,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(approvals.router, prefix="/api")
     app.include_router(runs.router, prefix="/api")
     app.include_router(chats.router, prefix="/api")
+    app.include_router(cron.router, prefix="/api")
     app.include_router(members.router, prefix="/api")
     app.include_router(api_keys.router, prefix="/api")
     app.include_router(audit.router, prefix="/api")
