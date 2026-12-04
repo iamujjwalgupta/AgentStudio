@@ -94,6 +94,25 @@ async def test_saving_and_publishing(ws, seed):
     assert trail == [("Saved draft", {"name": "AP checker"})]
 
 
+async def test_the_new_agent_page_data(ws, seed):
+    live = {**SPEC, "brief": "Check vendor payments.", "domain": "Finance · AP (Accounts payable)"}
+    await seed.agent(ws["ann"]["org"], "Live AP", spec=live)
+    async with ws["as"](ws["bob"]) as client:
+        r = await client.get("/api/agents/start")
+    assert r.status_code == 200
+    body = r.json()
+    # Live agents' briefs to start from, labelled with their process.
+    assert [(t["name"], t["process"]) for t in body["templates"]] == [("Live AP", "AP")]
+    ctx = body["ctx"]
+    assert [c["name"] for c in ctx["connections"]] == ["AP Ledger"]
+    # Every agent that is not retired, since none is being edited.
+    assert sorted(a["name"] for a in ctx["workspaceAgents"]) == ["Live AP", "Payment checker", "Vendor checker"]
+    assert ctx["canPublish"] is False and "sql_query" in [t["id"] for t in ctx["tools"]]
+    # Nothing is created by opening the page.
+    [(n,)] = await seed.sql("select count(*) from agents where org_id = cast(:o as uuid)", o=ws["ann"]["org"])
+    assert n == 3
+
+
 async def test_drafting_a_brief_needs_a_workspace_key(ws):
     async with ws["as"](ws["ann"]) as client:
         r = await client.post("/api/compile", json={"brief": "Find duplicate invoices."})

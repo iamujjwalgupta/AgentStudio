@@ -95,6 +95,17 @@ async def lookup(request: Request, user: CurrentUser, session: Session) -> dict:
     return {"similar": await edit.similar_agents(session, user.org_id, industry, process, exclude)}
 
 
+@router.get("/agents/start", operation_id="newAgentStart")
+async def start(request: Request, user: CurrentUser, session: Session) -> dict:
+    """The New agent page: live briefs to start from, the workspace AI key a new agent
+    starts on, and the tools, connections and skills the builder offers. Nothing is
+    created here; the agent is written only when it is saved or published."""
+    data = await edit.start_data(session, user.org_id, user, Deps.of(request.app).keys)
+    # The first read of a workspace that never had an AI key records its seed, as in Next.js.
+    await session.commit()
+    return _plain(data)
+
+
 @router.post("/agents", operation_id="createAgent")
 async def create(request: Request, user: CurrentUser, session: Session) -> dict:
     """Create an agent from a spec ({spec}), or an empty one."""

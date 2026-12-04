@@ -293,6 +293,100 @@ async def page_data(session: AsyncSession, org_id: str, agent_id: str, user: Any
     }
 
 
+#: The process code in a domain such as "Finance · OTC (Order to cash)".
+_PROCESS_RX = r"· *([A-Za-z0-9]{2,6}) *(?:\(|$)"
+
+
+async def start_data(session: AsyncSession, org_id: str, user: Any, keys: Keys) -> dict[str, Any]:
+    """What the New agent page needs (src/app/(app)/agents/new/page.tsx): briefs of live
+    agents to start from, a few per process with the most common processes first, the
+    workspace AI key a new agent starts on, and what the builder chooses from."""
+    from app.repositories.workspace_key import workspace_key
+
+    try:
+        templates = await _rows(
+            session,
+            """with b as (
+                 select name, draft_spec->>'brief' as brief, draft_spec->>'domain' as domain, updated_at,
+                        substring(draft_spec->>'domain' from :rx) as process
+                   from agents
+                  where org_id = cast(:o as uuid) and status = 'published' and coalesce(draft_spec->>'brief', '') <> ''
+               ), r as (
+                 select b.*, row_number() over (partition by process order by updated_at desc) as rn,
+                        count(*) over (partition by process) as n
+                   from b where process is not null
+               )
+               select name, brief, domain, process from r where rn <= 6 order by n desc, process, rn limit 60""",
+            o=org_id,
+            rx=_PROCESS_RX,
+        )
+    except Exception:  # noqa: BLE001 - the page works without them
+        await session.rollback()
+        templates = []
+    connections = await _rows(
+        session,
+        f"""select id::text as id, name, kind, config from connections
+             where org_id = cast(:o as uuid) and kind not in {MODEL_KINDS!r} order by name""".replace('"', "'"),
+        o=org_id,
+    )
+    skills = await _rows(
+        session,
+        """select id::text as id, name, label, description, instructions, status from skills
+            where org_id = cast(:o as uuid) order by label""",
+        o=org_id,
+    )
+    workspace_agents = await _rows(
+        session,
+        """select id::text as id, name, description, archetype, status from agents
+            where org_id = cast(:o as uuid) and status <> 'retired' order by name""",
+        o=org_id,
+    )
+    try:
+        taxonomy = await domain_taxonomy(session, org_id)
+    except Exception:  # noqa: BLE001
+        await session.rollback()
+        taxonomy = []
+    try:
+        usage = await skill_usage(session, org_id)
+    except Exception:  # noqa: BLE001
+        await session.rollback()
+        usage = []
+    engines = await engines_for(session, org_id, keys)
+    # A new agent starts on the workspace AI key; the builder can switch it to any other key.
+    try:
+        key = await workspace_key(session, org_id, server_gemini_key=bool(keys.server_gemini_key))
+    except Exception:  # noqa: BLE001
+        await session.rollback()
+        key = None
+    default_key = (
+        {
+            "provider": key["provider"],
+            **(
+                {"providerConnectionId": key["connectionId"]}
+                if key["provider"] != "gemini" and key.get("connectionId")
+                else {}
+            ),
+        }
+        if key
+        else None
+    )
+    return {
+        "templates": templates,
+        "defaultKey": default_key,
+        "ctx": {
+            "tools": selectable_tools(),
+            "connections": connections,
+            "skills": skills,
+            "workspaceAgents": workspace_agents,
+            "timezone": user.timezone,
+            "canPublish": user.can_publish,
+            "taxonomy": taxonomy,
+            "skillUsage": usage,
+            "engines": engines,
+        },
+    }
+
+
 # ── publishing ───────────────────────────────────────────────────────────────────
 
 
