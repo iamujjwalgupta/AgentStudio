@@ -102,7 +102,7 @@ export default function LoginScreen({ invite: inviteToken, onSignedIn }: { invit
       : "We'll set up your first workspace. You'll be its admin, and can invite your team afterwards.";
 
   return (
-    <div className={`lg${done ? " lg-done" : ""}`}>
+    <div className={`lg-page${done ? " lg-done" : ""}`}>
       <section className="lg-hero" aria-label="About Agent Studio">
         <div className="lg-aurora" aria-hidden="true"><i /><i /><i /></div>
         <div className="lg-floor" aria-hidden="true" />

@@ -2,9 +2,11 @@
    Sign in. Left: the product in motion (agents orbiting Agent Studio, work
    flowing out to systems, approvals holding it). Right: the form.
    Every animation stands down under prefers-reduced-motion.
+   The root is .lg-page, not .lg: `lg` is also the "large" modifier elsewhere
+   (.ch-avatar.lg, .au-ic.lg), and this sheet stays loaded after signing in.
    ========================================================================== */
 
-.lg {
+.lg-page {
   --lg-navy: #001a4d;
   --lg-deep: #000f2e;
   --lg-ice: #e2ecff;
@@ -310,13 +312,13 @@
 
 /* ---- smaller screens ------------------------------------------------------------------ */
 @media (max-width: 1100px) {
-  .lg { grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr); }
+  .lg-page { grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr); }
   .lg-hero { padding: 30px 32px 26px; }
   .lg-strip-tag, .lg-strip-now { display: none; }
   .lg-copy { margin-top: 5vh; }
 }
 @media (max-width: 860px) {
-  .lg { grid-template-columns: 1fr; }
+  .lg-page { grid-template-columns: 1fr; }
   .lg-hero { display: none; }
   .lg-card { padding: 24px 20px 20px; }
   .lg-side { padding: 28px 16px 24px; justify-content: flex-start; padding-top: 12vh; background: radial-gradient(700px 360px at 50% -10%, #dce8fb 0%, transparent 70%), #fbfcfe; }
@@ -325,6 +327,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lg *, .lg *::before, .lg *::after { animation: none !important; transition: none !important; }
+  .lg-page *, .lg-page *::before, .lg-page *::after { animation: none !important; transition: none !important; }
   .lg-rot-word.out { opacity: 0; }
 }
