@@ -1,0 +1,26 @@
+# What `gcloud builds submit` does NOT upload when building the new stack's image
+# (deploy/4-deploy-stack.sh passes this with --ignore-file). Secrets, data and build
+# output stay behind; the Next.js app's source is not needed.
+.git
+.gitignore
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.venv
+.next
+.env
+.env.*
+**/.env
+**/.env.*
+storage
+deploy/data
+frontend/dist
+src
+public
+db
+samples
+docs
+*.tsbuildinfo
+.DS_Store

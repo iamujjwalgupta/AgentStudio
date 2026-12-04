@@ -153,6 +153,35 @@ bash deploy/3-deploy-app.sh
 
 Data, secrets and settings are kept. Each deploy is a new Cloud Run revision; to roll back, open **Cloud Run → agent-studio → Revisions** and send traffic to the previous one.
 
+## The new stack (FastAPI + React)
+
+The new stack is its own Cloud Run service, **`agent-studio-v2`**, next to the Next.js one. Two optional lines in `deploy/config.sh` change its defaults: `STACK_SERVICE="agent-studio-v2"` (the service name) and `STACK_SCHEDULER="false"` (see below). One container runs the Python API and serves the React app built into it. It uses the **same** Cloud SQL database, the same three secrets and the same files bucket, so:
+
+- a person signed in to one is signed in to the other (same `AUTH_SECRET`);
+- everything one writes, the other sees: agents, runs, approvals and files;
+- you can move people across gradually and keep the Next.js service as a fallback.
+
+Build and deploy it (after steps 1–3 above have been done once):
+
+```bash
+bash deploy/4-deploy-stack.sh
+```
+
+| Piece | Where |
+|---|---|
+| Image | `deploy/stack/Dockerfile`: the React app is built with Node, then served by the Python API (uvicorn, port 8080, user 1001) |
+| Build | Cloud Build with `deploy/stack/cloudbuild.yaml`; uploads exclude what `deploy/stack/gcloudignore` lists |
+| Image name | `<region>-docker.pkg.dev/<project>/agent-studio/stack` |
+| Fingerprint | `python deploy/stack/fingerprint.py` in any copy prints the code `/api/health` shows as `build` |
+
+**Scheduled agents.** The Next.js service fires them today. The new stack can too (`STACK_SCHEDULER="true"`): both may run at once, since a due agent is claimed by exactly one of them, but at cutover set it to `"true"` here and retire the old service so there is one owner.
+
+**Cutover, when the new stack has been checked:**
+
+1. Add `STACK_SCHEDULER="true"` to `deploy/config.sh`, then run `bash deploy/4-deploy-stack.sh`.
+2. Point people (and any bookmark, link or DNS name) at the `agent-studio-v2` URL. Invitation emails already link to it (its `APP_URL`).
+3. Keep the old service as a fallback for a while with `gcloud run services update agent-studio --region=<region> --min-instances=0` (it then starts only if someone opens it, so its scheduler stops). Delete it (**Cloud Run → agent-studio → Delete**) once you no longer need it. Nothing is lost: the data lives in Cloud SQL and the bucket.
+
 ## Which code is running?
 
 Every image carries a **fingerprint** of the source it was built from: a 12-character code shown at the bottom of the app's left rail (**Build …**) and in `/api/health`. The same code always gives the same fingerprint, so to check a copy against the live app:

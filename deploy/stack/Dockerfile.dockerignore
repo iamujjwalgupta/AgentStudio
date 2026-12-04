@@ -1,0 +1,25 @@
+# What the new stack's image (deploy/stack/Dockerfile) leaves out of its build context.
+# BuildKit reads this file in place of the root .dockerignore, which leaves the new
+# stack out of the Next.js image.
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.venv
+**/*.pyc
+.git
+.next
+.env
+.env.*
+**/.env
+**/.env.*
+storage
+deploy/data
+frontend/dist
+src
+public
+db
+scripts
+samples
+docs

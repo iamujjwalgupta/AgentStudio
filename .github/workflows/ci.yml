@@ -120,3 +120,27 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  stack-image:
+    name: New stack image (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # The image deploy/4-deploy-stack.sh ships: the React build served by the API.
+      - name: Build
+        env:
+          DOCKER_BUILDKIT: "1"
+        run: docker build -f deploy/stack/Dockerfile -t agent-studio-stack:ci .
+
+      - name: Starts and serves the app
+        run: |
+          docker run -d --name stack -p 8080:8080 \
+            -e DATABASE_URL=postgresql://nobody:none@127.0.0.1:1/none \
+            -e AUTH_SECRET=ci-only-auth-secret-0123456789 agent-studio-stack:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/agents >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/agents | grep -q '<div id="root">'
+          curl -fsS http://127.0.0.1:8080/sdk/agent-studio-bridge.js >/dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/me)" = 401
+          docker logs stack | tail -20

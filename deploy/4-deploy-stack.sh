@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# The new stack (FastAPI + React): build its image and deploy it to its own Cloud Run
+# service (STACK_SERVICE in deploy/config.sh), beside the Next.js one.
+#
+#   bash deploy/4-deploy-stack.sh
+#
+# Needs steps 1 and 2 done (Cloud SQL, the bucket, the secrets, the runtime account),
+# as the Next.js app does. Both services share the database, the secrets and the files
+# bucket, so a session made in one is valid in the other: people can move across at
+# their own pace, and the Next.js service keeps running until you retire it.
+#
+# Re-run it whenever the code changes; each run builds and ships a new revision.
+# IMAGE_TAG=<tag> reuses an image already built.
+source "$(dirname "$0")/lib.sh"
+
+# Settings for the new stack, which deploy/config.sh may set (it is yours and not in
+# git, so these defaults apply until you add them there):
+#   STACK_SERVICE    its own Cloud Run service, beside the Next.js one
+#   STACK_SCHEDULER  "true" to fire scheduled agents from it (safe alongside the
+#                    Next.js scheduler: a due agent is claimed once); "true" at cutover
+STACK_SERVICE="${STACK_SERVICE:-${SERVICE}-v2}"
+STACK_SCHEDULER="${STACK_SCHEDULER:-false}"
+STACK_IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/stack"
+
+require_project
+cd "${ROOT_DIR}"
+
+case "${ACCESS_MODE}" in
+  iap)    [ -n "${IAP_MEMBERS}" ] || die "ACCESS_MODE=iap needs IAP_MEMBERS in deploy/config.sh (e.g. domain:yourcompany.com)." ;;
+  public|keep) ;;
+  *)      die "ACCESS_MODE must be 'iap', 'public' or 'keep', not '${ACCESS_MODE}'." ;;
+esac
+case "${STACK_SCHEDULER}" in
+  true|false) ;;
+  *) die "STACK_SCHEDULER must be 'true' or 'false', not '${STACK_SCHEDULER}'." ;;
+esac
+
+CONN="$(sql_connection_name)" || die "Cloud SQL instance not found. Run deploy/1-setup-infra.sh first."
+gcloud iam service-accounts describe "${RUNTIME_SA}" >/dev/null 2>&1 \
+  || die "Service account ${RUNTIME_SA} does not exist yet. Run deploy/1-setup-infra.sh first."
+APP_URL="https://${STACK_SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
+LEGACY_SERVICE="${SERVICE}"
+
+if [ -n "${IMAGE_TAG:-}" ]; then
+  TAG="${IMAGE_TAG}"
+  gcloud artifacts docker images describe "${STACK_IMAGE}:${TAG}" >/dev/null 2>&1 \
+    || die "Image ${STACK_IMAGE}:${TAG} not found. List tags with: gcloud artifacts docker tags list ${STACK_IMAGE}"
+  step "Reusing the existing image ${STACK_IMAGE}:${TAG} (no build)"
+else
+  TAG="$(date -u +%Y%m%d-%H%M%S)"
+  step "Building the image ${STACK_IMAGE}:${TAG} with Cloud Build (5-10 minutes)"
+  gcloud builds submit \
+    --config=deploy/stack/cloudbuild.yaml \
+    --ignore-file=deploy/stack/gcloudignore \
+    --substitutions="_IMAGE=${STACK_IMAGE}:${TAG}" .
+  info "To redeploy this exact image later without rebuilding: IMAGE_TAG=${TAG} bash deploy/4-deploy-stack.sh"
+fi
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "${TMP_DIR}"' EXIT
+SERVICE_EXISTS=0; gcloud run services describe "${STACK_SERVICE}" --region="${REGION}" >/dev/null 2>&1 && SERVICE_EXISTS=1
+PLAIN=(
+  "ENV=production" "STORAGE_DIR=/data/storage" "APP_URL=${APP_URL}"
+  "SCHEDULER_ENABLED=${STACK_SCHEDULER}"
+)
+if [ "${SECRETS_MODE}" = "env" ]; then
+  step "Runtime values as environment variables (SECRETS_MODE=env)"
+  load_plain_secrets
+  write_env_yaml "${TMP_DIR}/service.yaml" \
+    "DATABASE_URL=${DATABASE_URL}" "AUTH_SECRET=${AUTH_SECRET}" "CRON_SECRET=${CRON_SECRET}" "${PLAIN[@]}"
+  # Settings added by hand (a server Gemini key, tracing keys …): kept from this service,
+  # or on its first deploy taken from the Next.js one. Never its Node-only settings.
+  SERVICE="${STACK_SERVICE}"; [ "${SERVICE_EXISTS}" = "1" ] || SERVICE="${LEGACY_SERVICE}"
+  keep_live_env "${TMP_DIR}/service.yaml" \
+    DATABASE_URL AUTH_SECRET CRON_SECRET ENV STORAGE_DIR APP_URL SCHEDULER_ENABLED FRONTEND_DIST \
+    NODE_ENV PORT NEXT_PHASE SCHEDULER_INTERVAL_MS "${RETIRED_SETTINGS[@]}"
+  SERVICE="${LEGACY_SERVICE}"
+  SERVICE_VALUE_ARGS=(--env-vars-file="${TMP_DIR}/service.yaml")
+else
+  SERVICE_VALUE_ARGS=(
+    --set-secrets=DATABASE_URL=DATABASE_URL:latest,AUTH_SECRET=AUTH_SECRET:latest,CRON_SECRET=CRON_SECRET:latest
+    --set-env-vars="$(IFS=,; echo "${PLAIN[*]}")"
+  )
+fi
+
+step "Deploying the Cloud Run service '${STACK_SERVICE}'"
+DEPLOY_ARGS=(
+  --image="${STACK_IMAGE}:${TAG}"
+  --region="${REGION}"
+  --service-account="${RUNTIME_SA}"
+  --port=8080
+  --execution-environment=gen2
+  --cpu="${CPU}" --memory="${MEMORY}"
+  # Agent runs carry on after the request that started them, and the scheduler ticks
+  # between requests: both need CPU when no request is in flight.
+  --timeout=3600
+  --no-cpu-throttling
+  --min-instances="${MIN_INSTANCES}" --max-instances="${MAX_INSTANCES}"
+  --concurrency=40
+  --set-cloudsql-instances="${CONN}"
+  "${SERVICE_VALUE_ARGS[@]}"
+)
+if [ "${SERVICE_EXISTS}" = "0" ]; then
+  # First deploy: the same files bucket as the Next.js app, at the same place.
+  DEPLOY_ARGS+=(
+    --add-volume="name=storage,type=cloud-storage,bucket=${BUCKET},mount-options=uid=1001;gid=1001"
+    --add-volume-mount="volume=storage,mount-path=/data/storage"
+  )
+fi
+if [ "${ACCESS_MODE}" = "public" ]; then
+  DEPLOY_ARGS+=(--allow-unauthenticated)
+elif [ "${ACCESS_MODE}" = "iap" ] || [ "${SERVICE_EXISTS}" = "0" ]; then
+  DEPLOY_ARGS+=(--no-allow-unauthenticated)
+fi
+gcloud run deploy "${STACK_SERVICE}" "${DEPLOY_ARGS[@]}"
+
+if [ "${ACCESS_MODE}" = "iap" ]; then
+  step "Putting Identity-Aware Proxy in front of the service"
+  reset_admin_file
+  gcloud beta services identity create --service=iap.googleapis.com --project="${PROJECT_ID}" >/dev/null 2>&1 || true
+  try_grant "IAP may call the Cloud Run service (roles/run.invoker)" \
+    gcloud run services add-iam-policy-binding "${STACK_SERVICE}" --region="${REGION}" \
+      --member="serviceAccount:service-${PROJECT_NUMBER}@gcp-sa-iap.iam.gserviceaccount.com" \
+      --role=roles/run.invoker
+  try_grant "turn on IAP for the Cloud Run service" \
+    gcloud beta run services update "${STACK_SERVICE}" --region="${REGION}" --iap
+  IFS=',' read -ra MEMBERS <<< "${IAP_MEMBERS}"
+  for m in "${MEMBERS[@]}"; do
+    m="$(echo "${m}" | xargs)"
+    [ -n "${m}" ] || continue
+    try_grant "${m} may open the app (roles/iap.httpsResourceAccessor)" \
+      gcloud beta iap web add-iam-policy-binding \
+        --resource-type=cloud-run --service="${STACK_SERVICE}" --region="${REGION}" \
+        --member="${m}" --role=roles/iap.httpsResourceAccessor
+  done
+  if [ "${NEEDS_ADMIN}" = "1" ]; then
+    warn "The app is deployed, but nobody can open it until these access steps are done."
+    report_admin_file
+    exit 1
+  fi
+elif [ "${ACCESS_MODE}" = "public" ]; then
+  warn "ACCESS_MODE=public: anyone on the internet can reach this app. See 'Security' in deploy/README.md."
+else
+  info "ACCESS_MODE=keep: access to the app (IAP and who may open it) was left as it was."
+fi
+
+step "Checking the app"
+sleep 5
+if [ "${ACCESS_MODE}" = "public" ]; then
+  code="$(curl -s -o /dev/null -w '%{http_code}' "${APP_URL}/api/health" || true)"
+  info "health check: HTTP ${code} (200 means the app is up and reached the database)"
+else
+  info "The app is behind IAP, so an anonymous health check is refused by design."
+  info "Recent log lines:"
+  gcloud run services logs read "${STACK_SERVICE}" --region="${REGION}" --limit=15 2>/dev/null | sed 's/^/      /' || true
+fi
+
+step "Deployed"
+info "Open: ${APP_URL}"
+info "Scheduled agents fired from here: ${STACK_SCHEDULER} (STACK_SCHEDULER in deploy/config.sh)."

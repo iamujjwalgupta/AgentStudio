@@ -7,11 +7,25 @@ falling back to a default that would only fail later.
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import parse_qs, urlsplit, urlunsplit
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["local", "test", "staging", "production"]
+
+
+def as_async_url(url: str) -> str:
+    """A database URL for the async driver. `postgresql://` and `postgres://` (as the
+    Next.js app and Cloud SQL write them) become `postgresql+asyncpg://`; with a socket
+    in `?host=` the placeholder host before it is dropped, as both drivers want."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("postgres", "postgresql"):
+        return url
+    netloc = parts.netloc
+    if "host" in parse_qs(parts.query) and "@" in netloc:
+        netloc = netloc.rsplit("@", 1)[0] + "@"
+    return urlunsplit(("postgresql+asyncpg", netloc, parts.path, parts.query, parts.fragment))
 
 
 class Settings(BaseSettings):
@@ -20,10 +34,17 @@ class Settings(BaseSettings):
     env: Environment = "local"
     log_level: str = "INFO"
 
-    # Async driver for the app, e.g. postgresql+asyncpg://user:pass@localhost:5432/agent_studio_v2
+    # Async driver for the app, e.g. postgresql+asyncpg://user:pass@localhost:5432/agent_studio_v2.
+    # The Next.js app's form (postgresql://…, also through a Cloud SQL socket with
+    # ?host=/cloudsql/…) is accepted too, so both apps can share one DATABASE_URL secret.
     database_url: str
     # Sync driver for Alembic. Derived from database_url when not set.
     migration_database_url: str | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _async_driver(cls, v: str) -> str:
+        return as_async_url(v)
 
     # Shared with the current Next.js app: the same value lets both read the same
     # session cookie while features move across.
@@ -61,6 +82,10 @@ class Settings(BaseSettings):
     # Safe on several instances: due agents are claimed with `skip locked`.
     scheduler_enabled: bool = False
     scheduler_interval_seconds: float = 60
+
+    # The built React app (frontend/dist), served by the API itself in production so
+    # one container is the whole app. Unset in development, where Vite serves it.
+    frontend_dist: str | None = None
 
     @property
     def storage_root(self) -> Path:

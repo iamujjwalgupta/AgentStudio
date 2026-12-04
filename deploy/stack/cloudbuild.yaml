@@ -1,0 +1,14 @@
+# Builds the new stack's image (deploy/stack/Dockerfile) and pushes it.
+#   gcloud builds submit --config=deploy/stack/cloudbuild.yaml \
+#     --ignore-file=deploy/stack/gcloudignore --substitutions=_IMAGE=<image:tag> .
+# deploy/4-deploy-stack.sh runs this.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    # BuildKit, so deploy/stack/Dockerfile.dockerignore is used rather than the root
+    # .dockerignore (which leaves the new stack out of the Next.js image).
+    env: ["DOCKER_BUILDKIT=1"]
+    args: ["build", "-f", "deploy/stack/Dockerfile", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1800s

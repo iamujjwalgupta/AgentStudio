@@ -48,6 +48,7 @@ from app.engine.context import Deps
 from app.engine.scheduler import scheduler_running
 from app.observability.langfuse import Tracing
 from app.security.login_limit import LoginLimiter
+from app.spa import mount_frontend
 
 log = structlog.get_logger(__name__)
 
@@ -131,4 +132,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Last: its /api/v1/... and /assets/... catch-alls must never shadow a real route.
     app.include_router(app_proxy.router, prefix="/api")
     app.include_router(app_proxy.assets_router)
+    # The React app's pages and bundles, when this process serves them (production).
+    mount_frontend(app, settings.frontend_dist)
     return app
