@@ -249,9 +249,11 @@ scope for the ADK work and needs its own decision.
 
 ## 6. Moving without a big bang
 
-> The phase order below is superseded by `docs/IMPLEMENTATION_ROADMAP.md`, which builds
-> skills, MCP, tracing, evals and durable execution into the platform first and brings in
-> the ADK adapter after them. The approach (two runtimes, parity gates) is unchanged.
+> The phase order and the acceptance approach below are superseded by
+> `docs/IMPLEMENTATION_ROADMAP.md` (revision 2): ADK starts as an early thin slice, agents
+> move to ADK on eval-based equivalence rather than exact parity, new capabilities (skill
+> resources, MCP, A2A) are built on the ADK runtime only, and Cloud Tasks, KMS, A2A
+> exposure, ADK export and row-level security enforcement are deferred until justified.
 
 **Two runtimes side by side.** Each agent version gets `runtime: "classic" | "adk"`
 (default `classic`). Both read the same spec and write the same records. An agent moves by
