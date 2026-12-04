@@ -38,7 +38,7 @@ class Records:
         return self.run
 
     async def q(self, sql: str, **_: Any) -> list[dict[str, Any]]:
-        return self.steps
+        return [] if "from documents" in sql else self.steps
 
 
 async def test_holds_said_must_be_the_holds_made():
@@ -117,4 +117,4 @@ async def test_a_run_whose_outputs_agree_passes(api, seed, tmp_path):
 
     assert body["run"]["status"] == "completed"
     assert body["run"]["review"]["status"] == "passed"
-    assert body["run"]["review"]["checked"] == ["figures", "copies"]
+    assert body["run"]["review"]["checked"] == ["deliverables", "figures", "copies"]

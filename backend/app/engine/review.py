@@ -26,6 +26,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from app.domain.output import contract_of, missing_parts
 from app.engine.figures import Known, queries_data, typed_in_query, untraced, untraced_in
 from app.export.js import text
 
@@ -96,6 +97,19 @@ async def review_run(deps: Any, run_id: str, output: str | None = None) -> dict[
 
     def issue(check: str, message: str) -> None:
         issues.append({"check": check, "message": message})
+
+    # ── deliverables: what the agent's output contract declares (app/domain/output.py) ──
+    contract = contract_of(spec)
+    if contract.required:
+        checked.append("deliverables")
+        built = [
+            text(r["name"])
+            for r in await deps.q(
+                "select name from documents where run_id = cast(:r as uuid) and mime = 'generated'", r=run_id
+            )
+        ]
+        for part in missing_parts(contract, steps, answer, built=built):
+            issue("deliverables", f"The run did not produce {part}, which this agent's output declares.")
 
     # ── budget ──
     state = run["state"] if isinstance(run.get("state"), dict) else {}

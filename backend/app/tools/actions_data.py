@@ -573,19 +573,21 @@ async def query_files(input: dict[str, Any], ctx: ToolContext) -> Any:
         session.close()
 
 
-def _write_docx(target: Path, content: str) -> None:
-    import docx
-
-    d = docx.Document()
-    for p in re.split(r"\n{2,}", content):
-        d.add_paragraph(p.replace("\n", " "))
-    d.save(str(target))
+OFFICE_EXTENSIONS = (".docx", ".pdf", ".xlsx", ".pptx", ".doc", ".xls", ".ppt")
 
 
 @action("write_file")
 async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
     filename = input.get("filename")
     content = input.get("content")
+    # Office files are built by the platform from the run's checked result
+    # (app/deliverables/build.py): text written under such a name is not one.
+    if isinstance(filename, str) and filename.strip().lower().endswith(OFFICE_EXTENSIONS):
+        raise RuntimeError(
+            "Word, PDF, Excel and PowerPoint files are built by the platform from your result, not written: call "
+            "present_result with the summary, figures and tables, and give the narrative in your final answer. "
+            "write_file writes .md, .csv, .txt, .json or .html."
+        )
     source = input.get("source_document")
     dropped: list[int] | None = None
     kept: int | None = None
@@ -618,10 +620,7 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
     def save() -> int:
         # Off the event loop: other runs carry on while a large file is written.
         folder.mkdir(parents=True, exist_ok=True)
-        if safe.lower().endswith(".docx"):
-            _write_docx(target, body)
-        else:
-            target.write_bytes(body.encode("utf-8"))
+        target.write_bytes(body.encode("utf-8"))
         return target.stat().st_size
 
     size = await asyncio.to_thread(save)

@@ -68,7 +68,7 @@ SPEC: dict[str, Any] = {
     "sources": [],
     "tools": [{"id": "write_file", "gate": "auto"}],
     "inputs": [{"key": "payment_run", "label": "Payment run", "type": "file", "required": True}],
-    "output": {"format": "markdown", "instructions": ""},
+    "output": {"format": "Short answer", "type": "answer", "instructions": ""},
     "guardrails": {"maxSteps": 12},
 }
 

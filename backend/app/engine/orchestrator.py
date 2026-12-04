@@ -20,6 +20,9 @@ import re
 import time
 from typing import Any
 
+from app.deliverables.build import build_run_files
+from app.domain.output import contract_of, missing_parts
+from app.domain.output import instruction as contract_instruction
 from app.domain.pricing import cost_of
 from app.domain.providers import DEFAULT_PROVIDER, PROVIDER_LABEL
 from app.engine.context import Deps, ToolContext, message_of
@@ -68,8 +71,10 @@ def result_view(spec: dict[str, Any], message: str) -> str:
     beside the files the run wrote (the default since Phase 0)."""
     raw = spec.get("output")
     output: dict[str, Any] = raw if isinstance(raw, dict) else {}
-    fmt = text(output.get("type") or output.get("format") or "")
-    return "dashboard" if re.search(r"dashboard", fmt, re.I) or _ASKS_FOR_DASHBOARD.search(message) else "summary"
+    dashboard = contract_of(spec).type == "dashboard" or bool(
+        re.search(r"dashboard", text(output.get("format") or ""), re.I)
+    )
+    return "dashboard" if dashboard or _ASKS_FOR_DASHBOARD.search(message) else "summary"
 
 
 BUDGET_WARNING_STEPS = 3
@@ -467,6 +472,9 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         )
         if ctx.extra.get("queries_data"):
             system += FIGURES_RULE
+        # What its runs must hand back (app/domain/output.py).
+        contract = contract_of(spec)
+        system += contract_instruction(contract)
     except Exception as e:  # noqa: BLE001
         await finish(deps, run_id, "failed", None, message_of(e), NO_USAGE)
         return
@@ -529,6 +537,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             "checked": checked,
             "figuresChecked": figures_checked,
             "budgetWarned": budget_warned,
+            **({"deliverableReminded": True} if state.get("deliverableReminded") else {}),
             **({"budgetExhausted": True} if state.get("budgetExhausted") else {}),
             **({"untracedFigures": state["untracedFigures"]} if state.get("untracedFigures") else {}),
         }
@@ -602,6 +611,14 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             )
             looks_final = not tool_uses and not announcing and not checked and not in_grace
             untried = unused_actions(spec, messages) if looks_final else []
+            # The contract's deliverables, before the run may end: reminded once.
+            unmade: list[str] = []
+            settling = not tool_uses and not announcing and not untried and not in_grace
+            if settling and contract.required and not state.get("deliverableReminded"):
+                done_steps = await deps.q(
+                    "select kind, tool, status, output from run_steps where run_id = cast(:r as uuid)", r=run_id
+                )
+                unmade = missing_parts(contract, done_steps, reply)
             # A final answer stating figures no query returned is sent back once.
             stated: list[str] = []
             if not tool_uses and not announcing and not untried and reply and ctx.extra.get("queries_data"):
@@ -613,13 +630,29 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     deps,
                     run_id,
                     kind="model",
-                    title="Reasoning" if tool_uses or announcing or untried or retry_figures else "Deliverable",
+                    title=(
+                        "Reasoning" if tool_uses or announcing or untried or retry_figures or unmade else "Deliverable"
+                    ),
                     output={"text": reply},
                     duration_ms=_ms(t0),
                 )
 
             # Before a run closes, one look back: an action the agent was given to produce
             # or change something that it never even tried usually means it stopped early.
+            if unmade:
+                state["deliverableReminded"] = True
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Before you finish: your deliverable is not complete. Still missing: {'; '.join(unmade)}. "
+                            "Produce it now with your tools, then give your final answer."
+                        ),
+                    }
+                )
+                await _save_state(deps, run_id, snapshot())
+                continue
+
             if untried:
                 checked = True
                 messages.append(
@@ -1075,6 +1108,13 @@ async def finish(
         effective = mask_pii(effective, dlp_options(_guardrails(spec)))["text"]
     # A completed run is reviewed against its records first, and the review is saved with
     # the completion itself: a run is never seen completed without it.
+    # The office files the contract names are built from the run's record first, then
+    # the run is reviewed (a declared file that is missing makes it "needs review").
+    if status == "completed" and spec is not None:
+        try:
+            await build_run_files(deps, run_id, spec)
+        except Exception:  # noqa: BLE001 - the review reports the missing file
+            log.exception("building the run's files failed", extra={"run_id": run_id})
     review = await _review(deps, run_id, effective) if status == "completed" else None
     # Cost is priced now and stored, so a later rate change never rewrites history.
     cost = cost_of(u["model"], u["in"], u["out"], u["cache_read"], u["cache_write"])

@@ -195,7 +195,7 @@
  },
  {
   "id": "write_file",
-  "description": "Produce a downloadable file as the agent's deliverable. Formats: md, txt, csv, html, json, docx.",
+  "description": "Produce a downloadable file as the agent's deliverable. Formats: md, txt, csv, html, json. Word, PDF, Excel and PowerPoint files are built by the platform from present_result, never written here.",
   "schema": {
    "type": "object",
    "properties": {
@@ -205,7 +205,7 @@
     },
     "content": {
      "type": "string",
-     "description": "File contents. For docx, plain text with blank lines between paragraphs."
+     "description": "File contents."
     },
     "source_document": {
      "type": "string",
