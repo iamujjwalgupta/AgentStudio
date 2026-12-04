@@ -82,6 +82,11 @@ BUDGET_SPENT = (
     "Your steps are used up and no tools are left. Give your final answer now, in one or two sentences: what you "
     "found and did, and what you could not finish."
 )
+# Written by the platform when an agent at its budget gives no answer but made files or a result.
+NO_FINAL_ANSWER = (
+    "This run used its whole step budget before the agent gave a final answer. The files and results it produced "
+    "are shown with the run; check them before relying on them."
+)
 
 
 def budget_warning(spec: dict[str, Any], left: int) -> str:
@@ -539,6 +544,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             "budgetWarned": budget_warned,
             **({"deliverableReminded": True} if state.get("deliverableReminded") else {}),
             **({"budgetExhausted": True} if state.get("budgetExhausted") else {}),
+            **({"noFinalAnswer": True} if state.get("noFinalAnswer") else {}),
             **({"untracedFigures": state["untracedFigures"]} if state.get("untracedFigures") else {}),
         }
 
@@ -699,8 +705,21 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
 
             if in_grace:
                 if not reply:
-                    await finish(deps, run_id, "failed", None, "The run exceeded its step budget.", usage())
-                    return
+                    # No answer, even without tools (Gemini can reply with nothing when it
+                    # wanted a tool). A run that made files or showed a result still hands
+                    # them back, marked for review; one that made nothing has failed.
+                    made = await deps.q(
+                        """select 1 from run_steps where run_id = cast(:r as uuid) and kind = 'tool'
+                              and tool in ('write_file', 'present_result') and coalesce(status, '') <> 'error'
+                            limit 1""",
+                        r=run_id,
+                    )
+                    if not made:
+                        await finish(deps, run_id, "failed", None, "The run exceeded its step budget.", usage())
+                        return
+                    reply = NO_FINAL_ANSWER
+                    state["noFinalAnswer"] = True
+                    await add_step(deps, run_id, kind="model", title="Deliverable", output={"text": reply})
                 # Recorded for the review: the answer was written when the budget ran out.
                 await _save_state(deps, run_id, snapshot())
 

@@ -117,7 +117,9 @@ async def review_run(deps: Any, run_id: str, output: str | None = None) -> dict[
         checked.append("budget")
         issue(
             "budget",
-            "The run used its whole step budget: its answer was written when the budget ran out, without further "
+            "The run used its whole step budget and the agent gave no final answer: the answer shown is the platform's."
+            if state.get("noFinalAnswer")
+            else "The run used its whole step budget: its answer was written when the budget ran out, without further "
             "checks.",
         )
 

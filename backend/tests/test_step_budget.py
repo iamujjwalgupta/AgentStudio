@@ -70,3 +70,22 @@ async def test_an_agent_that_still_does_not_answer_fails(api, seed, tmp_path, mo
     replies = [call(("query_files", {"sql": TOTAL}))] * 5 + [say("")]
     body, _, _ = await _run(api, seed, tmp_path, replies)
     assert (body["run"]["status"], body["run"]["error"]) == ("failed", "The run exceeded its step budget.")
+
+
+@needs_db
+async def test_one_that_made_files_but_does_not_answer_hands_them_back_for_review(api, seed, tmp_path, monkeypatch):
+    # Phase 0, agent A with a Word contract on Flash: a report written, then nothing at the budget.
+    monkeypatch.setattr(test_figures, "SPEC", {**test_figures.SPEC, "guardrails": {"maxSteps": 1}})
+    report = ("write_file", {"filename": "report.md", "content": "# Run\nTotal: ₹2,57,501.00 across 3 lines"})
+    replies = [call(("query_files", {"sql": TOTAL}))] * 4 + [call(report), say("")]
+    body, _, _ = await _run(api, seed, tmp_path, replies)
+
+    assert body["run"]["status"] == "completed", body["run"]["error"]
+    assert body["run"]["output"].startswith("This run used its whole step budget before the agent gave a final answer.")
+    assert [f["name"] for f in body["outputs"]] == ["report.md"]
+    assert body["run"]["review"]["status"] == "needs_review"
+    assert body["run"]["review"]["issues"][0] == {
+        "check": "budget",
+        "message": "The run used its whole step budget and the agent gave no final answer: the answer shown is the "
+        "platform's.",
+    }
