@@ -164,6 +164,8 @@ class Seed:
                 )
                 await c.execute(text("delete from documents where org_id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("delete from runs where org_id = cast(:o as uuid)"), {"o": org})
+                # Conversations name the person they belong to.
+                await c.execute(text("delete from chats where org_id = cast(:o as uuid)"), {"o": org})
                 # Connections name who created them (no cascade on that).
                 await c.execute(text("delete from connections where org_id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("delete from skills where org_id = cast(:o as uuid)"), {"o": org})

@@ -24,6 +24,7 @@ from app.api import (
     apps,
     audit,
     auth,
+    chats,
     connections,
     deliverables,
     dev,
@@ -105,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(shares.router, prefix="/api")
     app.include_router(approvals.router, prefix="/api")
     app.include_router(runs.router, prefix="/api")
+    app.include_router(chats.router, prefix="/api")
     app.include_router(members.router, prefix="/api")
     app.include_router(api_keys.router, prefix="/api")
     app.include_router(audit.router, prefix="/api")
