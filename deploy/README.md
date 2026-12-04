@@ -173,6 +173,9 @@ bash deploy/4-deploy-stack.sh
 | Build | Cloud Build with `deploy/stack/cloudbuild.yaml`; uploads exclude what `deploy/stack/gcloudignore` lists |
 | Image name | `<region>-docker.pkg.dev/<project>/agent-studio/stack` |
 | Fingerprint | `python deploy/stack/fingerprint.py` in any copy prints the code `/api/health` shows as `build` |
+| Schema | Cloud Run job `agent-studio-v2-migrate` runs `python -m app.db.migrate` before each deploy (see below) |
+
+**The database schema.** The first deploy records that the database the Next.js app built is already at Alembic's baseline (`alembic stamp 0001`), after checking every table and column the baseline needs is there; it never re-runs the baseline. Later deploys apply new Alembic migrations. If anything is missing the job stops with the list and nothing is deployed. To see what it would do first, without changing anything: `MIGRATE=check bash deploy/4-deploy-stack.sh` (then run again without `MIGRATE`). The Next.js service's own schema job (`db/schema.sql`) keeps working alongside; from now on schema changes are made only as Alembic migrations.
 
 **Scheduled agents.** The Next.js service fires them today. The new stack can too (`STACK_SCHEDULER="true"`): both may run at once, since a due agent is claimed by exactly one of them, but at cutover set it to `"true"` here and retire the old service so there is one owner.
 

@@ -1,0 +1,169 @@
+"""Bringing a database's schema up to date, for the deploy's migration job.
+
+    python -m app.db.migrate            migrate (the deploy job runs this)
+    python -m app.db.migrate --check    say what it would do, changing nothing
+    python -m app.db.migrate --snapshot write the baseline's tables and columns as read
+                                        from this database (a development step, after
+                                        building one with `alembic upgrade head`)
+
+Three kinds of database, three answers:
+
+- managed (Alembic has a version table): `alembic upgrade head`.
+- empty (no Agent Studio tables): `alembic upgrade head`, which builds the baseline.
+- built by the Next.js app (its tables, no version table): the baseline is already
+  there, so it is recorded rather than run (`alembic stamp 0001`), then `upgrade head`.
+  The baseline SQL is never run on such a database: it carries one-time backfills that
+  are on hold. Before stamping, the live tables and columns are compared with the
+  baseline's (schema_snapshot.json); anything missing stops the job with the list, and
+  nothing is changed.
+
+Only one migration runs at a time (a Postgres advisory lock), so two deploys racing
+cannot both stamp or upgrade. Schema changes from here on are Alembic migrations only;
+db/schema.sql (the Next.js app's) is frozen.
+"""
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Connection, create_engine, text
+
+from app.core.config import get_settings
+
+HERE = Path(__file__).resolve().parent
+SNAPSHOT = HERE / "schema_snapshot.json"
+ALEMBIC_INI = HERE.parents[1] / "alembic.ini"
+BASELINE = "0001"
+LOCK_KEY = 7_420_011  # pg_advisory_lock key: "only one migration at a time"
+# Created by the Next.js app only when a feature first needs them (src/lib/evals.ts), so
+# a database it built may lack them; the Python app does not use them.
+OPTIONAL_TABLES = {"agent_eval_suites", "agent_eval_runs"}
+
+Schema = dict[str, dict[str, dict[str, str]]]  # table -> column -> {"type", "nullable"}
+
+
+def live_schema(conn: Connection) -> Schema:
+    """The tables and columns in the connection's schema (its search_path's first)."""
+    rows = conn.execute(
+        text(
+            """select table_name, column_name, data_type, is_nullable
+                 from information_schema.columns
+                where table_schema = current_schema() and table_name <> 'alembic_version'
+                order by table_name, ordinal_position"""
+        )
+    ).all()
+    out: Schema = {}
+    for table, column, kind, nullable in rows:
+        out.setdefault(table, {})[column] = {"type": kind, "nullable": nullable}
+    return out
+
+
+def compare(live: Schema, expected: Schema) -> dict[str, list[str]]:
+    """What the live schema lacks of the expected one ("missing", which blocks a stamp),
+    and where it differs in a way that does not ("differs"). Extra tables and columns
+    are fine: the baseline is the least a database must have."""
+    missing: list[str] = []
+    differs: list[str] = []
+    for table, columns in sorted(expected.items()):
+        if table not in live:
+            if table not in OPTIONAL_TABLES:
+                missing.append(f"table {table}")
+            continue
+        for column, want in columns.items():
+            have = live[table].get(column)
+            if have is None:
+                missing.append(f"column {table}.{column}")
+            elif have["type"] != want["type"]:
+                missing.append(f"column {table}.{column}: {have['type']}, the baseline has {want['type']}")
+            elif have["nullable"] != want["nullable"]:
+                differs.append(f"column {table}.{column}: nullable {have['nullable']}, the baseline {want['nullable']}")
+    return {"missing": missing, "differs": differs}
+
+
+def state_of(conn: Connection) -> tuple[str, str | None]:
+    """("managed", version) / ("empty", None) / ("nextjs", None)."""
+    if conn.execute(text("select to_regclass('alembic_version') is not null")).scalar():
+        version = conn.execute(text("select version_num from alembic_version")).scalar()
+        return "managed", version
+    if conn.execute(text("select to_regclass('orgs') is not null")).scalar():
+        return "nextjs", None
+    return "empty", None
+
+
+def plan(state: str, gaps: dict[str, list[str]] | None) -> list[str]:
+    """What migrating would do, as Alembic commands; [] when it must stop."""
+    if state in ("managed", "empty"):
+        return ["upgrade head"]
+    assert gaps is not None
+    return [] if gaps["missing"] else [f"stamp {BASELINE}", "upgrade head"]
+
+
+def _alembic() -> Any:
+    """Alembic's settings; its env.py reads the database from the same settings as here."""
+    from alembic.config import Config
+
+    cfg = Config(str(ALEMBIC_INI))
+    cfg.set_main_option("script_location", str(ALEMBIC_INI.parent / "migrations"))
+    return cfg
+
+
+def _report(state: str, version: str | None, gaps: dict[str, list[str]] | None, steps: list[str]) -> None:
+    print(f"database: {state}" + (f" (at {version})" if version else ""))
+    if gaps:
+        for m in gaps["missing"]:
+            print(f"  missing  {m}")
+        for d in gaps["differs"]:
+            print(f"  differs  {d}")
+    print("plan: " + (", then ".join(steps) if steps else "stop: the database lacks part of the baseline"))
+
+
+def main(argv: list[str]) -> int:
+    engine = create_engine(get_settings().migration_url)
+    try:
+        return _run(engine, argv)
+    finally:
+        engine.dispose()
+
+
+def _run(engine: Any, argv: list[str]) -> int:
+    if "--snapshot" in argv:
+        with engine.connect() as conn:
+            SNAPSHOT.write_text(json.dumps(live_schema(conn), indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"wrote {SNAPSHOT}")
+        return 0
+
+    check = "--check" in argv
+    expected: Schema = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    with engine.connect() as conn:
+        if check:
+            # Nothing a check does may write, whatever the code below does.
+            conn.execute(text("set transaction read only"))
+        else:
+            conn.execute(text("select pg_advisory_lock(:k)"), {"k": LOCK_KEY})
+            conn.commit()
+        try:
+            state, version = state_of(conn)
+            gaps = compare(live_schema(conn), expected) if state == "nextjs" else None
+            steps = plan(state, gaps)
+            _report(state, version, gaps, steps)
+            if check or not steps:
+                return 0 if steps else 1
+            from alembic import command
+
+            cfg = _alembic()
+            for s in steps:
+                verb, target = s.split(" ", 1)
+                print(f"alembic {s}")
+                (command.stamp if verb == "stamp" else command.upgrade)(cfg, target)
+            with engine.connect() as after:
+                print(f"now at {after.execute(text('select version_num from alembic_version')).scalar()}")
+            return 0
+        finally:
+            if not check:
+                conn.execute(text("select pg_advisory_unlock(:k)"), {"k": LOCK_KEY})
+                conn.commit()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

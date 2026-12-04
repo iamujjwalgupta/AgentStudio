@@ -59,6 +59,28 @@ Then open http://localhost:8010/api/health and the API docs at http://localhost:
 **Never run `alembic upgrade` against a database the Next.js app already set up.**
 Mark it as at the baseline instead: `uv run alembic stamp 0001`.
 
+### Schema changes in production
+
+Deploys run `python -m app.db.migrate` (a Cloud Run job, `deploy/4-deploy-stack.sh`),
+which does the right thing for each kind of database:
+
+| Database | What it does |
+|---|---|
+| Already managed by Alembic | `alembic upgrade head` |
+| Empty | `alembic upgrade head` (builds the baseline) |
+| Built by the Next.js app (no version table) | checks every baseline table and column is there, then `alembic stamp 0001` and `upgrade head`. The baseline SQL itself is never run on it (it carries one-time backfills that are on hold). Anything missing stops the job with the list, changing nothing |
+
+`python -m app.db.migrate --check` says what it would do and changes nothing (it runs
+in a read-only transaction), so it is safe against any database. Only one migration
+runs at a time (an advisory lock).
+
+From the first stamp on, **schema changes are Alembic migrations only**; `db/schema.sql`
+(the Next.js app's) is frozen. While the Next.js service still runs, keep them additive
+(new tables, new nullable columns), since it does not know about them. After a migration
+that changes tables or columns, rebuild the test database and refresh the baseline
+check's snapshot: `DATABASE_URL="<TEST_DATABASE_URL>" uv run python -m app.db.migrate --snapshot`
+(a test fails until it matches).
+
 ## Sign-in and the Next.js app
 
 The session cookie is the Next.js app's own (`as_session`, an HS256 JWT with the

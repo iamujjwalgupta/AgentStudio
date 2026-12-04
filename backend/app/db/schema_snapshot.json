@@ -1,0 +1,1186 @@
+{
+ "agent_eval_runs": {
+  "agent_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "results": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "suite_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "summary": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "version": {
+   "nullable": "YES",
+   "type": "integer"
+  }
+ },
+ "agent_eval_suites": {
+  "agent_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "description": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "test_cases": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "updated_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  }
+ },
+ "agent_shares": {
+  "accepted_agent_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "agent_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "agent_name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "decided_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "from_org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "from_org_name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "from_user_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "from_user_name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "note": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "source_version": {
+   "nullable": "YES",
+   "type": "integer"
+  },
+  "spec": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "to_org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "to_user_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  }
+ },
+ "agent_versions": {
+  "agent_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "created_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "note": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "spec": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "version": {
+   "nullable": "NO",
+   "type": "integer"
+  }
+ },
+ "agents": {
+  "archetype": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "description": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "draft_spec": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "last_run_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "next_run_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "owner_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "published_ver": {
+   "nullable": "YES",
+   "type": "integer"
+  },
+  "schedule": {
+   "nullable": "YES",
+   "type": "jsonb"
+  },
+  "schedule_caveat": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "updated_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  }
+ },
+ "api_keys": {
+  "agent_ids": {
+   "nullable": "YES",
+   "type": "ARRAY"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "created_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "created_by_name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "key_hash": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "last_used_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "prefix": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "revoked_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  }
+ },
+ "approvals": {
+  "comment": {
+   "nullable": "YES",
+   "type": "text"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "decided_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "decided_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "payload": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "run_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "self_approved": {
+   "nullable": "NO",
+   "type": "boolean"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "tool": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "tool_use_id": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "apps": {
+  "category": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "created_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "description": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "display_mode": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "icon": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "permissions": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "position": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "updated_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "url": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "audit_events": {
+  "action": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "actor_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "actor_name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "detail": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "entity": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "entity_id": {
+   "nullable": "YES",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "bigint"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  }
+ },
+ "chats": {
+  "agent_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "title": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "updated_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "user_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  }
+ },
+ "connection_webhooks": {
+  "connection_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "event_type": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "headers": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "payload": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "connections": {
+  "config": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "created_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "kind": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "secret_enc": {
+   "nullable": "YES",
+   "type": "text"
+  }
+ },
+ "deliverables": {
+  "agent_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "run_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "spec": {
+   "nullable": "NO",
+   "type": "jsonb"
+  }
+ },
+ "documents": {
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "mime": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "path": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "size_bytes": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "uploaded_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  }
+ },
+ "file_views": {
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "run_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "sql": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "invitations": {
+  "accepted_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "accepted_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "email": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "expires_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "invited_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "invited_by_name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "role": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "token": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "memberships": {
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "role": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "user_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  }
+ },
+ "notifications": {
+  "channel": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "detail": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "entity_id": {
+   "nullable": "YES",
+   "type": "text"
+  },
+  "event": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "recipient": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "subject": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "orgs": {
+  "ai_key": {
+   "nullable": "YES",
+   "type": "jsonb"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "monthly_cap_usd": {
+   "nullable": "YES",
+   "type": "numeric"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "notify": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "owner_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "timezone": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "run_steps": {
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "duration_ms": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "idx": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "input": {
+   "nullable": "YES",
+   "type": "jsonb"
+  },
+  "kind": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "output": {
+   "nullable": "YES",
+   "type": "jsonb"
+  },
+  "run_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "title": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "tool": {
+   "nullable": "YES",
+   "type": "text"
+  }
+ },
+ "runs": {
+  "agent_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "api_key_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "cache_read_tokens": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "cache_write_tokens": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "chat_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "cost_usd": {
+   "nullable": "NO",
+   "type": "numeric"
+  },
+  "dry_run": {
+   "nullable": "NO",
+   "type": "boolean"
+  },
+  "ended_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "error": {
+   "nullable": "YES",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "input": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "input_tokens": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "inputs": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "locked_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "message": {
+   "nullable": "YES",
+   "type": "text"
+  },
+  "model": {
+   "nullable": "YES",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "output": {
+   "nullable": "YES",
+   "type": "text"
+  },
+  "output_tokens": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "parent_run_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "spec": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "started_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "started_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "state": {
+   "nullable": "NO",
+   "type": "jsonb"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "trigger": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "version": {
+   "nullable": "YES",
+   "type": "integer"
+  }
+ },
+ "skill_download_requests": {
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "decided_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "decided_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "decided_by_name": {
+   "nullable": "YES",
+   "type": "text"
+  },
+  "decision_note": {
+   "nullable": "YES",
+   "type": "text"
+  },
+  "downloaded_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "expires_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "reason": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "requested_by": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "requested_by_name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "skill_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "skill_label": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "snapshot": {
+   "nullable": "YES",
+   "type": "jsonb"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "skills": {
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "created_by": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "description": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "instructions": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "label": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "retired_at": {
+   "nullable": "YES",
+   "type": "timestamp with time zone"
+  },
+  "status": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "updated_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  }
+ },
+ "usage_alerts": {
+  "at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "detail": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "bigint"
+  },
+  "level": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "period": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "period_start": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "scope": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "target": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "usage_events": {
+  "agent_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "cache_read_tokens": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "cache_write_tokens": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "cost_usd": {
+   "nullable": "NO",
+   "type": "numeric"
+  },
+  "feature": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "bigint"
+  },
+  "input_tokens": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "model": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "output_tokens": {
+   "nullable": "NO",
+   "type": "integer"
+  },
+  "provider": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "run_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "user_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  }
+ },
+ "usage_limits": {
+  "max_tokens": {
+   "nullable": "YES",
+   "type": "bigint"
+  },
+  "max_usd": {
+   "nullable": "YES",
+   "type": "numeric"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "period": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "scope": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "target": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "updated_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "updated_by": {
+   "nullable": "YES",
+   "type": "text"
+  }
+ },
+ "users": {
+  "active_org_id": {
+   "nullable": "YES",
+   "type": "uuid"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "email": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "name": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  },
+  "password_hash": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "role": {
+   "nullable": "NO",
+   "type": "text"
+  }
+ },
+ "workspace_hidden_apps": {
+  "app_id": {
+   "nullable": "NO",
+   "type": "text"
+  },
+  "created_at": {
+   "nullable": "NO",
+   "type": "timestamp with time zone"
+  },
+  "org_id": {
+   "nullable": "NO",
+   "type": "uuid"
+  }
+ }
+}

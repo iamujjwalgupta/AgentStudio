@@ -10,7 +10,7 @@
 # their own pace, and the Next.js service keeps running until you retire it.
 #
 # Re-run it whenever the code changes; each run builds and ships a new revision.
-# IMAGE_TAG=<tag> reuses an image already built.
+# IMAGE_TAG=<tag> reuses an image already built. MIGRATE=check|skip: see the schema step.
 source "$(dirname "$0")/lib.sh"
 
 # Settings for the new stack, which deploy/config.sh may set (it is yours and not in
@@ -76,11 +76,44 @@ if [ "${SECRETS_MODE}" = "env" ]; then
     NODE_ENV PORT NEXT_PHASE SCHEDULER_INTERVAL_MS "${RETIRED_SETTINGS[@]}"
   SERVICE="${LEGACY_SERVICE}"
   SERVICE_VALUE_ARGS=(--env-vars-file="${TMP_DIR}/service.yaml")
+  write_env_yaml "${TMP_DIR}/job.yaml" "DATABASE_URL=${DATABASE_URL}" "AUTH_SECRET=${AUTH_SECRET}" "ENV=production"
+  JOB_VALUE_ARGS=(--env-vars-file="${TMP_DIR}/job.yaml")
 else
   SERVICE_VALUE_ARGS=(
     --set-secrets=DATABASE_URL=DATABASE_URL:latest,AUTH_SECRET=AUTH_SECRET:latest,CRON_SECRET=CRON_SECRET:latest
     --set-env-vars="$(IFS=,; echo "${PLAIN[*]}")"
   )
+  JOB_VALUE_ARGS=(
+    --set-secrets=DATABASE_URL=DATABASE_URL:latest,AUTH_SECRET=AUTH_SECRET:latest
+    --set-env-vars=ENV=production
+  )
+fi
+
+# The schema, by Alembic (backend/app/db/migrate.py). On the database the Next.js app
+# built, the first run records the baseline as already there (alembic stamp 0001) once
+# the live tables and columns are checked against it, and never runs the baseline SQL;
+# every run then applies newer migrations. It stops, changing nothing, when the
+# database lacks part of the baseline. MIGRATE=check only reports; MIGRATE=skip skips.
+MIGRATE="${MIGRATE:-run}"
+case "${MIGRATE}" in
+  run)   MIGRATE_ARGS="-m,app.db.migrate" ;;
+  check) MIGRATE_ARGS="-m,app.db.migrate,--check" ;;
+  skip)  MIGRATE_ARGS="" ;;
+  *)     die "MIGRATE must be 'run', 'check' or 'skip', not '${MIGRATE}'." ;;
+esac
+if [ -n "${MIGRATE_ARGS}" ]; then
+  step "Database schema with Alembic (MIGRATE=${MIGRATE})"
+  STACK_MIGRATE_JOB="${STACK_SERVICE}-migrate"
+  if gcloud run jobs describe "${STACK_MIGRATE_JOB}" --region="${REGION}" >/dev/null 2>&1      && value_kinds jobs "${STACK_MIGRATE_JOB}" | grep -qvx "$([ "${SECRETS_MODE}" = "env" ] && echo plain || echo secret)"; then
+    info "the schema job holds its values the other way; recreating it (it keeps no state)"
+    gcloud run jobs delete "${STACK_MIGRATE_JOB}" --region="${REGION}" --quiet
+  fi
+  gcloud run jobs deploy "${STACK_MIGRATE_JOB}"     --image="${STACK_IMAGE}:${TAG}"     --region="${REGION}"     --service-account="${RUNTIME_SA}"     --set-cloudsql-instances="${CONN}"     "${JOB_VALUE_ARGS[@]}"     --command=python --args="${MIGRATE_ARGS}"     --max-retries=0 --task-timeout=600
+  if ! gcloud run jobs execute "${STACK_MIGRATE_JOB}" --region="${REGION}" --wait; then
+    warn "The schema job stopped. Its log says why (a missing table or column is listed there):"
+    info "gcloud logging read 'resource.labels.job_name=${STACK_MIGRATE_JOB}' --limit=30 --format='value(textPayload)'"
+    die "Nothing was deployed."
+  fi
 fi
 
 step "Deploying the Cloud Run service '${STACK_SERVICE}'"

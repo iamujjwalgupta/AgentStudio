@@ -2,7 +2,8 @@
 
 On a new, empty database `alembic upgrade head` creates everything. On a database
 the Next.js app already set up, do NOT upgrade: mark it as at the baseline with
-`alembic stamp 0001` (the tables are already there).
+`alembic stamp 0001` (the tables are already there). `python -m app.db.migrate`, which
+deploys run, makes that choice itself, after checking the tables are all there.
 
 sql/0001_baseline.sql is a frozen copy of db/schema.sql. It still contains the
 one-time backfills under review as Batch 1 step 5 (C4); on an empty database they
