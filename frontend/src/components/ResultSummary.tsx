@@ -10,6 +10,8 @@ import { formatValue, type Deliverable } from "@/lib/deliverable";
  * dashboard never asks the model again. Styles: results.css (rs-*).
  */
 
+const NEXT_SHOWN = 3;
+
 export type Decision = { title: string; status: string; decidedBy?: string | null; comment?: string | null };
 
 export function ResultSummary({
@@ -28,6 +30,7 @@ export function ResultSummary({
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const [full, setFull] = useState(false);
+  const [allNext, setAllNext] = useState(false);
   const figures = d.kpis.slice(0, 4);
   const done = decisions.filter((x) => x.status === "approved" || x.status === "rejected");
   return (
@@ -57,7 +60,21 @@ export function ResultSummary({
       {d.actions.length > 0 && (
         <div className="rs-line">
           <span className="rs-k">Next</span>
-          <span>{d.actions.map((a) => `${a.text}${a.owner ? ` (${a.owner})` : ""}`).join(" · ")}</span>
+          <div style={{ display: "grid", gap: 4 }}>
+            <ul className="rs-next">
+              {(allNext ? d.actions : d.actions.slice(0, NEXT_SHOWN)).map((a, i) => (
+                <li key={i}>
+                  {a.text}
+                  {a.owner ? ` (${a.owner})` : ""}
+                </li>
+              ))}
+            </ul>
+            {d.actions.length > NEXT_SHOWN && (
+              <button className="rs-more" onClick={() => setAllNext(!allNext)}>
+                {allNext ? "Show fewer" : `+${d.actions.length - NEXT_SHOWN} more`}
+              </button>
+            )}
+          </div>
         </div>
       )}
       <div className="rs-chips" role="group" aria-label="More detail">
