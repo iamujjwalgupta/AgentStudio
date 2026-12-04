@@ -55,9 +55,6 @@ class Settings(BaseSettings):
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
 
-    # The current Next.js app, for what has not moved yet: deciding an approval is
-    # handed to it (it carries out the action and resumes the run).
-    legacy_app_url: str = "http://localhost:3000"
     # Where people open this app (the React frontend), for links in emails. Empty: the
     # emails go without a link, as the Next.js app's do when its APP_URL is unset.
     app_url: str = ""

@@ -22,7 +22,7 @@ import {
 } from "@/components/icons";
 import { Pagination } from "@/components/Pagination";
 import { canDeleteAgent, deleteDeniedReason } from "@/lib/agentPerms";
-import { cap, legacy, RUN_STATE, statusOf } from "@/lib/agents";
+import { cap, RUN_STATE, statusOf } from "@/lib/agents";
 import { DomainTags, pc } from "@/lib/domain";
 import { formatWhen } from "@/lib/format";
 
@@ -257,9 +257,9 @@ export function AgentsPage() {
         </p>
       </div>
       <div className="ag-head-actions">
-        <a className="btn btn-ghost" href={legacy("/sandbox")}>
+        <Link className="btn btn-ghost" to="/sandbox">
           Import an agent
-        </a>
+        </Link>
         <Link className="btn btn-primary" to={"/agents/new"}>
           New agent
         </Link>
@@ -691,9 +691,9 @@ function Head() {
 function Waiting({ a }: { a: AgentRow }) {
   if (a.pending_approvals <= 0) return null;
   return (
-    <a href={legacy("/approvals")} className="al-waiting" title="Waiting for approval (opens in the current app)">
+    <Link to="/approvals" className="al-waiting" title="Waiting for approval">
       {a.pending_approvals} waiting
-    </a>
+    </Link>
   );
 }
 
@@ -723,7 +723,7 @@ type ActionProps = {
 };
 
 /**
- * Chat (in the current app), quick look, and the menu: retire / restore, export,
+ * Chat, quick look, and the menu: retire / restore, export,
  * share and delete. Restoring puts an agent live again, so only owners and admins
  * may; deleting is for admins, or the creator of a never-published draft. Both are
  * shown disabled, with the reason, to everyone else (the server enforces the same).

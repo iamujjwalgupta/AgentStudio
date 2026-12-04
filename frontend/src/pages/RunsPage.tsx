@@ -8,8 +8,7 @@ import { ago, duration, money, statusOf, tokensText, TRIGGER } from "@/lib/runs"
 /**
  * Runs: every time an agent ran, filterable, with status, duration and cost. The
  * Next.js app's RunsList, with the filters kept in the address (as on Agents) so the
- * back button, refresh and shared links keep them. A run's own page, with its steps
- * and results, is still in the current app; rows open it there.
+ * back button, refresh and shared links keep them. Rows open the run's own page.
  */
 
 const PERIODS = [

@@ -82,10 +82,10 @@ test("export previews the package for each platform and downloads it as a zip", 
   fireEvent.click(within(dialog).getByText(/Look inside: 2 files/));
   expect(await within(dialog).findByText("// runner for docker/container")).toBeTruthy();
 
-  // Calling it goes to the current app, where runs still start.
+  // Calling it: this app's own invoke address (the test page is at jsdom's default origin).
   fireEvent.click(within(dialog).getByRole("tab", { name: "Call it through Agent Studio" }));
-  expect(within(dialog).getByText("POST http://localhost:3000/api/v1/agents/a1/invoke")).toBeTruthy();
-  expect(within(dialog).getByRole("link", { name: "Open its run form there" }).getAttribute("href")).toBe(
+  expect(within(dialog).getByText(`POST ${window.location.origin}/api/v1/agents/a1/invoke`)).toBeTruthy();
+  expect(within(dialog).getByRole("link", { name: "Open its run form" }).getAttribute("href")).toBe(
     "/agents/a1/run",
   );
   fireEvent.keyDown(window, { key: "Escape" });

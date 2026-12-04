@@ -20,7 +20,7 @@ test("home opens the Agents list, with the summary, rows and links to each agent
   expect(within(invoice).getByText("Automobile")).toBeTruthy();
   expect(within(invoice).getByText("P2P").getAttribute("title")).toBe("P2P — Vendor Payment Excise");
   expect(within(invoice).getByText("v1 live")).toBeTruthy();
-  expect(within(invoice).getByText("2 waiting").getAttribute("href")).toBe("http://localhost:3000/approvals");
+  expect(within(invoice).getByText("2 waiting").getAttribute("href")).toBe("/approvals");
   expect(within(invoice).getByText(/^next /).textContent).toBe("next Thu 03 Dec, 14:30"); // Asia/Kolkata
   expect(screen.getByText("Invoice matcher").getAttribute("href")).toBe("/agents/a1");
   expect(within(invoice).getByText("Chat").closest("a")!.getAttribute("href")).toBe("/agents/a1/chat");

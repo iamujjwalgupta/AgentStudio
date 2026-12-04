@@ -33,7 +33,7 @@ export const routes: RouteObject[] = [
       {
         element: <AppShell />,
         children: [
-          // Home is the Agents list, as in the current app.
+          // Home is the Agents list.
           { path: "/", element: <Navigate to="/agents" replace /> },
           { path: "/agents", element: <AgentsPage /> },
           { path: "/agents/new", element: <NewAgentPage /> },

@@ -19,7 +19,6 @@ import {
   TrashIcon,
   WrenchIcon,
 } from "@/components/icons";
-import { inApp, legacy } from "@/lib/agents";
 
 /**
  * The audit trail: who did what, and when, grouped by day, with back-to-back saves
@@ -54,16 +53,12 @@ const PERIODS = [
   { v: 0, label: "All time" },
 ];
 
-/** Pages that have moved to this app open here; the rest open in the current app. */
+/** Where the thing an event is about can be opened. */
 function Target({ href, className, children, onClick }: { href: string; className: string; children: ReactNode; onClick?: (e: MouseEvent) => void }) {
-  return inApp(href) ? (
+  return (
     <Link to={href} className={className} onClick={onClick}>
       {children}
     </Link>
-  ) : (
-    <a href={legacy(href)} className={className} onClick={onClick}>
-      {children}
-    </a>
   );
 }
 

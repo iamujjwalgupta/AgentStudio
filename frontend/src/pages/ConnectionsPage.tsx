@@ -19,8 +19,7 @@ import { HEALTH_LABEL, type Health, ago, healthOf, problemOf, whereOf } from "@/
 /**
  * Connections: the systems agents reach through their actions, and the model keys
  * that run them. The Next.js app's ConnectionsManager. Credentials are encrypted and
- * never come back; the workspace AI key card is for the owner and admins. Agents
- * open in the current app.
+ * never come back; the workspace AI key card is for the owner and admins.
  */
 
 const VIEW_KEY = "agent-studio.connections.view";

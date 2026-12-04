@@ -24,7 +24,6 @@ import { downloadSkillMarkdown } from "@/lib/skillExport";
  * that needs it. The Next.js app's SkillsManager: write (or have one drafted on the
  * workspace AI key), read, edit (owner and admins), retire, restore and delete, and
  * take one out as a file (directly for admins, by request and approval for others).
- * Agents open in the current app.
  */
 
 /** A call to the API; failures carry the server's words. */

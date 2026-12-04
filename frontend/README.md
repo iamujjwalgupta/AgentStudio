@@ -3,10 +3,10 @@
 The single-page app of the target architecture (`architecture.md`, section 4.7):
 **React 18** · **Vite** · **TypeScript (strict)** · **React Router** · **TanStack Query** · **Vitest**.
 
-Status: **early**. Sign-in and sign-out (same accounts and session as the current
-app), the rail with workspace switching and creation, the Approvals / Runs / Shares
-counts, the **Agents list** (`/agents`, the home page) and a System status page
-(`/status`). Screens move here from the Next.js app one at a time.
+Status: **every screen of the Next.js app is here**: sign-in, sign-up and invitations,
+the Agents list, the builder, New agent, chat, runs and the run form, approvals,
+skills, connections, apps, the sandbox, results, members, API keys, the audit trail,
+usage and shares. In production the API serves this app's build (`deploy/stack/`).
 
 ## Layout
 
@@ -44,14 +44,9 @@ npm run dev            # http://localhost:5190
 Vite forwards `/api/…` (and nothing else, so pages like `/api-keys` stay pages) to `http://127.0.0.1:8010`. Set `API_URL` to point elsewhere,
 and `PORT` if 5190 is taken.
 
-Pages that have not moved yet open in the current app: an agent's name, Chat and
-"New agent" on the Agents list, a run's own page, invitation links, and the
-example calls on API keys: `VITE_LEGACY_APP_URL`, default `http://localhost:3000`
-(see `.env.example`).
-
-Sign in with your existing Agent Studio account. Browsers share `localhost` cookies
-across ports, so if you are already signed in to the current app (port 3000) you are
-signed in here too, and signing out here signs you out there.
+Sign in with your existing Agent Studio account, or sign up. Browsers share
+`localhost` cookies across ports, so if you are signed in to the Next.js app (port
+3000) you are signed in here too, and signing out here signs you out there.
 
 ## Checks (what CI runs)
 

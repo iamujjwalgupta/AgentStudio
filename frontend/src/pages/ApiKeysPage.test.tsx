@@ -1,7 +1,7 @@
 /**
  * @vitest-environment-options {"url": "http://localhost:5190/"}
- * The page is at the new app's address, so examples aimed at the current app (3000)
- * cannot pass by accident.
+ * At the new app's address (5190), where its links and examples must point; jsdom's
+ * default address (3000) was the Next.js app's.
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ApiKeyAgent, ApiKeyRow, Me } from "@/api/client";
@@ -70,13 +70,13 @@ test("each key says what it may run, when it was last used and by whom it was ma
   expect(screen.getByText(/Lost a key\?/)).toBeTruthy();
 });
 
-test("the examples call a published agent at the current app's address", async () => {
+test("the examples call a published agent at this app's address", async () => {
   fakeApi({ extra: keysApi().handlers });
   renderApp("/api-keys");
   await screen.findByText("ERP integration");
   expect(window.location.origin).toBe("http://localhost:5190");
   const pre = document.querySelector(".ak-ex pre")!;
-  expect(pre.textContent).toContain('Invoke-RestMethod -Method Post -Uri "http://localhost:3000/api/v1/agents/a-2/invoke?wait=true"');
+  expect(pre.textContent).toContain('Invoke-RestMethod -Method Post -Uri "http://localhost:5190/api/v1/agents/a-2/invoke?wait=true"');
   fireEvent.click(screen.getByRole("tab", { name: "curl" }));
   expect(document.querySelector(".ak-ex pre")!.textContent).toContain('-H "Authorization: Bearer as_live_…your key…"');
 });

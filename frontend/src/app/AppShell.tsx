@@ -5,12 +5,6 @@ import { NavIcon } from "./NavIcon";
 import { useCurrentUser } from "./RequireAuth";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
-/**
- * Pages not yet moved to this app open in the current (Next.js) app. The session
- * cookie is shared, so people arrive there already signed in.
- */
-export const LEGACY_APP_URL = (import.meta.env.VITE_LEGACY_APP_URL as string | undefined) ?? "http://localhost:3000";
-
 const initials = (name: string) =>
   name
     .replace(/@.*/, "")

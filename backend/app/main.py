@@ -76,12 +76,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.login_limiter = LoginLimiter()
         app.state.tracing = Tracing(settings)
         app.state.tracing.start()
-        # To the Next.js app, for decisions that resume runs there (they can take minutes).
-        app.state.legacy = httpx.AsyncClient(
-            base_url=settings.legacy_app_url, timeout=httpx.Timeout(310, connect=5), follow_redirects=False
-        )
-        # To outside services: connection tests now, model providers and tools as the
-        # run engine moves here. Follows redirects, as fetch does.
+        # To outside services: model providers, tools, connection tests. Follows
+        # redirects, as fetch does.
         app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(30, connect=10), follow_redirects=True)
         log.info("app.started", env=settings.env, build=app.state.build)
         try:
@@ -89,7 +85,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with scheduler_running(Deps.of(app), settings.scheduler_enabled, settings.scheduler_interval_seconds):
                 yield
         finally:
-            await app.state.legacy.aclose()
             await app.state.http.aclose()
             await app.state.tracing.stop()
             await app.state.engine.dispose()

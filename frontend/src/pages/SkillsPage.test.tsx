@@ -1,7 +1,7 @@
 /**
  * @vitest-environment-options {"url": "http://localhost:5190/"}
- * At the new app's address, so a link that should open the current app (3000)
- * cannot pass by accident.
+ * At the new app's address (5190), where its links and examples must point; jsdom's
+ * default address (3000) was the Next.js app's.
  */
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";

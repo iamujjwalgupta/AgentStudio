@@ -8,8 +8,7 @@ import { KindIcon } from "@/components/ConnectorIcons";
 /**
  * Usage & limits: every model call the workspace makes, per key, against the limits
  * that stop it; a daily chart; where the tokens went; the heaviest runs; the alerts.
- * The Next.js app's UsageDashboard. Agents, runs and adding a key open in the
- * current app.
+ * The Next.js app's UsageDashboard.
  */
 
 export const fmtTokens = (n: number) => {

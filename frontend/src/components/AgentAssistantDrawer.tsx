@@ -125,7 +125,6 @@ export function AgentAssistantDrawer({
                   {m.status === "running" && <span className="cv-spin" />}
                   {m.text}
                 </div>
-                {/* The run page has not moved yet: it opens in the current app. */}
                 {m.runId && <Link className="cv-msg-run" to={`/runs/${m.runId}`}>Open the run →</Link>}
                 {m.link && <a className="cv-msg-run" href={m.link.href}>{m.link.label}</a>}
               </div>

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment-options {"url": "http://localhost:5190/"}
- * At the new app's address, so the link that opens the draft in the current app (3000)
- * is told apart from this app's own.
+ * At the new app's address (5190), where its links and examples must point; jsdom's
+ * default address (3000) was the Next.js app's.
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import JSZip from "jszip";

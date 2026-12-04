@@ -23,7 +23,7 @@ export function StatusPage() {
         <div>
           <div className="eyebrow">Platform</div>
           <h1>System status</h1>
-          <p className="sub">The new Python and React stack. Agent features move here from the current app one at a time.</p>
+          <p className="sub">The Python API, its database, and the build that is running.</p>
         </div>
       </div>
 

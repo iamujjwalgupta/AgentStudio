@@ -3,13 +3,11 @@ import type { ApiKeyAgent, ApiKeyRow } from "@/api/client";
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from "@/api/queries";
 import { useCurrentUser } from "@/app/RequireAuth";
 import { AlertIcon, CheckIcon, CopyIcon, CrossIcon } from "@/components/icons";
-import { legacy } from "@/lib/agents";
 
 /**
  * API keys: keys that let another application start this workspace's agents with
  * nobody signed in. The Next.js app's ApiKeysManager; admins only. The examples
- * call the agents' invoke address, which is still served by the current app, so
- * they point there.
+ * call the agents' invoke address on this app's own address.
  */
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -76,7 +74,7 @@ export function ApiKeysPage() {
   const agents = list.data?.agents ?? [];
   const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? "A removed agent";
   const active = keys.filter((k) => !k.revoked_at);
-  const examples = snippets(legacy(""), "as_live_…your key…", agents.find((a) => a.published_ver)?.id ?? "AGENT_ID");
+  const examples = snippets(window.location.origin, "as_live_…your key…", agents.find((a) => a.published_ver)?.id ?? "AGENT_ID");
 
   return (
     <div className="page mb ak">
@@ -441,7 +439,7 @@ function CreateDialog({ agents, onClose }: { agents: ApiKeyAgent[]; onClose: () 
                   Try it: this runs <b>{sample.name}</b>
                   {!sample.published_ver ? " (publish it first, or the call is refused)" : ""} and waits for the answer.
                 </p>
-                <Examples sets={snippets(legacy(""), made.key, sample.id)} />
+                <Examples sets={snippets(window.location.origin, made.key, sample.id)} />
               </>
             )}
             <div className="panel-foot">

@@ -3,13 +3,11 @@ import { useState } from "react";
 import { exportPath, type ExportBundle, type ExportFile, type ExportRuntime, type ExportTarget } from "@/api/client";
 import { useAgentExport } from "@/api/queries";
 import { AlertIcon, CheckIcon, CopyIcon, CrossIcon, ExportIcon, ShieldIcon } from "@/components/icons";
-import { legacy } from "@/lib/agents";
 
 /**
  * Export an agent: the Next.js app's ExportAgentModal. "Download a package" previews
  * the package for each platform and downloads it as a zip. "Call it through Agent
- * Studio" documents the invoke endpoint, which still lives in the current app (it is
- * the run engine), so its address and "try it" point there.
+ * Studio" documents the invoke endpoint, on this app's own address.
  */
 
 const TARGETS: { id: ExportTarget; label: string; blurb: string }[] = [
@@ -303,8 +301,7 @@ function PackageTab({
 // ---- call it through Agent Studio -------------------------------------------------------------
 
 function CallTab({ agentId, bundle }: { agentId: string; bundle: ExportBundle | null }) {
-  // The invoke endpoint is part of the run engine, which is still in the current app.
-  const endpoint = legacy(`/api/v1/agents/${agentId}/invoke`);
+  const endpoint = `${window.location.origin}/api/v1/agents/${agentId}/invoke`;
   const inputs = bundle?.call.inputs ?? [];
   const example = `const res = await fetch("${endpoint}", {
   method: "POST",
@@ -417,9 +414,8 @@ const run = await res.json(); // run.status, run.output, run.runId`;
 
       <h3 className="ex-h">Try it</h3>
       <p className="ex-note">
-        Runs still start in the current app.{" "}
         <Link to={`/agents/${agentId}/run`} className="link">
-          Open its run form there
+          Open its run form
         </Link>{" "}
         to rehearse it or run it for real.
       </p>

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment-options {"url": "http://localhost:5190/"}
- * The page is at the new app's address, so an invitation link aimed at the current
- * app (3000) cannot pass by accident.
+ * At the new app's address (5190), where its links and examples must point; jsdom's
+ * default address (3000) was the Next.js app's.
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Invitation, Me, Member, MembersList } from "@/api/client";
@@ -147,7 +147,7 @@ test("a refusal shows in the dialog and nothing changes", async () => {
   expect(screen.getByText("Ada King")).toBeTruthy();
 });
 
-test("inviting someone gives a link to the current app, where they sign up", async () => {
+test("inviting someone gives a link to this app's sign-in page, where they join", async () => {
   const api = membersApi();
   fakeApi({ extra: api.handlers });
   renderApp("/members");
@@ -195,6 +195,6 @@ test("a builder sees who is here, and nothing to manage", async () => {
   expect(screen.queryByRole("button", { name: "+ Invite people" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Invitations" })).toBeNull();
   expect(screen.queryByText("Invitations waiting")).toBeNull();
-  // Not in the rail either, as in the current app.
+  // Not in the rail either, as in the Next.js app.
   expect(screen.queryByRole("link", { name: "Members" })).toBeNull();
 });

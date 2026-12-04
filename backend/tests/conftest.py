@@ -52,23 +52,16 @@ def client_for() -> Callable[..., Any]:
 
     def factory(
         *,
-        legacy: Callable[[httpx.Request], httpx.Response] | None = None,
         outside: Callable[[httpx.Request], httpx.Response] | None = None,
         **overrides: Any,
     ) -> Any:
-        """`legacy` answers, in place of the Next.js app, what is handed to it;
-        `outside` answers in place of the services the app calls (app.state.http)."""
+        """`outside` answers in place of the services the app calls (app.state.http)."""
         app = create_app(make_settings(**overrides))
 
         class _Ctx:
             async def __aenter__(self) -> httpx.AsyncClient:
                 self._lifespan = app.router.lifespan_context(app)
                 await self._lifespan.__aenter__()
-                if legacy is not None:
-                    await app.state.legacy.aclose()
-                    app.state.legacy = httpx.AsyncClient(
-                        base_url="http://legacy.test", transport=httpx.MockTransport(legacy)
-                    )
                 if outside is not None:
                     await app.state.http.aclose()
                     app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(outside), follow_redirects=True)

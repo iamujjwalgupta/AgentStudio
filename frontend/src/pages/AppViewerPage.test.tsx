@@ -1,6 +1,7 @@
 /**
  * @vitest-environment-options {"url": "http://localhost:5190/"}
- * At the new app's address, so a link to the current app (3000) is told apart.
+ * At the new app's address (5190), where its links and examples must point; jsdom's
+ * default address (3000) was the Next.js app's.
  */
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { EmbeddedApp } from "@/api/client";
@@ -23,11 +24,11 @@ function viewerApi(app: EmbeddedApp = APP) {
       sent.push({ method: "PUT", path: url.pathname, body: JSON.parse(String(init?.body)) });
       return { body: { app: { ...app, ...JSON.parse(String(init?.body)) } } };
     },
-    // Starting runs has not moved to the new API yet.
     "POST /api/runs": (init, url) => {
       sent.push({ method: "POST", path: url.pathname, body: JSON.parse(String(init?.body)) });
-      return { status: 405, body: { detail: "Method Not Allowed" } };
+      return { body: { runId: "r9" } };
     },
+    "GET /api/runs/r9": () => ({ body: { run: { id: "r9", status: "completed", output: "March is off by the late accruals." } } }),
   };
   return { sent, handlers };
 }
@@ -84,7 +85,7 @@ test("the bridge: what the app shares, and approvals it asks for — from its ow
   expect(within(drawer).getAllByText(/SEND_CONTEXT|REQUEST_APPROVAL|APPROVAL_RESPONSE/)).toHaveLength(3);
 });
 
-test("asking an agent says where it works until runs move here", async () => {
+test("asking an agent starts a run and shows its answer", async () => {
   const api = viewerApi();
   fakeApi({ extra: api.handlers });
   renderApp("/apps/a1");
@@ -93,10 +94,8 @@ test("asking an agent says where it works until runs move here", async () => {
   fireEvent.change(within(drawer).getByRole("combobox", { name: "Agent" }), { target: { value: "g2" } });
   fireEvent.change(within(drawer).getByPlaceholderText("Ask Variance explainer…"), { target: { value: "Why is March off?" } });
   fireEvent.click(within(drawer).getByRole("button", { name: "Send" }));
-  expect(await within(drawer).findByText(/arrives with the run engine/)).toBeTruthy();
-  expect(within(drawer).getByRole("link", { name: /Open this app in the current Agent Studio/ }).getAttribute("href")).toBe(
-    "http://localhost:3000/apps/a1",
-  );
+  expect(await within(drawer).findByText("March is off by the late accruals.")).toBeTruthy();
+  expect(within(drawer).getByRole("link", { name: /Open the run/ }).getAttribute("href")).toBe("/runs/r9");
   expect(api.sent.at(-1)).toMatchObject({ method: "POST", path: "/api/runs", body: { agentId: "g2" } });
   expect(api.sent.at(-1)!.body.input).toContain("Why is March off?\n\n---\nAsked from the app “Recon App” (https://recon.example/start).");
 });

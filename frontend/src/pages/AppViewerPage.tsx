@@ -5,7 +5,6 @@ import { api, ApiError, type AgentOption, type EmbeddedApp } from "@/api/client"
 import { AgentAssistantDrawer, type AssistantMessage } from "@/components/AgentAssistantDrawer";
 import { AppTile, MODES, SANDBOX_DEFAULT, hostOf, modeOf, type EmbedMode } from "@/components/apps/AppVisuals";
 import { ArrowLeftIcon, CheckIcon, ChevronIcon, CopyIcon, CrossIcon, SparkIcon } from "@/components/icons";
-import { legacy } from "@/lib/agents";
 import {
   type BridgeEnvelope,
   type RequestApprovalPayload,
@@ -24,8 +23,6 @@ import {
  * - Bridge messages are taken only from the app's own frame (and this page's test
  *   buttons). Next.js took them from any window, so another tab or pop-up could start
  *   a run as the person viewing.
- * - Starting a run moves here with the run engine. Until then, asking an agent says
- *   so and links to the current app, where it works.
  */
 export function AppViewerPage() {
   const { id = "" } = useParams();
@@ -49,9 +46,6 @@ export function AppViewerPage() {
   if (!q.data) return <div className="cv" aria-busy="true"><div className="cv-loading"><span className="cv-spinner" /><b>Opening the app…</b></div></div>;
   return <AppCanvasViewer key={id} app={q.data.app} availableApps={q.data.apps} availableAgents={q.data.agents} />;
 }
-
-/** What asking an agent says while starting runs has not moved to this app yet. */
-const RUNS_NOT_HERE = "Asking an agent from an open app arrives with the run engine. Until then, ask from this app in the current Agent Studio.";
 
 interface AppCanvasViewerProps {
   app: EmbeddedApp;
@@ -181,16 +175,7 @@ function AppCanvasViewer({ app, availableApps = [], availableAgents = [] }: AppC
         `${text}\n\n---\nAsked from the app “${activeApp.name}” (${currentEffectiveUrl}).` +
         (Object.keys(shared).length ? `\nWhat the app shared:\n\`\`\`json\n${JSON.stringify(shared, null, 2)}\n\`\`\`` : "");
       try {
-        let j: { runId?: string } | null;
-        try {
-          j = await api<{ runId?: string }>("/runs", { method: "POST", body: JSON.stringify({ agentId: agent.id, input }) });
-        } catch (e) {
-          if (e instanceof ApiError && (e.status === 404 || e.status === 405)) {
-            set({ status: "failed", text: RUNS_NOT_HERE, link: { href: legacy(`/apps/${activeApp.id}`), label: "Open this app in the current Agent Studio →" } });
-            return { status: "failed", error: RUNS_NOT_HERE };
-          }
-          throw e;
-        }
+        const j = await api<{ runId?: string }>("/runs", { method: "POST", body: JSON.stringify({ agentId: agent.id, input }) });
         if (!j?.runId) throw new Error("The run could not be started.");
         const runId: string = j.runId;
         set({ runId, text: "Working on it…" });

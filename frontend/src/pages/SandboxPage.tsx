@@ -7,8 +7,7 @@ import { AlertIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, CrossIcon, SparkIc
  * The Sandbox: bring in an agent built with Google ADK, LangChain, OpenAI Agents or
  * Palantir Foundry, check what was understood, test how it reasons on the workspace's
  * Gemini key, and add it to Agent Studio as a draft. A port of the Next.js app's
- * sandbox page and SandboxWorkbench.tsx. The draft opens in the agent builder, which
- * has not moved yet: that link goes to the current app.
+ * sandbox page and SandboxWorkbench.tsx. The draft opens in the agent builder.
  */
 const FRAMEWORKS = ["adk", "langchain", "openai", "foundry"];
 

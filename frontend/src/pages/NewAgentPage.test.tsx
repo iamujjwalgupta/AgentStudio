@@ -122,7 +122,7 @@ test("leaving with a typed brief offers to keep it as a named draft", async () =
 
 test("a draft's name comes from the brief's first words", () => {
   expect(draftName("  check   payments  ")).toBe("Draft: Check payments");
-  // As in the current app: a trimmed full stop counts as shortening.
+  // As in the Next.js app: a trimmed full stop counts as shortening.
   expect(draftName("check payments. Then more")).toBe("Draft: Check payments…");
   expect(draftName("")).toBe("Untitled agent");
 });

@@ -8,20 +8,22 @@ Domain-agnostic — nothing in the model, the tools, or the copy assumes finance
 
 ## Repository layout
 
-The app is moving to a Python + React stack (the architecture review, `architecture.md`,
-is kept outside the repository and shared separately). Until that is
-done, both live here side by side; the current app is unchanged and still deploys.
+The app has moved to a Python + React stack (the architecture review, `architecture.md`,
+is kept outside the repository and shared separately). Every feature now runs in the
+new stack, which deploys as its own service (`deploy/4-deploy-stack.sh`); the Next.js
+app stays, unchanged, until the cutover is complete and it is retired.
 
 | Folder | What | Stack | Start it |
 |---|---|---|---|
-| `src/`, `db/`, `scripts/`, `deploy/` | **Current app** (UI, API, runtime, scheduler) — what runs in production | Next.js 14, TypeScript, PostgreSQL | `npm run dev` → http://localhost:3000 |
-| `backend/` | **New API and agent runtime** (skeleton) | Python 3.12, FastAPI, SQLAlchemy async, Alembic, LangGraph, Langfuse | see `backend/README.md` → http://localhost:8010 |
-| `frontend/` | **New web app** (skeleton) | React 18, Vite, React Router, TanStack Query | see `frontend/README.md` → http://localhost:5190 |
+| `backend/` | **API, agent runtime and scheduler** | Python 3.12, FastAPI, SQLAlchemy async, Alembic, LangGraph, Langfuse | see `backend/README.md` → http://localhost:8010 |
+| `frontend/` | **Web app** | React 18, Vite, React Router, TanStack Query | see `frontend/README.md` → http://localhost:5190 |
+| `deploy/` | Google Cloud deploy: `4-deploy-stack.sh` for the new stack (`deploy/stack/`), `3-deploy-app.sh` for the Next.js app | Cloud Run, Cloud SQL, Cloud Build | see `deploy/README.md` |
+| `src/`, `db/`, `scripts/` | **The Next.js app**, kept until the cutover is complete | Next.js 14, TypeScript, PostgreSQL | `npm run dev` → http://localhost:3000 |
 | `docker-compose.yml`, `docker/` | Local PostgreSQL (port 5433) and pgAdmin (http://localhost:5050) for the new stack | Docker | `docker compose up -d` |
 | `.github/workflows/ci.yml` | Checks for all three on every push | GitHub Actions | — |
 
-The new stack uses its own database (`agent_studio_v2`), built by Alembic from the
-same schema; features move across one at a time.
+In development the new stack's tests use their own database (`agent_studio_v2`), built
+by Alembic from the same schema; in production both apps share one database.
 
 ---
 

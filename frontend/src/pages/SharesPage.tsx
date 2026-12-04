@@ -9,7 +9,7 @@ import { AlertIcon, CheckIcon, CrossIcon, ShareIcon } from "@/components/icons";
  * Shares: agents sent to you from other workspaces (cards to accept or decline,
  * then a history), and the ones this workspace has sent (a table, with withdraw).
  * The Next.js app's SharesManager. An accepted agent arrives as a draft copy with
- * no connections or skills; opening it goes to the builder, in the current app.
+ * no connections or skills; opening it goes to the builder.
  */
 
 const STATUS: Record<string, { label: string; cls: string }> = {

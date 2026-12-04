@@ -377,7 +377,7 @@ export type AuditEvent = {
   detail: Record<string, unknown>;
   /** The name of what it was about, if known. */
   target: string | null;
-  /** Where that can be opened, if it still exists: a path in the current app's terms. */
+  /** Where that can be opened, if it still exists: a path in this app. */
   href: string | null;
   destructive: boolean;
   security: boolean;
