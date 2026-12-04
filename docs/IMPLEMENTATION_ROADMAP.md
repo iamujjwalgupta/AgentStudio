@@ -760,6 +760,41 @@ JWT-only sessions. SCIM endpoints are off unless configured.
 
 ---
 
+## 2a. Dependency graph
+
+`A ──► B` means B needs A. Solid lines are hard dependencies; `┄►` marks soft ones (the work can
+start, but finishes against the other).
+
+```
+ Gate 0 ADRs (001–006) + Spikes 1–3
+        │
+        ▼
+ [1] Record/replay ──► [2] Evals ───────────────────────────────┐
+        │                  │                                    │ (acceptance bar
+        │                  └┄► skill evals ──► [7]              │  for every slice)
+        ▼                                                       ▼
+ [3] Execution interface ──┬──► [5A] ADK thin slice ──► [5B] Governance in the loop ──► [5C] Teams, ADK default
+     + idempotency         │          │                    │   (approvals, resume,           │
+        │                  │          │                    │    uncertain outcomes)          ├──► [9] A2A consume
+        │                  │          │                    │                                 │      + approvals API
+        ├──► [6] OTel on shared layers┘ (ADK spans join)   │                                 │
+        │                                                  ├──► [7] Skill packages (L3 on ADK)
+        │                                                  │
+ [4] Security 1–3 ──┬──────────────────────────────────────┤
+     + RLS audit    │                                      └──► [8] MCP (adk only) ◄── [11a] Platform policy
+                    │                                                 ▲                (allow-list owner)
+                    │                                                 └── [3] idempotency, [4] address checks
+                    │
+                    └┄► (RLS enforcement: deferred, decided in Phase 6 from the audit report)
+
+ [10] Observability views ◄┄ [6] trace links, [7] skill rates     (can start any time after Phase 1)
+
+ [11a] Platform policy ──► [12] SSO/OIDC + SCIM + sessions ──► [11b] Admin console ◄── [10]
+```
+
+**Critical path:** 1 → 2 → 3 → 5A → 5B → 8 → 5C. Initiatives 4, 6 and 10 run alongside it;
+7 and 11a run alongside 5B; 12 and 11b can start once 11a exists, with a fourth engineer.
+
 ## 3. Revised phase plan
 
 Calendar estimates assume **three engineers** (one leaning frontend) and a Tech Architect
