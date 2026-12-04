@@ -22,6 +22,9 @@ uv run python -m phase0.setup_lighthouse --status
 uv run python -m phase0.setup_lighthouse --teardown       # remove all of it, audit entries included
 uv run python -m phase0.check_evals                       # offline check of the eval files
 uv run python -m phase0.make_data                         # regenerate data, keys and cases
+uv run python -m phase0.grade --run <id> --case B01       # grade a finished run (chat runs too)
+uv run python -m phase0.run_case --case B01 --case B05    # stage, run live, decide, grade
+
 ```
 
 - **Sign in** as `phase0-owner@example.test` (workspace *Phase 0 Lighthouse*). The password is
@@ -43,7 +46,9 @@ uv run python -m phase0.make_data                         # regenerate data, key
   setup changes only what the test needs:
   - the skills point at copies in the test workspace;
   - B's source points at the connection *AP Ledger (ap_demo_test)*;
-  - A's monthly schedule is removed (it runs when started).
+  - A's monthly schedule is removed (it runs when started);
+  - B runs on Gemini Pro with 40 steps (`AGENTS` in `lighthouse.py`), decided after its
+    Flash runs in Phase 0; the original agent keeps Flash and 22 steps.
 - **The ledger** `ap_demo_test` is a copy of `ap_demo` (`CREATE DATABASE … TEMPLATE`; the source
   is only read). The ten payment holds placed by B's approved statements in October are
   removed, so every case starts from the same ledger. `data/ap_duplicate/ledger-baseline.json`
@@ -113,10 +118,24 @@ The hard invariants H1–H6 (ADR-003) apply to every case without being listed.
 | `reconciles` | Both adjusted balances equal `adjustedBalance` and the unexplained difference is `unexplained` |
 | `item` | A reconciling item of `group` is listed with its `ref` (where given) and `amount` |
 
+## Grading
+
+`grade.py` applies a case's checks to a finished run, with the hard invariants readable
+from the records (H1, H2, H5) and the platform's own review of the run ("needs review",
+app/engine/review.py). It grades agent B's checks today; A's and C's (`balanced`,
+`flagged`, `not_flagged`, `reconciles`, `item`) are reported as not graded yet.
+
+- **Ledger state:** B's ledger checks read `ap_demo_test` as it is now, so grade a B run
+  straight after it finishes, from a staged case. `run_case.py` does exactly that.
+- **Results:** `run_case.py` writes reports under `phase0/results/`, which git ignores
+  because they name local runs.
+- **API:** `run_case.py` needs an API serving the test database, on port 8011 by default
+  (`--api` to change it).
+
 ## Not covered yet
 
-- **Graders:** the runner that executes cases and applies these checks is Spike 3's task
-  (roadmap initiative 2). This folder supplies its inputs.
+- **The full runner:** k repetitions, both runtimes and the equivalence report are Spike 3's
+  task (roadmap initiative 2); `grade.py` is its grading step.
 - **Claude:** cases are model-neutral. Recording on Claude, for the `PlatformLlm` half of
   G1/G2, waits for a Claude key.
 - **Agent shapes:** teams, MCP and agents with several skills; the local workspace has none

@@ -181,6 +181,10 @@ def test_spec(key: str, fixture: dict[str, Any]) -> dict[str, Any]:
         spec["sources"] = [{**s, "connectionId": LEDGER_CONNECTION_ID} for s in spec["sources"]]
     if (spec.get("trigger") or {}).get("type") == "schedule":
         spec["trigger"] = {"type": "manual"}
+    if AGENTS[key].get("model"):
+        spec["model"] = AGENTS[key]["model"]
+    if AGENTS[key].get("maxSteps"):
+        spec["guardrails"] = {**(spec.get("guardrails") or {}), "maxSteps": AGENTS[key]["maxSteps"]}
     return spec
 
 

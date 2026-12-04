@@ -46,7 +46,16 @@ LEDGER_CONNECTION_NAME = "AP Ledger (ap_demo_test)"
 # Phase 0, so the cases grade a fixed spec even if the original is edited later.
 AGENTS = {
     "trial_balance": {"letter": "A", "source_id": "fc51b808-dc50-4986-9ed6-7b5dea429b76", "source_version": 1},
-    "ap_duplicate": {"letter": "B", "source_id": "aba79876-fb4e-412e-9c3d-85670116ce18", "source_version": 3},
+    # The test copy runs on Gemini Pro (decided 2026-12-04 after Flash's Phase 0 results);
+    # the original agent keeps Flash. Pro works more thoroughly and ran out of the spec's
+    # 22 steps on B01 and B05 before writing anything, so the copy has 40.
+    "ap_duplicate": {
+        "letter": "B",
+        "source_id": "aba79876-fb4e-412e-9c3d-85670116ce18",
+        "source_version": 3,
+        "model": "gemini-2.5-pro",
+        "maxSteps": 40,
+    },
     "bank_rec": {"letter": "C", "source_id": "85b5e1f1-1cbb-4281-b524-6b9fc9f6f3ae", "source_version": 1},
 }
 
