@@ -243,8 +243,8 @@ async def start_run(
         """insert into runs (org_id, agent_id, version, spec, trigger, input, state, started_by, dry_run, inputs,
                              parent_run_id, chat_id, message, api_key_id)
            values (cast(:org as uuid), cast(:agent as uuid), :version, cast(:spec as jsonb), :trigger, :input,
-                   cast(:state as jsonb), cast(cast(:user as text) as uuid), :dry, cast(:inputs as jsonb), cast(:parent as uuid),
-                   cast(:chat as uuid), :message, cast(:key as uuid))
+                   cast(:state as jsonb), cast(cast(:user as text) as uuid), :dry, cast(:inputs as jsonb),
+                   cast(:parent as uuid), cast(:chat as uuid), :message, cast(:key as uuid))
            returning id::text""",
         org=org_id,
         agent=agent_id,
