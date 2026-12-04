@@ -55,7 +55,7 @@ test("clicking a row opens the quick look; Escape closes it", async () => {
   expect(within(panel).getByText("Asks for: Bank file")).toBeTruthy();
   expect(within(panel).getByText("Recent runs (4)")).toBeTruthy();
   expect(within(panel).getByRole("link", { name: /Succeeded/ }).getAttribute("href")).toBe("/runs/r1");
-  expect(within(panel).getByRole("link", { name: /Chat/ }).getAttribute("href")).toBe("http://localhost:3000/agents/a1/chat",);
+  expect(within(panel).getByRole("link", { name: /Chat/ }).getAttribute("href")).toBe("/agents/a1/chat");
   expect(rowOf("Matches invoices to POs").classList.contains("peeked")).toBe(true);
   fireEvent.keyDown(window, { key: "Escape" });
   await waitFor(() => expect(peek()).toBeNull());

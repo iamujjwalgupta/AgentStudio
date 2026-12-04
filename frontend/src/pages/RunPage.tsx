@@ -258,9 +258,9 @@ export function RunPage() {
             Open agent
           </Link>
           {run.chat_id ? (
-            <a href={legacy(`/agents/${run.agent_id}/chat?c=${run.chat_id}`)} className="btn btn-primary">
+            <Link to={`/agents/${run.agent_id}/chat?c=${run.chat_id}`} className="btn btn-primary">
               <ChatIcon size={13} /> Back to the conversation
-            </a>
+            </Link>
           ) : (
             <Link to={`/agents/${run.agent_id}/run`} className="btn btn-primary">
               <RunIcon /> Run again

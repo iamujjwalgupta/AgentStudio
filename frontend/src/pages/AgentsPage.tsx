@@ -737,9 +737,9 @@ function Actions(props: ActionProps) {
   return (
     <div className="al-actions">
       {!retired && (
-        <a href={legacy(`/agents/${a.id}/chat`)} className="btn sm al-run" title={`Talk to ${a.name}`}>
+        <Link to={`/agents/${a.id}/chat`} className="btn sm al-run" title={`Talk to ${a.name}`}>
           <ChatIcon /> Chat
-        </a>
+        </Link>
       )}
       <button className="icon-act" onClick={() => onPeek(a)} aria-label={`Quick look at ${a.name}`} title="Quick look">
         <EyeIcon />

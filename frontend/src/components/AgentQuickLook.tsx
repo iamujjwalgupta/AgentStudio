@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import { useAgentSummary } from "@/api/queries";
 import { ChatIcon, RunIcon } from "@/components/icons";
-import { cap, legacy, RUN_STATE, statusOf } from "@/lib/agents";
+import { cap, RUN_STATE, statusOf } from "@/lib/agents";
 import { formatWhen } from "@/lib/format";
 
 /**
@@ -113,9 +113,9 @@ export function AgentQuickLook({ id, timezone, onClose }: { id: string; timezone
                   <Link to={`/agents/${a.id}/run`} className="btn">
                     <RunIcon /> Run form
                   </Link>
-                  <a href={legacy(`/agents/${a.id}/chat`)} className="btn btn-primary">
+                  <Link to={`/agents/${a.id}/chat`} className="btn btn-primary">
                     <ChatIcon /> Chat
-                  </a>
+                  </Link>
                 </>
               )}
             </div>

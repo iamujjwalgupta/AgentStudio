@@ -1,0 +1,176 @@
+/**
+ * @vitest-environment-options {"url": "http://localhost:5190/"}
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { MemoryRouter, useRoutes } from "react-router-dom";
+import { vi } from "vitest";
+import { routes } from "@/app/router";
+import { fakeApi, renderApp } from "@/test/renderApp";
+
+const PAGE = {
+  agent: { id: "a1", name: "Payment checker", purpose: "Checks payment runs.", published: true, retired: false },
+  inputs: [
+    { key: "payment_run", label: "Payment run", hint: "", type: "file", required: true, accept: ["csv"] },
+    { key: "period", label: "Period", hint: "", type: "text", required: false },
+  ],
+};
+
+const TURN = {
+  runId: "r1",
+  message: "Find duplicates",
+  files: ["march.csv"],
+  values: { payment_run: "march.csv", period: "Q1" },
+  status: "awaiting_approval",
+  stuck: false,
+  dryRun: false,
+  output: "Two **duplicates** found.",
+  error: null,
+  startedAt: "2026-12-02T14:37:00.000Z",
+  endedAt: null,
+  steps: [{ kind: "tool", tool: "read_document", title: "Read march.csv", status: "done", ms: 1200 }],
+  deliverable: null,
+  approvals: [
+    {
+      id: "ap1", tool: "send_email", label: "Send an email", risk: "medium", status: "pending", comment: null,
+      payload: { to: "ap@example.test", subject: "Duplicates", body: "See attached." }, blocked: null, selfWouldApprove: false,
+    },
+  ],
+};
+
+const CHATS = [{ id: "c1", title: "Find duplicates", updated_at: "2026-12-02T14:37:00.000Z", last_status: "awaiting_approval", turns: 1 }];
+
+function writes(calls: string[]) {
+  return calls.filter((c) => !c.startsWith("GET "));
+}
+
+function Routes() {
+  return useRoutes(routes);
+}
+
+test("opening a conversation shows its turns and the held action, and writes nothing", async () => {
+  const api = fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: CHATS } }),
+      "GET /api/chats/c1": () => ({ body: { chat: { id: "c1" }, turns: [TURN] } }),
+    },
+  });
+  render(
+    <StrictMode>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/agents/a1/chat?c=c1"]}>
+          <Routes />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+  expect(await screen.findByRole("heading", { name: "Payment checker" })).toBeTruthy();
+  expect(await screen.findByText("Find duplicates", { selector: ".ch-bubble p" })).toBeTruthy();
+  expect(screen.getByText("march.csv", { selector: ".ch-file" })).toBeTruthy();
+  expect(screen.getByText("duplicates", { selector: "strong" })).toBeTruthy();
+  const held = screen.getByText("Needs a decision").closest("section")!;
+  expect(within(held).getByText("Send an email")).toBeTruthy();
+  // The period given before is carried into the details, and the file it used is shown.
+  expect(screen.getByText("march.csv", { selector: ".ch-slot b" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open builder" }).getAttribute("href")).toBe("/agents/a1");
+  expect(screen.getByRole("link", { name: /Run details/ }).getAttribute("href")).toBe("/runs/r1");
+  expect(api.calls).toContain("GET /api/chats?agentId=a1");
+  expect(writes(api.calls)).toEqual([]);
+});
+
+test("approving from the conversation records the decision and reads the turn again", async () => {
+  const decided: unknown[] = [];
+  let turn: any = TURN;
+  fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: CHATS } }),
+      "GET /api/chats/c1": () => ({ body: { chat: { id: "c1" }, turns: [turn] } }),
+      "POST /api/approvals/ap1": (init) => {
+        decided.push(JSON.parse(String(init?.body)));
+        turn = { ...TURN, status: "completed", endedAt: "2026-12-02T14:38:00.000Z", approvals: [{ ...TURN.approvals[0], status: "approved" }] };
+        return { body: { ok: true } };
+      },
+    },
+  });
+  renderApp("/agents/a1/chat?c=c1");
+  fireEvent.change(await screen.findByPlaceholderText(/Note — optional/), { target: { value: "  Fine  " } });
+  fireEvent.click(screen.getByRole("button", { name: /Approve/ }));
+  expect(await screen.findByText(/Send an email — approved/)).toBeTruthy();
+  expect(decided).toEqual([{ decision: "approved", comment: "Fine" }]);
+});
+
+test("a new conversation uploads the file, starts the chat and opens it", async () => {
+  const started: any[] = [];
+  const api = fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: [] } }),
+      "POST /api/documents": () => ({ body: { document: { name: "april.csv" } } }),
+      "POST /api/chats": (init) => {
+        started.push(JSON.parse(String(init?.body)));
+        return { status: 202, body: { chatId: "c9", runId: "r9" } };
+      },
+      "GET /api/chats/c9": () => ({ body: { chat: { id: "c9" }, turns: [{ ...TURN, runId: "r9", status: "running", approvals: [], output: null, message: "Check April" }] } }),
+    },
+  });
+  renderApp("/agents/a1/chat");
+  expect(await screen.findByText(/None yet/)).toBeTruthy();
+  const box = screen.getByPlaceholderText(/Tell Payment checker what you need, and attach the file/);
+  fireEvent.change(box, { target: { value: "Check April" } });
+  // The file is required: nothing is sent without it.
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(await screen.findByText("Payment checker needs Payment run to start.")).toBeTruthy();
+  const slot = screen.getByText(/Payment run · required/).closest("label")!;
+  const wrong = new File(["x"], "april.pdf", { type: "application/pdf" });
+  fireEvent.change(slot.querySelector("input")!, { target: { files: [wrong] } });
+  expect(screen.getByText("Payment run takes .csv, .tsv files; april.pdf is not one of them.")).toBeTruthy();
+  fireEvent.change(slot.querySelector("input")!, { target: { files: [new File(["a,b"], "april.csv", { type: "text/csv" })] } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("Check April", { selector: ".ch-bubble p" })).toBeTruthy();
+  expect(started).toEqual([{ agentId: "a1", message: "Check April", values: { payment_run: "april.csv" }, dryRun: false }]);
+  expect(writes(api.calls)).toEqual(["POST /api/documents", "POST /api/chats"]);
+  await waitFor(() => expect(api.calls).toContain("GET /api/chats/c9"));
+});
+
+test("a refused follow-up says why", async () => {
+  fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: CHATS } }),
+      "GET /api/chats/c1": () => ({ body: { chat: { id: "c1" }, turns: [{ ...TURN, status: "completed", approvals: [] }] } }),
+      "POST /api/chats/c1": () => ({ status: 402, body: { error: "This month's limit is reached." } }),
+    },
+  });
+  renderApp("/agents/a1/chat?c=c1");
+  const box = await screen.findByPlaceholderText(/Ask a follow-up/);
+  fireEvent.change(box, { target: { value: "And by vendor?" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("This month's limit is reached.")).toBeTruthy();
+  expect((box as HTMLTextAreaElement).value).toBe("And by vendor?");
+});
+
+test("deleting a conversation asks first", async () => {
+  const api = fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: CHATS } }),
+      "DELETE /api/chats/c1": () => ({ body: { ok: true } }),
+    },
+  });
+  const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  renderApp("/agents/a1/chat");
+  fireEvent.click(await screen.findByRole("button", { name: "Delete Find duplicates" }));
+  expect(writes(api.calls)).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Delete Find duplicates" }));
+  await waitFor(() => expect(writes(api.calls)).toEqual(["DELETE /api/chats/c1"]));
+  expect(ask.mock.calls[0]![0]).toBe("Delete “Find duplicates”? The runs stay in the run history.");
+});
+
+test("an agent that is not there", async () => {
+  fakeApi({ extra: { "GET /api/agents/zz/chat": () => ({ status: 404, body: { error: "Not found" } }) } });
+  renderApp("/agents/zz/chat");
+  expect(await screen.findByText("Agent not found")).toBeTruthy();
+});

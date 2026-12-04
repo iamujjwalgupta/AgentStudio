@@ -10,7 +10,6 @@ import { formatDate, formatDateTime, formatWhen } from "@/lib/builder/format";
 import VersionDiff from "./VersionDiff";
 import { diffSpecs, type Change } from "@/lib/builder/specDiff";
 import { ExportAgentDialog } from "@/components/ExportAgentDialog";
-import { legacy } from "@/lib/agents";
 import RunAgentModal from "./RunAgentModal";
 import SwarmCanvas from "./SwarmCanvas";
 import ScheduleStep from "./TriggerConfigPanel";
@@ -684,7 +683,7 @@ export default function Builder({
           onEdit={goStep}
           onAllRuns={() => setTab("runs")}
           canRun={!retired && drafted}
-          chatHref={!retired && drafted && !isNew ? legacy(`/agents/${agentId}/chat`) : null}
+          chatHref={!retired && drafted && !isNew ? `/agents/${agentId}/chat` : null}
         />
       )}
 
@@ -1098,9 +1097,9 @@ function Overview({
               Rehearse safely
             </button>
             {chatHref && (
-              <a className="btn" href={chatHref} title="Work with it as a conversation, with follow-up questions (opens in the current app)">
+              <Link className="btn" to={chatHref} title="Work with it as a conversation, with follow-up questions">
                 <ChatIcon size={13} /> Chat
-              </a>
+              </Link>
             )}
           </div>
         </section>
