@@ -6420,3 +6420,16 @@ a.icon-act { text-decoration: none; }
   white-space: pre-wrap;
 }
 
+/* ---- company logos: library agents' clients (components/CompanyLogos) ------ */
+/* Logos sit on a white tile so a dark or a white mark reads the same way. */
+.co-logos { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; vertical-align: middle; }
+.co-logo {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  background: #fff; border: 1px solid var(--line-soft); border-radius: 6px; overflow: hidden;
+}
+.co-logo img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.co-sm .co-logo { height: 22px; width: 52px; padding: 3px 5px; }
+.co-md .co-logo { height: 30px; width: 72px; padding: 4px 7px; }
+.co-lg .co-logo { height: 44px; width: 104px; padding: 6px 10px; }
+.co-noimg { font-size: 10px; line-height: 1.1; color: var(--muted); text-align: center; white-space: normal; }
+.co-more { font-family: var(--mono); font-size: 11px; color: var(--muted); }

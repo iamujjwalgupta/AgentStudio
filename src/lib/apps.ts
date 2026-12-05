@@ -1,4 +1,5 @@
 import { q, one } from "@/lib/db";
+import type { AppMedia } from "@/lib/app-media";
 
 export interface EmbeddedApp {
   id: string;
@@ -17,6 +18,10 @@ export interface EmbeddedApp {
   created_by_name?: string | null;
   created_at: string;
   updated_at: string;
+  /** A demo video, played from the app's tile. */
+  video?: AppMedia | null;
+  /** A presentation, shown from the app's tile. */
+  deck?: AppMedia | null;
 }
 
 export const BUILTIN_APPS: EmbeddedApp[] = [
@@ -123,6 +128,8 @@ async function ensureTable() {
         primary key (id, org_id)
       );
       alter table apps add column if not exists position integer not null default 0;
+      alter table apps add column if not exists video jsonb;
+      alter table apps add column if not exists deck jsonb;
       create table if not exists workspace_hidden_apps (
         org_id     uuid not null references orgs(id) on delete cascade,
         app_id     text not null,
@@ -137,6 +144,16 @@ async function ensureTable() {
     console.warn("Could not ensure apps table:", err);
   }
 }
+
+/** Stored media as the browser may see it: an uploaded file's place on disk is left out. */
+export function publicMedia(v: any): AppMedia | null {
+  if (!v || typeof v !== "object") return null;
+  if (v.kind === "file") return { kind: "file", name: String(v.name ?? "video"), type: String(v.type ?? ""), size: Number(v.size ?? 0), added: String(v.added ?? "") };
+  if (v.kind === "link") return { kind: "link", url: String(v.url), provider: v.provider, embed: String(v.embed), added: String(v.added ?? "") };
+  return null;
+}
+const withPublicVideo = <T extends EmbeddedApp | null>(a: T): T =>
+  a ? { ...a, video: publicMedia((a as any).video), deck: publicMedia((a as any).deck) } : a;
 
 export async function listApps(orgId: string): Promise<EmbeddedApp[]> {
   await ensureTable();
@@ -158,7 +175,7 @@ export async function listApps(orgId: string): Promise<EmbeddedApp[]> {
   try {
     dbRows = await q<EmbeddedApp>(
       `select id, org_id, name, description, url, category, icon, display_mode, permissions,
-              position, created_by, created_at, updated_at,
+              position, created_by, created_at, updated_at, video, deck,
               (select name from users where id = apps.created_by) as created_by_name
          from apps
         where org_id = $1
@@ -197,7 +214,7 @@ export async function listApps(orgId: string): Promise<EmbeddedApp[]> {
   }));
 
   combined.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-  return combined;
+  return combined.map(withPublicVideo);
 }
 
 export async function getApp(orgId: string, id: string): Promise<EmbeddedApp | null> {
@@ -218,7 +235,7 @@ export async function getApp(orgId: string, id: string): Promise<EmbeddedApp | n
   try {
     const row = await one<EmbeddedApp>(
       `select id, org_id, name, description, url, category, icon, display_mode, permissions,
-              position, created_by, created_at, updated_at
+              position, created_by, created_at, updated_at, video, deck
          from apps
         where id = $1 and org_id = $2`,
       [id, orgId]
@@ -227,6 +244,8 @@ export async function getApp(orgId: string, id: string): Promise<EmbeddedApp | n
       return {
         ...row,
         is_builtin: Boolean(row.is_builtin || row.id.startsWith("builtin-")),
+        video: publicMedia((row as any).video),
+          deck: publicMedia((row as any).deck),
       };
     }
   } catch (err) {
@@ -246,7 +265,7 @@ export async function getAppById(id: string): Promise<EmbeddedApp | null> {
   try {
     const row = await one<EmbeddedApp>(
       `select id, org_id, name, description, url, category, icon, display_mode, permissions,
-              position, created_by, created_at, updated_at
+              position, created_by, created_at, updated_at, video, deck
          from apps
         where id = $1 limit 1`,
       [id]
@@ -255,6 +274,8 @@ export async function getAppById(id: string): Promise<EmbeddedApp | null> {
       return {
         ...row,
         is_builtin: Boolean(row.is_builtin || row.id.startsWith("builtin-")),
+        video: publicMedia((row as any).video),
+          deck: publicMedia((row as any).deck),
       };
     }
   } catch (err) {
@@ -318,7 +339,7 @@ export async function createApp(
       `insert into apps (org_id, name, description, url, category, icon, display_mode, permissions, position, created_by)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        returning id, org_id, name, description, url, category, icon, display_mode, permissions,
-                 position, created_by, created_at, updated_at`,
+                 position, created_by, created_at, updated_at, video, deck`,
       [orgId, name, description, url, category, icon, display_mode, permissions, nextPos, userId]
     );
     if (row) return row;
@@ -387,7 +408,7 @@ export async function updateApp(
                 updated_at = now()
           where id = $9 and org_id = $10
           returning id, org_id, name, description, url, category, icon, display_mode, permissions,
-                    position, created_by, created_at, updated_at`,
+                    position, created_by, created_at, updated_at, video, deck`,
         [
           data.name?.trim() ?? null,
           data.description !== undefined ? data.description.trim() : null,
@@ -405,6 +426,8 @@ export async function updateApp(
         return {
           ...row,
           is_builtin: Boolean(row.is_builtin || row.id.startsWith("builtin-")),
+          video: publicMedia((row as any).video),
+          deck: publicMedia((row as any).deck),
         };
       }
     } else {
@@ -433,13 +456,15 @@ export async function updateApp(
                position = excluded.position,
                updated_at = now()
          returning id, org_id, name, description, url, category, icon, display_mode, permissions,
-                   position, created_by, created_at, updated_at`,
+                   position, created_by, created_at, updated_at, video, deck`,
         [id, orgId, name, description, finalUrl, category, icon, display_mode, permissions, position]
       );
       if (row) {
         return {
           ...row,
           is_builtin: Boolean(row.is_builtin || row.id.startsWith("builtin-")),
+          video: publicMedia((row as any).video),
+          deck: publicMedia((row as any).deck),
         };
       }
     }

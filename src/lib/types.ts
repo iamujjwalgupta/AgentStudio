@@ -1,4 +1,5 @@
 import type { ProviderId } from "./providers";
+import type { AgentProfile } from "./brief-fields";
 
 export type Archetype = "analyst" | "author" | "operator" | "sentinel";
 export type Gate = "auto" | "approval";
@@ -114,10 +115,17 @@ export type SpecTool = {
 
 export type AgentSpec = {
   name: string;
+  /** How it runs: one of the four behaviours. Set from the chosen business archetype when there is one. */
   archetype: Archetype;
   purpose: string;
   brief: string;
+  /** "Industry · CODE (Sub-Function)", which the Agents list filters on; written from profile when there is one. */
   domain: string;
+  /**
+   * Personas, archetype, value chain, industry, function and sub-function, from
+   * the workspace's lists (Admin > Config). Absent on agents from before.
+   */
+  profile?: AgentProfile;
   sources: SpecSource[];
   steps: string[];
   tools: SpecTool[];

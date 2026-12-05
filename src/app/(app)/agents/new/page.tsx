@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { SELECTABLE_TOOLS } from "@/lib/tools";
 import { domainTaxonomy, skillUsage } from "@/lib/agent-list";
 import { enginesFor, workspaceKey } from "@/lib/models";
+import { briefOptions } from "@/lib/brief-options";
 import NewAgentStart, { type Template } from "@/components/NewAgentStart";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function NewAgentPage() {
   const u = await requireUser();
-  const [templates, connections, skills, workspaceAgents, taxonomy, usage, engines] = await Promise.all([
+  const [templates, connections, skills, workspaceAgents, taxonomy, usage, engines, options] = await Promise.all([
     q<Template>(
       `with b as (
          select name, draft_spec->>'brief' as brief, draft_spec->>'domain' as domain, updated_at,
@@ -41,6 +42,7 @@ export default async function NewAgentPage() {
     domainTaxonomy(u.orgId).catch(() => []),
     skillUsage(u.orgId).catch(() => []),
     enginesFor(u.orgId),
+    briefOptions(u.orgId),
   ]);
   // A new agent starts on the workspace AI key; the builder can switch it to any other key.
   const key = await workspaceKey(u.orgId).catch(() => null);
@@ -62,6 +64,7 @@ export default async function NewAgentPage() {
         taxonomy,
         skillUsage: usage,
         engines,
+        briefOptions: options,
       }}
     />
   );

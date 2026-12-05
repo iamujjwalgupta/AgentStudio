@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { BriefOptions } from "@/lib/brief-fields";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { emptySpec, type AgentSpec } from "@/lib/types";
@@ -22,6 +23,8 @@ export type BuilderContext = {
   taxonomy: TaxonomyRow[];
   skillUsage: SkillUsageRow[];
   engines: EngineInfo[];
+  /** The workspace's lists for the Brief step's classification fields. */
+  briefOptions: BriefOptions;
 };
 
 const EXAMPLES = [

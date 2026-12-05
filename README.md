@@ -90,11 +90,10 @@ An agent can instead run on **Anthropic (Claude)**, **OpenAI**, **Azure OpenAI**
 ### Other scripts
 
 ```bash
-node --env-file=.env scripts/seed-agents.mjs      # 50 ready-made finance agents
 node --env-file=.env scripts/arm-schedules.mjs    # recompute schedules from published specs
 ```
 
-Both are safe to re-run and take `--dry-run`.
+It is safe to re-run and takes `--dry-run`.
 
 ## Deploying
 

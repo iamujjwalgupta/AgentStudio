@@ -26,6 +26,10 @@ import {
   GridIcon, ListIcon, PencilIcon, RestoreIcon, RunIcon, SearchIcon, ShieldIcon, SparkIcon, TrashIcon, WrenchIcon, parseDomain,
 } from "@/components/agent-ui";
 import type { SkillUsageRow, TaxonomyRow } from "@/lib/agent-list";
+import { domainFromProfile, emptyOptions, sameValue, type AgentProfile, type BriefFieldId, type BriefOption, type BriefOptions } from "@/lib/brief-fields";
+import type { AgentCatalog } from "@/lib/catalog";
+import OptionPicker from "@/components/OptionPicker";
+import { STREAM_BOXES } from "@/lib/finance/stream";
 
 type ToolInfo = { id: string; label: string; description: string; risk: "low" | "medium" | "high"; needs: string | null };
 type Conn = { id: string; name: string; kind: string; config: any };
@@ -129,6 +133,8 @@ export default function Builder({
   taxonomy = [],
   skillUsage = [],
   engines = [],
+  briefOptions,
+  catalog = null,
 }: {
   /** Null while a new agent exists only in this page and has not been saved. */
   agentId: string | null;
@@ -155,10 +161,16 @@ export default function Builder({
   skillUsage?: SkillUsageRow[];
   /** The models this workspace has a key for, for the Brief step's "Runs on" choice. */
   engines?: EngineInfo[];
+  /** The workspace's lists for the Brief step's Personas, Archetype, Value Chain, Industry, Function and Sub-Function. */
+  briefOptions?: BriefOptions;
+  /** For a library agent, the use-case catalogue rows it was built from: its other values are offered first in the Brief. */
+  catalog?: AgentCatalog | null;
 }) {
   const router = useRouter();
   const [spec, setSpec] = useState<AgentSpec>(initialSpec);
   const set: SetSpec = (patch) => setSpec((s) => ({ ...s, ...patch }));
+  // A library agent's source use cases name more values than the Brief keeps; they are offered first.
+  const suggestedValues = useMemo(() => suggestionsFrom(catalog), [catalog]);
 
   const retired = status === "retired";
   const isLive = status === "published" && !!publishedVer;
@@ -532,9 +544,11 @@ export default function Builder({
               )}
             </span>
             )}
-            {(domain.domain || typeLabel) && <span className="ab-sep" />}
+            {(domain.domain || typeLabel || spec.profile?.archetype) && <span className="ab-sep" />}
             {domain.domain && <DomainTags a={domain} />}
-            {typeLabel && <span className="al-tag">{typeLabel}</span>}
+            {(spec.profile?.archetype || typeLabel) && (
+              <span className="al-tag" title={typeLabel ? `Runs as ${typeLabel}` : undefined}>{spec.profile?.archetype || typeLabel}</span>
+            )}
           </div>
         </div>
 
@@ -711,6 +725,8 @@ export default function Builder({
                 taxonomy={taxonomy}
                 agentId={agentId}
                 engines={engines}
+                options={briefOptions ?? emptyOptions()}
+                suggested={suggestedValues}
               />
             )}
             {step === 1 && (
@@ -1260,6 +1276,78 @@ const BRIEF_CHECKS = [
 const NAME_MAX = 80;
 const DESC_MAX = 140;
 
+/** A profile from an agent's domain text, for agents from before the Brief field lists. */
+function profileFromDomain(domain: string): AgentProfile {
+  const p = parseDomain(domain);
+  return {
+    personas: [],
+    archetype: "",
+    valueChains: p.process ? [p.process] : [],
+    industries: p.industry ? [p.industry] : [],
+    functions: [],
+    subFunctions: p.process_name ? [p.process_name] : [],
+    streamBoxes: [],
+  };
+}
+
+/** Every Value Stream box, as choices for the Brief's Value Stream field. */
+const STREAM_OPTIONS: BriefOption[] = STREAM_BOXES.map((b) => ({ id: b.key, value: b.key, label: b.label, behaviour: null }));
+
+/** The values a library agent's source use cases give for each Brief field. */
+function suggestionsFrom(catalog: AgentCatalog | null): Partial<Record<BriefFieldId, string[]>> {
+  if (!catalog) return {};
+  const of = (key: string) => (catalog.fields.find((f) => f.key === key)?.values ?? []).map((v) => v.text);
+  return {
+    persona: of("persona"),
+    value_chain: of("valueChain"),
+    industry: of("industry"),
+    function: of("mainFunction"),
+    sub_function: of("subFunction"),
+  };
+}
+
+/** The business archetype, which also decides which of the four behaviours the agent runs as. */
+function ArchetypePicker({
+  value,
+  behaviour,
+  options,
+  drafted,
+  auto,
+  onChange,
+}: {
+  value: string;
+  behaviour: string;
+  options: BriefOption[];
+  drafted: boolean;
+  auto: boolean;
+  onChange: (value: string, behaviour: AgentSpec["archetype"] | null) => void;
+}) {
+  const listed = options.find((o) => sameValue(o.value, value));
+  const runs = ARCHETYPES.find((a) => a.id === (listed?.behaviour ?? behaviour));
+  return (
+    <>
+      <select
+        className="input"
+        value={listed?.value ?? value}
+        onChange={(e) => onChange(e.target.value, options.find((o) => o.value === e.target.value)?.behaviour ?? null)}
+      >
+        <option value="">{drafted ? "Choose an archetype…" : "Let drafting decide"}</option>
+        {value && !listed && <option value={value}>{value} (no longer in the list)</option>}
+        {options.map((o) => (
+          <option key={o.id} value={o.value}>{o.value}</option>
+        ))}
+      </select>
+      <span className="ab-field-note">
+        {auto
+          ? "Drafting picks it from the brief."
+          : runs
+            ? `Runs as ${runs.label}: ${runs.blurb.charAt(0).toLowerCase()}${runs.blurb.slice(1)}.`
+            : ""}
+      </span>
+    </>
+  );
+}
+
 /** Industry, Process and Function pickers that write the domain in the form the list parses. */
 function DomainPicker({ domain, onChange, taxonomy }: { domain: string; onChange: (d: string) => void; taxonomy: TaxonomyRow[] }) {
   const industries = useMemo(() => {
@@ -1367,7 +1455,7 @@ function DomainPicker({ domain, onChange, taxonomy }: { domain: string; onChange
         </label>
 
         <label className="ab-field">
-          <span className="ab-label">Cycle</span>
+          <span className="ab-label">Value Chain</span>
           {otherProc ? (
             <div className="ab-inline">
               <input
@@ -1408,7 +1496,7 @@ function DomainPicker({ domain, onChange, taxonomy }: { domain: string; onChange
                 write(ind, e.target.value, fn);
               }}
             >
-              <option value="">Choose a cycle…</option>
+              <option value="">Choose a value chain…</option>
               {processes.map((p) => (
                 <option key={p.code} value={p.code}>
                   {p.code}
@@ -1422,14 +1510,14 @@ function DomainPicker({ domain, onChange, taxonomy }: { domain: string; onChange
 
         <label className="ab-field">
           <span className="ab-label">
-            Function or team <em>— optional</em>
+            Sub-Function <em>— optional</em>
           </span>
           <input
             className="input"
             list="ab-fn-options"
             value={fn}
             disabled={!proc}
-            placeholder={proc ? "Pick or type, e.g. Collections" : "Choose a cycle first"}
+            placeholder={proc ? "Pick or type, e.g. Collections" : "Choose a value chain first"}
             onChange={(e) => {
               setFn(e.target.value);
               write(ind, proc, e.target.value);
@@ -1449,7 +1537,7 @@ function DomainPicker({ domain, onChange, taxonomy }: { domain: string; onChange
       )}
       {legacy && !ind && !proc && (
         <p className="sub-line" style={{ margin: "6px 0 0" }}>
-          Currently described as “{legacy}”. Choosing an industry or cycle replaces it, so the agent shows under the right
+          Currently described as “{legacy}”. Choosing an industry or value chain replaces it, so the agent shows under the right
           filters.
         </p>
       )}
@@ -1563,6 +1651,8 @@ function Brief({
   taxonomy,
   agentId,
   engines,
+  options,
+  suggested,
 }: {
   spec: AgentSpec;
   set: SetSpec;
@@ -1572,6 +1662,8 @@ function Brief({
   taxonomy: TaxonomyRow[];
   agentId: string | null;
   engines: EngineInfo[];
+  options: BriefOptions;
+  suggested: Partial<Record<BriefFieldId, string[]>>;
 }) {
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState("");
@@ -1582,6 +1674,12 @@ function Brief({
   const [undoBrief, setUndoBrief] = useState<string | null>(null);
   const briefRef = useRef<HTMLTextAreaElement>(null);
   const d = parseDomain(spec.domain);
+  // An agent from before the lists has no profile; its domain gives a starting point.
+  const profile: AgentProfile = spec.profile ?? profileFromDomain(spec.domain);
+  // With lists for industry or value chain, those pickers replace the free-form domain ones.
+  const listMode = options.industry.length > 0 || options.value_chain.length > 0;
+  const setProfile = (p: AgentProfile, domainChanged = false) =>
+    set(domainChanged && listMode ? { profile: p, domain: domainFromProfile(p) } : { profile: p });
 
   // Two agents with one name make the list and approvals confusing.
   useEffect(() => {
@@ -1703,7 +1801,38 @@ function Brief({
           </label>
 
           <div className="ab-field">
-            <span className="ab-label">Type</span>
+            <span className="ab-label">Personas</span>
+            <OptionPicker
+              id="persona"
+              plural="personas"
+              values={profile.personas}
+              options={options.persona}
+              suggested={suggested.persona}
+              empty="No personas yet. An admin can add them under Admin › Config."
+              onChange={(personas) => setProfile({ ...profile, personas })}
+            />
+          </div>
+
+          <div className="ab-field">
+            <span className="ab-label">Archetype</span>
+            {options.archetype.length > 0 ? (
+              <ArchetypePicker
+                value={autoType && !drafted ? "" : profile.archetype}
+                behaviour={spec.archetype}
+                options={options.archetype}
+                drafted={drafted}
+                auto={autoType && !drafted}
+                onChange={(value, behaviour) => {
+                  if (!value) {
+                    setAutoType(!drafted);
+                    setProfile({ ...profile, archetype: "" });
+                    return;
+                  }
+                  setAutoType(false);
+                  set({ profile: { ...profile, archetype: value }, ...(behaviour ? { archetype: behaviour } : {}) });
+                }}
+              />
+            ) : (
             <div className={`ab-types ${drafted ? "" : "five"}`}>
               {!drafted && (
                 <button type="button" className={`ab-type ${autoType ? "on" : ""}`} onClick={() => setAutoType(true)}>
@@ -1729,10 +1858,49 @@ function Brief({
                 </button>
               ))}
             </div>
+            )}
           </div>
 
           <div className="ab-field">
-            <DomainPicker domain={spec.domain} onChange={(domain) => set({ domain })} taxonomy={taxonomy} />
+            {listMode ? (
+              <div className="ab-grid2">
+                {([
+                  ["industry", "Industry", "industries", "industries"],
+                  ["value_chain", "Value Chain", "valueChains", "value chains"],
+                  ["function", "Function", "functions", "functions"],
+                  ["sub_function", "Sub-Function", "subFunctions", "sub-functions"],
+                ] as const).map(([id, label, key, plural]) => (
+                  <div key={id} className="ab-field">
+                    <span className="ab-label">{label}</span>
+                    <OptionPicker
+                      id={id}
+                      plural={plural}
+                      values={profile[key]}
+                      options={options[id]}
+                      suggested={suggested[id]}
+                      empty={`No values yet. An admin can add them under Admin › Config.`}
+                      onChange={(v) => setProfile({ ...profile, [key]: v }, true)}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <DomainPicker domain={spec.domain} onChange={(domain) => set({ domain })} taxonomy={taxonomy} />
+            )}
+          </div>
+
+          <div className="ab-field">
+            <span className="ab-label">
+              Value Stream <em>— where it works in the finance value chain; it shows in those boxes on the Value Stream page</em>
+            </span>
+            <OptionPicker
+              id="stream"
+              plural="value stream boxes"
+              values={profile.streamBoxes ?? []}
+              options={STREAM_OPTIONS}
+              empty=""
+              onChange={(streamBoxes) => setProfile({ ...profile, streamBoxes })}
+            />
           </div>
 
           <EnginePicker spec={spec} set={set} engines={engines} />

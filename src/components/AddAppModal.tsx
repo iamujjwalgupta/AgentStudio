@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { EmbeddedApp } from "@/lib/apps";
 import { APP_ICONS, AppGlyph, AppTile, CATEGORIES, ICON_LABEL, MODES, SANDBOX_DEFAULT, categoryOf, hostOf, modeOf, type EmbedMode } from "./apps/AppVisuals";
+import AppMediaField, { draftFor, draftProblem, saveMedia, type MediaDraft } from "./apps/AppMediaField";
+import type { MediaKind } from "@/lib/app-media";
 import { CrossIcon } from "./agent-ui";
 
 interface AddAppModalProps {
@@ -35,6 +37,11 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const nameTouched = useRef(false);
+  // Demo video and presentation: what the app has, and what saving will change.
+  const [media, setMedia] = useState<Record<MediaKind, MediaDraft>>({ video: draftFor(null), deck: draftFor(null) });
+  const setDraft = (kind: MediaKind) => (p: Partial<MediaDraft>) => setMedia((m) => ({ ...m, [kind]: { ...m[kind], ...p } }));
+  // Once a new app is saved, saving again updates it rather than adding a second one.
+  const savedId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -48,6 +55,7 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
       setMode(m);
       setFlags(m === "sandboxed" ? editingApp.permissions : SANDBOX_DEFAULT);
       nameTouched.current = true;
+      setMedia({ video: draftFor(editingApp.video), deck: draftFor(editingApp.deck) });
     } else {
       setName("");
       setUrl("");
@@ -57,7 +65,9 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
       setMode("proxy");
       setFlags(SANDBOX_DEFAULT);
       nameTouched.current = false;
+      setMedia({ video: draftFor(null), deck: draftFor(null) });
     }
+    savedId.current = null;
     setError("");
   }, [editingApp, isOpen]);
 
@@ -83,6 +93,8 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
     e.preventDefault();
     if (!validUrl) return setError("Enter the app's web address, for example https://reports.example.com.");
     if (!name.trim()) return setError("Give the app a name.");
+    const mediaProblem = draftProblem("video", media.video) || draftProblem("deck", media.deck);
+    if (mediaProblem) return setError(mediaProblem);
     setLoading(true);
     setError("");
     const body = {
@@ -94,23 +106,35 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
       permissions: mode === "proxy" ? "proxy" : mode === "direct" ? "unrestricted" : flags.trim() || SANDBOX_DEFAULT,
     };
     try {
-      const res = await fetch(editingApp ? `/api/apps/${editingApp.id}` : "/api/apps", {
-        method: editingApp ? "PUT" : "POST",
+      const existingId = editingApp?.id ?? savedId.current;
+      const res = await fetch(existingId ? `/api/apps/${existingId}` : "/api/apps", {
+        method: existingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "The app could not be saved.");
-      onCreated(data.app);
+      const app: EmbeddedApp = data.app;
+      savedId.current = app.id;
+
+      // Then the video and the presentation, now that the app exists.
+      const video = await saveMedia("video", app.id, media.video, (p) => setDraft("video")({ progress: p }));
+      const deck = await saveMedia("deck", app.id, media.deck, (p) => setDraft("deck")({ progress: p }));
+      onCreated({ ...app, video, deck });
       onClose();
     } catch (err: any) {
-      setError(err.message || "Something went wrong.");
+      setError(
+        (err.message || "Something went wrong.") +
+          (savedId.current && !editingApp ? " The app itself was saved; save again to retry." : ""),
+      );
     } finally {
       setLoading(false);
+      setMedia((m) => ({ video: { ...m.video, progress: null }, deck: { ...m.deck, progress: null } }));
     }
   }
 
   const cat = categoryOf(category);
+  const uploading = media.video.progress ?? media.deck.progress;
 
   return (
     <div className="modal-back" onMouseDown={() => !loading && onClose()}>
@@ -201,6 +225,9 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
             )}
           </div>
 
+          <AppMediaField kind="video" draft={media.video} onChange={setDraft("video")} />
+          <AppMediaField kind="deck" draft={media.deck} onChange={setDraft("deck")} />
+
           <div className="ap-preview">
             <span className="ap-preview-label">On the Apps page</span>
             <div className="ap-preview-card">
@@ -218,7 +245,7 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
         <div className="ap-modal-foot">
           <button type="button" className="btn" onClick={onClose} disabled={loading}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={loading || !url.trim() || !name.trim()}>
-            {loading ? "Saving…" : editingApp ? "Save changes" : "Add app"}
+            {uploading != null ? `Uploading ${Math.round(uploading * 100)}%…` : loading ? "Saving…" : editingApp ? "Save changes" : "Add app"}
           </button>
         </div>
       </form>

@@ -10,6 +10,7 @@ import { enginesFor } from "@/lib/models";
 import { emptySpec } from "@/lib/types";
 import { domainTaxonomy, skillUsage } from "@/lib/agent-list";
 import { canDeleteAgent } from "@/lib/agent-perms";
+import { briefOptions } from "@/lib/brief-options";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function AgentPage({
   );
   if (!agent) notFound();
 
-  const [connections, versions, published, runs, stats, pending, skills, workspaceAgents, taxonomy, usage] = await Promise.all([
+  const [connections, versions, published, runs, stats, pending, skills, workspaceAgents, taxonomy, usage, options] = await Promise.all([
     // The model key powers the run itself; it is not a source an agent reads from.
     q<any>(`select id, name, kind, config from connections where org_id = $1 and kind not in ('gemini', 'anthropic', 'openai', 'azure_openai', 'openai_compatible') order by name`, [u.orgId]),
     q<any>(
@@ -78,6 +79,7 @@ export default async function AgentPage({
     ),
     domainTaxonomy(u.orgId).catch(() => []),
     skillUsage(u.orgId).catch(() => []),
+    briefOptions(u.orgId),
   ]);
 
   const meta: AgentMeta = {
@@ -122,6 +124,8 @@ export default async function AgentPage({
       workspaceAgents={workspaceAgents}
       meta={meta}
       initialTab={sp.tab}
+      briefOptions={options}
+      catalog={agent.catalog ?? null}
       initialStep={stepIdx >= 0 ? stepIdx : undefined}
       taxonomy={taxonomy}
       engines={await enginesFor(u.orgId)}

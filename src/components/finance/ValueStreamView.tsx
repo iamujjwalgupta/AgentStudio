@@ -4,18 +4,42 @@ import Link from "next/link";
 import FinIcon from "./FinIcon";
 import { useFinance } from "./FinanceProvider";
 import { FinHead, OwnerTag, Signal, SignalLegend } from "./parts";
+import { useState } from "react";
+import { LastRun, QuickLook, statusOf } from "@/components/AgentList";
+import { ChatIcon, DomainTags, EyeIcon, parseDomain, processColour } from "@/components/agent-ui";
+import { inColumn, streamBox } from "@/lib/finance/stream";
 import {
   AGENTS, COMING_SOON_TOWERS, DEEPDIVES, DOMAIN, MATRICES, THEMES, THEME_L1_MAP,
   findBox, focusLevel, focusLevelSingle, streamHref, tilesFor,
   type MatrixConfig, type StreamParams, type Tower,
 } from "@/lib/finance";
 
+/** A workspace agent placed in the value stream by its Brief (spec.profile.streamBoxes). */
+export type StreamAgent = {
+  id: string;
+  name: string;
+  status: string;
+  published_ver: number | null;
+  purpose: string;
+  /** The archetype chosen in its Brief. */
+  archetype: string | null;
+  /** Box keys, e.g. "p2p:5.9.2". */
+  boxes: string[];
+  companies: { name: string; logo: string | null }[];
+  /** Client use cases it was built from; 1 for an agent built here. */
+  implementations: number;
+  domain: string | null;
+  run_count: number;
+  last_run_at: string | null;
+  last_run_status: string | null;
+};
+
 /**
  * The finance value stream, from L1 towers down to L3 activities. Where you are
  * lives in the address (tower, area, activity, theme, box), so the browser's
  * back button and shared links work at every level.
  */
-export default function ValueStreamView(p: StreamParams) {
+export default function ValueStreamView(p: StreamParams & { agents: StreamAgent[]; timezone: string }) {
   const towers = (() => {
     const allowed = p.theme ? THEME_L1_MAP[p.theme] : null;
     return allowed ? DOMAIN.filter((d) => allowed.includes(d.id)) : DOMAIN;
@@ -33,9 +57,7 @@ export default function ValueStreamView(p: StreamParams) {
         eyebrow="Finance"
         title="Value stream"
         sub="The finance value chain from L1 towers down to L3 activities. Signals show where automation creates the most value first."
-      >
-        <Link href="/finance/challenges" className="btn btn-sm">Finance challenges</Link>
-      </FinHead>
+      />
 
       <div className="fin-toolbar">
         <div className="chips fin-towers" role="tablist" aria-label="Finance towers">
@@ -87,7 +109,7 @@ export default function ValueStreamView(p: StreamParams) {
         )}
       </nav>
 
-      {!area && (matrix ? <Matrix tower={tower} m={matrix} box={p.box} keep={keep} /> : <AreaGrid tower={tower} keep={keep} />)}
+      {!area && (matrix ? <Matrix tower={tower} m={matrix} box={p.box} keep={keep} agents={p.agents} timezone={p.timezone} /> : <AreaGrid tower={tower} keep={keep} />)}
 
       {area && !activity && (
         <div className="fin-grid fin-grid-3">
@@ -143,15 +165,23 @@ function AreaGrid({ tower, keep }: { tower: Tower; keep: StreamParams }) {
 
 /* ── P2P, O2C and R2R: the value-chain matrix ───────────────────────────── */
 
-function Matrix({ tower, m, box, keep }: { tower: Tower; m: MatrixConfig; box?: string | null; keep: StreamParams }) {
+function Matrix({
+  tower, m, box, keep, agents, timezone,
+}: { tower: Tower; m: MatrixConfig; box?: string | null; keep: StreamParams; agents: StreamAgent[]; timezone: string }) {
   const here = { ...keep, tower: tower.id };
   const found = box ? findBox(m, box) : null;
-  if (found) return <AppTiles tower={tower} m={m} code={box!} found={found} here={here} />;
+  if (found) return <AppTiles tower={tower} m={m} code={box!} found={found} here={here} agents={agents} timezone={timezone} />;
+
+  // How many agents work in each column and box, from their Briefs.
+  const inCol = (code: string) => agents.filter((a) => a.boxes.some((k) => inColumn(k, `${tower.id}:${code}`))).length;
+  const inBox = (code: string) => agents.filter((a) => a.boxes.includes(`${tower.id}:${code}`)).length;
+  // Counts show only where there are agents to count.
+  const counted = m.columns.some((c) => inCol(c.code) > 0);
 
   return (
     <div className="panel fin-matrix">
       <div className="fin-matrix-legend">
-        <span><span className="fin-count-key" aria-hidden="true">n</span> No. of assets/agents available</span>
+        {counted && <span><span className="fin-count-key" aria-hidden="true">n</span> No. of agents</span>}
         <span><span className="fin-star-key" aria-hidden="true">★</span> {m.starLabel}</span>
       </div>
       <div className="fin-matrix-scroll">
@@ -164,22 +194,28 @@ function Matrix({ tower, m, box, keep }: { tower: Tower; m: MatrixConfig; box?: 
             ))}
           </div>
           <div className="fin-cols">
-            {m.columns.map((col) => (
+            {m.columns.map((col) => {
+              const n = inCol(col.code);
+              return (
               <div key={col.code} className="fin-col">
-                <Link href={streamHref({ ...here, box: col.code })} className="fin-col-head" title={`${col.code} ${col.name}: see its applications`}>
-                  <span className="fin-col-count" title={`${col.assetCount} ${m.label} assets and agents`}>{col.assetCount}</span>
+                <Link href={streamHref({ ...here, box: col.code })} className="fin-col-head" title={`${col.code} ${col.name}: see its agents`}>
+                  {n > 0 && <span className="fin-col-count" title={`${n} ${n === 1 ? "agent works" : "agents work"} in ${col.name}`}>{n}</span>}
                   <span className="fin-code">{col.code}</span>
                   <span className="fin-col-name">{col.name}</span>
                 </Link>
-                {col.items.map((it) => (
-                  <Link key={it.code} href={streamHref({ ...here, box: it.code })} className={`fin-box${m.starred(col, it) ? " starred" : ""}`} title={`${it.code} ${it.name}`}>
-                    <span className="fin-code">{it.code}</span>
-                    <span className="fin-box-name">{it.name}</span>
-                    {it.badge != null && <span className="fin-box-count" title={`${it.badge} asset${it.badge === 1 ? "" : "s"}`}>{it.badge}</span>}
-                  </Link>
-                ))}
+                {col.items.map((it) => {
+                  const b = inBox(it.code);
+                  return (
+                    <Link key={it.code} href={streamHref({ ...here, box: it.code })} className={`fin-box${m.starred(col, it) ? " starred" : ""}`} title={`${it.code} ${it.name}`}>
+                      <span className="fin-code">{it.code}</span>
+                      <span className="fin-box-name">{it.name}</span>
+                      {b > 0 && <span className="fin-box-count" title={`${b} ${b === 1 ? "agent" : "agents"}`}>{b}</span>}
+                    </Link>
+                  );
+                })}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
@@ -188,44 +224,94 @@ function Matrix({ tower, m, box, keep }: { tower: Tower; m: MatrixConfig; box?: 
 }
 
 function AppTiles({
-  tower, m, code, found, here,
+  tower, m, code, found, here, agents, timezone,
 }: {
-  tower: Tower; m: MatrixConfig; code: string; found: NonNullable<ReturnType<typeof findBox>>; here: StreamParams;
+  tower: Tower; m: MatrixConfig; code: string; found: NonNullable<ReturnType<typeof findBox>>; here: StreamParams; agents: StreamAgent[]; timezone: string;
 }) {
   const { openAgent, runAgent } = useFinance();
+  // The agent open in the side panel, as on the Agents page.
+  const [peekId, setPeekId] = useState<string | null>(null);
   const data = tilesFor(m, code);
   const name = found.item ? found.item.name : found.column.name;
-  const assets = found.item?.badge || found.column.assetCount || 1;
+  // A box shows its own agents; a column shows every agent in any of its boxes.
+  const key = `${tower.id}:${code}`;
+  const mine = agents.filter((a) => (found.item ? a.boxes.includes(key) : a.boxes.some((k) => inColumn(k, key))));
   const blueprint = data.flagship ? streamHref({ theme: here.theme, tower: tower.id, area: data.subProcessId, activity: data.l3Id }) : null;
 
   return (
     <div className="fin-stack">
+      <Link href={streamHref(here)} className="fin-back" title={`Back to the ${m.label} matrix`}>
+        <FinIcon name="arrow-left" size={13} /> Back
+      </Link>
       <div className="panel fin-app-head">
         <div>
           <div className="fin-tags">
             <span className="tag static">{found.column.phase}</span>
-            <span className="tag static">{assets} {m.label} asset{assets === 1 ? "" : "s"} and agents</span>
+            {mine.length > 0 && <span className="tag static">{mine.length} {mine.length === 1 ? "agent" : "agents"}</span>}
             {m.starred(found.column, found.item) && <span className="fin-star"><FinIcon name="star" size={11} filled /> {m.starLabel}</span>}
           </div>
           <h2 className="fin-app-title"><span className="fin-code">{code}</span> {name}</h2>
           <p className="sub">{data.description} Part of <b>{found.column.name}</b>.</p>
         </div>
-        <div className="fin-row fin-app-actions">
-          <Link href={streamHref(here)} className="btn btn-sm">
-            <FinIcon name="arrow-left" size={13} /> Back to the {m.label} matrix
-          </Link>
-          {blueprint && (
-            <Link href={blueprint} className="btn btn-primary btn-sm">
-              Open the end-to-end blueprint <FinIcon name="arrow-right" size={13} />
-            </Link>
-          )}
-        </div>
       </div>
 
       <div className="fin-section-head">
-        <h2>Applications &amp; automation engines</h2>
-        <span className="fin-count">{data.applicationTiles.length} solutions</span>
+        <h2>Agents</h2>
+        <span className="fin-count">{mine.length} {mine.length === 1 ? "agent" : "agents"}</span>
       </div>
+      {mine.length === 0 ? (
+        <div className="panel fin-app-empty">
+          <b>No agents work here yet.</b>
+          <p className="sub">An agent appears here when its Brief places it in {found.item ? `${code} ${name}` : `a box of ${code} ${name}`} (Brief › Value Stream).</p>
+        </div>
+      ) : (
+        // The same card as the Agents page's grid.
+        <div className="al-cards">
+          {mine.map((a) => {
+            const st = statusOf(a);
+            const d = parseDomain(a.domain);
+            const boxes = found.item ? [] : a.boxes.filter((k) => inColumn(k, key)).map((k) => streamBox(k)).filter(Boolean);
+            return (
+              <div
+                key={a.id}
+                className="al-card"
+                style={{ ["--pc" as string]: processColour(d.process) }}
+                onClick={(e) => !(e.target as HTMLElement).closest("a, button") && setPeekId(a.id)}
+              >
+                <div className="al-card-head">
+                  <DomainTags a={d} />
+                  <span className={`pill ${st.cls}`}>{st.label}</span>
+                </div>
+                <Link href={`/agents/${a.id}`} className="al-card-name" title={a.name}>{a.name}</Link>
+                <p className="al-card-desc" title={a.purpose || undefined}>{a.purpose || "No description yet"}</p>
+                <div className="al-card-meta">
+                  {boxes.map((b) => <span key={b!.key} className="al-type" title={b!.name}>{b!.code}</span>)}
+                  <LastRun a={a} tz={timezone} />
+                </div>
+                <div className="al-card-foot">
+                  <span />
+                  <div className="al-actions">
+                    <Link href={`/agents/${a.id}/chat`} className="btn sm al-run" title={`Talk to ${a.name}`}>
+                      <ChatIcon /> Chat
+                    </Link>
+                    <button className="icon-act" onClick={() => setPeekId(a.id)} aria-label={`Quick look at ${a.name}`} title="Quick look">
+                      <EyeIcon />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {peekId && <QuickLook id={peekId} timezone={timezone} onClose={() => setPeekId(null)} />}
+
+      {data.applicationTiles.length > 0 && (
+        <div className="fin-section-head">
+          <h2>Applications &amp; automation engines</h2>
+          <span className="fin-count">{data.applicationTiles.length} {data.applicationTiles.length === 1 ? "solution" : "solutions"}</span>
+        </div>
+      )}
       <div className="fin-grid fin-grid-2">
         {data.applicationTiles.map((app) => {
           const flagship = !!app.maturity?.includes("★");

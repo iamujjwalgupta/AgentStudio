@@ -12,12 +12,26 @@ export const ICON_LABEL: Record<string, string> = {
   database: "Data", layout: "Portal", shield: "Security",
 };
 
+/** Business functions first, then kinds of app. "Other apps" stays last; an unknown id falls back to it. */
 export const CATEGORIES: { id: string; label: string; short: string; colour: string; bg: string }[] = [
+  { id: "finance", label: "Finance & accounting", short: "Finance", colour: "#00338d", bg: "#e8eef9" },
+  { id: "treasury", label: "Treasury & cash management", short: "Treasury", colour: "#005eb8", bg: "#e6f0fa" },
+  { id: "tax", label: "Tax & regulatory reporting", short: "Tax", colour: "#7213ea", bg: "#f1e8fd" },
+  { id: "risk", label: "Risk, compliance & audit", short: "Risk & compliance", colour: "#b02a49", bg: "#fdecef" },
+  { id: "procurement", label: "Procurement & supply chain", short: "Procurement", colour: "#0f7b5f", bg: "#e4f4ee" },
+  { id: "sales", label: "Sales, marketing & CRM", short: "Sales & CRM", colour: "#c2410c", bg: "#fdeee6" },
+  { id: "customer", label: "Customer service", short: "Customer service", colour: "#0e7490", bg: "#e3f3f7" },
+  { id: "hr", label: "HR & people", short: "HR", colour: "#a21caf", bg: "#f8e8fa" },
+  { id: "operations", label: "Operations & manufacturing", short: "Operations", colour: "#4d5d23", bg: "#eef2e2" },
+  { id: "it", label: "IT & service management", short: "IT", colour: "#334155", bg: "#edf0f4" },
   { id: "agent-ui", label: "Agent apps & playgrounds", short: "Agent app", colour: "#00338d", bg: "#e8eef9" },
   { id: "dashboard", label: "Dashboards & monitoring", short: "Dashboard", colour: "#007a78", bg: "#e3f5f5" },
   { id: "analytics", label: "Analytics & BI", short: "Analytics", colour: "#6d2077", bg: "#f3e9f5" },
-  { id: "dev-tools", label: "Developer tools & APIs", short: "Developer tool", colour: "#1e49e2", bg: "#e9eefd" },
+  { id: "data", label: "Data & integration", short: "Data", colour: "#1d4ed8", bg: "#e8effd" },
   { id: "docs", label: "Documents & knowledge", short: "Documents", colour: "#b36b00", bg: "#fff4e0" },
+  { id: "collaboration", label: "Collaboration & productivity", short: "Productivity", colour: "#0369a1", bg: "#e5f2fa" },
+  { id: "security", label: "Security & identity", short: "Security", colour: "#9f1239", bg: "#fbe9ee" },
+  { id: "dev-tools", label: "Developer tools & APIs", short: "Developer tool", colour: "#1e49e2", bg: "#e9eefd" },
   { id: "custom", label: "Other apps", short: "Other", colour: "#516a92", bg: "#eef1f6" },
 ];
 export const categoryOf = (id: string) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1];

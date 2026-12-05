@@ -5,10 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatWhen } from "@/lib/format";
 import ExportAgentModal from "@/components/ExportAgentModal";
 import Pagination from "@/components/Pagination";
+import CompanyLogos from "@/components/CompanyLogos";
 import type { AgentListFacets, AgentListPage, AgentListSummary, AgentRow } from "@/lib/agent-list";
 import { canDeleteAgent, deleteDeniedReason, type DeleteActor } from "@/lib/agent-perms";
 import {
-  ArchiveIcon, ChatIcon, DomainTags, EyeIcon, ExportIcon, GridIcon, LayersIcon, ListIcon, MoreIcon, RestoreIcon, RunIcon, ShareIcon, TrashIcon,
+  ArchiveIcon, ChatIcon, DomainTags, EyeIcon, ExportIcon, GridIcon, ListIcon, MoreIcon, RestoreIcon, RunIcon, ShareIcon, TrashIcon,
   processColour,
 } from "@/components/agent-ui";
 
@@ -17,13 +18,12 @@ export type { AgentRow };
 // Formatted in the workspace timezone so the server and the browser agree.
 const when = (v: string | null | undefined, tz: string) => formatWhen(v ?? null, tz);
 
-type View = "list" | "grid" | "process";
+type View = "list" | "grid";
 const STORE_KEY = "agent-studio.agents.view";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
-const TYPES = ["analyst", "author", "operator", "sentinel"];
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-const statusOf = (a: { status: string; published_ver: number | null }) =>
+export const statusOf = (a: { status: string; published_ver: number | null }) =>
   a.status === "retired"
     ? { cls: "grey", label: "Retired" }
     : a.status === "published"
@@ -38,7 +38,7 @@ const RUN_STATE: Record<string, { label: string; cls: string }> = {
   awaiting_approval: { label: "Waiting for approval", cls: "wait" },
 };
 
-function LastRun({ a, tz }: { a: AgentRow; tz: string }) {
+export function LastRun({ a, tz }: { a: Pick<AgentRow, "last_run_at" | "last_run_status" | "run_count">; tz: string }) {
   if (!a.last_run_at) return null;
   const s = RUN_STATE[a.last_run_status ?? ""] ?? { label: a.last_run_status ?? "", cls: "" };
   return (
@@ -75,9 +75,13 @@ export default function AgentList({
   const [archetype, setArchetype] = useState("all");
   const [status, setStatus] = useState("all");
   const [industry, setIndustry] = useState("");
+  const [fn, setFn] = useState("");
+  const [persona, setPersona] = useState("");
+  // A value chain (P2P, O2C …), shown on this page as the Value Stream; "other" for none.
   const [process, setProcess] = useState("");
   const [flag, setFlag] = useState("");
-  const [sort, setSort] = useState("updated");
+  // Most recently updated first; the list offers no other order.
+  const [sort] = useState("updated");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initial.pageSize);
 
@@ -106,7 +110,7 @@ export default function AgentList({
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORE_KEY);
-      if (saved === "grid" || saved === "list" || saved === "process") setView(saved);
+      if (saved === "grid" || saved === "list") setView(saved);
     } catch {
       /* private windows and blocked site data are fine — the default stands */
     }
@@ -126,6 +130,8 @@ export default function AgentList({
           archetype,
           status,
           industry,
+          fn,
+          persona,
           process,
           flag,
           sort,
@@ -146,11 +152,11 @@ export default function AgentList({
         if (mine === seq.current) setLoading(false);
       }
     },
-    [debouncedTerm, archetype, status, industry, process, flag, sort, pageSize],
+    [debouncedTerm, archetype, status, industry, fn, persona, process, flag, sort, pageSize],
   );
 
   // A new search, filter, sort or page size starts again at page 1.
-  const filterKey = `${debouncedTerm}|${archetype}|${status}|${industry}|${process}|${flag}|${sort}|${pageSize}`;
+  const filterKey = `${debouncedTerm}|${archetype}|${status}|${industry}|${fn}|${persona}|${process}|${flag}|${sort}|${pageSize}`;
   const lastKey = useRef(filterKey);
   const firstRun = useRef(true);
   useEffect(() => {
@@ -301,61 +307,35 @@ export default function AgentList({
     }
   }
 
-  // ---- summary bar shortcuts -----------------------------------------------------
-  type Shortcut = "live" | "drafts" | "scheduled" | "recent" | "awaiting" | "retired";
-  const activeShortcut: Shortcut | null =
-    flag === "scheduled" ? "scheduled"
-      : flag === "recent" ? "recent"
-        : flag === "awaiting" ? "awaiting"
-          : status === "published" ? "live"
-            : status === "draft" ? "drafts"
-              : status === "retired" ? "retired"
-                : null;
-
-  function shortcut(s: Shortcut) {
-    if (activeShortcut === s) {
-      setStatus("all");
-      setFlag("");
-      return;
-    }
-    const map: Record<Shortcut, [string, string]> = {
-      live: ["published", ""],
-      drafts: ["draft", ""],
-      scheduled: ["all", "scheduled"],
-      recent: ["all", "recent"],
-      awaiting: ["all", "awaiting"],
-      retired: ["retired", ""],
-    };
-    setStatus(map[s][0]);
-    setFlag(map[s][1]);
-    if (view === "process") choose("list");
-  }
-
   function clearAll() {
     setTerm("");
     setDebouncedTerm("");
     setArchetype("all");
     setStatus("all");
     setIndustry("");
+    setFn("");
+    setPersona("");
     setProcess("");
     setFlag("");
   }
 
-  const FLAG_LABEL: Record<string, string> = { scheduled: "Scheduled", recent: "Ran this week", awaiting: "Waiting for approval" };
-  const STATUS_LABEL: Record<string, string> = { published: "Live", draft: "Drafts", retired: "Retired", all: "All (incl. retired)" };
   const chips: { label: string; clear: () => void }[] = [
     ...(debouncedTerm ? [{ label: `“${debouncedTerm}”`, clear: () => { setTerm(""); setDebouncedTerm(""); } }] : []),
-    ...(archetype !== "all" ? [{ label: cap(archetype), clear: () => setArchetype("all") }] : []),
     ...(industry ? [{ label: industry, clear: () => setIndustry("") }] : []),
-    ...(process ? [{ label: process === "other" ? "Other cycles" : process, clear: () => setProcess("") }] : []),
-    ...(status !== "all" ? [{ label: STATUS_LABEL[status] ?? status, clear: () => setStatus("all") }] : []),
-    ...(flag ? [{ label: FLAG_LABEL[flag] ?? flag, clear: () => setFlag("") }] : []),
+    ...(fn ? [{ label: fn, clear: () => setFn("") }] : []),
+    ...(persona ? [{ label: persona, clear: () => setPersona("") }] : []),
+    ...(process ? [{ label: process === "other" ? "No value stream" : process, clear: () => setProcess("") }] : []),
+    ...(archetype !== "all" ? [{ label: archetype === "none" ? "No archetype" : archetype, clear: () => setArchetype("all") }] : []),
   ];
+  // The Brief archetypes in use, most agents first; agents without one last.
+  const archetypes = Object.entries(facets.types)
+    .filter(([k]) => k)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const noArchetype = facets.types[""] ?? 0;
 
   const total = data.total;
   const totalPages = Math.max(1, Math.ceil(total / data.pageSize));
   const rows = data.agents;
-  const typeTotal = TYPES.reduce((n, t) => n + (facets.types[t] ?? 0), 0);
 
   // ---- row pieces --------------------------------------------------------------
   const openPeek = (e: React.MouseEvent, a: AgentRow) => {
@@ -451,29 +431,23 @@ export default function AgentList({
       </div>
     ));
 
-  const shortcuts: { key: Shortcut; label: string; value: number; tone?: string }[] = [
-    { key: "live", label: "Live", value: summary.live, tone: "ok" },
-    { key: "drafts", label: "Drafts", value: summary.drafts },
-    { key: "scheduled", label: "Scheduled", value: summary.scheduled },
-    { key: "recent", label: "Ran this week", value: summary.ranThisWeek },
-    { key: "awaiting", label: "Waiting for approval", value: summary.awaiting, tone: summary.awaiting ? "warn" : undefined },
-    ...(summary.retired ? [{ key: "retired" as Shortcut, label: "Retired", value: summary.retired }] : []),
+  // The headline numbers. Process Areas / Interventions is a fixed figure for now, not counted.
+  const stats: { key: string; label: string; value: string; hint: string; tone?: string }[] = [
+    { key: "deployed", label: "Agents Deployed", value: summary.implementations.toLocaleString("en-IN"), tone: "ok",
+      hint: "Each agent counted once per client use case it was built from" },
+    { key: "areas", label: "Process Areas / Interventions", value: "11", hint: "Process areas the agents cover" },
+    { key: "clients", label: "Live client deployments", value: `${summary.clients.toLocaleString("en-IN")}+`,
+      hint: "Client companies the agents were built for" },
   ];
 
   return (
     <>
-      <div className="al-summary" role="group" aria-label="Agent summary">
-        {shortcuts.map((s) => (
-          <button
-            key={s.key}
-            className={`al-stat ${s.tone ?? ""} ${activeShortcut === s.key ? "on" : ""}`}
-            onClick={() => shortcut(s.key)}
-            aria-pressed={activeShortcut === s.key}
-            title={activeShortcut === s.key ? "Show all again" : `Show ${s.label.toLowerCase()}`}
-          >
+      <div className="al-summary al-summary-3" role="group" aria-label="Agent summary">
+        {stats.map((s) => (
+          <div key={s.key} className={`al-stat static ${s.tone ?? ""}`} title={s.hint}>
             <span className="v">{s.value}</span>
             <span className="l">{s.label}</span>
-          </button>
+          </div>
         ))}
       </div>
 
@@ -502,38 +476,40 @@ export default function AgentList({
               </option>
             ))}
           </select>
-          <select className="select-sm" value={process} onChange={(e) => { setProcess(e.target.value); if (view === "process" && e.target.value) choose("list"); }} aria-label="Cycle">
-            <option value="">All cycles</option>
+          <select className="select-sm" value={fn} onChange={(e) => setFn(e.target.value)} aria-label="Function">
+            <option value="">All functions</option>
+            {(facets.functions ?? []).map((f) => (
+              <option key={f.name} value={f.name}>
+                {f.name} ({f.count})
+              </option>
+            ))}
+          </select>
+          <select className="select-sm" value={persona} onChange={(e) => setPersona(e.target.value)} aria-label="Persona">
+            <option value="">All personas</option>
+            {(facets.personas ?? []).map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name} ({p.count})
+              </option>
+            ))}
+          </select>
+          <select className="select-sm" value={process} onChange={(e) => setProcess(e.target.value)} aria-label="Value Stream">
+            <option value="">All value streams</option>
             {facets.processes.map((p) => (
               <option key={p.code} value={p.code}>
                 {p.code} ({p.count})
               </option>
             ))}
-            {facets.otherProcess > 0 && <option value="other">Other ({facets.otherProcess})</option>}
+            {facets.otherProcess > 0 && <option value="other">No value stream ({facets.otherProcess})</option>}
           </select>
-          <button
-            type="button"
-            className={`al-cycle-btn ${view === "process" ? "on" : ""}`}
-            onClick={() => choose(view === "process" ? "list" : "process")}
-            aria-pressed={view === "process"}
-            title={view === "process" ? "Back to the list of agents" : "See agents grouped into their cycles (O2C, P2P, R2R…)"}
-          >
-            <LayersIcon size={14} /> {view === "process" ? "Close cycles" : "Browse by cycle"}
-          </button>
-          <select className="select-sm" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
-            <option value="all">All (incl. retired)</option>
-            <option value="published">Live</option>
-            <option value="draft">Drafts</option>
-            <option value="retired">Retired{data.retiredCount ? ` (${data.retiredCount})` : ""}</option>
+          <select className="select-sm" value={archetype} onChange={(e) => setArchetype(e.target.value)} aria-label="Archetype">
+            <option value="all">All archetypes</option>
+            {archetypes.map(([name, n]) => (
+              <option key={name} value={name}>
+                {name} ({n})
+              </option>
+            ))}
+            {noArchetype > 0 && <option value="none">No archetype ({noArchetype})</option>}
           </select>
-          <select className="select-sm" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-            <option value="updated">Recently updated</option>
-            <option value="lastrun">Last run</option>
-            <option value="name">Name</option>
-            <option value="runs">Most runs</option>
-            <option value="domain">Domain</option>
-          </select>
-          {/* Layout only; browsing by cycle is a different way in, so it has its own button by the Cycle filter. */}
           <div className="seg" role="group" aria-label="Layout">
             {(["list", "grid"] as View[]).map((v) => {
               const label = v === "list" ? "List" : "Grid";
@@ -553,24 +529,11 @@ export default function AgentList({
           </div>
         </div>
         <div className="al-toolbar-row">
-          <div className="chips">
-            <button className={`chip ${archetype === "all" ? "on" : ""}`} onClick={() => setArchetype("all")}>
-              All types <span className="al-n">{typeTotal}</span>
-            </button>
-            {TYPES.map((t) => (
-              <button key={t} className={`chip ${archetype === t ? "on" : ""}`} onClick={() => setArchetype(t)}>
-                {cap(t)} <span className="al-n">{facets.types[t] ?? 0}</span>
-              </button>
-            ))}
-          </div>
+          <span />
           <span className="al-count">
-            {view !== "process" && (
-              <>
-                {total} {total === 1 ? "agent" : "agents"}
-                {chips.length > 0 && <span className="dim"> of {data.totalAll}</span>}
-                {totalPages > 1 && <span className="dim"> · page {data.page} of {totalPages}</span>}
-              </>
-            )}
+            {total} {total === 1 ? "agent" : "agents"}
+            {chips.length > 0 && <span className="dim"> of {data.totalAll}</span>}
+            {totalPages > 1 && <span className="dim"> · page {data.page} of {totalPages}</span>}
             {loading && <span className="spin" style={{ marginLeft: 8 }} aria-label="Loading" />}
           </span>
         </div>
@@ -586,36 +549,7 @@ export default function AgentList({
         )}
       </div>
 
-      {view === "process" ? (
-        <div className="al-procs">
-          {facets.processes.map((p) => (
-            <button
-              key={p.code}
-              className="al-proc-tile"
-              style={{ ["--pc" as any]: processColour(p.code) }}
-              onClick={() => { setProcess(p.code); choose("list"); }}
-              title={`Show the ${p.count} ${p.code} agents`}
-            >
-              <div className="al-proc-head">
-                <span className="al-proc-code">{p.code}</span>
-                <span className="al-proc-n">{p.count}</span>
-              </div>
-              <div className="al-proc-live">{p.live} live</div>
-              <div className="al-proc-fns">{p.functions.slice(0, 3).join(" · ") || "—"}</div>
-              <div className="al-proc-inds">{p.industries.join(", ")}</div>
-            </button>
-          ))}
-          {facets.otherProcess > 0 && (
-            <button className="al-proc-tile" style={{ ["--pc" as any]: processColour(null) }} onClick={() => { setProcess("other"); choose("list"); }}>
-              <div className="al-proc-head">
-                <span className="al-proc-code">Other</span>
-                <span className="al-proc-n">{facets.otherProcess}</span>
-              </div>
-              <div className="al-proc-fns">Agents whose domain names a function rather than a cycle code</div>
-            </button>
-          )}
-        </div>
-      ) : total === 0 && !loading ? (
+      {total === 0 && !loading ? (
         <div className="empty">
           <h3>Nothing matches</h3>
           <p>No agent matches those filters. Widen the search or clear them.</p>
@@ -626,7 +560,7 @@ export default function AgentList({
           <div className="al-row al-head" role="row">
             <div>Agent</div>
             <div>Domain</div>
-            <div>Type</div>
+            <div>Archetype</div>
             <div>Status</div>
             <div>Last run</div>
             <div />
@@ -647,7 +581,7 @@ export default function AgentList({
                       <div className="al-desc" title={a.description || undefined}>{a.description || "No description yet"}</div>
                     </div>
                     <div><DomainTags a={a} /></div>
-                    <div><span className="al-type">{cap(a.archetype)}</span></div>
+                    <div><span className="al-type" title={`Runs as ${cap(a.archetype)}`}>{a.biz_archetype ?? "—"}</span></div>
                     <div>
                       <span className={`pill ${s.cls}`}>{s.label}</span>
                       {a.pending_approvals > 0 && (
@@ -683,7 +617,6 @@ export default function AgentList({
                 <Link href={`/agents/${a.id}`} className="al-card-name" title={a.name}>{a.name}</Link>
                 <p className="al-card-desc" title={a.description || undefined}>{a.description || "No description yet"}</p>
                 <div className="al-card-meta">
-                  <span className="al-type">{cap(a.archetype)}</span>
                   <LastRun a={a} tz={timezone} />
                 </div>
                 <div className="al-card-foot">
@@ -702,7 +635,7 @@ export default function AgentList({
         </div>
       )}
 
-      {view !== "process" && total > 0 && (
+      {total > 0 && (
         <Pagination
           currentPage={data.page}
           totalItems={total}
@@ -841,10 +774,18 @@ type Summary = {
   skills: { label: string; status: string }[];
   runs: { id: string; status: string; trigger: string; started_at: string; ended_at: string | null; cost: number }[];
   runCount: number;
+  /** The values chosen in the agent's Brief. */
+  brief: { label: string; values: string[]; note?: string }[];
+  catalog: null | {
+    agentCode: string;
+    companies: { name: string; logo: string | null }[];
+    sourceCount: number;
+  };
 };
 
 /** A side panel with what an agent does and how it has been running, without leaving the list. */
-function QuickLook({ id, timezone, onClose }: { id: string; timezone: string; onClose: () => void }) {
+/** Also used by the Value Stream, so an agent opens the same way wherever it is listed. */
+export function QuickLook({ id, timezone, onClose }: { id: string; timezone: string; onClose: () => void }) {
   const [d, setD] = useState<Summary | null>(null);
   const [err, setErr] = useState("");
 
@@ -885,6 +826,42 @@ function QuickLook({ id, timezone, onClose }: { id: string; timezone: string; on
               {a.domain && <span className="al-small dim">{a.domain}</span>}
             </div>
             {a.description && <p className="al-peek-desc">{a.description}</p>}
+
+            {d.brief.some((b) => b.values.length) && (
+              <>
+                <div className="eyebrow al-peek-h">Brief</div>
+                <dl className="al-peek-facts al-peek-brief">
+                  {d.brief.map((b) => (
+                    <div key={b.label} style={{ display: "contents" }}>
+                      <dt>{b.label}</dt>
+                      <dd>
+                        {b.values.length ? (
+                          <span className="al-peek-vals">
+                            {b.values.map((v) => (
+                              <span key={v} className="al-tag">{v}</span>
+                            ))}
+                          </span>
+                        ) : (
+                          <span className="dim">—</span>
+                        )}
+                        {b.note && <div className="al-small dim">{b.note}</div>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            )}
+
+            {d.catalog && (
+              <div className="al-peek-cat">
+                <div className="eyebrow al-peek-h">Clients ({d.catalog.companies.length})</div>
+                <CompanyLogos companies={d.catalog.companies} size="md" />
+                <div className="al-small dim">
+                  {d.catalog.agentCode}
+                  {d.catalog.sourceCount > 1 ? ` · implemented at ${d.catalog.sourceCount} client use cases` : ""}
+                </div>
+              </div>
+            )}
 
             <dl className="al-peek-facts">
               <dt>Trigger</dt>

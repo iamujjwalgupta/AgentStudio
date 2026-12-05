@@ -370,6 +370,12 @@ a.ab-runrow:hover { background: #f7f9fd; }
 .ab-group > .ab-field + .ab-field { margin-top: 16px; }
 .ab-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .ab-grid3 > .ab-field { margin-top: 0; }
+/* Brief: Industry, Value Chain, Function and Sub-Function, two by two. */
+.ab-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.ab-grid2 > .ab-field { margin-top: 0; min-width: 0; }
+@media (max-width: 720px) { .ab-grid2 { grid-template-columns: 1fr; } }
+/* A value the workspace's list no longer has. */
+.ab-tag.ab-tag-stale { background: #fff6e5; border-color: rgba(154,91,0,.3); color: #7a4800; }
 .ab-inline { display: flex; align-items: center; gap: 8px; }
 .ab-inline .input { flex: 1; min-width: 0; }
 .ab-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
@@ -810,3 +816,48 @@ a.ab-runrow:hover { background: #f7f9fd; }
   .ab-sheet-row { grid-template-columns: 1fr auto; }
   .ab-sheet-row .v { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* ---- Brief: list pickers (components/OptionPicker) ------------------------ */
+/* Chips for what is chosen, then a searchable list that opens under the field. */
+.op { position: relative; min-width: 0; }
+.op-field {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; padding: 5px 34px 5px 8px;
+  background: #fff; border: 1px solid rgba(0,51,141,.2); border-radius: var(--radius); cursor: text; position: relative;
+  transition: border-color .15s, box-shadow .15s;
+}
+.op-field.open, .op-field:focus-within { border-color: var(--link); box-shadow: 0 0 0 3px rgba(0,94,184,.14); }
+.op-field .ab-tag { max-width: 100%; min-width: 0; }
+.op-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-input { flex: 1 1 140px; min-width: 120px; border: 0; outline: 0; background: none; font: inherit; font-size: 13px; color: var(--text); padding: 4px 2px; }
+.op-input::placeholder { color: var(--muted); }
+.op-caret {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer;
+}
+.op-caret:hover { background: #f1f5fb; color: var(--ink); }
+.op-field.open .op-caret svg { transform: rotate(180deg); }
+.op-pop {
+  position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 6px);
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 34px -12px rgba(0,30,90,.32), 0 2px 6px rgba(0,30,90,.08);
+  overflow: hidden;
+}
+.op-pop ul { list-style: none; margin: 0; padding: 6px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+.op-group {
+  position: sticky; top: -6px; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+  margin: 0 -6px; padding: 8px 14px 5px; background: #fff;
+  font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+}
+.op-group + .op-opt { margin-top: 0; }
+.op-group span { letter-spacing: 0; }
+.op-opt {
+  display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; border-radius: 8px;
+  font-size: 13px; line-height: 1.35; color: var(--text); cursor: pointer;
+}
+.op-opt.on { background: #eef4fd; color: var(--ink); }
+.op-plus { flex: none; width: 16px; text-align: center; color: var(--muted); font-weight: 600; }
+.op-opt.on .op-plus { color: var(--link); }
+.op-text { min-width: 0; overflow-wrap: anywhere; }
+.op-text mark { background: #fff1c2; color: inherit; border-radius: 3px; padding: 0 1px; }
+.op-empty { padding: 12px 10px; font-size: 12.5px; color: var(--muted); }

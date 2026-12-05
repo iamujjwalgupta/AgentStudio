@@ -60,6 +60,7 @@ export default function SidebarNav({
     { href: "/audit", label: "Audit trail", icon: "audit" },
     ...(showMembers ? [{ href: "/members", label: "Members", icon: "members" }] : []),
     ...(showMembers ? [{ href: "/api-keys", label: "API keys", icon: "key", hint: "Let other applications call your agents" }] : []),
+    ...(showMembers ? [{ href: "/config", label: "Config", icon: "admin", hint: "The choices offered for an agent's personas, archetype, value chain, industry and functions" }] : []),
     { href: "/shares", label: "Shares", icon: "shares", badge: shares, hint: shares ? `${shares} shared with you` : undefined },
   ];
 

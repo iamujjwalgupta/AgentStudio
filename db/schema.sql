@@ -383,6 +383,12 @@ create table if not exists apps (
 );
 
 create index if not exists idx_apps_org on apps (org_id, position asc, updated_at desc);
+-- A demo video played from the app's tile: { kind: "file", file, name, type, size, added }
+-- for an upload kept under STORAGE_DIR/app-videos, or { kind: "link", url, provider, embed, added }.
+alter table apps add column if not exists video jsonb;
+-- A presentation shown from the app's tile, the same shape: an uploaded PDF kept
+-- under STORAGE_DIR/app-decks, or a PowerPoint for the web / Google Slides / PDF link.
+alter table apps add column if not exists deck jsonb;
 
 create table if not exists workspace_hidden_apps (
   org_id     uuid not null references orgs(id) on delete cascade,
@@ -541,3 +547,26 @@ create table if not exists api_keys (
 create index if not exists api_keys_org_idx on api_keys (org_id, created_at desc);
 -- The key that started a run, so that key (and only it) can read the run back.
 alter table runs add column if not exists api_key_id uuid references api_keys(id) on delete set null;
+
+-- The values the Brief step offers for an agent's Personas, Archetype, Value
+-- Chain, Industry, Function and Sub-Function, per workspace. Admins add and
+-- remove them (Admin > Config); removing one leaves agents that already
+-- use it as they are. An archetype also says which of the four run behaviours
+-- (analyst, author, operator, sentinel) an agent with it runs as.
+create table if not exists brief_options (
+  id         uuid primary key default gen_random_uuid(),
+  org_id     uuid not null references orgs(id) on delete cascade,
+  field      text not null check (field in ('persona','archetype','value_chain','industry','function','sub_function')),
+  value      text not null check (length(trim(value)) > 0),
+  behaviour  text check (behaviour in ('analyst','author','operator','sentinel')),
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+-- One value per field, however it is capitalised or spaced.
+create unique index if not exists brief_options_value_idx
+  on brief_options (org_id, field, lower(regexp_replace(trim(value), '\s+', ' ', 'g')));
+
+-- Where a library agent came from: the use-case catalogue rows it was built
+-- from, the companies behind them (logos), every column's values and the rows
+-- themselves. Null for agents people build. Shape: AgentCatalog in src/lib/catalog.ts.
+alter table agents add column if not exists catalog jsonb;

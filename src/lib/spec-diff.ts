@@ -94,8 +94,17 @@ export function diffSpecs(
   };
   field("Name", a.name, b.name);
   field("Purpose", a.purpose, b.purpose);
-  field("Type", a.archetype, b.archetype);
+  field("Runs as", a.archetype, b.archetype);
   field("Domain", a.domain, b.domain);
+  // The Brief's classification fields, each list read as one line.
+  const list = (v: string[] | undefined) => (v ?? []).join(", ");
+  field("Personas", list(a.profile?.personas), list(b.profile?.personas));
+  field("Archetype", a.profile?.archetype ?? "", b.profile?.archetype ?? "");
+  field("Value Chain", list(a.profile?.valueChains), list(b.profile?.valueChains));
+  field("Industry", list(a.profile?.industries), list(b.profile?.industries));
+  field("Function", list(a.profile?.functions), list(b.profile?.functions));
+  field("Sub-Function", list(a.profile?.subFunctions), list(b.profile?.subFunctions));
+  field("Value Stream", list(a.profile?.streamBoxes), list(b.profile?.streamBoxes));
 
   /* ── instructions ── */
   c.push(...diffList(a.steps || [], b.steps || [], "Instructions", "Step"));

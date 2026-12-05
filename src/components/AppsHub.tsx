@@ -7,6 +7,8 @@ import type { EmbeddedApp } from "@/lib/apps";
 import Pagination from "@/components/Pagination";
 import AddAppModal from "./AddAppModal";
 import { AppTile, CATEGORIES, MODES, categoryOf, hostOf, modeOf, type EmbedMode } from "./apps/AppVisuals";
+import AppMediaViewer from "./apps/AppMediaViewer";
+import type { MediaKind } from "@/lib/app-media";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, CrossIcon, EyeIcon, GridIcon, ListIcon, MoreIcon, PencilIcon, TrashIcon } from "./agent-ui";
 
 interface AppsHubProps {
@@ -33,6 +35,21 @@ function OpenIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M2 6h12" />
+    </svg>
+  );
+}
+function PlayIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" />
+    </svg>
+  );
+}
+function SlidesIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="1.8" y="2.5" width="12.4" height="8.6" rx="1.2" />
+      <path d="M8 11.1v2.4M5.5 13.5h5M4.6 8.4l2.1-2.2 1.7 1.5 2.9-3" />
     </svg>
   );
 }
@@ -71,6 +88,8 @@ export default function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps)
   const [arranging, setArranging] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [peekId, setPeekId] = useState<string | null>(null);
+  // The app whose demo video or presentation is open.
+  const [viewing, setViewing] = useState<{ app: EmbeddedApp; kind: MediaKind } | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<EmbeddedApp | null>(null);
   const [removing, setRemoving] = useState<EmbeddedApp | null>(null);
@@ -298,6 +317,26 @@ export default function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps)
         <Link href={`/apps/${a.id}`} className="btn sm al-run" title={`Open ${a.name} in Agent Studio`}>
           <OpenIcon /> Open
         </Link>
+        <a
+          className="icon-act"
+          href={a.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${a.name} in a new tab`}
+          title="Open in a new tab"
+        >
+          <NewTabIcon size={13} />
+        </a>
+        {a.video && (
+          <button className="icon-act ap-play" onClick={() => setViewing({ app: a, kind: "video" })} aria-label={`Watch the ${a.name} demo video`} title="Watch the demo video">
+            <PlayIcon />
+          </button>
+        )}
+        {a.deck && (
+          <button className="icon-act ap-play" onClick={() => setViewing({ app: a, kind: "deck" })} aria-label={`View the ${a.name} presentation`} title="View the presentation">
+            <SlidesIcon />
+          </button>
+        )}
         <button className="icon-act" onClick={() => setPeekId(a.id)} aria-label={`Quick look at ${a.name}`} title="Quick look">
           <EyeIcon />
         </button>
@@ -402,11 +441,13 @@ export default function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps)
                 aria-label="Search apps"
                 disabled={arranging}
               />
-              <select className="select-sm" value={mode} onChange={(e) => setMode(e.target.value as any)} aria-label="How it loads" disabled={arranging}>
-                <option value="">All load types</option>
-                <option value="proxy">Via Agent Studio</option>
-                <option value="direct">Direct</option>
-                <option value="sandboxed">Sandboxed</option>
+              <select className="select-sm" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category" disabled={arranging}>
+                <option value="">All categories ({apps.length})</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label} ({catCounts[c.id] ?? 0})
+                  </option>
+                ))}
               </select>
               <select className="select-sm" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort" disabled={arranging}>
                 <option value="order">Custom order</option>
@@ -435,16 +476,7 @@ export default function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps)
               </div>
             </div>
             <div className="al-toolbar-row">
-              <div className="chips">
-                <button className={`chip ${!category ? "on" : ""}`} onClick={() => setCategory("")} disabled={arranging}>
-                  All categories <span className="al-n">{apps.length}</span>
-                </button>
-                {CATEGORIES.filter((c) => catCounts[c.id]).map((c) => (
-                  <button key={c.id} className={`chip ${category === c.id ? "on" : ""}`} onClick={() => setCategory(category === c.id ? "" : c.id)} disabled={arranging}>
-                    {c.short} <span className="al-n">{catCounts[c.id]}</span>
-                  </button>
-                ))}
-              </div>
+              <span />
               <span className="al-count">
                 {total} {total === 1 ? "app" : "apps"}
                 {chips.length > 0 && <span className="dim"> of {apps.length}</span>}
@@ -531,7 +563,7 @@ export default function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps)
                       <span className="ap-host-cell" title={a.url}>{hostOf(a.url)}</span>
                     </div>
                     <div className="al-card-foot">
-                      <span className="al-small dim">{isBuiltin(a) ? "Sample app" : `Added ${day(a.created_at)}`}</span>
+                      <span className="al-small dim">{isBuiltin(a) ? "Sample app" : ""}</span>
                       {actions(a)}
                     </div>
                   </div>
@@ -562,9 +594,25 @@ export default function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps)
           count={apps.length}
           day={day}
           sample={isBuiltin(peek)}
+          onPlay={peek.video ? () => setViewing({ app: peek, kind: "video" }) : undefined}
+          onSlides={peek.deck ? () => setViewing({ app: peek, kind: "deck" }) : undefined}
           onClose={() => setPeekId(null)}
-          onEdit={() => startEdit(peek)}
+          onEdit={() => {
+            // The dialog takes over from the side panel, so it closes rather than sitting behind it.
+            setPeekId(null);
+            startEdit(peek);
+          }}
           onOpen={() => router.push(`/apps/${peek.id}`)}
+        />
+      )}
+
+      {viewing && viewing.app[viewing.kind] && (
+        <AppMediaViewer
+          appId={viewing.app.id}
+          appName={viewing.app.name}
+          kind={viewing.kind}
+          media={viewing.app[viewing.kind]!}
+          onClose={() => setViewing(null)}
         />
       )}
 
@@ -597,10 +645,14 @@ export default function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps)
 
 /** A side panel with what an app is and how it loads, without leaving the list. */
 function QuickLook({
-  app: a, position, count, day, sample, onClose, onEdit, onOpen,
+  app: a, position, count, day, sample, onClose, onEdit, onOpen, onPlay, onSlides,
 }: {
   app: EmbeddedApp; position: number; count: number; day: (iso?: string | null) => string; sample: boolean;
   onClose: () => void; onEdit: () => void; onOpen: () => void;
+  /** Present when the app has a demo video. */
+  onPlay?: () => void;
+  /** Present when the app has a presentation. */
+  onSlides?: () => void;
 }) {
   const [views, setViews] = useState<{ id: string; title: string; url: string }[]>([]);
   useEffect(() => {
@@ -658,9 +710,15 @@ function QuickLook({
             <p className="al-small dim">None yet. Save a view from inside the app to jump back to a page in it.</p>
           )}
 
+          {(onPlay || onSlides) && (
+            <div className="ap-peek-media">
+              {onPlay && <button className="btn" onClick={onPlay}><PlayIcon /> Watch demo</button>}
+              {onSlides && <button className="btn" onClick={onSlides}><SlidesIcon /> View presentation</button>}
+            </div>
+          )}
           <div className="al-peek-foot">
             <button className="btn" onClick={onEdit}><PencilIcon size={13} /> Edit</button>
-            <a className="btn" href={a.url} target="_blank" rel="noreferrer"><NewTabIcon size={13} /> New tab</a>
+            <a className="btn" href={a.url} target="_blank" rel="noopener noreferrer"><NewTabIcon size={13} /> New tab</a>
             <button className="btn btn-primary" onClick={onOpen}><OpenIcon /> Open</button>
           </div>
         </div>
