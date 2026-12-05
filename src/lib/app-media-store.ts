@@ -25,6 +25,11 @@ import { MEDIA, looksLike, mediaTypeOf, parseMediaLink, sizeLabel, type MediaKin
  */
 
 const COLUMN: Record<MediaKind, string> = { video: "video", deck: "deck" };
+/**
+ * Cloud Run refuses to send a response over 32 MB, so a video is sent in pieces of
+ * at most this size; the browser's player asks for the next piece as it plays.
+ */
+const PIECE = 8 * 1024 * 1024;
 const dirOf = (kind: MediaKind) => path.join(STORAGE_ROOT, kind === "video" ? "app-videos" : "app-decks");
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -37,7 +42,8 @@ async function stored(kind: MediaKind, orgId: string, id: string): Promise<any |
 function fileOf(kind: MediaKind, m: any): string | null {
   if (m?.kind !== "file" || typeof m.file !== "string") return null;
   const dir = dirOf(kind);
-  const full = path.resolve(dir, m.file);
+  // Uploads saved on Windows stored "org\file.mp4"; a Linux server reads the backslash as part of the name.
+  const full = path.resolve(dir, m.file.replace(/\\/g, "/"));
   return full.startsWith(dir + path.sep) ? full : null;
 }
 
@@ -85,7 +91,7 @@ export function mediaRoutes(kind: MediaKind) {
       let start = range[1] ? Number(range[1]) : stat.size - Number(range[2]);
       let end = range[1] && range[2] ? Number(range[2]) : stat.size - 1;
       start = Math.max(0, start);
-      end = Math.min(end, stat.size - 1);
+      end = Math.min(end, stat.size - 1, start + PIECE - 1);
       if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${stat.size}` } });
       const body = Readable.toWeb(fs.createReadStream(file, { start, end })) as ReadableStream;
       return new Response(body, {
@@ -93,8 +99,9 @@ export function mediaRoutes(kind: MediaKind) {
         headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${stat.size}`, "Content-Length": String(end - start + 1) },
       });
     }
+    // No Content-Length: the whole file streams in chunks, which Cloud Run lets past its 32 MB limit.
     const body = Readable.toWeb(fs.createReadStream(file)) as ReadableStream;
-    return new Response(body, { status: 200, headers: { ...headers, "Content-Length": String(stat.size) } });
+    return new Response(body, { status: 200, headers });
   }
 
   /**
@@ -174,7 +181,7 @@ export function mediaRoutes(kind: MediaKind) {
       await fs.promises.unlink(part).catch(() => {});
       return NextResponse.json({ error: kind === "deck" ? "That file is not a PDF." : "That file is not a playable video." }, { status: 415 });
     }
-    const rel = path.join(u.orgId, `${safeId}-${crypto.randomUUID()}.${cfg.types[type]}`);
+    const rel = path.posix.join(u.orgId, `${safeId}-${crypto.randomUUID()}.${cfg.types[type]}`);
     await fs.promises.rename(part, path.join(dirOf(kind), rel));
 
     const before = await stored(kind, u.orgId, id);

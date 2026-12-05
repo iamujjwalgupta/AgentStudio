@@ -145,4 +145,18 @@ export function parseDeckLink(raw: string): AppMediaLink | { error: string } {
   return { kind: "link", url: u.toString(), provider: "page", embed: u.toString() };
 }
 
+/**
+ * SharePoint and OneDrive refuse to be shown inside another site ("refused to
+ * connect"), so their links open in a new tab, where the viewer is signed in.
+ */
+export function opensInNewTab(m: AppMedia | null | undefined): m is AppMediaLink & { added: string } {
+  if (!m || m.kind !== "link") return false;
+  try {
+    const host = new URL(m.url).hostname.toLowerCase();
+    return host.endsWith(".sharepoint.com") || host === "onedrive.live.com" || host === "1drv.ms";
+  } catch {
+    return false;
+  }
+}
+
 export const parseMediaLink = (kind: MediaKind, raw: string) => (kind === "video" ? parseVideoLink(raw) : parseDeckLink(raw));

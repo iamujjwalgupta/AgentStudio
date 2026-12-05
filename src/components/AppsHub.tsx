@@ -8,7 +8,7 @@ import Pagination from "@/components/Pagination";
 import AddAppModal from "./AddAppModal";
 import { AppTile, MODES, categoryOf, hostOf, modeOf, type EmbedMode } from "./apps/AppVisuals";
 import AppMediaViewer from "./apps/AppMediaViewer";
-import type { MediaKind } from "@/lib/app-media";
+import { opensInNewTab, type MediaKind } from "@/lib/app-media";
 import { APP_SECTIONS, sectionOf, type AppSection } from "@/lib/app-sections";
 import { sameValue, type AgentProfile, type BriefOptions } from "@/lib/brief-fields";
 import { streamLabel } from "@/lib/finance/stream";
@@ -105,6 +105,12 @@ export default function AppsHub({ section = "apps", initialApps, timezone = "UTC
   const [peekId, setPeekId] = useState<string | null>(null);
   // The app whose demo video or presentation is open.
   const [viewing, setViewing] = useState<{ app: EmbeddedApp; kind: MediaKind } | null>(null);
+  // SharePoint and OneDrive links open in a new tab; everything else shows over the page.
+  const show = (app: EmbeddedApp, kind: MediaKind) => {
+    const m = app[kind];
+    if (opensInNewTab(m)) window.open(m.url, "_blank", "noopener,noreferrer");
+    else setViewing({ app, kind });
+  };
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<EmbeddedApp | null>(null);
   const [removing, setRemoving] = useState<EmbeddedApp | null>(null);
@@ -326,12 +332,12 @@ export default function AppsHub({ section = "apps", initialApps, timezone = "UTC
           <NewTabIcon size={13} />
         </a>
         {a.video && (
-          <button className="icon-act ap-play" onClick={() => setViewing({ app: a, kind: "video" })} aria-label={`Watch the ${a.name} demo video`} title="Watch the demo video">
+          <button className="icon-act ap-play" onClick={() => show(a, "video")} aria-label={`Watch the ${a.name} demo video`} title="Watch the demo video">
             <PlayIcon />
           </button>
         )}
         {a.deck && (
-          <button className="icon-act ap-play" onClick={() => setViewing({ app: a, kind: "deck" })} aria-label={`View the ${a.name} presentation`} title="View the presentation">
+          <button className="icon-act ap-play" onClick={() => show(a, "deck")} aria-label={`View the ${a.name} presentation`} title="View the presentation">
             <SlidesIcon />
           </button>
         )}
@@ -556,8 +562,8 @@ export default function AppsHub({ section = "apps", initialApps, timezone = "UTC
           count={apps.length}
           day={day}
           sample={isBuiltin(peek)}
-          onPlay={peek.video ? () => setViewing({ app: peek, kind: "video" }) : undefined}
-          onSlides={peek.deck ? () => setViewing({ app: peek, kind: "deck" }) : undefined}
+          onPlay={peek.video ? () => show(peek, "video") : undefined}
+          onSlides={peek.deck ? () => show(peek, "deck") : undefined}
           onClose={() => setPeekId(null)}
           onEdit={() => {
             // The dialog takes over from the side panel, so it closes rather than sitting behind it.

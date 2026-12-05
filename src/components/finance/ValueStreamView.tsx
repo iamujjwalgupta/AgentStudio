@@ -9,7 +9,7 @@ import { LastRun, QuickLook, statusOf } from "@/components/AgentList";
 import { ChatIcon, DomainTags, EyeIcon, parseDomain, processColour } from "@/components/agent-ui";
 import { inColumn, streamBox } from "@/lib/finance/stream";
 import type { EmbeddedApp } from "@/lib/apps";
-import type { MediaKind } from "@/lib/app-media";
+import { opensInNewTab, type MediaKind } from "@/lib/app-media";
 import { AppTile, categoryOf } from "@/components/apps/AppVisuals";
 import AppMediaViewer from "@/components/apps/AppMediaViewer";
 import { NewTabIcon, OpenIcon, PlayIcon, SlidesIcon } from "@/components/AppsHub";
@@ -264,6 +264,12 @@ function AppTiles({
   const myApps = apps.filter(placed);
   // The app whose demo video or presentation is open.
   const [viewing, setViewing] = useState<{ app: StreamApp; kind: MediaKind } | null>(null);
+  // SharePoint and OneDrive links open in a new tab; everything else shows over the page.
+  const show = (app: StreamApp, kind: MediaKind) => {
+    const m = app[kind];
+    if (opensInNewTab(m)) window.open(m.url, "_blank", "noopener,noreferrer");
+    else setViewing({ app, kind });
+  };
   const blueprint = data.flagship ? streamHref({ theme: here.theme, tower: tower.id, area: data.subProcessId, activity: data.l3Id }) : null;
 
   return (
@@ -275,14 +281,69 @@ function AppTiles({
         <div>
           <div className="fin-tags">
             <span className="tag static">{found.column.phase}</span>
-            {mine.length > 0 && <span className="tag static">{mine.length} {mine.length === 1 ? "agent" : "agents"}</span>}
             {myApps.length > 0 && <span className="tag static">{myApps.length} {myApps.length === 1 ? "app" : "apps"}</span>}
+            {mine.length > 0 && <span className="tag static">{mine.length} {mine.length === 1 ? "agent" : "agents"}</span>}
             {m.starred(found.column, found.item) && <span className="fin-star"><FinIcon name="star" size={11} filled /> {m.starLabel}</span>}
           </div>
           <h2 className="fin-app-title"><span className="fin-code">{code}</span> {name}</h2>
           <p className="sub">{data.description} Part of <b>{found.column.name}</b>.</p>
         </div>
       </div>
+
+      <div className="fin-section-head">
+        <h2>Apps</h2>
+        <span className="fin-count">{myApps.length} {myApps.length === 1 ? "app" : "apps"}</span>
+      </div>
+      {myApps.length === 0 ? (
+        <div className="panel fin-app-empty">
+          <b>No apps serve this yet.</b>
+          <p className="sub">An app appears here when its Brief places it in {found.item ? `${code} ${name}` : `a box of ${code} ${name}`} (Apps › Edit › Brief › Value Stream).</p>
+        </div>
+      ) : (
+        // The same card as the Apps page's grid.
+        <div className="al-cards">
+          {myApps.map((a) => {
+            const c = categoryOf(a.category);
+            const boxes = found.item ? [] : a.boxes.filter((k) => inColumn(k, key)).map((k) => streamBox(k)).filter(Boolean);
+            return (
+              <div key={a.id} className="al-card ap-card-agent" style={{ ["--pc" as string]: c.colour }}>
+                <div className="al-card-head">
+                  <span className="al-tag al-proc ap-cat-tag" style={{ ["--pc" as string]: c.colour }}>{c.short}</span>
+                </div>
+                <div className="ap-card-name-row">
+                  <AppTile icon={a.icon} category={a.category} size={36} />
+                  <Link href={`/apps/${a.id}`} className="al-card-name" title={a.name}>{a.name}</Link>
+                </div>
+                <p className="al-card-desc" title={a.description || undefined}>{a.description || "No description yet"}</p>
+                <div className="al-card-meta">
+                  {boxes.map((b) => <span key={b!.key} className="al-type" title={b!.name}>{b!.code}</span>)}
+                </div>
+                <div className="al-card-foot">
+                  <span />
+                  <div className="al-actions">
+                    <Link href={`/apps/${a.id}`} className="btn sm al-run" title={`Open ${a.name} in Agent Studio`}>
+                      <OpenIcon /> Open
+                    </Link>
+                    <a className="icon-act" href={a.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${a.name} in a new tab`} title="Open in a new tab">
+                      <NewTabIcon size={13} />
+                    </a>
+                    {a.video && (
+                      <button className="icon-act ap-play" onClick={() => show(a, "video")} aria-label={`Watch the ${a.name} demo video`} title="Watch the demo video">
+                        <PlayIcon />
+                      </button>
+                    )}
+                    {a.deck && (
+                      <button className="icon-act ap-play" onClick={() => show(a, "deck")} aria-label={`View the ${a.name} presentation`} title="View the presentation">
+                        <SlidesIcon />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="fin-section-head">
         <h2>Agents</h2>
@@ -334,61 +395,6 @@ function AppTiles({
         </div>
       )}
       {peekId && <QuickLook id={peekId} timezone={timezone} onClose={() => setPeekId(null)} />}
-
-      <div className="fin-section-head">
-        <h2>Apps</h2>
-        <span className="fin-count">{myApps.length} {myApps.length === 1 ? "app" : "apps"}</span>
-      </div>
-      {myApps.length === 0 ? (
-        <div className="panel fin-app-empty">
-          <b>No apps serve this yet.</b>
-          <p className="sub">An app appears here when its Brief places it in {found.item ? `${code} ${name}` : `a box of ${code} ${name}`} (Apps › Edit › Brief › Value Stream).</p>
-        </div>
-      ) : (
-        // The same card as the Apps page's grid.
-        <div className="al-cards">
-          {myApps.map((a) => {
-            const c = categoryOf(a.category);
-            const boxes = found.item ? [] : a.boxes.filter((k) => inColumn(k, key)).map((k) => streamBox(k)).filter(Boolean);
-            return (
-              <div key={a.id} className="al-card ap-card-agent" style={{ ["--pc" as string]: c.colour }}>
-                <div className="al-card-head">
-                  <span className="al-tag al-proc ap-cat-tag" style={{ ["--pc" as string]: c.colour }}>{c.short}</span>
-                </div>
-                <div className="ap-card-name-row">
-                  <AppTile icon={a.icon} category={a.category} size={36} />
-                  <Link href={`/apps/${a.id}`} className="al-card-name" title={a.name}>{a.name}</Link>
-                </div>
-                <p className="al-card-desc" title={a.description || undefined}>{a.description || "No description yet"}</p>
-                <div className="al-card-meta">
-                  {boxes.map((b) => <span key={b!.key} className="al-type" title={b!.name}>{b!.code}</span>)}
-                </div>
-                <div className="al-card-foot">
-                  <span />
-                  <div className="al-actions">
-                    <Link href={`/apps/${a.id}`} className="btn sm al-run" title={`Open ${a.name} in Agent Studio`}>
-                      <OpenIcon /> Open
-                    </Link>
-                    <a className="icon-act" href={a.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${a.name} in a new tab`} title="Open in a new tab">
-                      <NewTabIcon size={13} />
-                    </a>
-                    {a.video && (
-                      <button className="icon-act ap-play" onClick={() => setViewing({ app: a, kind: "video" })} aria-label={`Watch the ${a.name} demo video`} title="Watch the demo video">
-                        <PlayIcon />
-                      </button>
-                    )}
-                    {a.deck && (
-                      <button className="icon-act ap-play" onClick={() => setViewing({ app: a, kind: "deck" })} aria-label={`View the ${a.name} presentation`} title="View the presentation">
-                        <SlidesIcon />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
       {viewing && viewing.app[viewing.kind] && (
         <AppMediaViewer
           appId={viewing.app.id}
