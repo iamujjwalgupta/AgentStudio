@@ -236,8 +236,9 @@ a.fin-tile:hover .fin-tile-cta, a.fin-tile:focus-visible .fin-tile-cta { opacity
 }
 .fin-col-head:hover { border-color: var(--link); background: #e2ecfb; color: var(--ink); }
 .fin-col-name { font-size: 11.5px; font-weight: 600; line-height: 1.3; }
-.fin-col-count {
-  position: absolute; top: -8px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px;
+/* Agent and app counts side by side at the top right of a column head. */
+.fin-col-counts { position: absolute; top: -8px; right: -4px; display: flex; gap: 3px; }
+.fin-col-count { min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px;
   display: grid; place-items: center; font-family: var(--mono); font-size: 10px; font-weight: 600; color: #fff; background: var(--fin-purple);
   box-shadow: 0 0 0 2px #fff;
 }
@@ -250,6 +251,8 @@ a.fin-tile:hover .fin-tile-cta, a.fin-tile:focus-visible .fin-tile-cta { opacity
 .fin-box-name { font-size: 11px; line-height: 1.32; }
 .fin-box.starred { border-color: rgba(0,94,184,.42); }
 .fin-box.starred::after { content: "★"; position: absolute; top: 5px; right: 7px; font-size: 10px; color: var(--link); }
+.fin-box-counts { display: flex; gap: 3px; align-self: flex-start; }
+.fin-col-count.app, .fin-box-count.app, .fin-count-key.app { background: #007a78; }
 .fin-box-count {
   align-self: flex-start; margin-top: 3px; min-width: 17px; padding: 0 5px; border-radius: 999px; text-align: center;
   font-family: var(--mono); font-size: 9.5px; font-weight: 600; line-height: 16px; color: #fff; background: var(--fin-purple);

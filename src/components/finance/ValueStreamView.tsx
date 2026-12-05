@@ -8,6 +8,11 @@ import { useState } from "react";
 import { LastRun, QuickLook, statusOf } from "@/components/AgentList";
 import { ChatIcon, DomainTags, EyeIcon, parseDomain, processColour } from "@/components/agent-ui";
 import { inColumn, streamBox } from "@/lib/finance/stream";
+import type { EmbeddedApp } from "@/lib/apps";
+import type { MediaKind } from "@/lib/app-media";
+import { AppTile, categoryOf } from "@/components/apps/AppVisuals";
+import AppMediaViewer from "@/components/apps/AppMediaViewer";
+import { NewTabIcon, OpenIcon, PlayIcon, SlidesIcon } from "@/components/AppsHub";
 import {
   AGENTS, COMING_SOON_TOWERS, DEEPDIVES, DOMAIN, MATRICES, THEMES, THEME_L1_MAP,
   findBox, focusLevel, focusLevelSingle, streamHref, tilesFor,
@@ -34,12 +39,15 @@ export type StreamAgent = {
   last_run_status: string | null;
 };
 
+/** An app (not a platform) placed in the value stream by its Brief (profile.streamBoxes). */
+export type StreamApp = EmbeddedApp & { boxes: string[] };
+
 /**
  * The finance value stream, from L1 towers down to L3 activities. Where you are
  * lives in the address (tower, area, activity, theme, box), so the browser's
  * back button and shared links work at every level.
  */
-export default function ValueStreamView(p: StreamParams & { agents: StreamAgent[]; timezone: string }) {
+export default function ValueStreamView(p: StreamParams & { agents: StreamAgent[]; apps: StreamApp[]; timezone: string }) {
   const towers = (() => {
     const allowed = p.theme ? THEME_L1_MAP[p.theme] : null;
     return allowed ? DOMAIN.filter((d) => allowed.includes(d.id)) : DOMAIN;
@@ -109,7 +117,7 @@ export default function ValueStreamView(p: StreamParams & { agents: StreamAgent[
         )}
       </nav>
 
-      {!area && (matrix ? <Matrix tower={tower} m={matrix} box={p.box} keep={keep} agents={p.agents} timezone={p.timezone} /> : <AreaGrid tower={tower} keep={keep} />)}
+      {!area && (matrix ? <Matrix tower={tower} m={matrix} box={p.box} keep={keep} agents={p.agents} apps={p.apps} timezone={p.timezone} /> : <AreaGrid tower={tower} keep={keep} />)}
 
       {area && !activity && (
         <div className="fin-grid fin-grid-3">
@@ -166,22 +174,26 @@ function AreaGrid({ tower, keep }: { tower: Tower; keep: StreamParams }) {
 /* ── P2P, O2C and R2R: the value-chain matrix ───────────────────────────── */
 
 function Matrix({
-  tower, m, box, keep, agents, timezone,
-}: { tower: Tower; m: MatrixConfig; box?: string | null; keep: StreamParams; agents: StreamAgent[]; timezone: string }) {
+  tower, m, box, keep, agents, apps, timezone,
+}: { tower: Tower; m: MatrixConfig; box?: string | null; keep: StreamParams; agents: StreamAgent[]; apps: StreamApp[]; timezone: string }) {
   const here = { ...keep, tower: tower.id };
   const found = box ? findBox(m, box) : null;
-  if (found) return <AppTiles tower={tower} m={m} code={box!} found={found} here={here} agents={agents} timezone={timezone} />;
+  if (found) return <AppTiles tower={tower} m={m} code={box!} found={found} here={here} agents={agents} apps={apps} timezone={timezone} />;
 
-  // How many agents work in each column and box, from their Briefs.
-  const inCol = (code: string) => agents.filter((a) => a.boxes.some((k) => inColumn(k, `${tower.id}:${code}`))).length;
-  const inBox = (code: string) => agents.filter((a) => a.boxes.includes(`${tower.id}:${code}`)).length;
-  // Counts show only where there are agents to count.
+  // How many agents, and how many apps, work in each column and box, from their Briefs.
+  const colOf = (list: { boxes: string[] }[], code: string) => list.filter((a) => a.boxes.some((k) => inColumn(k, `${tower.id}:${code}`))).length;
+  const boxOf = (list: { boxes: string[] }[], code: string) => list.filter((a) => a.boxes.includes(`${tower.id}:${code}`)).length;
+  const inCol = (code: string) => colOf(agents, code);
+  const inBox = (code: string) => boxOf(agents, code);
+  // Each count shows only where there is something to count.
   const counted = m.columns.some((c) => inCol(c.code) > 0);
+  const appsCounted = m.columns.some((c) => colOf(apps, c.code) > 0);
 
   return (
     <div className="panel fin-matrix">
       <div className="fin-matrix-legend">
         {counted && <span><span className="fin-count-key" aria-hidden="true">n</span> No. of agents</span>}
+        {appsCounted && <span><span className="fin-count-key app" aria-hidden="true">n</span> No. of apps</span>}
         <span><span className="fin-star-key" aria-hidden="true">★</span> {m.starLabel}</span>
       </div>
       <div className="fin-matrix-scroll">
@@ -196,20 +208,32 @@ function Matrix({
           <div className="fin-cols">
             {m.columns.map((col) => {
               const n = inCol(col.code);
+              const na = colOf(apps, col.code);
               return (
               <div key={col.code} className="fin-col">
-                <Link href={streamHref({ ...here, box: col.code })} className="fin-col-head" title={`${col.code} ${col.name}: see its agents`}>
-                  {n > 0 && <span className="fin-col-count" title={`${n} ${n === 1 ? "agent works" : "agents work"} in ${col.name}`}>{n}</span>}
+                <Link href={streamHref({ ...here, box: col.code })} className="fin-col-head" title={`${col.code} ${col.name}: see its agents and apps`}>
+                  {(n > 0 || na > 0) && (
+                    <span className="fin-col-counts">
+                      {n > 0 && <span className="fin-col-count" title={`${n} ${n === 1 ? "agent works" : "agents work"} in ${col.name}`}>{n}</span>}
+                      {na > 0 && <span className="fin-col-count app" title={`${na} ${na === 1 ? "app serves" : "apps serve"} ${col.name}`}>{na}</span>}
+                    </span>
+                  )}
                   <span className="fin-code">{col.code}</span>
                   <span className="fin-col-name">{col.name}</span>
                 </Link>
                 {col.items.map((it) => {
                   const b = inBox(it.code);
+                  const ba = boxOf(apps, it.code);
                   return (
                     <Link key={it.code} href={streamHref({ ...here, box: it.code })} className={`fin-box${m.starred(col, it) ? " starred" : ""}`} title={`${it.code} ${it.name}`}>
                       <span className="fin-code">{it.code}</span>
                       <span className="fin-box-name">{it.name}</span>
-                      {b > 0 && <span className="fin-box-count" title={`${b} ${b === 1 ? "agent" : "agents"}`}>{b}</span>}
+                      {(b > 0 || ba > 0) && (
+                        <span className="fin-box-counts">
+                          {b > 0 && <span className="fin-box-count" title={`${b} ${b === 1 ? "agent" : "agents"}`}>{b}</span>}
+                          {ba > 0 && <span className="fin-box-count app" title={`${ba} ${ba === 1 ? "app" : "apps"}`}>{ba}</span>}
+                        </span>
+                      )}
                     </Link>
                   );
                 })}
@@ -224,9 +248,9 @@ function Matrix({
 }
 
 function AppTiles({
-  tower, m, code, found, here, agents, timezone,
+  tower, m, code, found, here, agents, apps, timezone,
 }: {
-  tower: Tower; m: MatrixConfig; code: string; found: NonNullable<ReturnType<typeof findBox>>; here: StreamParams; agents: StreamAgent[]; timezone: string;
+  tower: Tower; m: MatrixConfig; code: string; found: NonNullable<ReturnType<typeof findBox>>; here: StreamParams; agents: StreamAgent[]; apps: StreamApp[]; timezone: string;
 }) {
   const { openAgent, runAgent } = useFinance();
   // The agent open in the side panel, as on the Agents page.
@@ -235,7 +259,11 @@ function AppTiles({
   const name = found.item ? found.item.name : found.column.name;
   // A box shows its own agents; a column shows every agent in any of its boxes.
   const key = `${tower.id}:${code}`;
-  const mine = agents.filter((a) => (found.item ? a.boxes.includes(key) : a.boxes.some((k) => inColumn(k, key))));
+  const placed = (a: { boxes: string[] }) => (found.item ? a.boxes.includes(key) : a.boxes.some((k) => inColumn(k, key)));
+  const mine = agents.filter(placed);
+  const myApps = apps.filter(placed);
+  // The app whose demo video or presentation is open.
+  const [viewing, setViewing] = useState<{ app: StreamApp; kind: MediaKind } | null>(null);
   const blueprint = data.flagship ? streamHref({ theme: here.theme, tower: tower.id, area: data.subProcessId, activity: data.l3Id }) : null;
 
   return (
@@ -248,6 +276,7 @@ function AppTiles({
           <div className="fin-tags">
             <span className="tag static">{found.column.phase}</span>
             {mine.length > 0 && <span className="tag static">{mine.length} {mine.length === 1 ? "agent" : "agents"}</span>}
+            {myApps.length > 0 && <span className="tag static">{myApps.length} {myApps.length === 1 ? "app" : "apps"}</span>}
             {m.starred(found.column, found.item) && <span className="fin-star"><FinIcon name="star" size={11} filled /> {m.starLabel}</span>}
           </div>
           <h2 className="fin-app-title"><span className="fin-code">{code}</span> {name}</h2>
@@ -305,6 +334,70 @@ function AppTiles({
         </div>
       )}
       {peekId && <QuickLook id={peekId} timezone={timezone} onClose={() => setPeekId(null)} />}
+
+      <div className="fin-section-head">
+        <h2>Apps</h2>
+        <span className="fin-count">{myApps.length} {myApps.length === 1 ? "app" : "apps"}</span>
+      </div>
+      {myApps.length === 0 ? (
+        <div className="panel fin-app-empty">
+          <b>No apps serve this yet.</b>
+          <p className="sub">An app appears here when its Brief places it in {found.item ? `${code} ${name}` : `a box of ${code} ${name}`} (Apps › Edit › Brief › Value Stream).</p>
+        </div>
+      ) : (
+        // The same card as the Apps page's grid.
+        <div className="al-cards">
+          {myApps.map((a) => {
+            const c = categoryOf(a.category);
+            const boxes = found.item ? [] : a.boxes.filter((k) => inColumn(k, key)).map((k) => streamBox(k)).filter(Boolean);
+            return (
+              <div key={a.id} className="al-card ap-card-agent" style={{ ["--pc" as string]: c.colour }}>
+                <div className="al-card-head">
+                  <span className="al-tag al-proc ap-cat-tag" style={{ ["--pc" as string]: c.colour }}>{c.short}</span>
+                </div>
+                <div className="ap-card-name-row">
+                  <AppTile icon={a.icon} category={a.category} size={36} />
+                  <Link href={`/apps/${a.id}`} className="al-card-name" title={a.name}>{a.name}</Link>
+                </div>
+                <p className="al-card-desc" title={a.description || undefined}>{a.description || "No description yet"}</p>
+                <div className="al-card-meta">
+                  {boxes.map((b) => <span key={b!.key} className="al-type" title={b!.name}>{b!.code}</span>)}
+                </div>
+                <div className="al-card-foot">
+                  <span />
+                  <div className="al-actions">
+                    <Link href={`/apps/${a.id}`} className="btn sm al-run" title={`Open ${a.name} in Agent Studio`}>
+                      <OpenIcon /> Open
+                    </Link>
+                    <a className="icon-act" href={a.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${a.name} in a new tab`} title="Open in a new tab">
+                      <NewTabIcon size={13} />
+                    </a>
+                    {a.video && (
+                      <button className="icon-act ap-play" onClick={() => setViewing({ app: a, kind: "video" })} aria-label={`Watch the ${a.name} demo video`} title="Watch the demo video">
+                        <PlayIcon />
+                      </button>
+                    )}
+                    {a.deck && (
+                      <button className="icon-act ap-play" onClick={() => setViewing({ app: a, kind: "deck" })} aria-label={`View the ${a.name} presentation`} title="View the presentation">
+                        <SlidesIcon />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {viewing && viewing.app[viewing.kind] && (
+        <AppMediaViewer
+          appId={viewing.app.id}
+          appName={viewing.app.name}
+          kind={viewing.kind}
+          media={viewing.app[viewing.kind]!}
+          onClose={() => setViewing(null)}
+        />
+      )}
 
       {data.applicationTiles.length > 0 && (
         <div className="fin-section-head">

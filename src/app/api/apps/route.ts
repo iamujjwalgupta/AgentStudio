@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/ai";
 import { listApps, createApp } from "@/lib/apps";
+import { sectionOf } from "@/lib/app-sections";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+/** ?section=platforms for the Platforms page; Apps otherwise. */
+export async function GET(req: Request) {
   const u = await requireUser();
-  const apps = await listApps(u.orgId);
+  const apps = await listApps(u.orgId, sectionOf(new URL(req.url).searchParams.get("section")));
   return NextResponse.json({ apps });
 }
 
@@ -33,6 +35,8 @@ export async function POST(req: Request) {
     icon: body.icon,
     display_mode: body.display_mode,
     permissions: body.permissions,
+    section: sectionOf(body.section),
+    profile: body.profile,
   });
 
   await audit(
@@ -41,7 +45,7 @@ export async function POST(req: Request) {
     "app.create",
     "app",
     app.id,
-    { name: app.name, url: app.url, category: app.category }
+    { name: app.name, url: app.url, category: app.category, section: app.section }
   );
 
   return NextResponse.json({ app }, { status: 201 });

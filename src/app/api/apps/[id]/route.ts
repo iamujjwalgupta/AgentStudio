@@ -39,7 +39,7 @@ export async function PUT(
     "app.update",
     "app",
     id,
-    { name: updated.name, url: updated.url }
+    { name: updated.name, url: updated.url, section: updated.section }
   );
 
   return NextResponse.json({ app: updated });

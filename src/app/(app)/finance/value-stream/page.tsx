@@ -1,7 +1,9 @@
 import "../../agents/agents.css";
+import "../../apps/apps.css";
 import { requireUser } from "@/lib/auth";
 import { q } from "@/lib/db";
-import ValueStreamView, { type StreamAgent } from "@/components/finance/ValueStreamView";
+import { listApps } from "@/lib/apps";
+import ValueStreamView, { type StreamAgent, type StreamApp } from "@/components/finance/ValueStreamView";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +36,11 @@ export default async function ValueStreamPage({ searchParams }: { searchParams: 
       order by lower(a.name)`,
     [u.orgId],
   ).catch(() => [] as StreamAgent[]);
+  // Apps (not Platforms) placed in the value stream by their Brief, the same way.
+  const apps: StreamApp[] = (await listApps(u.orgId, "apps").catch(() => []))
+    .map((a) => ({ ...a, boxes: a.profile?.streamBoxes ?? [] }))
+    .filter((a) => a.boxes.length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <ValueStreamView
@@ -43,6 +50,7 @@ export default async function ValueStreamPage({ searchParams }: { searchParams: 
       activity={one(searchParams.activity)}
       box={one(searchParams.box)}
       agents={agents}
+      apps={apps}
       timezone={u.timezone}
     />
   );

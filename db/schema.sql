@@ -389,6 +389,11 @@ alter table apps add column if not exists video jsonb;
 -- A presentation shown from the app's tile, the same shape: an uploaded PDF kept
 -- under STORAGE_DIR/app-decks, or a PowerPoint for the web / Google Slides / PDF link.
 alter table apps add column if not exists deck jsonb;
+-- The page an app is listed on: 'apps' or 'platforms'.
+alter table apps add column if not exists section text not null default 'apps';
+-- An app's Brief values (personas, archetype, value chains, industries, functions,
+-- sub-functions, Value Stream boxes): the AgentProfile shape in src/lib/brief-fields.ts.
+alter table apps add column if not exists profile jsonb;
 
 create table if not exists workspace_hidden_apps (
   org_id     uuid not null references orgs(id) on delete cascade,

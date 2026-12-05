@@ -14,7 +14,7 @@ const ADMIN_KEY = "as_rail_admin";
 
 /**
  * The rail's links: Finance first (Finance Personas, Value Stream), then the
- * studio (Agents, Apps), then everything else under an expandable Admin section.
+ * studio (Agents, Apps, Platforms), then everything else under an expandable Admin section.
  * Admin is a grouping, not a permission: each link inside keeps its own rules
  * (Members and API keys are listed only for people who can manage the
  * workspace). The page you are on is marked; counts show what is waiting
@@ -47,6 +47,7 @@ export default function SidebarNav({
       items: [
         { href: "/agents", label: "Agents", icon: "agents" },
         { href: "/apps", label: "Apps", icon: "apps" },
+        { href: "/platforms", label: "Platforms", icon: "platforms" },
       ],
     },
   ];

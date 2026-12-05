@@ -6,12 +6,30 @@ import { APP_ICONS, AppGlyph, AppTile, CATEGORIES, ICON_LABEL, MODES, SANDBOX_DE
 import AppMediaField, { draftFor, draftProblem, saveMedia, type MediaDraft } from "./apps/AppMediaField";
 import type { MediaKind } from "@/lib/app-media";
 import { CrossIcon } from "./agent-ui";
+import { APP_SECTIONS, sectionOf, type AppSection } from "@/lib/app-sections";
+import { cleanProfile, emptyOptions, emptyProfile, sameValue, type AgentProfile, type BriefOption, type BriefOptions } from "@/lib/brief-fields";
+import { STREAM_BOXES } from "@/lib/finance/stream";
+import OptionPicker from "./OptionPicker";
+
+/** Every Value Stream box, as choices for the Value Stream field. */
+const STREAM_OPTIONS: BriefOption[] = STREAM_BOXES.map((b) => ({ id: b.key, value: b.key, label: b.label, behaviour: null }));
+/** The list fields shown two by two, as in an agent's Brief. */
+const GRID_FIELDS = [
+  ["industry", "Industry", "industries", "industries"],
+  ["value_chain", "Value Chain", "valueChains", "value chains"],
+  ["function", "Function", "functions", "functions"],
+  ["sub_function", "Sub-Function", "subFunctions", "sub-functions"],
+] as const;
 
 interface AddAppModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreated: (app: EmbeddedApp) => void;
   editingApp?: EmbeddedApp | null;
+  /** The page the dialog was opened from; a new app is added there. */
+  section?: AppSection;
+  /** The workspace's Brief lists (Admin › Config), shared with agents. */
+  briefOptions?: BriefOptions;
 }
 
 /** A readable name from an address: "cashflow-intelligence-1333.run.app" → "Cashflow Intelligence". */
@@ -26,7 +44,8 @@ function nameFromUrl(url: string) {
     .join(" ");
 }
 
-export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: AddAppModalProps) {
+export default function AddAppModal({ isOpen, onClose, onCreated, editingApp, section = "apps", briefOptions }: AddAppModalProps) {
+  const options = briefOptions ?? emptyOptions();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [description, setDescription] = useState("");
@@ -34,6 +53,10 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
   const [icon, setIcon] = useState("globe");
   const [mode, setMode] = useState<EmbedMode>("proxy");
   const [flags, setFlags] = useState(SANDBOX_DEFAULT);
+  // Which page it is listed on; changing it moves the app there.
+  const [showOn, setShowOn] = useState<AppSection>(section);
+  // Its Brief: the same fields, from the same lists, as an agent's.
+  const [profile, setProfile] = useState<AgentProfile>(emptyProfile());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const nameTouched = useRef(false);
@@ -55,6 +78,8 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
       setMode(m);
       setFlags(m === "sandboxed" ? editingApp.permissions : SANDBOX_DEFAULT);
       nameTouched.current = true;
+      setShowOn(sectionOf(editingApp.section));
+      setProfile(cleanProfile(editingApp.profile));
       setMedia({ video: draftFor(editingApp.video), deck: draftFor(editingApp.deck) });
     } else {
       setName("");
@@ -65,11 +90,13 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
       setMode("proxy");
       setFlags(SANDBOX_DEFAULT);
       nameTouched.current = false;
+      setShowOn(section);
+      setProfile(emptyProfile());
       setMedia({ video: draftFor(null), deck: draftFor(null) });
     }
     savedId.current = null;
     setError("");
-  }, [editingApp, isOpen]);
+  }, [editingApp, isOpen, section]);
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && isOpen && !loading && onClose();
@@ -104,6 +131,9 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
       category,
       icon,
       permissions: mode === "proxy" ? "proxy" : mode === "direct" ? "unrestricted" : flags.trim() || SANDBOX_DEFAULT,
+      section: showOn,
+      // Only apps are placed in the value stream.
+      profile: showOn === "apps" ? profile : { ...profile, streamBoxes: [] },
     };
     try {
       const existingId = editingApp?.id ?? savedId.current;
@@ -141,7 +171,7 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
       <form className="ap-modal" role="dialog" aria-modal="true" aria-labelledby="ap-modal-title" onMouseDown={(e) => e.stopPropagation()} onSubmit={submit}>
         <div className="ap-modal-head">
           <div>
-            <div className="eyebrow">{editingApp ? "Edit app" : "Add app"}</div>
+            <div className="eyebrow">{editingApp ? "Edit" : "Add"} {APP_SECTIONS[section].one}</div>
             <h2 id="ap-modal-title">{editingApp ? editingApp.name : "Open a web app inside Agent Studio"}</h2>
           </div>
           <button type="button" className="ap-close" onClick={onClose} aria-label="Close"><CrossIcon size={13} /></button>
@@ -183,6 +213,71 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
             <span className="ap-label">What it&apos;s for <em>— optional, shown on its tile</em></span>
             <textarea className="textarea" rows={2} maxLength={300} value={description} placeholder="e.g. Forecasts 13-week cash position from bank and AP/AR data." onChange={(e) => setDescription(e.target.value)} />
           </label>
+
+          <label className="ap-field">
+            <span className="ap-label">Show on</span>
+            <select className="input" value={showOn} onChange={(e) => setShowOn(sectionOf(e.target.value))}>
+              {(Object.keys(APP_SECTIONS) as AppSection[]).map((k) => (
+                <option key={k} value={k}>The {APP_SECTIONS[k].label} page</option>
+              ))}
+            </select>
+          </label>
+
+          <div className="ap-brief">
+            <div className="ap-brief-head">
+              <span className="ap-label">Brief</span>
+              <span className="ap-brief-note">The same lists as an agent&apos;s Brief; the {APP_SECTIONS[showOn].label} page filters on them.</span>
+            </div>
+            <div className="ap-field">
+              <span className="ap-label small">Personas</span>
+              <OptionPicker
+                id="app-persona"
+                plural="personas"
+                values={profile.personas}
+                options={options.persona}
+                empty="No personas yet. An admin can add them under Admin › Config."
+                onChange={(personas) => setProfile({ ...profile, personas })}
+              />
+            </div>
+            <label className="ap-field">
+              <span className="ap-label small">Archetype</span>
+              <select className="input" value={options.archetype.find((o) => sameValue(o.value, profile.archetype))?.value ?? profile.archetype} onChange={(e) => setProfile({ ...profile, archetype: e.target.value })}>
+                <option value="">None</option>
+                {profile.archetype && !options.archetype.some((o) => sameValue(o.value, profile.archetype)) && (
+                  <option value={profile.archetype}>{profile.archetype} (no longer in the list)</option>
+                )}
+                {options.archetype.map((o) => <option key={o.id} value={o.value}>{o.value}</option>)}
+              </select>
+            </label>
+            <div className="ab-grid2">
+              {GRID_FIELDS.map(([id, label, key, plural]) => (
+                <div key={id} className="ap-field">
+                  <span className="ap-label small">{label}</span>
+                  <OptionPicker
+                    id={`app-${id}`}
+                    plural={plural}
+                    values={profile[key]}
+                    options={options[id]}
+                    empty="No values yet. An admin can add them under Admin › Config."
+                    onChange={(v) => setProfile({ ...profile, [key]: v })}
+                  />
+                </div>
+              ))}
+            </div>
+            {showOn === "apps" && (
+            <div className="ap-field">
+              <span className="ap-label small">Value Stream <em>— the boxes of the finance value stream it serves; it shows in them on the Value Stream page</em></span>
+              <OptionPicker
+                id="app-stream"
+                plural="value stream boxes"
+                values={profile.streamBoxes ?? []}
+                options={STREAM_OPTIONS}
+                empty=""
+                onChange={(streamBoxes) => setProfile({ ...profile, streamBoxes })}
+              />
+            </div>
+            )}
+          </div>
 
           <div className="ap-field">
             <span className="ap-label">Icon</span>
@@ -229,7 +324,7 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
           <AppMediaField kind="deck" draft={media.deck} onChange={setDraft("deck")} />
 
           <div className="ap-preview">
-            <span className="ap-preview-label">On the Apps page</span>
+            <span className="ap-preview-label">On the {APP_SECTIONS[showOn].label} page</span>
             <div className="ap-preview-card">
               <AppTile icon={icon} category={category} size={40} />
               <div className="grow">
@@ -245,7 +340,7 @@ export default function AddAppModal({ isOpen, onClose, onCreated, editingApp }: 
         <div className="ap-modal-foot">
           <button type="button" className="btn" onClick={onClose} disabled={loading}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={loading || !url.trim() || !name.trim()}>
-            {uploading != null ? `Uploading ${Math.round(uploading * 100)}%…` : loading ? "Saving…" : editingApp ? "Save changes" : "Add app"}
+            {uploading != null ? `Uploading ${Math.round(uploading * 100)}%…` : loading ? "Saving…" : editingApp ? "Save changes" : `Add ${APP_SECTIONS[showOn].one}`}
           </button>
         </div>
       </form>

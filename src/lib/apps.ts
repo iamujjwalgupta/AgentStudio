@@ -1,5 +1,7 @@
 import { q, one } from "@/lib/db";
 import type { AppMedia } from "@/lib/app-media";
+import { sectionOf, type AppSection } from "@/lib/app-sections";
+import { cleanProfile, type AgentProfile } from "@/lib/brief-fields";
 
 export interface EmbeddedApp {
   id: string;
@@ -22,6 +24,10 @@ export interface EmbeddedApp {
   video?: AppMedia | null;
   /** A presentation, shown from the app's tile. */
   deck?: AppMedia | null;
+  /** The page it is listed on: Apps or Platforms. */
+  section?: AppSection;
+  /** Its Brief values, chosen from the same lists as an agent's (Admin › Config). */
+  profile?: AgentProfile | null;
 }
 
 export const BUILTIN_APPS: EmbeddedApp[] = [
@@ -130,6 +136,8 @@ async function ensureTable() {
       alter table apps add column if not exists position integer not null default 0;
       alter table apps add column if not exists video jsonb;
       alter table apps add column if not exists deck jsonb;
+      alter table apps add column if not exists section text not null default 'apps';
+      alter table apps add column if not exists profile jsonb;
       create table if not exists workspace_hidden_apps (
         org_id     uuid not null references orgs(id) on delete cascade,
         app_id     text not null,
@@ -155,7 +163,8 @@ export function publicMedia(v: any): AppMedia | null {
 const withPublicVideo = <T extends EmbeddedApp | null>(a: T): T =>
   a ? { ...a, video: publicMedia((a as any).video), deck: publicMedia((a as any).deck) } : a;
 
-export async function listApps(orgId: string): Promise<EmbeddedApp[]> {
+/** The apps listed on one page, Apps (with the sample apps) or Platforms. */
+export async function listApps(orgId: string, section: AppSection = "apps"): Promise<EmbeddedApp[]> {
   await ensureTable();
 
   // 1. Get hidden apps for this workspace
@@ -175,16 +184,16 @@ export async function listApps(orgId: string): Promise<EmbeddedApp[]> {
   try {
     dbRows = await q<EmbeddedApp>(
       `select id, org_id, name, description, url, category, icon, display_mode, permissions,
-              position, created_by, created_at, updated_at, video, deck,
+              position, created_by, created_at, updated_at, video, deck, section, profile,
               (select name from users where id = apps.created_by) as created_by_name
          from apps
-        where org_id = $1
+        where org_id = $1 and section = $2
         order by position asc, created_at desc`,
-      [orgId]
+      [orgId, section]
     );
   } catch (err) {
     console.warn("Failed to query apps table, falling back to memory:", err);
-    dbRows = inMemoryApps[orgId] || [];
+    dbRows = (inMemoryApps[orgId] || []).filter((a) => sectionOf(a.section) === section);
   }
 
   // Filter out any hidden apps from dbRows just in case
@@ -195,7 +204,8 @@ export async function listApps(orgId: string): Promise<EmbeddedApp[]> {
   let maxPos = dbRows.reduce((max, r) => Math.max(max, r.position ?? 0), -1);
 
   const unpersistedBuiltins: EmbeddedApp[] = [];
-  for (const builtin of BUILTIN_APPS) {
+  // The sample apps belong to Apps.
+  for (const builtin of section === "apps" ? BUILTIN_APPS : []) {
     if (hiddenSet.has(builtin.id) || dbIds.has(builtin.id)) {
       continue;
     }
@@ -235,7 +245,7 @@ export async function getApp(orgId: string, id: string): Promise<EmbeddedApp | n
   try {
     const row = await one<EmbeddedApp>(
       `select id, org_id, name, description, url, category, icon, display_mode, permissions,
-              position, created_by, created_at, updated_at, video, deck
+              position, created_by, created_at, updated_at, video, deck, section, profile
          from apps
         where id = $1 and org_id = $2`,
       [id, orgId]
@@ -265,7 +275,7 @@ export async function getAppById(id: string): Promise<EmbeddedApp | null> {
   try {
     const row = await one<EmbeddedApp>(
       `select id, org_id, name, description, url, category, icon, display_mode, permissions,
-              position, created_by, created_at, updated_at, video, deck
+              position, created_by, created_at, updated_at, video, deck, section, profile
          from apps
         where id = $1 limit 1`,
       [id]
@@ -303,6 +313,8 @@ export async function createApp(
     icon?: string;
     display_mode?: string;
     permissions?: string;
+    section?: AppSection;
+    profile?: unknown;
   }
 ): Promise<EmbeddedApp> {
   await ensureTable();
@@ -317,6 +329,8 @@ export async function createApp(
   const category = data.category || "custom";
   const icon = data.icon || "globe";
   const display_mode = data.display_mode || "canvas";
+  const section = sectionOf(data.section);
+  const profile = data.profile !== undefined ? cleanProfile(data.profile) : null;
   const permissions =
     data.permissions !== undefined && data.permissions !== ""
       ? data.permissions
@@ -336,11 +350,11 @@ export async function createApp(
 
   try {
     const row = await one<EmbeddedApp>(
-      `insert into apps (org_id, name, description, url, category, icon, display_mode, permissions, position, created_by)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `insert into apps (org_id, name, description, url, category, icon, display_mode, permissions, position, created_by, section, profile)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        returning id, org_id, name, description, url, category, icon, display_mode, permissions,
-                 position, created_by, created_at, updated_at, video, deck`,
-      [orgId, name, description, url, category, icon, display_mode, permissions, nextPos, userId]
+                 position, created_by, created_at, updated_at, video, deck, section, profile`,
+      [orgId, name, description, url, category, icon, display_mode, permissions, nextPos, userId, section, profile ? JSON.stringify(profile) : null]
     );
     if (row) return row;
   } catch (err) {
@@ -358,6 +372,8 @@ export async function createApp(
     display_mode,
     permissions,
     position: nextPos,
+    section,
+    profile,
     created_by: userId,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -405,10 +421,12 @@ export async function updateApp(
                 display_mode = coalesce($6, display_mode),
                 permissions = coalesce($7, permissions),
                 position = coalesce($8, position),
+                section = coalesce($11, section),
+                profile = coalesce($12::jsonb, profile),
                 updated_at = now()
           where id = $9 and org_id = $10
           returning id, org_id, name, description, url, category, icon, display_mode, permissions,
-                    position, created_by, created_at, updated_at, video, deck`,
+                    position, created_by, created_at, updated_at, video, deck, section, profile`,
         [
           data.name?.trim() ?? null,
           data.description !== undefined ? data.description.trim() : null,
@@ -420,6 +438,8 @@ export async function updateApp(
           data.position ?? null,
           id,
           orgId,
+          data.section !== undefined ? sectionOf(data.section) : null,
+          data.profile !== undefined ? JSON.stringify(cleanProfile(data.profile)) : null,
         ]
       );
       if (row) {
@@ -456,7 +476,7 @@ export async function updateApp(
                position = excluded.position,
                updated_at = now()
          returning id, org_id, name, description, url, category, icon, display_mode, permissions,
-                   position, created_by, created_at, updated_at, video, deck`,
+                   position, created_by, created_at, updated_at, video, deck, section, profile`,
         [id, orgId, name, description, finalUrl, category, icon, display_mode, permissions, position]
       );
       if (row) {

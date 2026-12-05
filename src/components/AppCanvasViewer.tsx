@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { EmbeddedApp } from "@/lib/apps";
+import { APP_SECTIONS, sectionOf } from "@/lib/app-sections";
 import {
   type BridgeEnvelope,
   type RequestApprovalPayload,
@@ -309,7 +310,7 @@ export default function AppCanvasViewer({ app, availableApps = [], availableAgen
   return (
     <div className={`cv ${isFullscreen ? "is-fullscreen" : ""}`}>
       <div className="cv-top">
-        <Link href="/apps" className="cv-back" title="Back to Apps"><ArrowLeftIcon size={13} /> Apps</Link>
+        <Link href={APP_SECTIONS[sectionOf(app.section)].path} className="cv-back" title={`Back to ${APP_SECTIONS[sectionOf(app.section)].label}`}><ArrowLeftIcon size={13} /> {APP_SECTIONS[sectionOf(app.section)].label}</Link>
         <div className="cv-title">
           <AppTile icon={activeApp.icon} category={activeApp.category} size={26} />
           <b title={activeApp.name}>{activeApp.name}</b>

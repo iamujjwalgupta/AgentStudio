@@ -38,6 +38,32 @@ export type AgentProfile = {
   streamBoxes?: string[];
 };
 
+/**
+ * A profile as received from a form, tidied: only lists of short strings, no
+ * repeats, at most 40 values a field, and Value Stream keys in their "p2p:5.9.2" form.
+ */
+export function cleanProfile(raw: unknown): AgentProfile {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const list = (v: unknown, ok: (s: string) => boolean = () => true) => {
+    const out: string[] = [];
+    for (const x of Array.isArray(v) ? v : []) {
+      const s = String(x ?? "").trim().replace(/\s+/g, " ").slice(0, 200);
+      if (s && ok(s) && !out.some((o) => sameValue(o, s))) out.push(s);
+      if (out.length >= 40) break;
+    }
+    return out;
+  };
+  return {
+    personas: list(r.personas),
+    archetype: String(r.archetype ?? "").trim().slice(0, 200),
+    valueChains: list(r.valueChains).map((v) => v.toUpperCase()),
+    industries: list(r.industries),
+    functions: list(r.functions),
+    subFunctions: list(r.subFunctions),
+    streamBoxes: list(r.streamBoxes, (s) => /^[a-z0-9]{2,12}:\d+(\.\d+)*$/.test(s)),
+  };
+}
+
 export const emptyProfile = (): AgentProfile => ({
   personas: [], archetype: "", valueChains: [], industries: [], functions: [], subFunctions: [], streamBoxes: [],
 });
