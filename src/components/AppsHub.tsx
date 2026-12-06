@@ -10,7 +10,7 @@ import { AppTile, MODES, categoryOf, hostOf, modeOf, type EmbedMode } from "./ap
 import AppMediaViewer from "./apps/AppMediaViewer";
 import { opensInNewTab, type MediaKind } from "@/lib/app-media";
 import { APP_SECTIONS, sectionOf, type AppSection } from "@/lib/app-sections";
-import { sameValue, type AgentProfile, type BriefOptions } from "@/lib/brief-fields";
+import { DEFAULT_FUNCTION, sameValue, type AgentProfile, type BriefOptions } from "@/lib/brief-fields";
 import { streamLabel } from "@/lib/finance/stream";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, CrossIcon, EyeIcon, GridIcon, ListIcon, MoreIcon, PencilIcon, TrashIcon } from "./agent-ui";
 
@@ -25,7 +25,8 @@ interface AppsHubProps {
 
 type View = "list" | "grid";
 
-const STORE_KEY = "agent-studio.apps.view";
+// v2: grid became the default, so earlier saved choices start again from grid.
+const STORE_KEY = "agent-studio.apps.view.v2";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export function NewTabIcon({ size = 14 }: { size?: number }) {
@@ -93,10 +94,14 @@ export default function AppsHub({ section = "apps", initialApps, timezone = "UTC
   const router = useRouter();
   const S = APP_SECTIONS[section];
   const [apps, setApps] = useState<EmbeddedApp[]>(initialApps);
-  const [view, setView] = useState<View>("list");
+  const [view, setView] = useState<View>("grid");
   const [term, setTerm] = useState("");
   // Industry, Function, Persona, Value Stream (value chain) and Archetype, from each app's Brief.
-  const [brief, setBrief] = useState<Record<BriefFilter, string>>(NO_BRIEF);
+  // Opens on Finance & Accounting when any app here carries it; otherwise unfiltered.
+  const [brief, setBrief] = useState<Record<BriefFilter, string>>(() => {
+    const used = initialApps.flatMap((a) => a.profile?.functions ?? []).find((v) => sameValue(v, DEFAULT_FUNCTION));
+    return used ? { ...NO_BRIEF, fn: used.trim() } : NO_BRIEF;
+  });
   const setBriefFilter = (k: BriefFilter, v: string) => setBrief((b) => ({ ...b, [k]: v }));
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -486,7 +491,6 @@ export default function AppsHub({ section = "apps", initialApps, timezone = "UTC
               <div className="al-row al-head" role="row">
                 <div>{S.one[0].toUpperCase() + S.one.slice(1)}</div>
                 <div>Category</div>
-                <div>Added</div>
                 <div />
               </div>
               {rows.map((a) => (
@@ -505,7 +509,6 @@ export default function AppsHub({ section = "apps", initialApps, timezone = "UTC
                     </div>
                   </div>
                   <div><CategoryTag category={a.category} /></div>
-                  <div className="al-small">{isBuiltin(a) ? <span className="dim">Sample app</span> : day(a.created_at)}</div>
                   {actions(a)}
                 </div>
               ))}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import FinIcon from "./FinIcon";
 import { useFinance } from "./FinanceProvider";
 import { CopilotBar, FinHead, MetricTile, Signal, SignalLegend } from "./parts";
-import { ACTION_LIBRARY, DRILLDOWN, NEWS_TABS, PERSONAS, PLACEHOLDER_PERSONAS, personaHref, type Level, type Persona } from "@/lib/finance";
+import { ACTION_LIBRARY, DRILLDOWN, PERSONAS, PLACEHOLDER_PERSONAS, newsFor, personaHref, type Level, type Persona } from "@/lib/finance";
 
 const INSIGHT_MARK: Record<Level, string> = { red: "▲", amber: "●", green: "▼" };
 
@@ -18,7 +18,7 @@ export function PersonasView() {
       <FinHead
         eyebrow="Finance"
         title="Finance personas"
-        sub="Five finance leadership roles, each with a cockpit of the metrics they own and the actions waiting on them. Open a cockpit to see live signals, or go straight to the open actions."
+        sub="Six finance leadership roles, each with a cockpit of the metrics they own and the actions waiting on them. Open a cockpit to see live signals, or go straight to the open actions."
       />
 
       <div className="fin-grid fin-grid-3">
@@ -118,13 +118,17 @@ function findPersona(id: string) {
 
 export function CockpitView({ personaId }: { personaId: string }) {
   const persona = findPersona(personaId);
-  const [tab, setTab] = useState(NEWS_TABS[0]?.id);
+  const newsTabs = newsFor(personaId);
+  const [tab, setTab] = useState(newsTabs[0]?.id);
   if (!persona) return <MissingPersona />;
   const actions = ACTION_LIBRARY[persona.id] || [];
-  const news = NEWS_TABS.find((t) => t.id === tab) || NEWS_TABS[0];
+  const news = newsTabs.find((t) => t.id === tab) || newsTabs[0];
 
   return (
     <div className="page fin">
+      <Link href="/finance/personas" className="fin-back" title="Back to Finance personas">
+        <FinIcon name="arrow-left" size={13} /> Personas
+      </Link>
       <FinHead
         eyebrow={<><Link href="/finance/personas" className="fin-crumb">Finance personas</Link> · Cockpit</>}
         title={persona.name}
@@ -133,18 +137,34 @@ export function CockpitView({ personaId }: { personaId: string }) {
         <Link href={`${personaHref(persona.id)}/actions`} className="btn btn-sm">All open actions</Link>
       </FinHead>
 
-      <CopilotBar placeholder={`Ask ${persona.name}’s cockpit, e.g. “Why did CCC move this week?”`} />
+      <CopilotBar key={persona.id} placeholder={`Ask ${persona.name}’s cockpit, e.g. “${persona.ask}”`} answers={persona.answers} />
 
       <section className="fin-section">
         <div className="fin-section-head">
           <h2>Instrument panel</h2>
           <span className="fin-count">{persona.metrics.length} metrics · select one to drill in</span>
         </div>
-        <div className="fin-tiles">
-          {persona.metrics.map((m) => (
-            <MetricTile key={m} metricId={m} personaId={persona.id} />
-          ))}
-        </div>
+        {persona.metricGroups ? (
+          persona.metricGroups.map((g) => (
+            <div key={g.label} className="fin-tile-group">
+              <h3 className="fin-tile-group-head">{g.label}</h3>
+              <div
+                className={`fin-tiles${g.oneLine ? " fin-tiles-fixed" : ""}`}
+                style={g.oneLine ? { gridTemplateColumns: `repeat(${g.metrics.length}, minmax(0, 1fr))` } : undefined}
+              >
+                {g.metrics.map((m) => (
+                  <MetricTile key={m} metricId={m} personaId={persona.id} />
+                ))}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="fin-tiles">
+            {persona.metrics.map((m) => (
+              <MetricTile key={m} metricId={m} personaId={persona.id} />
+            ))}
+          </div>
+        )}
       </section>
 
       <div className="fin-two">
@@ -164,7 +184,7 @@ export function CockpitView({ personaId }: { personaId: string }) {
           </div>
           <div className="panel fin-news">
             <div className="seg fin-seg" role="tablist" aria-label="News">
-              {NEWS_TABS.map((t) => (
+              {newsTabs.map((t) => (
                 <button key={t.id} role="tab" aria-selected={t.id === news.id} className={`seg-opt${t.id === news.id ? " on" : ""}`} onClick={() => setTab(t.id)}>
                   {t.label}
                 </button>

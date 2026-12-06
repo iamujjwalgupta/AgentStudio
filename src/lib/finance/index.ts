@@ -19,11 +19,21 @@ import * as r2r from "./data/r2rMatrix";
 export type Level = "red" | "amber" | "green";
 export type Rating = "High" | "Medium" | "Low";
 
-export type Metric = { label: string; unit: string; category: string; base: number; vol: number; better: "up" | "down" };
+export type Metric = {
+  label: string; unit: string; category: string; base: number; vol: number; better: "up" | "down";
+  /** The industry best practice, shown on the tile. */
+  target?: string;
+  /** Shown instead of the number when the value reads better as text (e.g. "WD +4"). */
+  display?: string;
+};
 export type Target = { view: string; l1?: string | null; l2?: string | null; l3?: string | null };
 export type Persona = {
   id: string; name: string; role: string; avatar: string; focus: string;
   metrics: string[]; insights: { text: string; level: Level }[];
+  /** Optional headings for the instrument panel; together they hold the same metrics. */
+  metricGroups?: { label: string; metrics: string[]; /** All the group's tiles on one line. */ oneLine?: boolean }[];
+  /** The cockpit copilot's example question, and the answers it gives. */
+  ask: string; answers: string[];
 };
 export type Action = {
   title: string; sev: "high" | "med" | "low"; meta: string;
@@ -84,7 +94,8 @@ export const THEME_L1_MAP = domainData.THEME_L1_MAP as unknown as Record<string,
 export const DEEPDIVES = domainData.DEEPDIVES as unknown as Record<string, DeepDive>;
 
 export const AGENTS = agentsData.AGENTS as unknown as DemoAgent[];
-export const NEWS_TABS = newsData.NEWS_TABS as unknown as NewsTab[];
+/** Each persona's own Company & sector intelligence tabs. */
+export const newsFor = (personaId: string) => newsData.newsFor(personaId) as unknown as NewsTab[];
 export const CHALLENGE_BUCKETS = challengesData.CHALLENGE_BUCKETS as { id: string; name: string; color: string }[];
 export const CHALLENGES = challengesData.CHALLENGES as { q: string; bucket: string; link: string | null }[];
 

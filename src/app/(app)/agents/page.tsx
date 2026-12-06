@@ -3,6 +3,7 @@ import "./export.css";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { listAgentsPage, type AgentListPage } from "@/lib/agent-list";
+import { DEFAULT_FUNCTION, sameValue } from "@/lib/brief-fields";
 import NewAgentButton from "@/components/NewAgentButton";
 import AgentList from "@/components/AgentList";
 
@@ -12,10 +13,21 @@ export default async function AgentsPage() {
   const u = await requireUser();
   // Only the first page is rendered here; the list fetches further pages, searches
   // and filters from /api/agents/list rather than receiving every agent up front.
+  // It opens filtered to Finance & Accounting when the workspace uses that Function.
   let initial: AgentListPage | null = null;
+  let initialFn = DEFAULT_FUNCTION;
   let dbError: string | null = null;
   try {
-    initial = await listAgentsPage(u.orgId, {});
+    initial = await listAgentsPage(u.orgId, { fn: initialFn });
+    const used = initial.facets?.functions.find((f) => sameValue(f.name, DEFAULT_FUNCTION));
+    if (!used) {
+      initialFn = "";
+      initial = await listAgentsPage(u.orgId, {});
+    } else if (used.name !== initialFn) {
+      // The workspace spells it differently; filter by its own spelling so the menu shows it chosen.
+      initialFn = used.name;
+      initial = await listAgentsPage(u.orgId, { fn: initialFn });
+    }
   } catch (e: any) {
     dbError = e.message;
   }
@@ -52,7 +64,7 @@ export default async function AgentsPage() {
           <NewAgentButton />
         </div>
       ) : (
-        !dbError && initial && <AgentList initial={initial} me={{ id: u.id, canPublish: u.canPublish }} timezone={u.timezone} />
+        !dbError && initial && <AgentList initial={initial} initialFn={initialFn} me={{ id: u.id, canPublish: u.canPublish }} timezone={u.timezone} />
       )}
     </div>
   );

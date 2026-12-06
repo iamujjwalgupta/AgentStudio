@@ -72,9 +72,10 @@ export function MetricTile({ metricId, personaId }: { metricId: string; personaI
         <span className="fin-cat" style={{ background: catColor(m.category) }} title={`${m.category[0].toUpperCase()}${m.category.slice(1)}`} />
       </div>
       <div className="fin-tile-val">
-        {fmtNum(m.base)}
+        {m.display ?? fmtNum(m.base)}
         {m.unit && <span className="fin-tile-unit">{m.unit}</span>}
       </div>
+      {m.target && <div className="fin-tile-target">Best practice <b>{m.target}</b></div>}
       <div className="fin-tile-foot">
         <span className={`fin-delta ${good ? "good" : "bad"}`}>
           {diffPct >= 0 ? "▲" : "▼"} {Math.abs(diffPct).toFixed(1)}%
@@ -91,22 +92,14 @@ export function MetricTile({ metricId, personaId }: { metricId: string; personaI
   );
 }
 
-const COPILOT_ANSWERS = [
-  "DSO moved up 1.4 days this week, mainly from the Export segment — 3 large invoices crossed 60 days. Collections Prioritisation Agent has flagged them for outreach.",
-  "Cash position is ₹1,240 Cr, up 2.1% week-on-week, driven by faster collections and a scheduled AP batch deferred by 2 days.",
-  "Forecast accuracy held at 84% — within the top-quartile band once we exclude the one-off raw-material price shock in Plant 4.",
-  "Cost-to-serve in P2P is at 1.4% of revenue vs 0.8% benchmark. The largest lever is scaling touchless invoice ingestion from 42% to 85%.",
-  "Intercompany reconciliation has 27 open mismatches, primarily concentrated between Plant 1 and Plant 3 inventory transfers.",
-];
-
-/** A demo question box: answers come from a fixed set of illustrative insights. */
-export function CopilotBar({ placeholder }: { placeholder: string }) {
+/** A demo question box: answers come from the persona's own illustrative insights. */
+export function CopilotBar({ placeholder, answers }: { placeholder: string; answers: string[] }) {
   const [query, setQuery] = useState("");
   const [answer, setAnswer] = useState("");
   const ask = () => {
     if (!query.trim()) return;
     const rnd = mulberry32(seedFromString(query));
-    setAnswer(COPILOT_ANSWERS[Math.floor(rnd() * COPILOT_ANSWERS.length)]);
+    setAnswer(answers[Math.floor(rnd() * answers.length)] ?? "");
   };
   return (
     <div className="fin-copilot">

@@ -14,7 +14,7 @@
 .ap-note .grow { flex: 1; }
 .ap-note button { border: 0; background: none; color: inherit; cursor: pointer; opacity: .7; display: grid; place-items: center; }
 
-.ap-table .al-row { grid-template-columns: minmax(260px, 3fr) 150px 120px 230px; }
+.ap-table .al-row { grid-template-columns: minmax(260px, 3fr) 150px 230px; }
 .ap-main { display: flex; align-items: center; gap: 12px; }
 .ap-main-text { min-width: 0; flex: 1; }
 .ap-host-cell { font-family: var(--mono); font-size: 12px; color: var(--muted-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -269,12 +269,12 @@
 
 /* Same breakpoints as the Agents list, with the app table's own columns. */
 @media (max-width: 1180px) {
-  /* The Agents rules hide the third cell (Added) here. */
   .ap-table .al-row { grid-template-columns: minmax(240px, 2.4fr) 150px 230px; }
+  /* The Agents rules hide the third cell here; in this table it holds the actions. */
+  .ap-table .al-row > :nth-child(3) { display: flex; }
 }
 @media (max-width: 860px) {
   .ap-table .al-row { grid-template-columns: 1fr auto; }
-  .ap-table .al-row > :nth-child(4) { grid-column: auto; } /* actions stay on the right */
 }
 
 .icon-act.ap-vertical svg { transform: rotate(90deg); }

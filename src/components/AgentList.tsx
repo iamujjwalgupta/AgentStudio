@@ -19,7 +19,8 @@ export type { AgentRow };
 const when = (v: string | null | undefined, tz: string) => formatWhen(v ?? null, tz);
 
 type View = "list" | "grid";
-const STORE_KEY = "agent-studio.agents.view";
+// v2: grid became the default, so earlier saved choices start again from grid.
+const STORE_KEY = "agent-studio.agents.view.v2";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
@@ -51,18 +52,20 @@ export function LastRun({ a, tz }: { a: Pick<AgentRow, "last_run_at" | "last_run
 
 export default function AgentList({
   initial,
+  initialFn,
   me,
   timezone,
 }: {
   /** The first page, rendered on the server with the default filters. */
   initial: AgentListPage;
+  /** The Function filter page 1 was rendered with ("" for none). */
+  initialFn: string;
   /** Who is looking, for who may delete what (lib/agent-perms). */
   me: DeleteActor;
   timezone: string;
 }) {
-  // Starts on the list so the first paint matches the server render; the stored
-  // preference is applied after mount.
-  const [view, setView] = useState<View>("list");
+  // Starts on the grid (the default); a stored preference is applied after mount.
+  const [view, setView] = useState<View>("grid");
   const [target, setTarget] = useState<AgentRow | null>(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -75,7 +78,8 @@ export default function AgentList({
   const [archetype, setArchetype] = useState("all");
   const [status, setStatus] = useState("all");
   const [industry, setIndustry] = useState("");
-  const [fn, setFn] = useState("");
+  // The server rendered page 1 with this Function (Finance & Accounting by default).
+  const [fn, setFn] = useState(initialFn);
   const [persona, setPersona] = useState("");
   // A value chain (P2P, O2C …), shown on this page as the Value Stream; "other" for none.
   const [process, setProcess] = useState("");

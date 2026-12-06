@@ -84,6 +84,12 @@ export const emptyOptions = (): BriefOptions => ({
 });
 
 /** Collapses case and spacing so "Invoice processing" and "Invoice  Processing" are one value. */
+/**
+ * The Function the Agents, Apps and Platforms pages open filtered to, when the
+ * workspace uses it. People can clear it like any other filter.
+ */
+export const DEFAULT_FUNCTION = "Finance & Accounting";
+
 export const sameValue = (a: string, b: string) =>
   a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
 
