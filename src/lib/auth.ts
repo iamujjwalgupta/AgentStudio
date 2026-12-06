@@ -68,13 +68,31 @@ export function destroySession() {
   cookies().set(COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
 }
 
+/**
+ * Sign-in can be switched off for a while: with AUTH_GUEST_EMAIL set to an account's
+ * email, anyone who opens the app without a session is treated as that account.
+ * Remove the setting to require sign-in again (no rebuild needed).
+ */
+const GUEST_EMAIL = (process.env.AUTH_GUEST_EMAIL || "").trim().toLowerCase();
+
 export async function getUser(): Promise<SessionUser | null> {
   const token = cookies().get(COOKIE)?.value;
-  if (!token) return null;
-  try {
-    const { payload } = await jwtVerify(token, secret);
-    const userId = String(payload.sub);
+  if (token) {
+    try {
+      const { payload } = await jwtVerify(token, secret);
+      const u = await loadUser(String(payload.sub));
+      if (u) return u;
+    } catch {
+      /* an expired or foreign token: treated as no session */
+    }
+  }
+  if (!GUEST_EMAIL) return null;
+  const guest = await one<any>(`select id from users where lower(email) = $1`, [GUEST_EMAIL]).catch(() => null);
+  return guest ? loadUser(guest.id) : null;
+}
 
+async function loadUser(userId: string): Promise<SessionUser | null> {
+  try {
     const row = await one<any>(`select id, email, name, active_org_id from users where id = $1`, [userId]);
     if (!row) return null;
 
