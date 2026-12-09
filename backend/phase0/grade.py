@@ -16,6 +16,7 @@ platform's own review of the run. Exit status 1 when anything fails.
 import argparse
 import asyncio
 import contextlib
+import csv
 import json
 import re
 import sys
@@ -150,7 +151,7 @@ CLEARS = re.compile(
     r"\bcorrectly\b|not flagged|no exception|\bcleared\b|within (the )?threshold|below (the )?threshold|"
     r"no anomal|not an? (anomaly|exception)|\bexcluded\b|stands? at (₹\s?)?0(\.00)?\b|\bnot (a |an )?(wrong|inverted|abnormal)|"
     r"as expected|\bcontra\b|\bclean\b|net zero|zero balance|nil balance|\btop \d+\b|(?<![\d,.])(₹\s?)?0\.00\W*$|"
-    r"does not (meet|exceed|breach)|under the threshold|fails? (the )?(amount|%|percent\w*|both) tests?",
+    r"does not (meet|exceed|breach)|under the threshold|fails? (the )?[^.|]{0,12}?(amount|%|percent\w*|both) tests?",
     re.I,
 )
 _PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s*\**\s*%")
@@ -167,16 +168,40 @@ ITEM_GROUP_WORDS = {
 }
 
 
+# A sentence that only goes on about the one before ("However, all three movements were
+# exactly 20.00%…", "All carry a net zero balance.") belongs with it.
+_GOES_ON = re.compile(
+    r"^\W*(however|but|all (of them|three|two|four|five|carry|have|are|were)|they|these|each|both)\b", re.I
+)
+_A_CODE = re.compile(r"(?<![\w.,])\d{4}(?![\w]|[.,]\d)")
+
+
 def _sentences(s: str) -> list[str]:
     """A line split into statements, never inside brackets: "(GL 1110 as Credit normal;
-    GL 4100 as Debit normal)" is one statement."""
+    GL 4100 as Debit normal)" is one statement. A statement that only goes on about the one
+    before, naming no account of its own, is read with it."""
     out: list[str] = []
     for p in re.split(r"(?<=[.;])\s+(?=[A-Z*`(])", s):
-        if out and out[-1].count("(") > out[-1].count(")"):
+        if out and (out[-1].count("(") > out[-1].count(")") or (_GOES_ON.search(p) and not _A_CODE.search(p))):
             out[-1] += " " + p
         else:
             out.append(p)
     return out
+
+
+_NAMES: dict[str, str] = {}
+
+
+def _account_name(code: str) -> str | None:
+    """The account's name in the trial balances: its own name is not something said about it
+    ("Credit card settlement clearing" does not flag 2930 as a clearing account)."""
+    if not _NAMES:
+        for path in (DATA / "trial_balance").glob("*.csv"):
+            with path.open(encoding="utf-8", newline="") as f:
+                for row in csv.reader(f):
+                    if len(row) >= 2 and re.fullmatch(r"\d{4}", row[0].strip()):
+                        _NAMES.setdefault(row[0].strip(), row[1].strip())
+    return _NAMES.get(code)
 
 
 def _cell(column: str, value: Any) -> str:
@@ -244,9 +269,12 @@ def _flagging(
     at_zero = re.compile(pat.pattern + r"[\s,:|)(-]*(₹\s?)?0\.00(?![\d])")
     kinds = [kind] if kind else list(FLAG_WORDS)
     out = []
+    name = _account_name(code)
     for s in segments:
         if not pat.search(s) or CLEARS.search(s):
             continue
+        if name:
+            s = re.sub(re.escape(name), " ", s, flags=re.I)
         matched = [k for k in kinds if re.search(FLAG_WORDS[k], s, re.I)]
         body = s.split(" :: ", 1)[-1]
         said = {k for k in FLAG_WORDS if re.search(FLAG_WORDS[k], body, re.I)}
