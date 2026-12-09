@@ -1002,6 +1002,11 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
         r=run_id,
     )
     spec = run["spec"] or {}
+    if spec.get("runtime") == "adk":  # Phase 0, Spike 2: the ADK runtime resumes its own session
+        from app.adk.runtime import resume
+
+        await resume(deps, run, user)
+        return
     try:
         ctx = await load_context(deps, run["org_id"], run["started_by"] or user["id"], spec, run_id, run["agent_id"])
     except Exception as e:  # noqa: BLE001 - as in advance(): fail the run rather than strand it

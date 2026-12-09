@@ -391,6 +391,34 @@ async def stage_documents(c: AsyncConnection, files: list[str]) -> list[str]:
 # ── Commands ────────────────────────────────────────────────────────────────────
 
 
+# Spike 2 only, in the test database: ADK sessions (ADR-002 §2.5), the action log
+# (ADR-006 §2.2) and the test double's count of actions that really ran (ADR-003 H3).
+# In Phase 1 these come from Alembic migrations; here they are made and dropped with
+# the workspace.
+SPIKE_TABLES = (
+    """create table if not exists adk_sessions (
+         id text primary key, app_name text not null, user_id text not null,
+         state jsonb not null default '{}', created_at timestamptz not null default now(),
+         updated_at timestamptz not null default now())""",
+    """create table if not exists adk_events (
+         session_id text not null references adk_sessions(id) on delete cascade, seq int not null,
+         event jsonb not null, created_at timestamptz not null default now(), primary key (session_id, seq))""",
+    """create table if not exists action_log (
+         id uuid primary key default gen_random_uuid(),
+         run_id uuid not null references runs(id) on delete cascade,
+         org_id uuid not null references orgs(id) on delete cascade,
+         tool text not null, tool_call_id text not null, idempotency_key text not null unique,
+         state text not null check (state in ('intended','done','failed','uncertain',
+                                              'confirmed_done','confirmed_not_done')),
+         request_digest text not null, result_ref jsonb, error text,
+         created_at timestamptz not null default now(), updated_at timestamptz not null default now())""",
+    """create table if not exists spike_effects (
+         id bigserial primary key, run_id uuid not null references runs(id) on delete cascade,
+         idempotency_key text not null, tool text not null, at timestamptz not null default now())""",
+)
+SPIKE_TABLE_NAMES = ("spike_effects", "action_log", "adk_events", "adk_sessions")
+
+
 async def setup(password: str | None, monthly_usd: float, daily_usd: float, recreate_ledger: bool) -> None:
     url = test_database_url()
     auth_secret = setting("AUTH_SECRET") or ""
@@ -414,6 +442,8 @@ async def setup(password: str | None, monthly_usd: float, daily_usd: float, recr
             made = await _upsert_agents(c)
             files = sorted({f for _, case in all_cases() for f in case.get("files", [])})
             staged = await stage_documents(c, files)
+            for ddl in SPIKE_TABLES:
+                await c.execute(text(ddl))
     finally:
         await engine.dispose()
     print(f"Workspace {ORG_NAME} ({ORG_ID}) in agent_studio_v2")
@@ -521,6 +551,8 @@ async def teardown() -> None:
                 await c.execute(text(f"delete from {t} where org_id = cast(:o as uuid)"), o)  # noqa: S608 - fixed names
             await c.execute(text("update orgs set owner_id = null where id = cast(:o as uuid)"), o)
             orgs = (await c.execute(text("delete from orgs where id = cast(:o as uuid)"), o)).rowcount
+            for t in SPIKE_TABLE_NAMES:
+                await c.execute(text(f"drop table if exists {t}"))  # noqa: S608 - fixed names
         async with engine.connect() as c:
             left = (
                 await c.execute(

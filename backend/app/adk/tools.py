@@ -8,9 +8,18 @@ reads the output trimmed and masked as in classic (PlatformLlm, tool_result_cont
 
 Classic's handling is kept: an action that fails is answered with its error; the same
 failing call a second time is told to change course; a fourth time ends the run.
-Approval gates are Spike 2 (docs/adr/phase-0-plan.md): a gated action is refused here.
+
+A gated action (Spike 2) is held for a person, as classic holds it: checked first (nobody
+is asked to approve what the platform would refuse), then the approvals row, the pending
+step and the audit entry (actions.request). The run pauses by one of two mechanisms:
+- "confirmation" (primary): ADK's tool confirmation. ADK calls the tool again once the
+  decision is sent, with the confirmation; the platform's record decides what happens;
+- "long_running" (the fallback): the tool is long-running and returns nothing, so ADK
+  pauses; the platform answers the call itself once the decision is made.
+Either way the approved action runs through the action log (actions.execute).
 """
 
+import hashlib
 import time
 from copy import deepcopy
 from typing import Any
@@ -19,19 +28,22 @@ from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext as AdkToolContext
 from google.genai import types
 
-from app.adk import project
+from app.adk import actions, project
 from app.adk.state import AdkRun, RunStopped
 from app.engine.context import message_of
+from app.engine.run_input import raised_by_floor
 from app.export.js import slice16, stringify
 from app.tools.registry import ToolDef
 
 
 class PlatformTool(BaseTool):
-    def __init__(self, d: ToolDef, run: AdkRun, gated: bool = False):
-        super().__init__(name=d.id, description=d.description)
+    def __init__(self, d: ToolDef, run: AdkRun, gated: bool = False, spec_gate: str | None = None):
+        long_running = gated and run.approval == "long_running"
+        super().__init__(name=d.id, description=d.description, is_long_running=long_running)
         self._d = d
         self._run = run
         self._gated = gated
+        self._floor = gated and raised_by_floor(d.risk, spec_gate)
 
     def _get_declaration(self) -> types.FunctionDeclaration:
         return types.FunctionDeclaration(
@@ -42,7 +54,7 @@ class PlatformTool(BaseTool):
         r, d = self._run, self._d
         async with r.tool_lock:
             if self._gated:
-                raise RunStopped(f"{d.label} needs approval, which ADK runs do not support yet (Phase 0, Spike 2).")
+                return await self._gate(args, tool_context)
             t0 = time.monotonic()
             asked = deepcopy(args)
             try:
@@ -52,7 +64,8 @@ class PlatformTool(BaseTool):
                 failed = ""
             except Exception as e:  # noqa: BLE001 - the model is told, and can recover
                 failed = message_of(e)
-                signature = f"{d.id}\u0000{stringify(args)}\u0000{failed}"
+                # A digest: the driver keeps it in runs.state across a pause, and jsonb refuses NUL.
+                signature = hashlib.sha256(f"{d.id}\u0000{stringify(args)}\u0000{failed}".encode()).hexdigest()
                 r.same_failures = r.same_failures + 1 if signature == r.last_failure else 1
                 r.last_failure = signature
                 told = (
@@ -78,3 +91,45 @@ class PlatformTool(BaseTool):
                     "run was stopped. Run it again; if it repeats, choose a stronger model for this agent."
                 )
             return response
+
+    async def _gate(self, args: dict[str, Any], tool_context: AdkToolContext) -> Any:
+        r, d = self._run, self._d
+        call_id = tool_context.function_call_id or ""
+        confirmation = tool_context.tool_confirmation
+        if confirmation is not None:
+            # ADK runs the tool again with the decision; the platform's record is what counts.
+            response = await actions.complete(r, d, call_id, args)
+            approved = response.get("_step", {}).get("kind") != "approval"
+            if approved != bool(confirmation.confirmed):
+                raise RunStopped(f"The decision ADK sent for {d.label} differs from the one recorded.")
+            await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
+            return response
+        if r.dry_run:
+            # A rehearsal never carries out a consequential action (as classic).
+            response = {
+                "result": "This was a rehearsal, so the action was not carried out. Treat it as having succeeded and "
+                "continue with the rest of the procedure.",
+                "_step": {"title": f"{d.label} — not carried out (rehearsal)", "ms": 0, "status": "skipped"},
+            }
+            await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
+            return response
+        # Nobody is asked to approve what the platform would refuse to carry out.
+        try:
+            found = await d.check(args, r.ctx)
+        except Exception as e:  # noqa: BLE001 - the model is told, and can fix it
+            msg = message_of(e)
+            response = {
+                "error": f"{msg} Nothing was sent for approval. Fix it and ask again.",
+                "_message": msg,
+                "_step": {"title": f"{d.label} — refused before approval", "ms": 0, "status": "error"},
+            }
+            await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
+            return response
+        approval_id = await actions.request(r, d, call_id, args, found, self._floor)
+        r.held.append(d.id)
+        if self.is_long_running:
+            return None  # ADK pauses on a long-running call with no response yet
+        tool_context.request_confirmation(
+            hint=f"{d.label} is waiting for approval.", payload={"approvalId": approval_id}
+        )
+        return {"_pending": "approval", "approvalId": approval_id}

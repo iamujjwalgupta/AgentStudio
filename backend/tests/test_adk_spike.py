@@ -232,3 +232,142 @@ def test_an_answer_the_platform_sends_back_is_reasoning() -> None:
     ]
     titles = [(r["kind"], r["title"]) for r in rows(events)]
     assert titles == [("model", "Reasoning"), ("tool", "Query files"), ("model", "Reasoning"), ("model", "Deliverable")]
+
+
+# ── Spike 2: approvals ────────────────────────────────────────────────────────
+
+HOLD = {"sql": "UPDATE invoices SET payment_hold = true WHERE invoice_id IN (1)", "purpose": "Hold it."}
+COUNT = {"sql": "select 1"}
+PENDING = {
+    "kind": "approval",
+    "tool": "sql_execute",
+    "title": "Execute SQL write statement — waiting for approval",
+    "input": HOLD,
+    "status": "pending",
+}
+COUNTED = {
+    "kind": "tool",
+    "tool": "sql_query",
+    "title": "Query a database",
+    "input": COUNT,
+    "output": {"rows": [1]},
+    "status": "ok",
+    "duration_ms": 3,
+}
+
+
+def _call(i: str, name: str, args: dict[str, Any]) -> types.Part:
+    return types.Part(function_call=types.FunctionCall(id=i, name=name, args=args))
+
+
+def _resp(i: str, name: str, response: dict[str, Any], author: str = "agent") -> Event:
+    role = "user"
+    part = types.Part(function_response=types.FunctionResponse(id=i, name=name, response=response))
+    return Event(author=author, content=types.Content(role=role, parts=[part]))
+
+
+def _decided(status: str) -> dict[str, Any]:
+    if status == "approved":
+        return {"result": "1 row", "_step": {"title": "Execute SQL write statement — approved and executed", "ms": 9}}
+    return {
+        "error": "A reviewer rejected this action.",
+        "_step": {
+            "kind": "approval",
+            "title": "Execute SQL write statement — rejected",
+            "status": "rejected",
+            "input": HOLD,
+            "output": {"comment": "Not now."},
+        },
+    }
+
+
+def _answer_row(status: str) -> dict[str, Any]:
+    if status == "approved":
+        return {
+            "kind": "tool",
+            "tool": "sql_execute",
+            "title": "Execute SQL write statement — approved and executed",
+            "input": HOLD,
+            "output": "1 row",
+            "status": "ok",
+            "duration_ms": 9,
+        }
+    return {
+        "kind": "approval",
+        "tool": "sql_execute",
+        "title": "Execute SQL write statement — rejected",
+        "input": HOLD,
+        "output": {"comment": "Not now."},
+        "status": "rejected",
+    }
+
+
+@pytest.mark.parametrize("status", ["approved", "rejected"])
+def test_a_call_held_by_tool_confirmation_projects_as_classic_records_it(status: str) -> None:
+    calls = types.Content(role="model", parts=[_call("c1", "sql_execute", HOLD), _call("q1", "sql_query", COUNT)])
+    held = Event(
+        author="agent",
+        content=types.Content(
+            role="user",
+            parts=[
+                types.Part(
+                    function_response=types.FunctionResponse(
+                        id="c1", name="sql_execute", response={"_pending": "approval"}
+                    )
+                ),
+                types.Part(
+                    function_response=types.FunctionResponse(
+                        id="q1",
+                        name="sql_query",
+                        response={"result": {"rows": [1]}, "_step": {"title": "Query a database", "ms": 3}},
+                    )
+                ),
+            ],
+        ),
+    )
+    ask = Event(
+        author="agent",
+        content=types.Content(
+            role="model", parts=[_call("x1", "adk_request_confirmation", {"originalFunctionCall": {"id": "c1"}})]
+        ),
+        long_running_tool_ids={"x1"},
+    )
+    events = [
+        Event(author="agent", content=calls),
+        held,
+        ask,
+        _resp("x1", "adk_request_confirmation", {"confirmed": status == "approved"}, author="user"),
+        _resp("c1", "sql_execute", _decided(status)),
+        Event(author="agent", content=types.Content(role="model", parts=[types.Part(text="Finished.")])),
+    ]
+    assert rows(events) == [
+        PENDING,
+        COUNTED,
+        _answer_row(status),
+        {"kind": "model", "title": "Deliverable", "output": {"text": "Finished."}, "duration_ms": 0},
+    ]
+
+
+@pytest.mark.parametrize("status", ["approved", "rejected"])
+def test_a_call_held_as_long_running_projects_in_call_order(status: str) -> None:
+    calls = Event(
+        author="agent",
+        content=types.Content(role="model", parts=[_call("c1", "sql_execute", HOLD), _call("q1", "sql_query", COUNT)]),
+        long_running_tool_ids={"c1"},
+    )
+    events = [
+        calls,
+        _resp("q1", "sql_query", {"result": {"rows": [1]}, "_step": {"title": "Query a database", "ms": 3}}),
+        # The platform answers the held call once a person has decided.
+        _resp("c1", "sql_execute", _decided(status), author="user"),
+        Event(author="agent", content=types.Content(role="model", parts=[types.Part(text="Finished.")])),
+    ]
+    assert rows(events) == [
+        PENDING,
+        COUNTED,
+        _answer_row(status),
+        {"kind": "model", "title": "Deliverable", "output": {"text": "Finished."}, "duration_ms": 0},
+    ]
+    # Paused, with nothing answered yet: the hold is the run's last step.
+    assert rows(events[:1]) == [PENDING]
+

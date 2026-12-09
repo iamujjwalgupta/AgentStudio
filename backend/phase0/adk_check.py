@@ -1,10 +1,11 @@
 # ruff: noqa: E501 - spike tooling
-"""Spike 1 checks on finished ADK runs (test database, read only).
+"""Spike 1 and 2 checks on finished ADK runs (test database, read only).
 
     <spike python> -m phase0.adk_check RUN_ID [RUN_ID ...]
 
 For each run:
-- G3: the stored ADK event stream (runs.state.adk.events) projected again gives exactly the
+- G3: the stored ADK event stream (the persisted session, adk_events; Spike 1 runs: the copy
+  in runs.state.adk.events) projected again gives exactly the
   steps the run recorded live (kind, tool, title, input, output, status; not timings);
 - the system prompt ADK sent was the platform's (no instruction drift);
 - G2: every function call has its response, with matching ids; the run's tokens equal the
@@ -30,6 +31,10 @@ def _norm(v: Any) -> Any:
     return json.loads(json.dumps(v, default=str)) if v is not None else None
 
 
+async def _has_sessions(c: Any) -> bool:
+    return bool((await c.execute(text("select to_regclass('public.adk_events') is not null"))).scalar())
+
+
 async def check(c: Any, run_id: str) -> dict[str, Any]:
     run = (
         (
@@ -44,7 +49,19 @@ async def check(c: Any, run_id: str) -> dict[str, Any]:
     )
     state = run["state"] or {}
     adk = state.get("adk") or {}
-    events = [Event.model_validate(e) for e in adk.get("events") or []]
+    stored = (
+        (
+            await c.execute(
+                text("select event from adk_events where session_id = :r order by seq"),
+                {"r": run_id},
+            )
+        )
+        .scalars()
+        .all()
+        if await _has_sessions(c)
+        else []
+    )
+    events = [Event.model_validate(e) for e in (stored or adk.get("events") or [])]
     live = [
         dict(r)
         for r in (
@@ -91,7 +108,8 @@ async def check(c: Any, run_id: str) -> dict[str, Any]:
         else "",
         "instruction drift": adk.get("instructionDrift"),
         "calls": len(call_ids),
-        "calls answered": sorted(call_ids) == sorted(resp_ids),
+        # Every call answered; a gated call held for confirmation is answered twice (held, then decided).
+        "calls answered": set(call_ids) == set(resp_ids),
         "parallel replies": sum(1 for e in events if len(calls(e)) > 1),
         "tokens run": [run["input_tokens"], run["output_tokens"], run["cache_read_tokens"]],
         "tokens events": [tok_in, tok_out, tok_cache],

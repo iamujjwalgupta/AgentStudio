@@ -38,6 +38,12 @@ class AdkRun:
     same_failures: int = 0
     # The ADK system instruction differed from the platform's (recorded, for the report).
     instruction_drift: str | None = None
+    # Spike 2. How a gated call pauses the run: ADK's tool confirmation, or the fallback (a
+    # long-running call the platform answers). Fixed for a run at its first pause.
+    approval: str = "confirmation"
+    dry_run: bool = False
+    # Gated actions held in this pass (for the approvers' notice).
+    held: list[str] = field(default_factory=list)
 
 
 class RunStopped(Exception):

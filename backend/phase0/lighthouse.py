@@ -62,7 +62,7 @@ AGENTS = {
 
 # Spike 1: agents that also get a twin on the ADK runtime (the same published spec, with
 # runtime "adk"), so the same cases run on both runtimes.
-ADK_TWINS = ("trial_balance",)
+ADK_TWINS = ("trial_balance", "ap_duplicate")
 
 
 def agent_id(key: str, runtime: str = "classic") -> str:
