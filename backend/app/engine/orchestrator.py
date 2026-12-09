@@ -448,6 +448,14 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         await execute_swarm_run(deps, run, user)
         return
 
+    # An agent version that chose ADK runs there (Phase 0 spike; docs/adr/ADR-002). Imported
+    # only then: the app's own environment does not install google-adk.
+    if spec.get("runtime") == "adk":
+        from app.adk.runtime import execute
+
+        await execute(deps, run, user)
+        return
+
     # Setup can fail too (no model key, an unreachable database). It fails the run
     # rather than escaping, or the run would be stranded on 'running' forever.
     engine = engine_of(spec)

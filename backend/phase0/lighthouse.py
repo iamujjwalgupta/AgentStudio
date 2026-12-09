@@ -60,8 +60,13 @@ AGENTS = {
 }
 
 
-def agent_id(key: str) -> str:
-    return fixed_id(f"agent/{key}")
+# Spike 1: agents that also get a twin on the ADK runtime (the same published spec, with
+# runtime "adk"), so the same cases run on both runtimes.
+ADK_TWINS = ("trial_balance",)
+
+
+def agent_id(key: str, runtime: str = "classic") -> str:
+    return fixed_id(f"agent/{key}") if runtime == "classic" else fixed_id(f"agent/{key}/{runtime}")
 
 
 def skill_id(key: str) -> str:

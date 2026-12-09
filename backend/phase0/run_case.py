@@ -28,7 +28,7 @@ from phase0.setup_lighthouse import stage
 RESULTS = PHASE0 / "results"
 
 
-async def run_case(case_id: str, api: str, limit_seconds: float) -> dict[str, Any]:
+async def run_case(case_id: str, api: str, limit_seconds: float, runtime: str = "classic") -> dict[str, Any]:
     key, case = find_case(case_id)
     await stage(case_id)
     token = issue_token(OWNER_ID, setting("AUTH_SECRET") or "")
@@ -36,7 +36,7 @@ async def run_case(case_id: str, api: str, limit_seconds: float) -> dict[str, An
     started = time.monotonic()
     async with httpx.AsyncClient(base_url=api, cookies={COOKIE: token}, timeout=900) as client:
         r = await client.post(
-            "/api/runs", json={"agentId": agent_id(key), "input": case["input"], "values": case["inputs"]}
+            "/api/runs", json={"agentId": agent_id(key, runtime), "input": case["input"], "values": case["inputs"]}
         )
         r.raise_for_status()
         run_id = r.json()["runId"]
@@ -68,11 +68,13 @@ def main() -> None:
     p.add_argument("--case", required=True, action="append", help="a case id; repeat for several, run in turn")
     p.add_argument("--api", default="http://localhost:8011")
     p.add_argument("--timeout", type=float, default=1200)
+    p.add_argument("--runtime", default="classic", choices=["classic", "adk"], help="the agent's ADK twin (Spike 1)")
     a = p.parse_args()
     RESULTS.mkdir(exist_ok=True)
     ok = True
     for case_id in a.case:
-        report = asyncio.run(run_case(case_id, a.api, a.timeout))
+        report = asyncio.run(run_case(case_id, a.api, a.timeout, a.runtime))
+        report["runtime"] = a.runtime
         show(report)
         out = RESULTS / f"{case_id}-{report['run']}.json"
         out.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")

@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from app.security.crypto import encrypt
 from app.security.passwords import hash_password
 from phase0.lighthouse import (
+    ADK_TWINS,
     AGENTS,
     DATA,
     EVALS,
@@ -306,33 +307,43 @@ async def _upsert_agents(c: AsyncConnection) -> list[str]:
                 {"i": skill_id(key), "o": ORG_ID, "n": s["name"], "l": s["label"], "d": s["description"],
                  "ins": s["instructions"], "u": OWNER_ID},
             )  # fmt: skip
-        spec = test_spec(key, fixture)
+        base = test_spec(key, fixture)
         a = fixture["agent"]
-        await c.execute(
-            text(
-                """insert into agents (id, org_id, name, description, archetype, status, owner_id,
-                                      draft_spec, published_ver)
-                   values (cast(:i as uuid), cast(:o as uuid), :n, :d, :ar, 'published', cast(:u as uuid),
-                           cast(:spec as jsonb), 1)
-                   on conflict (id) do update set name = excluded.name, description = excluded.description,
-                          draft_spec = excluded.draft_spec, status = 'published', published_ver = 1,
-                          schedule = null, next_run_at = null, updated_at = now()"""
-            ),
-            {"i": agent_id(key), "o": ORG_ID, "n": a["name"], "d": a["description"], "ar": a["archetype"],
-             "u": OWNER_ID, "spec": json.dumps(spec)},
-        )  # fmt: skip
-        src = fixture["source"]
-        await c.execute(
-            text(
-                """insert into agent_versions (agent_id, version, spec, note, created_by)
-                   values (cast(:i as uuid), 1, cast(:spec as jsonb), :note, cast(:u as uuid))
-                   on conflict (agent_id, version) do update set spec = excluded.spec, note = excluded.note"""
-            ),
-            {"i": agent_id(key), "spec": json.dumps(spec), "u": OWNER_ID,
-             "note": f"Phase 0 copy of version {src['version']} of agent {src['agentId']}"},
-        )  # fmt: skip
-        made.append(f"{AGENTS[key]['letter']} {a['name']} ({agent_id(key)})")
+        for runtime in ("classic", "adk") if key in ADK_TWINS else ("classic",):
+            spec = base if runtime == "classic" else {**base, "runtime": runtime}
+            made.append(await _upsert_agent(c, key, runtime, a, spec, fixture["source"]))
     return made
+
+
+async def _upsert_agent(
+    c: AsyncConnection, key: str, runtime: str, a: dict[str, Any], spec: dict[str, Any], src: dict[str, Any]
+) -> str:
+    """One lighthouse agent, published as version 1 (an ADK twin carries runtime "adk")."""
+    name = a["name"] if runtime == "classic" else f"{a['name']} ({runtime.upper()})"
+    aid = agent_id(key, runtime)
+    await c.execute(
+        text(
+            """insert into agents (id, org_id, name, description, archetype, status, owner_id,
+                                  draft_spec, published_ver)
+               values (cast(:i as uuid), cast(:o as uuid), :n, :d, :ar, 'published', cast(:u as uuid),
+                       cast(:spec as jsonb), 1)
+               on conflict (id) do update set name = excluded.name, description = excluded.description,
+                      draft_spec = excluded.draft_spec, status = 'published', published_ver = 1,
+                      schedule = null, next_run_at = null, updated_at = now()"""
+        ),
+        {"i": aid, "o": ORG_ID, "n": name, "d": a["description"], "ar": a["archetype"],
+         "u": OWNER_ID, "spec": json.dumps(spec)},
+    )  # fmt: skip
+    await c.execute(
+        text(
+            """insert into agent_versions (agent_id, version, spec, note, created_by)
+               values (cast(:i as uuid), 1, cast(:spec as jsonb), :note, cast(:u as uuid))
+               on conflict (agent_id, version) do update set spec = excluded.spec, note = excluded.note"""
+        ),
+        {"i": aid, "spec": json.dumps(spec), "u": OWNER_ID,
+         "note": f"Phase 0 copy of version {src['version']} of agent {src['agentId']}"},
+    )  # fmt: skip
+    return f"{AGENTS[key]['letter']} {name} ({aid})"
 
 
 # ── Documents ───────────────────────────────────────────────────────────────────
