@@ -57,6 +57,9 @@ class Figure:
     decimals: int
     scale: Decimal
     percent: bool
+    # "Cr" after an amount is crore (₹4.56 Cr) or, in a ledger, credit (6,24,750.00 Cr,
+    # beside Dr): the figure may be read either way.
+    or_plain: bool = False
 
 
 def _decimal(s: str) -> Decimal | None:
@@ -84,6 +87,7 @@ def figures_in(text: str) -> list[Figure]:
                 decimals=len(num.split(".")[1]) if "." in num else 0,
                 scale=_SCALE.get(unit, Decimal(1)),
                 percent=unit == "%",
+                or_plain=unit == "cr",
             )
         )
     return out
@@ -112,6 +116,8 @@ class Known:
         self.add_text(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, default=str))
 
     def supports(self, f: Figure) -> bool:
+        if f.or_plain and self.supports(Figure(f.raw, f.value, f.decimals, Decimal(1), False)):
+            return True
         key = (f.scale, f.decimals, f.percent)
         if key not in self._cache:
             shown: set[Decimal] = set()

@@ -44,6 +44,17 @@ def test_a_figure_is_supported_as_written_or_rounded():
     assert Known().supports(figures_in("₹1,000.00")[0]) is False
 
 
+def test_cr_after_an_amount_is_crore_or_credit():
+    # A ledger export writes balances as "6,24,750.00 Cr" (credit) beside "Dr"; Phase 0
+    # case A10 had its report refused twice for quoting them, read as crore.
+    known = Known()
+    known.add({"rows": [{"raw_sep": "6,24,750.00 Cr"}, {"total": "45573702.91"}]})
+    for shown in ("6,24,750.00 Cr", "₹6,24,750.00 Cr", "₹4.56 Cr", "₹4.56 crore"):
+        assert untraced(shown, known) == [], shown
+    # Either reading still has to be in the data.
+    assert untraced("6,24,751.00 Cr and ₹4.57 Cr", known) == ["6,24,751.00 Cr", "₹4.57 Cr"]
+
+
 def test_numbers_in_data_are_read_as_data_writes_them():
     known = Known()
     known.add_text('INV-1,Acme Ltd,"1,25,000.50"\n{"n": 957191.80, "id": "9b3e5a00-1c2d-4e5f-a300000b-7"}')
