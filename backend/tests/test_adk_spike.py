@@ -371,3 +371,29 @@ def test_a_call_held_as_long_running_projects_in_call_order(status: str) -> None
     # Paused, with nothing answered yet: the hold is the run's last step.
     assert rows(events[:1]) == [PENDING]
 
+
+def test_arguments_an_action_filled_in_reach_the_model_as_in_classic() -> None:
+    """Phase 0, Spike 3: present_result fills in its figures in place. Classic's history shows
+    the model its call with the values filled in; ADK's event keeps the call as sent, so the
+    adapter reads them from the step (strict cross-runtime replay found this)."""
+    sent = {"kpis": [{"sql": "select 1"}]}
+    filled = {"kpis": [{"sql": "select 1", "value": 1}]}
+    call = types.Part(
+        function_call=types.FunctionCall(id="gm_9", name="present_result", args=sent),
+        thought_signature=b"sig",
+    )
+    answer = types.Part(
+        function_response=types.FunctionResponse(
+            id="gm_9", name="present_result", response={"result": {"ok": True}, "_step": {"input": filled}}
+        )
+    )
+    msgs = to_messages(
+        [
+            types.Content(role="user", parts=[types.Part(text="Go")]),
+            types.Content(role="model", parts=[call]),
+            types.Content(role="user", parts=[answer]),
+        ],
+        {},
+    )
+    assert msgs[1]["content"][0]["input"] == filled
+    assert msgs[1]["gemini"][0]["functionCall"]["args"] == filled

@@ -42,9 +42,11 @@ _IDENTITY = re.compile(
 )
 
 
-def _dump(p: types.Part) -> dict[str, Any]:
+def _dump(p: types.Part, filled: dict[str, Any] | None = None) -> dict[str, Any]:
     """A part as Gemini's REST API writes it, without the call id ADK adds."""
     d = p.model_dump(mode="json", by_alias=True, exclude_none=True)
+    if p.function_call and filled and p.function_call.id in filled:
+        d["functionCall"]["args"] = filled[p.function_call.id]
     for k in ("functionCall", "functionResponse"):
         if isinstance(d.get(k), dict):
             d[k].pop("id", None)
@@ -63,6 +65,16 @@ def to_messages(contents: list[types.Content], spec: dict[str, Any]) -> list[dic
     """ADK's contents as the platform's messages (assistant turns of text and tool_use
     blocks, user turns of text or tool_result blocks)."""
     out: list[dict[str, Any]] = []
+    # An action that fills in its own arguments (present_result) changes them in classic's
+    # history too, so the model reads them filled in on its next call. Its step keeps them.
+    filled = {
+        p.function_response.id: s["input"]
+        for c in contents
+        for p in c.parts or []
+        if p.function_response
+        and isinstance(s := (p.function_response.response or {}).get("_step"), dict)
+        and isinstance(s.get("input"), dict)
+    }
     for c in contents:
         parts = c.parts or []
         if c.role == "model":
@@ -70,12 +82,13 @@ def to_messages(contents: list[types.Content], spec: dict[str, Any]) -> list[dic
             for p in parts:
                 if p.function_call:
                     fc = p.function_call
-                    blocks.append({"type": "tool_use", "id": fc.id, "name": fc.name, "input": dict(fc.args or {})})
+                    args = filled.get(fc.id, dict(fc.args or {}))
+                    blocks.append({"type": "tool_use", "id": fc.id, "name": fc.name, "input": args})
                 elif p.text and not p.thought:
                     blocks.append({"type": "text", "text": p.text})
             msg: dict[str, Any] = {"role": "assistant", "content": blocks}
             if any(p.thought_signature for p in parts):
-                msg["gemini"] = [_dump(p) for p in parts]
+                msg["gemini"] = [_dump(p, filled) for p in parts]
             out.append(msg)
             continue
         results = [p.function_response for p in parts if p.function_response]
