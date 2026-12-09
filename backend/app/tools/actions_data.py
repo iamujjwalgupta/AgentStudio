@@ -32,6 +32,7 @@ from app.tools.file_tables import describe_tables, is_total_row, read_table_file
 from app.tools.papa import parse as papa_parse
 from app.tools.papa import unparse
 from app.tools.registry import action, preflight
+from app.tools.run_documents import find_document, not_given, run_documents
 
 # ── connections ──────────────────────────────────────────────────────────────────
 
@@ -148,28 +149,22 @@ async def pg_select(conn: asyncpg.Connection, sql: str, *args: Any) -> dict[str,
 # ── uploaded tables ──────────────────────────────────────────────────────────────
 
 
-async def _documents(ctx: ToolContext, limit: int = 100) -> list[dict[str, Any]]:
-    return await ctx.deps.q(
-        f"""select id::text as id, name, mime, path, size_bytes from documents where org_id = cast(:o as uuid)
-             order by created_at desc limit {limit}""",
-        o=ctx.org_id,
-    )
+async def _documents(ctx: ToolContext) -> list[dict[str, Any]]:
+    """The documents this run may open (app/tools/run_documents.py), newest first."""
+    return await run_documents(ctx)
 
 
 def _find(docs: list[dict[str, Any]], name: Any) -> dict[str, Any] | None:
-    want = text(name).lower()
-    return next((d for d in docs if d["id"] == name or d["name"] == name or d["name"].lower() == want), None)
+    return find_document(docs, name)
 
 
 async def uploaded_table(ctx: ToolContext, name: Any) -> dict[str, Any]:
-    """An uploaded CSV of this workspace, parsed. Rows are numbered from 1 in file order,
-    the same numbering the document reader uses."""
+    """A CSV or Excel file given to this run, parsed. Rows are numbered from 1 in file
+    order, the same numbering the document reader uses."""
     docs = await _documents(ctx)
     doc = _find(docs, name)
     if doc is None:
-        raise RuntimeError(
-            f'No uploaded document named "{text(name)}". Available: {", ".join(d["name"] for d in docs) or "none"}'
-        )
+        raise RuntimeError(not_given(name, docs))
     ext = Path(doc["name"]).suffix.lower()
     if ext not in (".csv", ".tsv", ".xlsx"):
         raise RuntimeError(f'"{doc["name"]}" is not a CSV or Excel (.xlsx) file.')
@@ -468,12 +463,16 @@ async def read_document(input: dict[str, Any], ctx: ToolContext) -> Any:
     docs = await _documents(ctx)
     name = input.get("name")
     if not truthy(name):
-        return {"documents": [{"id": d["id"], "name": d["name"], "size": d["size_bytes"]} for d in docs]}
+        # One entry a name: the newest, which is the one a name opens.
+        newest = {d["name"]: d for d in reversed(docs)}
+        return {
+            "documents": [
+                {"id": d["id"], "name": d["name"], "size": d["size_bytes"]} for d in docs if newest[d["name"]] is d
+            ]
+        }
     doc = _find(docs, name)
     if doc is None:
-        raise RuntimeError(
-            f'No document named "{text(name)}". Available: {", ".join(d["name"] for d in docs) or "none"}'
-        )
+        raise RuntimeError(not_given(name, docs))
     path = ctx.deps.settings.stored_path(doc["path"])
     ext = Path(doc["name"]).suffix.lower()
 

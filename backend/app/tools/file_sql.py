@@ -26,6 +26,7 @@ from app.engine.context import ToolContext
 from app.export.js import text, trim
 from app.export.prompt import normalise_inputs
 from app.tools.file_tables import TABLE_EXTS, FileTable, read_table_file, sql_names
+from app.tools.run_documents import find_document, not_given, run_documents
 
 QUERY_SECONDS = 20
 LOAD_SECONDS = 60
@@ -232,19 +233,11 @@ async def open_file_session(tables: list[FileTable], views: list[dict[str, str]]
 
 
 async def _document(ctx: ToolContext, name: Any) -> dict[str, Any]:
-    docs = await ctx.deps.q(
-        """select id::text as id, name, path from documents where org_id = cast(:o as uuid)
-            order by created_at desc limit 200""",
-        o=ctx.org_id,
-    )
-    want = text(name)
-    doc = next(
-        (d for d in docs if d["id"] == name or d["name"] == name or d["name"].lower() == want.lower()),
-        None,
-    )
+    """A file this run may open (app/tools/run_documents.py), by name or id."""
+    docs = await run_documents(ctx)
+    doc = find_document(docs, name)
     if doc is None:
-        listed = ", ".join(d["name"] for d in docs[:20]) or "none"
-        raise RuntimeError(f'No uploaded file named "{want}". Uploaded: {listed}')
+        raise RuntimeError(not_given(name, docs, "file"))
     return doc
 
 
