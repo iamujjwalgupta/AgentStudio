@@ -385,9 +385,11 @@ def grade(case: dict[str, Any], r: Record, spec: dict[str, Any]) -> list[dict[st
                 f"adjusted balance shown: {has_adjusted}; unexplained {ch['unexplained']} stated: {ok_unexplained}",
             )
         elif kind == "item":
-            # Bank charges are checked as one total, without a reference.
+            # Bank charges are checked as one total, without a reference. altRefs: other
+            # references that name the same one transaction (a duplicate entry's bank reference).
             ref = ch.get("ref")
-            pats = [_code(x) for x in {ref, ref.lstrip("0")} if x] if ref else []
+            names = [ref, *ch.get("altRefs", [])] if ref else []
+            pats = [_code(x) for n in names for x in {n, n.lstrip("0")} if x]
 
             def names(s: str, pats: list[re.Pattern[str]] = pats) -> bool:
                 return not pats or any(p.search(s) for p in pats)

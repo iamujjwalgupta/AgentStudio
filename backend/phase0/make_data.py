@@ -915,10 +915,22 @@ def bank_rec() -> None:
             checks.append(
                 {"check": "item", "group": "amount_differences", "ref": x["reference"], "amount": abs(x["difference"])}
             )
+        # A duplicate book entry is named by its voucher, or by the bank's reference for the
+        # one transaction both entries record, when that reference names it alone: on one
+        # statement line, and in the books only on the duplicated entries, all for that
+        # amount and party (approved 2026-12-09).
+        stmt_csv = s_path if "changes" in d and stmt_changed else samples["csv_s"]
+        book_csv = b_path if "changes" in d and book_changed else samples["csv_b"]
         for x in k["duplicate_book_entries"]:
-            checks.append(
-                {"check": "item", "group": "duplicate_book_entries", "ref": x["voucher"], "amount": x["amount"]}
-            )
+            item: dict[str, Any] = {
+                "check": "item",
+                "group": "duplicate_book_entries",
+                "ref": x["voucher"],
+                "amount": x["amount"],
+            }
+            if _names_one_transaction(x, stmt_csv, book_csv):
+                item["altRefs"] = [x["reference"]]
+            checks.append(item)
         files = [rel(s_path), rel(b_path)]
         cases.append(
             {
@@ -948,6 +960,32 @@ def bank_rec() -> None:
         "The finance-agents bank reconciliation sample, in both formats and with three edits whose answer keys are "
         "re-derived and checked with the reconciliation identities. Breadth: a skill, two document inputs, a result dashboard.",
         cases,
+    )
+
+
+def _names_one_transaction(entry: dict[str, Any], statement: Path, book: Path) -> bool:
+    """Whether a duplicate entry's bank reference names one transaction: on exactly one
+    statement line, for its amount; in the books only on lines for the same amount and
+    party, at least two of them (the entry and the one it duplicates)."""
+    ref, amount, party = entry["reference"], Decimal(str(entry["amount"])), entry["party"].lower()
+
+    def lines(p: Path) -> list[list[str]]:
+        return [r for r in csv.reader(io.StringIO(p.read_text(encoding="utf-8"))) if any(c.strip() == ref for c in r)]
+
+    def amounts(r: list[str]) -> set[Decimal]:
+        out = set()
+        for c in r:
+            s = c.replace(",", "").strip()
+            if re.fullmatch(r"\d+(\.\d+)?", s):
+                out.add(Decimal(s))
+        return out
+
+    on_statement, in_books = lines(statement), lines(book)
+    return (
+        len(on_statement) == 1
+        and amount in amounts(on_statement[0])
+        and len(in_books) >= 2
+        and all(amount in amounts(r) and any(party in c.lower() for c in r) for r in in_books)
     )
 
 
