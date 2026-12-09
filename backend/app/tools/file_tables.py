@@ -163,6 +163,8 @@ class FileTable:
     other_sheets: list[str] = field(default_factory=list)
     notes_above: list[str] = field(default_factory=list)
     notes_below: list[str] = field(default_factory=list)
+    # The file's own total lines, taken out of the rows (they are among notes_below too).
+    total_lines: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -196,6 +198,50 @@ def _looks_like_value(c: str) -> bool:
     return as_number(c) is not None or as_date(c, "dmy") is not None
 
 
+# A file's own total line: "Total", "Grand total", "Total debits", "Closing balance".
+# The whole cell must say so: "Total Motors Ltd" is a party, not a total.
+TOTAL_LABEL = (
+    r"^((grand|sub)[\s-]?)?totals?(\s+(amount|amounts|debits?|credits?|balances?|value|dr|cr|for\b.*))?\s*:?$"
+    r"|^(closing|net)\s+(balance|total)\s*:?$"
+)
+
+
+def _column_sums(rows: list[list[str]]) -> dict[int, float]:
+    sums: dict[int, float] = {}
+    for r in rows:
+        for j, c in enumerate(r):
+            n = as_number(_cell(c))
+            if n is not None:
+                sums[j] = sums.get(j, 0.0) + float(n)
+    return sums
+
+
+def is_total_row(row: list[str], above: list[list[str]]) -> bool:
+    """Whether the last row of a table is the file's own total of the rows above it.
+
+    Counted as data, a total doubles every sum an agent takes (Phase 0: trial balances
+    exported with a ",Total,debits,credits" line read as twice their size). A row is a
+    total when a cell is a total's label and the row's key is blank or its figures are
+    the columns' sums; or, unlabelled, when its key is blank and every figure in it is
+    its column's sum.
+    """
+    cells = [trim(_cell(c)) for c in row]
+    numbers = {j: float(n) for j, c in enumerate(cells) if c and (n := as_number(c)) is not None}
+    if not numbers or len(above) < 2:
+        return False
+    labels = [c for c in cells if c and as_number(c) is None and as_date(c, "dmy") is None]
+    sums = _column_sums(above)
+
+    def is_sum(j: int) -> bool:
+        return j in sums and abs(sums[j] - numbers[j]) <= max(0.005, abs(sums[j]) * 1e-9)
+
+    matching = [j for j in numbers if is_sum(j) and numbers[j] != 0]
+    key_blank = not cells[0]
+    if any(rx(TOTAL_LABEL, "i").search(lb) for lb in labels):
+        return key_blank or bool(matching)
+    return not labels and key_blank and bool(matching) and len(matching) == len(numbers)
+
+
 def table_from_grid(grid: Grid, table: str, file: str) -> FileTable:
     """Finds the table in a grid: the heading row is the first wide row of labels with
     data under it; what is above and below is kept as notes."""
@@ -226,8 +272,12 @@ def table_from_grid(grid: Grid, table: str, file: str) -> FileTable:
             body.append(rows[i])
         i += 1
     below = rows[i:]
-    # Short trailing rows (a "Total" line, a count) are summary, not data.
-    while len(body) > 1 and _width(body[-1]) < under:
+    # Short trailing rows (a "Total" line, a count) are summary, not data; so is a full
+    # width total line (a trial balance's ",Total,debits,credits").
+    totals: list[list[str]] = []
+    while len(body) > 1 and (_width(body[-1]) < under or is_total_row(body[-1], body[:-1])):
+        if _width(body[-1]) >= under:
+            totals.insert(0, body[-1])
         below = [body.pop(), *below]
 
     cols = max([len(headers), *(len(r) for r in body)])
@@ -256,6 +306,7 @@ def table_from_grid(grid: Grid, table: str, file: str) -> FileTable:
         other_sheets=grid.other_sheets,
         notes_above=note(rows[:h]),
         notes_below=note(below),
+        total_lines=note(totals),
         columns=[
             {
                 "name": n,
@@ -382,6 +433,11 @@ def describe_tables(tables: list[FileTable]) -> list[dict[str, Any]]:
             d["lines_above_the_table"] = t.notes_above
         if t.notes_below:
             d["lines_below_the_table"] = t.notes_below
+        if t.total_lines:
+            d["file_total_not_a_row"] = (
+                f"The file's own total line ({'; '.join(t.total_lines)}) is not a row of this table: sums over "
+                "the table are of its rows only, and can be checked against it."
+            )
         d["rows"] = len(t.rows)
         d["columns"] = [
             "row_no integer (row of the table, from 1)",

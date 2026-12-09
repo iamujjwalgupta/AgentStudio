@@ -28,7 +28,7 @@ from app.sandbox.js import js_number, len16
 from app.security.crypto import decrypt
 from app.tools import file_sql, impact
 from app.tools.file_sql import clean_select, open_file_session, run_files, save_view, saved_views
-from app.tools.file_tables import describe_tables, read_table_file, sql_names
+from app.tools.file_tables import describe_tables, is_total_row, read_table_file, sql_names
 from app.tools.papa import parse as papa_parse
 from app.tools.papa import unparse
 from app.tools.registry import action, preflight
@@ -183,7 +183,21 @@ async def uploaded_table(ctx: ToolContext, name: Any) -> dict[str, Any]:
         parsed = papa_parse(trim(raw.decode("utf-8", errors="replace")), header=True, skip_empty_lines=True)
         cols = [c for c in parsed["fields"] or [] if c]
         rows = parsed["data"]
-    return {"name": doc["name"], "cols": cols, "sqlCols": sql_names(cols, ["row_no"]), "rows": rows}
+    # The file's own total line is not a row: summed with the rows it doubles every
+    # total, and copied into a corrected file it would state the old total.
+    totals: list[dict[str, Any]] = []
+    while len(rows) > 2 and is_total_row(
+        [text(rows[-1].get(c) or "") for c in cols], [[text(r.get(c) or "") for c in cols] for r in rows[:-1]]
+    ):
+        totals.insert(0, rows[-1])
+        rows = rows[:-1]
+    return {
+        "name": doc["name"],
+        "cols": cols,
+        "sqlCols": sql_names(cols, ["row_no"]),
+        "rows": rows,
+        "totalLines": [" | ".join(text(r.get(c)) for c in cols if r.get(c)) for r in totals],
+    }
 
 
 async def load_upload(conn: asyncpg.Connection, t: dict[str, Any]) -> None:
@@ -590,11 +604,13 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
         )
     source = input.get("source_document")
     dropped: list[int] | None = None
+    copied_totals: list[str] = []
     kept: int | None = None
     # A corrected copy of an uploaded table is made here, row for row, rather than
     # retyped by the model, which drops and miscopies lines in long files.
     if truthy(source):
         t = await uploaded_table(ctx, source)
+        copied_totals = t["totalLines"]
         dropped = await _rows_to_drop(ctx, input, source, len(t["rows"]))
         drop_set = set(dropped)
         rows = [r for i, r in enumerate(t["rows"]) if i + 1 not in drop_set]
@@ -642,6 +658,7 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
         "bytes": size,
         "downloadUrl": f"/api/documents/{row['id']}",
         **({"copiedFrom": source, "rowsDropped": dropped, "rowsKept": kept} if dropped is not None else {}),
+        **({"totalLineNotCopied": copied_totals} if copied_totals else {}),
     }
 
 

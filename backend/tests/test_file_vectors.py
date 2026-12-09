@@ -55,13 +55,39 @@ def as_node(t: FileTable) -> dict[str, Any]:
     return out
 
 
+# Where this platform reads a file differently from the Next.js app, on purpose.
+DIVERGES: dict[str, dict[str, Any]] = {
+    # Next.js kept the statement's "Total" line as a row: every sum over the table counted
+    # the total again, and "Total" in the date column made the dates text. The line is
+    # the file's own total, kept below the table (Phase 0: trial balances read as twice
+    # their size).
+    "bank": {
+        "notesBelow": ["Total | 1,25,000.50 | -1,250.00"],
+        "dates": ["2026-04-05", "2026-04-12", "2026-06-30"],
+    },
+}
+
+
 @pytest.mark.parametrize("name", list(V["tables"]))
 def test_tables_found_in_csv_files_match_nextjs(name):
     try:
         got: Any = as_node(table_from_csv(V["tableCsvs"][name], name, f"{name}.csv"))
     except FileError as e:
         got = {"error": str(e)}
-    assert got == V["tables"][name]
+    want = V["tables"][name]
+    if name in DIVERGES:
+        d = DIVERGES[name]
+        assert got["notesBelow"] == d["notesBelow"]
+        assert [r[0] for r in got["rows"]] == d["dates"]
+        assert got["columns"][0]["type"] == "DATE"
+        # Everything else as Next.js read it, less the total line.
+        assert [r[1:] for r in got["rows"]] == [r[1:] for r in want["rows"][:-1]]
+        assert got["columns"][1:] == want["columns"][1:]
+        assert {k: v for k, v in got.items() if k not in ("rows", "columns", "notesBelow")} == {
+            k: v for k, v in want.items() if k not in ("rows", "columns", "notesBelow")
+        }
+        return
+    assert got == want
 
 
 def test_describing_tables_matches_nextjs():
