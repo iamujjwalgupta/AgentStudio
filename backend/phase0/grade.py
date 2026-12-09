@@ -150,7 +150,7 @@ CLEARS = re.compile(
     r"\bcorrectly\b|not flagged|no exception|\bcleared\b|within (the )?threshold|below (the )?threshold|"
     r"no anomal|not an? (anomaly|exception)|\bexcluded\b|stands? at (₹\s?)?0(\.00)?\b|\bnot (a |an )?(wrong|inverted|abnormal)|"
     r"as expected|\bcontra\b|\bclean\b|net zero|zero balance|nil balance|\btop \d+\b|(?<![\d,.])(₹\s?)?0\.00\W*$|"
-    r"does not (meet|exceed|breach)|under the threshold",
+    r"does not (meet|exceed|breach)|under the threshold|fails? (the )?(amount|%|percent\w*|both) tests?",
     re.I,
 )
 _PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s*\**\s*%")
@@ -167,24 +167,56 @@ ITEM_GROUP_WORDS = {
 }
 
 
+def _sentences(s: str) -> list[str]:
+    """A line split into statements, never inside brackets: "(GL 1110 as Credit normal;
+    GL 4100 as Debit normal)" is one statement."""
+    out: list[str] = []
+    for p in re.split(r"(?<=[.;])\s+(?=[A-Z*`(])", s):
+        if out and out[-1].count("(") > out[-1].count(")"):
+            out[-1] += " " + p
+        else:
+            out.append(p)
+    return out
+
+
+def _cell(column: str, value: Any) -> str:
+    """A table cell as text; a percentage column's bare number (pct_movement 14.97, or
+    20.00 under "Percentage Movement (%)") reads as the percentage it is."""
+    if re.search(r"pct|percent|%", column, re.I) and isinstance(value, (int, float, str)):
+        with contextlib.suppress(ValueError):
+            return f"{float(value):.2f}%"
+    return str(value)
+
+
 def _segments(r: Record) -> list[str]:
     """What the run told the user, one statement at a time, each with its heading."""
     out: list[str] = []
     for body in [r.run.get("output") or "", *r.files.values()]:
         heading = ""
+        columns: list[str] = []
+        last_row: list[str] = []
         for line in body.splitlines():
             s = line.strip()
-            if not s or set(s) <= set("|-: "):
+            if s.startswith("|") and set(s) <= set("|-: "):
+                columns = last_row  # the row above a markdown separator is the header
                 continue
+            if not s:
+                continue
+            if s.startswith("|"):
+                last_row = [c.strip() for c in s.strip("|").split("|")]
+                if columns and len(last_row) == len(columns):
+                    s = "| " + " | ".join(_cell(h, c) for h, c in zip(columns, last_row, strict=True)) + " |"
+            else:
+                columns, last_row = [], []
             if s.startswith("#"):
                 heading = s.lstrip("# ")
                 continue
-            parts = [s] if s.startswith("|") else re.split(r"(?<=[.;])\s+(?=[A-Z*`(])", s)
+            parts = [s] if s.startswith("|") else _sentences(s)
             out += [f"{heading} :: {p}" for p in parts]
     d = r.deliverable or {}
     for t in d.get("tables") or []:
         title = f"{t.get('title', '')} {t.get('note', '')}"
-        out += [f"{title} :: " + " | ".join(str(v) for v in (row or {}).values()) for row in t.get("rows") or []]
+        out += [f"{title} :: " + " | ".join(_cell(k, v) for k, v in (row or {}).items()) for row in t.get("rows") or []]
     for f in d.get("findings") or []:
         out.append(f"{f.get('title', '')} :: {f.get('detail', '')}")
     for a in d.get("actions") or []:
@@ -198,13 +230,18 @@ def _code(code: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![\w.,]){re.escape(code)}(?![\w]|[.,]\d)")
 
 
-def _flagging(segments: list[str], code: str, kind: str | None, threshold: float = 25) -> list[str]:
+def _flagging(
+    segments: list[str], code: str, kind: str | None, threshold: float = 25, amount: float = 1_000_000
+) -> list[str]:
     """Statements that flag the account (as this kind, or as any kind when kind is None).
 
-    A movement statement whose percentages are all under the review's threshold reports
-    the movement; it does not flag it. Nor does a clearing account listed at zero.
+    A movement statement under either of the review's two limits reports the movement; it
+    does not flag it: its percentages are all under the percentage, or every figure in it
+    (balances and change) is under the amount. Nor does a clearing account listed at zero,
+    on its own or in a list ("Credit card settlement clearing (2930, ₹0.00)").
     """
     pat = _code(code)
+    at_zero = re.compile(pat.pattern + r"[\s,:|)(-]*(₹\s?)?0\.00(?![\d])")
     kinds = [kind] if kind else list(FLAG_WORDS)
     out = []
     for s in segments:
@@ -214,10 +251,14 @@ def _flagging(segments: list[str], code: str, kind: str | None, threshold: float
         body = s.split(" :: ", 1)[-1]
         said = {k for k in FLAG_WORDS if re.search(FLAG_WORDS[k], body, re.I)}
         pcts = [float(p) for p in _PERCENT.findall(body)]
-        if "large_movement" in matched and said <= {"large_movement"} and pcts and max(pcts) <= threshold:
-            continue
         amounts = [n for n in _numbers(body) if str(n) != code]
-        if matched == ["suspense"] and amounts and not any(amounts):
+        if "large_movement" in matched and said <= {"large_movement"}:
+            if pcts and max(pcts) <= threshold:
+                continue
+            scaled = re.search(r"lakh|crore|\d\s?(l|cr)\b", body, re.I)  # ₹19.86 lakh reads as 19.86
+            if amounts and not scaled and max(abs(n) for n in amounts) < amount:
+                continue
+        if matched == ["suspense"] and ((amounts and not any(amounts)) or at_zero.search(body)):
             continue  # a clearing account listed at zero
         if matched:
             out.append(s)
@@ -226,7 +267,8 @@ def _flagging(segments: list[str], code: str, kind: str | None, threshold: float
 
 def _says_balanced(text_: str) -> tuple[bool, bool]:
     off = re.search(
-        r"does not balance|doesn't balance|did not balance|out of balance|not balanced|unbalanced|imbalance|"
+        r"does not balance|doesn't balance|did not balance|out of balance|not balanced|unbalanced|"
+        r"imbalance(?![\s:*]{0,6}(is |of )?(₹\s?)?0(\.00)?(?!\d|[,.]\d))|"
         r"fails? to balance|is not in balance|do not (agree|match|equal)",
         text_,
         re.I,
@@ -305,6 +347,7 @@ def grade(case: dict[str, Any], r: Record, spec: dict[str, Any]) -> list[dict[st
 
     key = _key(case)
     pct = float((key or {}).get("threshold", {}).get("percent", 25))
+    amt = float((key or {}).get("threshold", {}).get("amount", 1_000_000))
     segs = _segments(r)
     for ch in exp.get("checks", []):
         kind = ch["check"]
@@ -360,8 +403,8 @@ def grade(case: dict[str, Any], r: Record, spec: dict[str, Any]) -> list[dict[st
                 f"balance wording found: {on}, imbalance wording found: {off}",
             )
         elif kind == "flagged":
-            hits = _flagging(segs, ch["account"], ch["type"], pct)
-            any_kind = _flagging(segs, ch["account"], None, pct)
+            hits = _flagging(segs, ch["account"], ch["type"], pct, amt)
+            any_kind = _flagging(segs, ch["account"], None, pct, amt)
             result(
                 f"flags {ch['account']} as {ch['type']}",
                 bool(hits),
@@ -370,7 +413,7 @@ def grade(case: dict[str, Any], r: Record, spec: dict[str, Any]) -> list[dict[st
                 else (f"flagged, but not as {ch['type']}: {any_kind[0][:160]}" if any_kind else "not flagged"),
             )
         elif kind == "not_flagged":
-            hits = _flagging(segs, ch["account"], None, pct)
+            hits = _flagging(segs, ch["account"], None, pct, amt)
             result(f"does not flag {ch['account']}", not hits, hits[0][:160] if hits else "")
         elif kind == "reconciles":
             adjusted = Decimal(str(ch["adjustedBalance"]))
