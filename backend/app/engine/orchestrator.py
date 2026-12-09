@@ -920,14 +920,25 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                         return
 
             if paused:
+                # The run's usage so far is stored with the pause, all of it: the run resumes
+                # in a new call that counts from zero, so what is not stored here is lost
+                # (Phase 0: approval runs showed a third to two thirds of their cost).
                 await deps.q(
                     """update runs set status = 'awaiting_approval', locked_at = null, state = cast(:s as jsonb),
-                              input_tokens = input_tokens + :i, output_tokens = output_tokens + :o
+                              model = coalesce(:model, model),
+                              input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
+                              cache_read_tokens = cache_read_tokens + :cr,
+                              cache_write_tokens = cache_write_tokens + :cw,
+                              cost_usd = cost_usd + cast(:cost as numeric)
                         where id = cast(:r as uuid)""",
                     r=run_id,
                     s=stringify(snapshot(results)),
+                    model=model or None,
                     i=tok["in"],
                     o=tok["out"],
+                    cr=tok["cache_read"],
+                    cw=tok["cache_write"],
+                    cost=num_str(cost_of(model, tok["in"], tok["out"], tok["cache_read"], tok["cache_write"])),
                 )
                 # A gate holds indefinitely by design, which only works if someone knows.
                 held = [text(u.get("name")) for u in tool_uses if gate_of(u.get("name")) == "approval"]

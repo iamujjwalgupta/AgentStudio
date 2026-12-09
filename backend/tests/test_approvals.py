@@ -5,6 +5,7 @@ the decision recorded and audited, then the run resumed with the action carried 
 import asyncio
 import json
 from collections.abc import Callable
+from typing import Any
 
 import httpx
 import pytest
@@ -200,6 +201,65 @@ async def test_approving_carries_out_the_action_and_the_run_carries_on(ws, pause
         "select action, actor_name, detail from audit_events where entity_id = :a order by at", a=approval
     )
     assert trail == [("Approved action", "Ava", {"tool": "send_email", "runId": run, "comment": "Checked"})]
+
+
+def metered(*replies: dict) -> Callable[[httpx.Request], httpx.Response]:
+    """As model(), each reply also reporting the tokens it used, cached ones included."""
+    plain = model(*replies)
+
+    def answer(req: httpx.Request) -> httpx.Response:
+        body = plain(req).json()
+        body["usageMetadata"] = {
+            "promptTokenCount": 12000,
+            "cachedContentTokenCount": 4000,
+            "candidatesTokenCount": 800,
+        }
+        return httpx.Response(200, json=body)
+
+    return answer
+
+
+async def test_a_run_held_for_approval_keeps_the_cost_of_every_call(ws, seed):
+    """Phase 0: the calls before an approval were metered but left out of the run's cost,
+    which showed a third to two thirds of what approval runs cost."""
+    from app.security.crypto import encrypt
+    from tests.conftest import make_settings
+
+    await seed.sql(
+        """insert into connections (org_id, name, kind, config, secret_enc)
+           values (cast(:o as uuid), 'Gemini', 'gemini', '{}', :s)""",
+        o=ws["ann"]["org"],
+        s=encrypt("gk", make_settings().auth_secret.get_secret_value()),
+    )
+    agent = await seed.agent(ws["ann"]["org"], "Invoice matcher", spec=SPEC)
+    email = {"to": "ap@acme.test", "subject": "Hold INV-2", "body": "Please hold INV-2."}
+
+    async def run_and_meter(run: str) -> tuple[Any, ...]:
+        [row] = await seed.sql(
+            """select r.status, r.cost_usd, r.input_tokens, r.cache_read_tokens,
+                      (select sum(cost_usd) from usage_events where run_id = r.id),
+                      (select sum(cache_read_tokens) from usage_events where run_id = r.id)
+                 from runs r where r.id = cast(:r as uuid)""",
+            r=run,
+        )
+        return row
+
+    async with ws["as"](ws["bob"], outside=metered({"email": email})) as client:
+        run = (await client.post("/api/runs", json={"agentId": agent})).json()["runId"]
+        for _ in range(200):
+            if (await client.get(f"/api/runs/{run}")).json()["run"]["status"] != "running":
+                break
+            await asyncio.sleep(0.05)
+    status, cost, tokens_in, cache, meter_cost, meter_cache = await run_and_meter(run)
+    assert status == "awaiting_approval"
+    assert cost > 0 and cost == meter_cost and cache == meter_cache == 4000 and tokens_in == 8000
+
+    [(approval,)] = await seed.sql("select id::text from approvals where run_id = cast(:r as uuid)", r=run)
+    async with ws["as"](ws["ava"], outside=metered({"text": "AP could not be emailed."}, {"text": "Final: hold INV-2."})) as c:
+        assert (await c.post(f"/api/approvals/{approval}", json={"decision": "approved"})).status_code == 200
+    status, total, tokens_in, cache, meter_cost, meter_cache = await run_and_meter(run)
+    assert status == "completed"
+    assert total == meter_cost == 3 * cost and cache == meter_cache == 12000 and tokens_in == 24000
 
 
 async def test_rejecting_tells_the_agent_why_and_it_carries_on(ws, paused):
