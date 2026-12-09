@@ -32,6 +32,7 @@ from app.engine.review import review_run
 from app.engine.run_input import effective_gate, raised_by_floor
 from app.export.js import UNDEFINED, num_str, slice16, stringify, text, trim, truthy
 from app.export.prompt import build_system_prompt, normalise_inputs
+from app.llm import transport
 from app.llm.access import engine_access
 from app.llm.metering import LimitError, Meter, assert_within_limits, record_usage
 from app.llm.step import model_step
@@ -421,6 +422,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
     """Drives the plan–act–observe loop until the run completes or reaches an
     approval gate. `held_lease`: set by resume_after_approvals, which has already
     claimed the run."""
+    transport.bind_run(run_id)  # record/replay (ADR-004): the run these model calls belong to
     run = (
         await deps.one(f"select {RUN_COLUMNS} from runs where id = cast(:r as uuid)", r=run_id)
         if held_lease

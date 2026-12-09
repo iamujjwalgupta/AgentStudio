@@ -16,6 +16,7 @@ from urllib.parse import quote
 import httpx
 
 from app.export.js import slice16, stringify, truthy
+from app.llm import transport
 from app.llm.access import Access
 from app.llm.calls import ModelCallError, StepOut, Usage, _as_text, anthropic_once, new_call_id, openai_once
 
@@ -278,6 +279,18 @@ async def model_step(
     """One reply from the provider the access names. `tools` are definitions in the
     form {name, description, input_schema}."""
     t = tools or []
+    # Record/replay sits directly below (ADR-004); in the default live mode it is the call itself.
+    return await transport.through(a, system, messages, t, lambda: _live(http, a, system, messages, max_tokens, t))
+
+
+async def _live(
+    http: httpx.AsyncClient,
+    a: Access,
+    system: str,
+    messages: list[dict[str, Any]],
+    max_tokens: int,
+    t: list[dict[str, Any]],
+) -> StepOut:
     if a.engine == "anthropic":
         return await _with_retries(anthropic_once, http, a, system, messages, max_tokens, t)
     if a.engine in ("openai", "azure_openai", "openai_compatible"):
