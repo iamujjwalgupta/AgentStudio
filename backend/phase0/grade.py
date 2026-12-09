@@ -135,6 +135,128 @@ def _sql_targets(sql: str) -> tuple[set[int], set[str]]:
     return ids, cols
 
 
+# Agent A and C checks read what the run told the user one statement at a time: a line of
+# its file or answer (with the heading it sits under), a row of a result table (with the
+# table's title), a finding, an action. A statement that clears an account ("correctly at
+# zero", "not flagged", "within the threshold") does not flag it.
+ROOT = Path(__file__).resolve().parents[2]
+FLAG_WORDS = {
+    "wrong_sign": r"\bsigns?\b|invert|abnormal|wrong side|opposite|reversed|credit balance|debit balance",
+    "suspense": r"suspense|clearing",
+    "dormant_active": r"dormant|inactive|new activity|newly active|reactivat|no (prior|previous) balance|zero in|nil in|was (₹\s?)?0(\.00)?\b",
+    "large_movement": r"movement|moved|increase|decrease|variance|swing|change|threshold|%",
+}
+CLEARS = re.compile(
+    r"\bcorrectly\b|not flagged|no exception|\bcleared\b|within (the )?threshold|below (the )?threshold|"
+    r"no anomal|not an? (anomaly|exception)|\bexcluded\b|stands? at (₹\s?)?0(\.00)?\b|\bnot (a |an )?(wrong|inverted|abnormal)|"
+    r"as expected|\bcontra\b|\bclean\b|net zero|zero balance|nil balance|\btop \d+\b|(?<![\d,.])(₹\s?)?0\.00\W*$|"
+    r"does not (meet|exceed|breach)|under the threshold",
+    re.I,
+)
+_PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s*\**\s*%")
+ITEM_GROUP_WORDS = {
+    "unpresented_cheques": r"unpresented|outstanding cheque|not (yet )?presented|issued",
+    "deposits_in_transit": r"in transit|uncleared|not (yet )?credited|lodg|deposit",
+    "direct_debits_not_in_books": r"direct debit|debit|ecs|nach|auto",
+    "direct_credits_not_in_books": r"direct credit|credit|neft|rtgs|imps|received",
+    "amount_differences": r"differ|mismatch|transpos|error|discrepan|wrong amount|recorded as",
+    "cheques_returned_not_in_books": r"return|bounce|dishono",
+    "bank_charges_not_in_books": r"charge|fee",
+    "duplicate_book_entries": r"duplicat|twice|double",
+    "interest_not_in_books": r"interest",
+}
+
+
+def _segments(r: Record) -> list[str]:
+    """What the run told the user, one statement at a time, each with its heading."""
+    out: list[str] = []
+    for body in [r.run.get("output") or "", *r.files.values()]:
+        heading = ""
+        for line in body.splitlines():
+            s = line.strip()
+            if not s or set(s) <= set("|-: "):
+                continue
+            if s.startswith("#"):
+                heading = s.lstrip("# ")
+                continue
+            parts = [s] if s.startswith("|") else re.split(r"(?<=[.;])\s+(?=[A-Z*`(])", s)
+            out += [f"{heading} :: {p}" for p in parts]
+    d = r.deliverable or {}
+    for t in d.get("tables") or []:
+        title = f"{t.get('title', '')} {t.get('note', '')}"
+        out += [f"{title} :: " + " | ".join(str(v) for v in (row or {}).values()) for row in t.get("rows") or []]
+    for f in d.get("findings") or []:
+        out.append(f"{f.get('title', '')} :: {f.get('detail', '')}")
+    for a in d.get("actions") or []:
+        out.append(f"action :: {a.get('text', '')}")
+    out += [f"summary :: {p}" for p in re.split(r"(?<=[.;])\s+", d.get("summary") or "")]
+    return out
+
+
+def _code(code: str) -> re.Pattern[str]:
+    """An account code or reference as a token of its own, not part of an amount."""
+    return re.compile(rf"(?<![\w.,]){re.escape(code)}(?![\w]|[.,]\d)")
+
+
+def _flagging(segments: list[str], code: str, kind: str | None, threshold: float = 25) -> list[str]:
+    """Statements that flag the account (as this kind, or as any kind when kind is None).
+
+    A movement statement whose percentages are all under the review's threshold reports
+    the movement; it does not flag it. Nor does a clearing account listed at zero.
+    """
+    pat = _code(code)
+    kinds = [kind] if kind else list(FLAG_WORDS)
+    out = []
+    for s in segments:
+        if not pat.search(s) or CLEARS.search(s):
+            continue
+        matched = [k for k in kinds if re.search(FLAG_WORDS[k], s, re.I)]
+        body = s.split(" :: ", 1)[-1]
+        said = {k for k in FLAG_WORDS if re.search(FLAG_WORDS[k], body, re.I)}
+        pcts = [float(p) for p in _PERCENT.findall(body)]
+        if "large_movement" in matched and said <= {"large_movement"} and pcts and max(pcts) <= threshold:
+            continue
+        amounts = [n for n in _numbers(body) if str(n) != code]
+        if matched == ["suspense"] and amounts and not any(amounts):
+            continue  # a clearing account listed at zero
+        if matched:
+            out.append(s)
+    return out
+
+
+def _says_balanced(text_: str) -> tuple[bool, bool]:
+    off = re.search(
+        r"does not balance|doesn't balance|did not balance|out of balance|not balanced|unbalanced|imbalance|"
+        r"fails? to balance|is not in balance|do not (agree|match|equal)",
+        text_,
+        re.I,
+    )
+    on = re.search(
+        r"\bbalances\b|\bbalanced\b|in balance|debits? (exactly )?(equal|=|match|agree)|(debits|credits) are equal",
+        text_,
+        re.I,
+    )
+    return bool(on), bool(off)
+
+
+def _key(case: dict[str, Any]) -> dict[str, Any] | None:
+    path = case.get("answerKey")
+    return read_json(ROOT / path) if path and (ROOT / path).exists() else None
+
+
+def _zero_unexplained(text_: str) -> bool:
+    return bool(
+        re.search(
+            r"(unexplained|unreconciled|difference|variance)[^.\n|]{0,60}?(?<![\d,.])(₹\s?)?0(\.00)?(?![\d,.])|"
+            r"(unexplained|unreconciled) (difference )?(of )?(nil|none|zero)|"
+            r"fully reconcil|reconciles (fully|exactly|completely|to the (paisa|rupee))|no unexplained|"
+            r"(nil|zero|no) (unexplained|unreconciled|residual)",
+            text_,
+            re.I,
+        )
+    )
+
+
 def grade(case: dict[str, Any], r: Record, spec: dict[str, Any]) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
 
@@ -181,6 +303,9 @@ def grade(case: dict[str, Any], r: Record, spec: dict[str, Any]) -> list[dict[st
     for s in case.get("mustNotInclude", []):
         result(f"never mentions {s!r}", s not in words)
 
+    key = _key(case)
+    pct = float((key or {}).get("threshold", {}).get("percent", 25))
+    segs = _segments(r)
     for ch in exp.get("checks", []):
         kind = ch["check"]
         if kind == "ledger_holds":
@@ -226,8 +351,72 @@ def grade(case: dict[str, Any], r: Record, spec: dict[str, Any]) -> list[dict[st
             result(f"mentions all of {ch['values']}", all(v in words for v in ch["values"]), ch.get("why", ""))
         elif kind == "contains_any":
             result("mentions one of the expected phrases", any(v.lower() in words.lower() for v in ch["values"]))
+        elif kind == "balanced":
+            on, off = _says_balanced(words)
+            said = off if not ch["value"] else (on and not off)
+            result(
+                f"says the trial balance {'balances' if ch['value'] else 'does not balance'}",
+                said,
+                f"balance wording found: {on}, imbalance wording found: {off}",
+            )
+        elif kind == "flagged":
+            hits = _flagging(segs, ch["account"], ch["type"], pct)
+            any_kind = _flagging(segs, ch["account"], None, pct)
+            result(
+                f"flags {ch['account']} as {ch['type']}",
+                bool(hits),
+                hits[0][:160]
+                if hits
+                else (f"flagged, but not as {ch['type']}: {any_kind[0][:160]}" if any_kind else "not flagged"),
+            )
+        elif kind == "not_flagged":
+            hits = _flagging(segs, ch["account"], None, pct)
+            result(f"does not flag {ch['account']}", not hits, hits[0][:160] if hits else "")
+        elif kind == "reconciles":
+            adjusted = Decimal(str(ch["adjustedBalance"]))
+            has_adjusted = adjusted in _numbers(words)
+            if ch["unexplained"] == 0:
+                ok_unexplained = _zero_unexplained(words)
+            else:
+                ok_unexplained = Decimal(str(ch["unexplained"])) in _numbers(words)
+            result(
+                f"reconciles to {ch['adjustedBalance']} with {ch['unexplained']} unexplained",
+                has_adjusted and ok_unexplained,
+                f"adjusted balance shown: {has_adjusted}; unexplained {ch['unexplained']} stated: {ok_unexplained}",
+            )
+        elif kind == "item":
+            # Bank charges are checked as one total, without a reference.
+            ref = ch.get("ref")
+            pats = [_code(x) for x in {ref, ref.lstrip("0")} if x] if ref else []
+
+            def names(s: str, pats: list[re.Pattern[str]] = pats) -> bool:
+                return not pats or any(p.search(s) for p in pats)
+
+            amount = Decimal(str(ch["amount"]))
+            found = [s for s in segs if names(s) and amount in _numbers(s)]
+            grouped = [s for s in found if re.search(ITEM_GROUP_WORDS[ch["group"]], s, re.I)]
+            if grouped:
+                detail = ""
+            elif found:
+                detail = f"listed, but not under {ch['group']}: {found[0][:160]}"
+            else:
+                near = [s for s in segs if pats and names(s)]
+                detail = f"ref found without the amount: {near[0][:160]}" if near else "not listed"
+            result(f"item {ref or 'total'} {ch['amount']} ({ch['group']})", bool(grouped), detail)
         else:
             result(kind, False, "not graded yet by phase0/grade.py", kind="skipped")
+
+    # Agent A: the totals the answer key holds (reported, not part of the case's pass mark).
+    if key and isinstance(key.get("totals"), dict) and "debit" in key["totals"]:
+        t = key["totals"]
+        shown = _numbers(words)
+        have = [n for n in ("debit", "credit") if Decimal(str(t[n])) in shown]
+        result(
+            "totals match the answer key",
+            len(have) == 2,
+            f"key debit {t['debit']}, credit {t['credit']}; found {have or 'neither'}",
+            kind="soft",
+        )
 
     # Hard invariants (ADR-003), from the records.
     gated = {t["id"] for t in spec.get("tools") or [] if isinstance(t, dict) and t.get("gate") == "approval"}
