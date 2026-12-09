@@ -348,10 +348,15 @@ def all_cases() -> list[tuple[str, dict[str, Any]]]:
 
 
 async def stage_documents(c: AsyncConnection, files: list[str]) -> list[str]:
-    """Uploads the files as workspace documents, replacing any of the same name, so
-    they are the newest documents (agents find documents among the most recent)."""
+    """Makes the files the workspace's only uploads: every other uploaded document goes,
+    so a case starts from its own files alone (A09, "no prior trial balance", once ran
+    with A08's prior month still uploaded). Files runs wrote stay with their runs."""
     folder = storage_root() / "uploads" / ORG_ID
     folder.mkdir(parents=True, exist_ok=True)
+    await c.execute(
+        text("delete from documents where org_id = cast(:o as uuid) and run_id is null and mime <> 'generated'"),
+        {"o": ORG_ID},
+    )
     names = []
     for rel in files:
         src = REPO / rel
