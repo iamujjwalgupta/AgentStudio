@@ -1,0 +1,213 @@
+"""The action log (ADR-006): a side-effecting tool call is carried out at most once, on
+either runtime, however often the run is resumed.
+
+Each call is keyed by its run and its call id, both stored before the call runs, so a
+resumed run finds its key again. The log row is written *intended* (committed) before the
+call runs, and *done* or *failed* (committed) when it ends. A resume that finds a row:
+
+    done / confirmed_done   answers from the log; nothing runs again
+    failed                  answers with the recorded error
+    confirmed_not_done      a person said it did not happen: runs once more, same key
+    intended / uncertain    the call may or may not have happened. What happens next depends
+                            on the tool's idempotency class (app/tools/classes.py):
+        natural, keyed, lookup, lookup_internal (A, B, C, C-int)
+                            run again under the same key: the end state is the same, the
+                            target deduplicates on the key, or the tool finds its own marker
+        none (D)            never run again. Until outcome checks are on (Phase 1b Decision 2),
+                            the run fails closed: ActionUncertain names the action and where
+                            to check it.
+
+A tool's *current* class decides, never its planned one: until write_file stores its key on
+the documents row it is D, and a crash after it fails the run instead of writing twice.
+
+Runtime-neutral: the caller (classic's tool loop, the ADK tool) passes the call and how to
+carry it out, and decides what the model is told. Nothing here imports an engine.
+"""
+
+import hashlib
+import json
+import string
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from app.engine.context import Deps, message_of
+from app.export.js import stringify
+from app.tools.classes import ToolClass, class_of
+
+# Where a test may stand in for the process dying (Deps.fault), in order (ADR-006 amendment 3).
+KILL_POINTS = ("before_intended", "after_intended", "after_execute", "after_done")
+
+# Classes whose call is repeated under the same key when its outcome is unknown.
+RETRYABLE = frozenset({"natural", "keyed", "lookup", "lookup_internal"})
+
+
+class ActionUncertain(Exception):
+    """A call that cannot safely be repeated was started, and its outcome is unknown. The run
+    must not carry on as if it had, or had not, happened."""
+
+    def __init__(self, tool_id: str, key: str, message: str) -> None:
+        super().__init__(message)
+        self.tool_id = tool_id
+        self.key = key
+
+
+@dataclass(frozen=True)
+class Performed:
+    key: str
+    # What the model is told: the tool's answer as recorded, or the recorded error.
+    told: str | None
+    error: str | None = None
+    # The tool's own answer, when it ran in this call (None when answered from the log).
+    result: Any = None
+    # True when nothing ran: the answer came from the log.
+    from_log: bool = False
+
+
+def idempotency_key(run_id: str, call_id: str) -> str:
+    """sha256(run:call), 32 hex characters (ADR-006 §2.1)."""
+    return hashlib.sha256(f"{run_id}:{call_id}".encode()).hexdigest()[:32]
+
+
+def request_digest(args: Any) -> str:
+    """A hash of the arguments: the log never stores the arguments themselves."""
+    return "sha256:" + hashlib.sha256(json.dumps(args, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def is_logged(tool_id: str, args: Any) -> bool:
+    """Whether this call goes through the log: every side-effecting tool, and query_files
+    only when it saves a view (without save_as it changes nothing)."""
+    if not class_of(tool_id).logged:
+        return False
+    if tool_id == "query_files":
+        return bool(isinstance(args, Mapping) and args.get("save_as"))
+    return True
+
+
+class _Blank(dict[str, str]):
+    def __missing__(self, key: str) -> str:
+        return "(not recorded)"
+
+
+def verify_hint(tool_id: str, args: Any, at: str, klass: ToolClass | None = None) -> str:
+    """Where a person looks to tell whether the call happened, filled from its arguments."""
+    hint = (klass or class_of(tool_id)).verify_hint
+    if not hint:
+        return ""
+    given = args if isinstance(args, Mapping) else {}
+    values = _Blank({k: str(v) for k, v in given.items() if _scalar(v)})
+    values["time"] = at
+    text = next((str(given[k]) for k in ("text", "message", "body") if given.get(k)), "")
+    values.setdefault("start", text[:80])
+    return string.Formatter().vformat(hint, (), values)
+
+
+def _scalar(v: Any) -> bool:
+    return isinstance(v, str | int | float | bool)
+
+
+def _default_told(out: Any) -> str:
+    return out if isinstance(out, str) else stringify(out)
+
+
+async def _fault(deps: Deps, point: str) -> None:
+    if deps.fault is not None:
+        deps.fault(point)
+
+
+async def _row(deps: Deps, key: str) -> dict[str, Any] | None:
+    return await deps.one(
+        """select state, result_ref #>> '{}' as told, error, created_at::text as created_at
+             from action_log where idempotency_key = :k""",
+        k=key,
+    )
+
+
+async def _set(deps: Deps, key: str, state: str, *, told: str | None = None, error: str | None = None) -> None:
+    await deps.q(
+        """update action_log set state = :s, result_ref = coalesce(to_jsonb(cast(:t as text)), result_ref),
+                  error = :e, updated_at = now()
+            where idempotency_key = :k""",
+        k=key,
+        s=state,
+        t=told,
+        e=error,
+    )
+
+
+async def perform(
+    deps: Deps,
+    *,
+    run_id: str,
+    org_id: str,
+    tool_id: str,
+    label: str,
+    call_id: str,
+    args: Any,
+    execute: Callable[[str], Awaitable[Any]],
+    told_of: Callable[[Any], str] = _default_told,
+    redact: Callable[[str], str] = lambda s: s,
+    klass: ToolClass | None = None,
+) -> Performed:
+    """Carries out one logged call at most once and returns what the model is told.
+
+    `execute(key)` runs the tool. The key is given so a keyed or lookup tool can send it to
+    its target or store it on its row. `told_of` turns its answer into what the model sees
+    (the caller applies DLP and trimming). `redact` is applied to the outcome hint. A tool's
+    exception is a definite failure: recorded, and returned as `error`. Raises
+    ActionUncertain when a class-D call's outcome is unknown.
+    """
+    klass = klass or class_of(tool_id)
+    key = idempotency_key(run_id, call_id)
+    row = await _row(deps, key)
+
+    if row is None:
+        await _fault(deps, "before_intended")
+        inserted = await deps.one(
+            """insert into action_log (run_id, org_id, tool, tool_call_id, idempotency_key, state, request_digest)
+               values (cast(:r as uuid), cast(:o as uuid), :t, :c, :k, 'intended', :g)
+               on conflict (idempotency_key) do nothing
+               returning idempotency_key""",
+            r=run_id,
+            o=org_id,
+            t=tool_id,
+            c=call_id,
+            k=key,
+            g=request_digest(args),
+        )
+        if inserted is None:
+            # Another process logged it between our read and our write: treat it as found.
+            row = await _row(deps, key)
+        else:
+            await _fault(deps, "after_intended")
+
+    if row is not None:
+        state = row["state"]
+        if state in ("done", "confirmed_done"):
+            return Performed(key, told=row["told"], from_log=True)
+        if state == "failed":
+            return Performed(key, told=None, error=row["error"], from_log=True)
+        if state in ("intended", "uncertain") and klass.idempotency not in RETRYABLE:
+            if state == "intended":
+                await _set(deps, key, "uncertain")
+            hint = redact(verify_hint(tool_id, args, row["created_at"], klass))
+            raise ActionUncertain(
+                tool_id,
+                key,
+                f"{label} may already have been carried out: the run stopped after starting it and before "
+                "recording its result, so it was not run again."
+                + (f" To find out whether it happened: {hint}" if hint else ""),
+            )
+        # intended or uncertain for a class that is safe to repeat, or confirmed_not_done.
+
+    try:
+        out = await execute(key)
+    except Exception as e:  # noqa: BLE001 - a definite failure: recorded, and the model is told
+        msg = message_of(e)
+        await _set(deps, key, "failed", error=msg)
+        return Performed(key, told=None, error=msg)
+    await _fault(deps, "after_execute")
+    told = told_of(out)
+    await _set(deps, key, "done", told=told)
+    await _fault(deps, "after_done")
+    return Performed(key, told=told, result=out)

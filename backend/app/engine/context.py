@@ -8,7 +8,7 @@ a model for minutes must not hold a transaction open, and every step it records
 must be visible to the run page while it works.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +41,9 @@ class Deps:
     sessionmaker: async_sessionmaker[AsyncSession]
     http: httpx.AsyncClient
     settings: Settings
+    # Tests only: called at each point of the action log (app/engine/actions.py, KILL_POINTS)
+    # and may raise to stand for the process dying there. Never set outside tests.
+    fault: Callable[[str], None] | None = None
 
     @classmethod
     def of(cls, app: Any) -> "Deps":
