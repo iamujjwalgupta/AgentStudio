@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Proposed, amended after Phase 0: accepted by the programme 2026-12-10, Tech Architect sign-off pending |
 | Decides | When an agent may move from the classic runtime to ADK, and what "the same behaviour" means |
 | Depends on | ADR-004 (recorded replies); validated by Spike 3 |
 
@@ -144,3 +144,14 @@ be accepted as different.**
    (four-eyes, as for approvals)?
 5. **Agents without suites:** do they stay on classic until a suite exists, even if that delays
    removing the classic engine?
+
+## Amendments after Phase 0
+
+Accepted by the programme on 2026-12-10, **pending Tech Architect sign-off**. Evidence: `evidence/phase-0-closeout.md` and the spike reports it links.
+
+1. **A cheap gate before live statistics:**
+   - each case's cassette is replayed strictly on the other runtime (ADR-004 canonical digest), offline, in CI;
+   - this proves "same replies in, same requests and records out";
+   - it complements the live statistics in §2 and does not replace them.
+2. **Single runs vary.** A01 scored between 8 and 13 out of 13 across five recordings of one spec. Sign-off keeps k ≥ 3.
+3. **Each lighthouse suite reaches at least 15 cases** before its agent's sign-off. Today A has 10, B 9 and C 8.

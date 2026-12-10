@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Proposed, amended after Phase 0: accepted by the programme 2026-12-10, Tech Architect sign-off pending |
 | Decides | How runs are started, resumed and cancelled, independently of the runtime that executes them; where they execute; how they survive a process restart |
 | Depends on | None; ADR-006 runs inside it. ADK resume is validated by Spike 2; the queue by Phase 1's kill tests |
 
@@ -217,3 +217,12 @@ It applies ADR-006 to any action left *intended*.
    withdrawn. Is that the right contract?
 5. **Worker deployment (for later):** separate service, or the same service with a different
    entrypoint? It doesn't affect local work; record a preference now.
+
+## Amendments after Phase 0
+
+Accepted by the programme on 2026-12-10, **pending Tech Architect sign-off**. Evidence: `evidence/phase-0-closeout.md` and the spike reports it links.
+
+1. **`resume(run)` dispatches on the run's runtime.** It is called after an approval, after an outcome check, and by recovery.
+2. **Recovery:** the sweeper claims an expired lease, then calls the runtime's `resume`. Tested with ADK in Spike 2 at four kill points.
+3. **The lease is the single-writer guarantee** that ADK's session store lacks (ADR-002 §2.5).
+4. **Cancel** is also the "Stop the run instead" answer to an outcome check, pending decision D1 in `evidence/outcome-check-ux-draft.md`.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Proposed, amended after Phase 0: accepted by the programme 2026-12-10, Tech Architect sign-off pending |
 | Decides | Where ADK stops and the platform starts: agent definitions, model access, tools, sessions, governance hooks, approvals, and how an agent chooses its runtime |
 | Depends on | ADR-001; validated by Spikes 1 and 2 |
 
@@ -193,3 +193,30 @@ The rules stay plain Python in `app/engine/`; the plugin only calls them.
    builders see it, and who may publish an `adk` version during the migration?
 6. **Pinning:** what is the upgrade policy for ADK? For example, a quarterly review, upgrades
    gated on full eval suites, and security patches fast-tracked.
+
+## Amendments after Phase 0
+
+Accepted by the programme on 2026-12-10, **pending Tech Architect sign-off**. Evidence: `evidence/phase-0-closeout.md` and the spike reports it links.
+
+1. **§2.3 Models:**
+   - `PlatformLlm` strips ADK's identity sentence.
+   - The instruction is a callable, so ADK's `{var}` templating is bypassed.
+   - Gemini parts go back as received.
+   - Arguments a tool filled in (for example `present_result`'s figures) are shown to the model filled in, as classic does.
+2. **§2.4 Tools: sequential by default.** ADK runs a model's parallel calls concurrently; the adapter runs one tool call at a time per run until each tool has a concurrency class. A tool may run concurrently only once it is classified as safe to.
+3. **§2.5 Sessions:**
+   - `PlatformSessionService` is adopted. The `DatabaseSessionService` fallback is removed.
+   - Its tables (`adk_sessions`, `adk_events`) are created by Alembic.
+   - ADK's session store has no optimistic concurrency, so **one writer per run is a requirement,** guaranteed by the run lease (ADR-005).
+4. **§2.6 Governance: in the adapter boundary, not an ADK plugin.**
+   - `PlatformLlm`, `PlatformTool` and the driver call the existing rules: limits, metering, the budget grace step, the gate decision, DLP and size caps.
+   - The rules stay plain Python in `app/engine/`.
+   - Reason: fewer moving parts, and the gate needs the call id and writes the approval row. This is how Spikes 1–2 ran.
+5. **§2.7 Approvals:**
+   - A resumable `App` is required.
+   - Tool confirmation is the mechanism; the long-running tool is the proven fallback.
+   - The gate lives in `PlatformTool`.
+   - The decision ADK passes back is checked against the platform's approval row, which stays authoritative.
+   - Runs dispatch to ADK at two points: `advance()` and resume, through the ADR-005 interface.
+6. **§2.8 Projector:** a step records a tool's arguments as the tool left them.
+7. **New: driver duties.** End-of-turn checks are sent as user turns. Driver state (failure counters, notes, the grace step) is a typed, JSONB-safe record per run that survives a pause.

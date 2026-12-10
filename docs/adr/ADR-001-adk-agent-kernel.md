@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Proposed, amended after Phase 0: accepted by the programme 2026-12-10, Tech Architect sign-off pending |
 | Decides | Which framework runs an agent's inner loop (model ↔ tools ↔ skills), and what happens to today's engine |
 | Depends on | Phase 0 go/no-go (`phase-0-plan.md` §3) |
 | Supersedes | The agent-runtime line of `docs/PYTHON_GCP_MIGRATION_PLAN.md` ("LangGraph for the agent runtime") |
@@ -117,3 +117,23 @@ ADR-006 stand either way).
    LangGraph?
 5. **Removal trigger:** is "no published version on classic for one release cycle" the right
    trigger to remove the classic engine, or is a dated deadline needed?
+
+## Amendments after Phase 0
+
+Accepted by the programme on 2026-12-10, **pending Tech Architect sign-off**. Evidence: `evidence/phase-0-closeout.md` and the spike reports it links.
+
+1. **Go with conditions** (close-out §1, conditions C1–C6). Proven on Gemini. Claude is open: until it passes, non-Gemini agents stay on classic (the fallback path in §7).
+2. **ADK is pinned to an exact version** (google-adk 2.15.1 today). An upgrade passes, in order, the recorded suites, the strict cross-runtime replay (ADR-004) and a live equivalence sample.
+3. **Dependency strategy:** ADK joins the app's lock, and three transitive packages are held at the versions ADK supports. They are recorded as explicit constraints:
+
+   | Package | Before | Held at | Because |
+   |---|---|---|---|
+   | websockets | 17.4 | 15.0.1 | ADK requires `<16` |
+   | tenacity | 9.2.1 | 9.1.4 | google-genai (via ADK) requires `<9.2.0` |
+   | opentelemetry-api, -sdk, -proto, -exporter-otlp-proto-common, -exporter-otlp-proto-http | 1.45.3 | 1.45.2 | ADK requires `<=1.45.2` |
+   | opentelemetry-semantic-conventions, -exporter-http-transport, -exporter-otlp-common | 0.66b3 | 0.66b2 | follow the above |
+
+   - **Added:** 15 packages: google-adk, google-genai, google-auth, authlib, joserfc, jsonschema, jsonschema-specifications, referencing, rpds-py, pyasn1, pyasn1-modules, aiosqlite, graphviz, watchdog and attrs.
+   - **Unaffected:** no direct app dependency changes version.
+   - **Lifting the holds:** the constraints are removed when ADK lifts its caps.
+   - **Fallback:** override ADK's caps instead, but only after a security advisory or a needed feature makes it necessary, and only with the ADK suites green.

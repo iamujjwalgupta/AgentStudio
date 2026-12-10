@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Proposed, amended after Phase 0: accepted by the programme 2026-12-10, Tech Architect sign-off pending |
 | Decides | How model replies are captured and served back deterministically, for evals, tests, the ADK comparison and key-less CI |
 | Depends on | None; validated by Spike 3 |
 
@@ -147,3 +147,20 @@ Spike 3 (G6), recorded on Gemini and Claude:
    retention period?
 4. **Coverage:** is refactoring web search and the Sandbox bench onto the transport in scope for
    Phase 1?
+
+## Amendments after Phase 0
+
+Accepted by the programme on 2026-12-10, **pending Tech Architect sign-off**. Evidence: `evidence/phase-0-closeout.md` and the spike reports it links.
+
+1. **§2.3 Strict mode compares a canonical digest** of the request:
+   - UUIDs are masked;
+   - provider call ids are dropped;
+   - thought signatures use one base64 alphabet.
+
+   It works across runtimes. The statement that exact matching is unsuitable because the runtimes' requests differ no longer holds.
+2. **§2.4 Cassette:**
+   - it keeps `digest`, `canonical`, `runtime` and `case`;
+   - replay preserves object identity between a tool call's input and its provider parts, as live calls have it.
+3. **Replayed usage is metered at zero cost,** flagged as replayed. It does not count against workspace caps or spend.
+4. **Diagnostics:** opt-in capture of replayed requests (`MODEL_SEEN`), for test data only, never inside the cassette.
+5. **§6 Evidence:** met (Spike 3).

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Proposed, amended after Phase 0: accepted by the programme 2026-12-10, Tech Architect sign-off pending |
 | Decides | How the platform guarantees that an action changing something outside it (an email, a post, a record) never happens twice, and what happens when it cannot know whether it happened |
 | Depends on | ADR-005 (recovery and resume). Validated by Spike 2's kill test; confirmed by Phase 1's kill tests at every step boundary |
 
@@ -170,3 +170,18 @@ When a run resumes (ADR-005: recovery, or after an approval) and finds an action
    the connection form ask for it, with a default of "not supported"?
 5. **Scope:** is cancellation's "done actions are not undone" (ADR-005) consistent with your
    expectations for compensation? Or should compensating actions be designed later?
+
+## Amendments after Phase 0
+
+Accepted by the programme on 2026-12-10, **pending Tech Architect sign-off**. Evidence: `evidence/phase-0-closeout.md` and the spike reports it links.
+
+1. **The action log is mandatory for every agent with side effects, on both runtimes.** On ADK this is a correctness requirement: on resume, ADK re-executes confirmed calls at least once, and it re-runs a parallel batch together.
+2. **Outcome checks:**
+   - add the `approvals.kind = outcome_check` column and the `awaiting_outcome_check` status, as written;
+   - they pause without raising an exception;
+   - they have their own inbox card and answers ("Yes, it happened" / "No, it did not happen"), never Approve/Reject. The route refuses an Approve/Reject decision for this kind;
+   - four-eyes does not apply.
+
+   Draft: `evidence/outcome-check-ux-draft.md`.
+3. **The standard kill-test set** is before *intended*, after *intended*, after execute and after *done*.
+4. **Class-D tools** provide a `verify_hint`, pending decision D2.
