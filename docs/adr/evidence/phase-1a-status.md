@@ -41,7 +41,7 @@ on `agent_studio_v2` and in a clean environment (`.venv-1a`) synced from the loc
 
 | # | Criterion | State |
 |---|---|---|
-| 1 | CI green on all jobs | **Not yet shown.** Green locally; needs a push to run in GitHub (see risks). |
+| 1 | CI green on all jobs | Met: run 48523642908 (see the CI update below). |
 | 2 | ADK pinned, holds, import ban | Met |
 | 3 | R8 audit and weekly job | Met (clean) |
 | 4 | Switch off by default, tested at both dispatch points and publish | Met |
@@ -103,6 +103,40 @@ on `agent_studio_v2` and in a clean environment (`.venv-1a`) synced from the loc
   migration's schema, so `create … if not exists` adopts them in place. No copy step is needed.
 - **The migration round trip is CI-only.** On `agent_studio_v2` a downgrade would drop the
   Phase 0 ADK sessions, so it is never run there.
+
+### Update: first CI runs (2026-12-10, after the push)
+
+The branch was pushed for validation, not release. It took two fixes to go green.
+
+**Result:** CI run 48523642908 on `2a06c07` passed every job:
+- Test and build;
+- Backend: lint, types, migrations, the migration round trip, tests;
+- Frontend;
+- New stack image;
+- **Evals (replay gate)**.
+
+The dependency audit passed on its first run, on `0c5fc48`.
+
+| # | Failure (run 48522821544, `0c5fc48`) | Class | Fix |
+|---|---|---|---|
+| 1 | Frontend type check: `process` and `node:url` were unknown | **Pre-existing defect**, exposed by an **environment difference**. The frontend took `@types/node` from the Next.js app's `node_modules` one folder up, which CI's frontend job does not install. | `6e2771e`: declare `@types/node` 22.20.1 in `frontend/`. Lock-only change. |
+| 2 | New stack image: the build failed | **The same defect as 1.** The image's web stage runs `tsc --noEmit` on `frontend/` alone. | Fixed by `6e2771e`. The image builds, starts and serves. |
+| 3 | Backend type check: `subprocess.CREATE_NO_WINDOW` (`app/tools/file_sql.py`) | **Pre-existing** (`7f8d1b9`, before Phase 1a), exposed by an **environment difference**. Linux's typeshed has no such name, and mypy does not skip a platform check written as an inline conditional. WS0 had checked types on Windows only. | `2a06c07`: written as an `if` statement. Same behaviour. mypy is clean for Linux, Windows and macOS. |
+| — | Evals job skipped | Not a failure: the job waits for Backend. | Ran and passed once Backend was green. |
+
+**No Phase 1a defect and no flaky test so far.** The 1,700-odd backend tests ran on Linux for
+the first time and all passed.
+
+| Check | Shown in CI |
+|---|---|
+| Lock behaviour | `uv sync --locked` passes in all three Python jobs and in the image (`--no-dev`). The hold test is part of the backend tests. |
+| Migration round trip | `downgrade 0004`, then `upgrade head`, on the empty database: passed. |
+| Replay gate | `smoke/S01` replayed on classic and ADK, from both recordings, strict, network off: passed. |
+| Image size | The step ran and writes the size to the job summary. It is not readable through the API without signing in; see the run's summary page. |
+| ADK default | Off. It is switched on only in the `evals` job's environment and in the local recorder (test database). |
+
+Exit criteria 1, 5 and 7 are now met. For 7, `evals` still needs to be marked **required** in
+branch protection, which is an admin setting.
 
 ### Next week
 
