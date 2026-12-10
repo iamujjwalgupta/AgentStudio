@@ -1,5 +1,8 @@
 # Architecture Decision Records: Gate 0 package
 
+> **Current review (2026-12-10):** start with [phase-1b-review-package.md](phase-1b-review-package.md)
+> and, for management, [executive-summary.md](executive-summary.md).
+
 These six decisions must be approved before any implementation work under
 `docs/IMPLEMENTATION_ROADMAP.md` (revision 2) begins. Together with the Phase 0 spikes
 (`phase-0-plan.md`), they decide whether the **ADK thin-slice approach is viable**.

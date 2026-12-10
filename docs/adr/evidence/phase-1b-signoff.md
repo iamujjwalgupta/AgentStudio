@@ -60,7 +60,7 @@ agent moves to the new ADK runtime. In practice:
 |---|---|
 | Phase 1b changes the existing engine, which runs every agent today | Full test suite, the strict replay gate, and a replay of the Phase 0 lighthouse cases before each engine change merges |
 | Automatic recovery switched on before the safety net is complete | Recovery is built last, and runs only under an opt-in setting enabled after the safety net and the screen are done |
-| The legacy Next.js app shows outcome checks as ordinary approvals | One engine per database, enforced at migration time (§3) |
+| The legacy Next.js app, which shares the production database by design, shows outcome checks as ordinary approvals | A database trigger refuses any answer it sends; a small Next.js guard hides the checks; outcome checks stay off until the guard is live (§3) |
 | Outcome checks pile up unanswered | Notifications and reminders, a badge in the inbox, and Cancel for stuck runs |
 | The outcome-check screen's product review comes late | The screen is built against the API contract from week 1; the review is booked for week 3 |
 
@@ -71,7 +71,7 @@ agent moves to the new ADK runtime. In practice:
    decisions (§2).
 2. The tool inventory (R3) and the spike-code triage (R12) are reviewed.
 3. Two backend engineers and one frontend engineer are confirmed for about five weeks.
-4. Decision 6's database rule is agreed. It is enforced by stage 1's migrations.
+4. Decision 6 is agreed: the trigger lands in stage 1; the Next.js guard lands before production.
 
 **No-go, or stop and review, during the phase if:**
 - the full suite or the strict replay gate regresses after the engine changes (stage 3);
@@ -149,10 +149,10 @@ agent moves to the new ADK runtime. In practice:
 
 | | |
 |---|---|
-| **Recommended** | **One engine per database, enforced at migration time,** plus a database guard. Details in §3. |
-| **Rationale** | It needs no new Next.js work, it holds even for an old Next.js deployment, and it removes the whole class of cross-engine problems, not just this one. |
-| **Risks** | It blocks running both apps on one database once that database is on Phase 1b's schema. That is deliberate. |
-| **Fallback** | A minimal Next.js patch (§3.4), only if both apps must share an upgraded database before Next.js retires. |
+| **Recommended (revised)** | **A database trigger** that refuses answers to outcome checks from anything but the Python route; **a small, schema-tolerant Next.js guard** that hides them and refuses them; and **outcome checks kept off** wherever Next.js serves the database until that guard is live. Details in §3. |
+| **Rationale** | The production design shares one database between Next.js and the new stack (§3.2). The trigger holds even against an old Next.js deploy. The guard removes the confusing card. The setting keeps checks away from users until both are in place. |
+| **Risks** | One small change in the legacy app, an exception to "new work in the new stack". Until the guard is deployed, recovery stays fail-closed in shared environments. |
+| **Fallback** | The trigger only, with outcome checks off until Next.js retires (§3.4). |
 
 ### Decision 7: where the action-log module lives
 
@@ -204,60 +204,85 @@ This is one case of a wider, pre-existing hazard. Two engines deciding and resum
 other's runs on one database is unsafe in general: today a Python-started run awaiting approval
 can be resumed by the legacy TypeScript engine.
 
-### 3.2 Where the two apps run today
+### 3.2 Where the two apps run, and where they are meant to run
 
-- **GCP:** only the Next.js app is deployed, on its own database. Its deploy applies
-  `db/schema.sql`. No Alembic migration has ever run there.
-- **Local:** the Python backend shares `agent_studio` with Next.js (shared sign-in), but
-  Alembic is never run on it. Migrations run only on `agent_studio_v2`, which Next.js does not
-  use.
-- **So today no database is both served by Next.js and on Phase 1b's schema.** The
-  recommendation keeps it that way by rule, not by habit.
+> **Revised on 2026-12-10, after this package was first pushed.** The first version
+> recommended "one engine per database, enforced at migration time". It assumed no database is
+> both served by Next.js and migrated by Alembic. The repository's production design says
+> otherwise, so that rule would hold Phase 1b out of production until Next.js retires.
 
-### 3.3 Recommended approach
+- **Production design** (`deploy/4-deploy-stack.sh`; commit `08c67b6`, "Alembic takes over the
+  schema in deploys"):
+  - The Python and React stack is deployed as its own Cloud Run service **beside the Next.js
+    service, on the same Cloud SQL database**, so people can move across at their own pace.
+  - Its deploy runs Alembic on that shared database. The first run stamps the Next.js-built
+    schema as the baseline; later runs apply newer migrations, which stay additive while
+    Next.js runs.
+  - **Phase 1b's migrations would therefore reach a database Next.js serves.**
+- **Whether that script has been run on GCP is not recorded in the repository.** Confirm with
+  the deploy owner (blocker 2 in §5).
+- **Local:** the Python backend shares `agent_studio` with Next.js for sign-in, but Alembic is
+  never run on it. Migrations run only on `agent_studio_v2`, which Next.js does not use.
 
-**1. One engine per database, enforced by the migrations.**
-- Migration 0007 refuses to run unless the database carries an explicit marker: a one-row
-  table, `platform_engine` = `python`.
-- The marker is written by a deliberate, documented step when a database is handed to the
-  Python engine. It is never written on a database Next.js serves.
-- A Next.js database therefore cannot reach Phase 1b's schema by accident, so outcome checks
-  cannot exist where the legacy app runs.
-- The test databases (`agent_studio_v2`, CI) get the marker in their setup.
+### 3.3 Recommended approach (revised)
 
-**2. A database guard on outcome-check rows (defence in depth).**
+**1. A database guard on outcome-check rows: mandatory, in migration 0008.**
 - A trigger on `approvals` refuses any change to a row with `kind = 'outcome_check'` unless
   the transaction has set `agent_studio.writer = 'python'`.
 - The Python outcome-check route sets it with `set_config(…, true)`, which is local to the
   transaction.
-- Any other writer is refused by the database: a legacy app, a script, or a future client.
-  Nothing is recorded.
+- Any other writer fails and records nothing: the Next.js decision route, an older deploy, or
+  a script.
+- **This alone makes the worst outcomes impossible:**
+  - a factual answer recorded as an authorisation;
+  - the legacy engine re-running the action. Its resume already skips runs in
+    `awaiting_outcome_check` (§3.1).
 
-**3. No change to the Next.js app.** This is consistent with the rule that new work happens in
-the Python and React stack. Next.js keeps working unchanged on its own databases until it
-retires.
+**2. A small, schema-tolerant guard in Next.js, shipped before any Phase 1b migration reaches
+a database it serves.** About one day, plus one Next.js deploy.
+- In its three approval reads (inbox, decision route, run pages and stream), add the filter
+  `coalesce(to_jsonb(ap)->>'kind', 'action') = 'action'`. It works whether or not the column
+  exists, so the same build runs on databases before and after 0008.
+- The decision route answers 409 for any other kind: "Answer this in the new Agent Studio."
+- Show unknown run statuses as "Waiting" or "Ended", not raw values.
+- This is a protective change to the legacy app, not new functionality. It is the one
+  exception to building everything in the new stack, and is recorded as such.
 
-**Why this rather than patching Next.js:**
+**3. Outcome checks stay off until the guard is live.** `OUTCOME_CHECKS_ENABLED` stays off in
+any environment whose database Next.js serves, until the guard is deployed there.
+- Until then, recovery stays fail-closed (Decision 2), which is safe.
+- The release checklist for the stack deploy records the check.
 
-| Option | Protects an old Next.js deploy? | New Next.js work | Covers the wider cross-engine hazard? |
+**Why this rather than the alternatives:**
+
+| Option | Safe with an old Next.js deploy? | Lets Phase 1b reach production before Next.js retires? | Work |
 |---|---|---|---|
-| **A. One engine per database plus the trigger (recommended)** | Yes. The database enforces it. | None | Yes |
-| B. Patch Next.js to filter `kind = 'action'` and refuse outcome checks | Only once deployed. GCP's schema job would also need the column, or the patched queries fail there. | About 1 day, plus a GCP deploy | No |
-| C. A separate `outcome_checks` table | Yes | None | No. It also departs from ADR-006 amendment 2, and loses the shared inbox, notifications and roles. |
+| **A. Trigger + Next.js guard + setting (recommended)** | Yes. The trigger refuses; the guard hides the checks once deployed. | Yes | About 0.5 day in stage 1, plus 1 day in Next.js |
+| B. One engine per database (the first version) | Yes | **No.** It waits for Next.js retirement, or for a database split. | About 0.5 day |
+| C. Trigger only | Yes, nothing is recorded. But Next.js still lists the check, and Approve fails with an error. | Yes | About 0.5 day |
+| D. A separate `outcome_checks` table | Yes | Yes | Departs from ADR-006 amendment 2; loses the shared inbox, notifications and roles |
 
 ### 3.4 Fallback
 
-**Only if** both apps must share a Phase 1b database before Next.js retires, patch Next.js
-(option B):
-- filter `kind = 'action'` in its three approval reads;
-- refuse outcome checks in its decision route;
-- show unknown run statuses as "Waiting".
+**If no Next.js change is acceptable at all,** take option C: the trigger only. Users of the
+legacy inbox would see a check they cannot answer there. Pair it with a short notice to
+users, and keep outcome checks off until Next.js retires.
 
-Keep the trigger, write the marker, and record the exception.
+### 3.5 Wider issue for production (not Phase 1b)
 
-### 3.5 Cost in Phase 1b
+Two engines on one database can decide and resume **each other's** runs. Today a Python-started
+run that awaits approval can be resumed by the legacy TypeScript engine. That hazard exists
+regardless of outcome checks.
+- **Recommendation for the production cut-over:** each engine resumes only the runs it
+  started (a run-ownership rule), or approvals move wholly to the new stack before ADK or
+  Phase 1b features are used in production.
+- This is listed as a production-adoption blocker in the review package.
 
-About half a day in stage 1: the marker check in 0007, the trigger in 0008, and their tests.
+### 3.6 Cost in Phase 1b
+
+- About half a day in stage 1: the trigger in 0008 and its tests.
+- About one day in Next.js for the guard: before the first production deploy of 0008, not
+  before stage 1.
 
 ---
 
@@ -267,7 +292,7 @@ About half a day in stage 1: the marker check in 0007, the trigger in 0008, and 
 
 | Migration | Risk | Rollback | Why |
 |---|---|---|---|
-| 0007 `action_log` | Low (plus the marker check, §3) | **Easy:** drop the table | New table; only new code writes it. The risk is in the `agent_studio_v2` adoption of the spike's table, which is rehearsed. |
+| 0007 `action_log` | Low | **Easy:** drop the table | New table; only new code writes it. The risk is in the `agent_studio_v2` adoption of the spike's table, which is rehearsed. |
 | 0008 `approvals.kind` plus the trigger | Medium | Medium: drop the trigger and the column, after confirming no outcome check is pending | Adds a guard to a table the live approval flow writes. A wrong trigger condition would block real approvals. |
 | **0009 run statuses plus `cancel_requested_at`** | **Highest** | **Hardest:** the downgrade must refuse while any run uses a new status | Replaces the check constraint on `runs`, the busiest table. Every reader of `runs.status` must cope with two new values. |
 | 0010 action keys | Low to medium | Easy: drop the columns and indexes (the keys are lost; recovery falls back to class D) | Nullable columns. The unique partial indexes must behave under concurrent inserts. |
@@ -299,7 +324,7 @@ About half a day in stage 1: the marker check in 0007, the trigger in 0008, and 
 | Downgrade refusal | The downgrade raises a clear error when a run uses a new status, and succeeds once none does | 0009 |
 | **Old code on the new schema** | Run the current release's test suite against the migrated schema, so that a deploy where the schema lands before the code is safe | 0007–0011 |
 | Trigger correctness | Approvals of `kind = 'action'` are never affected. Outcome checks: refused without the writer setting, accepted with it, and the setting does not leak beyond its transaction (connection pooling) | 0008 |
-| Marker check | 0007 refuses without `platform_engine`, and passes on the test databases and in CI | 0007 |
+| Next.js coexistence | On a migrated copy: the Next.js inbox, decision route and run pages, with and without the guard; the trigger refuses its answer; its resume skips `awaiting_outcome_check` | 0008, 0009 |
 | Key races | Two concurrent recoveries of one action: exactly one row wins, through `insert … on conflict`, never check-then-insert | 0010 |
 | Adoption rehearsal | On a copy of `agent_studio_v2`: rename the spike's `action_log`, apply 0007, copy the rows, mark the spike's outcome rows with `kind`, and check counts | 0007, 0008 |
 | Cascades and retention | Deleting a run deletes its log rows and jobs; deleting a workspace deletes everything | 0007, 0011 |
@@ -320,7 +345,7 @@ The score measures readiness to start stage 1.
 | Architecture decisions and sign-off | 25 | 6 | Decision 2 agreed. The package is ready. Eight decisions and the ADR-005/006 amendments await review. |
 | Reviews of the inputs (inventory R3, spike-code triage R12) | 10 | 3 | Both written; neither reviewed |
 | Product decisions (UX D1–D5) | 5 | 1 | Recommendations exist; no answers yet |
-| Delivery readiness (people, environments) | 15 | 8 | Test databases and CI are ready. Not confirmed: staffing; a test environment for the worker (needed in week 4); the database rule (Decision 6). |
+| Delivery readiness (people, environments) | 15 | 8 | Test databases and CI are ready. Not confirmed: staffing; a test environment for the worker (needed in week 4); whether the new stack already runs on the shared production database (Decision 6). |
 | **Total** | **100** | **62** | |
 
 **After the Tech Architect's sign-off and the two reviews,** the score rises to about 90%.
@@ -331,7 +356,7 @@ The rest is staffing and the worker test environment, which are needed by week 4
 | # | Blocker | Owner | Blocks | Effort |
 |---|---|---|---|---|
 | 1 | **Tech Architect sign-off:** ADR-005 and ADR-006 amendments (R1), plus Decisions 1, 3, 4, 7, 8 and 9 | Tech Architect | Stage 1 | About 1 day of review |
-| 2 | **Decision 6: the one-engine-per-database rule.** Stage 1's migrations enforce it. | Tech Architect, with the programme owner | Stage 1 | Part of 1 |
+| 2 | **Decision 6 (revised): trigger, Next.js guard, setting.** And confirm with the deploy owner whether `4-deploy-stack.sh` already runs the new stack on the shared production database. | Tech Architect, programme owner, deploy owner | Stage 1 (the trigger); production (the guard) | Part of 1, plus a 30-minute check |
 | 3 | **Tool inventory review (R3)** and **spike-code triage review (R12)** | Tech Architect and an engineer | Stage 2 (the module is built from both) | About 1 day |
 | 4 | **Staffing confirmed:** two backend engineers and one frontend engineer, about 5 weeks | Programme owner | The calendar | Admin |
 | 5 | **Outcome-check UX decisions (Decision 5, R2)** | Product and the Finance owner | Stages 5 and 6 (week 3); not stage 1 | 1 hour |
@@ -355,7 +380,7 @@ The rest is staffing and the worker test environment, which are needed by week 4
 | Decision 2: fail closed until outcome checks are on | **Agreed** | Programme | 2026-12-10 |
 | Decisions 3, 4, 7, 8, 9 | | | |
 | Decision 5: outcome-check UX D1–D5 | | Product | |
-| Decision 6: one engine per database, plus the trigger | | | |
+| Decision 6 (revised): trigger, Next.js guard, setting | | | |
 | Tool inventory (R3) and spike-code triage (R12) | | | |
 | Staffing for about 5 weeks | | Programme owner | |
 | **Go for stage 1** | Go / No-go | | |
