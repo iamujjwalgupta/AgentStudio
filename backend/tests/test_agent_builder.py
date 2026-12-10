@@ -98,7 +98,7 @@ async def test_publishing_numbers_after_the_highest_version_kept(ws, seed, monke
     # Phase 0's test copy of agent B: reset to v1 live with a v2 still saved; publishing as v2 failed.
     from app.repositories import agent_edit
 
-    async def passes(*_: object) -> list[str]:
+    async def passes(*_: object, **__: object) -> list[str]:
         return []
 
     monkeypatch.setattr(agent_edit, "publish_checks", passes)

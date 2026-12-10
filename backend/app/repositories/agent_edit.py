@@ -421,9 +421,13 @@ def publish_problems(spec: Any, conn_kind_by_id: dict[str, str] | None = None) -
     return fails
 
 
-async def publish_checks(session: AsyncSession, org_id: str, spec: Any, keys: Keys) -> list[str]:
-    """publish_problems, and the model it runs on must be reachable: published means anyone can run it."""
+async def publish_checks(
+    session: AsyncSession, org_id: str, spec: Any, keys: Keys, *, adk_runtime_enabled: bool = False
+) -> list[str]:
+    """publish_problems, the runtime it asks for must be enabled here, and the model it runs on
+    must be reachable: published means anyone can run it."""
     from app.engine.orchestrator import engine_of
+    from app.engine.runtime_choice import runtime_problem
 
     kinds = {
         r["id"]: r["kind"]
@@ -432,6 +436,9 @@ async def publish_checks(session: AsyncSession, org_id: str, spec: Any, keys: Ke
         )
     }  # noqa: E501
     fails = publish_problems(spec, kinds)
+    runtime = runtime_problem(spec, adk_runtime_enabled)
+    if runtime:
+        fails.insert(0, runtime)
     engine = engine_of(spec)
     try:
         await engine_access(

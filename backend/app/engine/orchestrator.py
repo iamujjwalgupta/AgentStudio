@@ -30,6 +30,7 @@ from app.engine.figures import queries_data, refusal, run_known, untraced
 from app.engine.guardrails import check_rate_limit, dlp_options, mask_pii
 from app.engine.review import review_run
 from app.engine.run_input import effective_gate, raised_by_floor
+from app.engine.runtime_choice import CLASSIC, runtime_of, runtime_problem
 from app.export.js import UNDEFINED, num_str, slice16, stringify, text, trim, truthy
 from app.export.prompt import build_system_prompt, normalise_inputs
 from app.llm import transport
@@ -418,6 +419,19 @@ async def _heartbeat(deps: Deps, run_id: str) -> None:
             )
 
 
+async def _refused_runtime(deps: Deps, run: dict[str, Any], user: dict[str, Any]) -> bool:
+    """Fails a run whose spec asks for a runtime that may not run here (ADK while it is
+    switched off, or an unknown one), with the reason and an audit entry. True if refused."""
+    problem = runtime_problem(run["spec"] or {}, deps.settings.adk_runtime_enabled)
+    if problem is None:
+        return False
+    await finish(deps, run["id"], "failed", None, problem, NO_USAGE)
+    await deps.audit(
+        run["org_id"], user, "Refused run on a disabled runtime", "run", run["id"], {"runtime": runtime_of(run["spec"])}
+    )
+    return True
+
+
 async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: bool = False) -> None:
     """Drives the plan–act–observe loop until the run completes or reaches an
     approval gate. `held_lease`: set by resume_after_approvals, which has already
@@ -450,9 +464,11 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         await execute_swarm_run(deps, run, user)
         return
 
-    # An agent version that chose ADK runs there (Phase 0 spike; docs/adr/ADR-002). Imported
-    # only then: the app's own environment does not install google-adk.
-    if spec.get("runtime") == "adk":
+    # An agent version that chose ADK runs there (docs/adr/ADR-002), only where ADK is
+    # enabled (runtime_choice). Imported only then, so classic runs never load ADK.
+    if runtime_of(spec) != CLASSIC:
+        if await _refused_runtime(deps, run, user):
+            return
         from app.adk.runtime import execute
 
         await execute(deps, run, user)
@@ -1002,7 +1018,9 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
         r=run_id,
     )
     spec = run["spec"] or {}
-    if spec.get("runtime") == "adk":  # Phase 0, Spike 2: the ADK runtime resumes its own session
+    if runtime_of(spec) != CLASSIC:  # the ADK runtime resumes its own session
+        if await _refused_runtime(deps, run, user):
+            return
         from app.adk.runtime import resume
 
         await resume(deps, run, user)

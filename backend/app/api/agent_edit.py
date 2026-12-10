@@ -247,7 +247,10 @@ async def publish(agent_id: str, request: Request, user: CurrentUser, session: S
     if not agent:
         return JSONResponse({"error": "Not found"}, status_code=404)
     spec = agent["draft_spec"]
-    fails = await edit.publish_checks(session, user.org_id, spec, Deps.of(request.app).keys)
+    deps = Deps.of(request.app)
+    fails = await edit.publish_checks(
+        session, user.org_id, spec, deps.keys, adk_runtime_enabled=deps.settings.adk_runtime_enabled
+    )
     if fails:
         return JSONResponse({"error": " ".join(fails)}, status_code=400)
     # After the highest version saved, not the live one: a version can exist above the live

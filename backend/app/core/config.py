@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = False
     scheduler_interval_seconds: float = 60
 
+    # Agent versions that choose the ADK runtime run only where this is on. Off by default:
+    # ADK being installed puts no agent on it, and turning it off is the kill switch (no new
+    # ADK run starts, no paused one resumes). docs/adr/evidence/phase-1a-plan.md, WS3.
+    adk_runtime_enabled: bool = False
+
     # The built React app (frontend/dist), served by the API itself in production so
     # one container is the whole app. Unset in development, where Vite serves it.
     frontend_dist: str | None = None
