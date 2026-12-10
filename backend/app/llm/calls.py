@@ -39,6 +39,9 @@ class StepOut:
     gemini: list[dict[str, Any]] | None = None
     # Set when a step ran on another model than the access names (Flash stepping up to Pro).
     model: str | None = None
+    # Served from a recording (MODEL_MODE=replay; never in production): no provider was
+    # called, so it is metered at zero cost and kept out of usage limits (ADR-004, amendment).
+    replayed: bool = False
 
 
 class ModelCallError(Exception):

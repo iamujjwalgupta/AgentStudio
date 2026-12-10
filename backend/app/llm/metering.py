@@ -155,9 +155,17 @@ async def assert_within_limits(
             )
 
 
-async def record_usage(session: AsyncSession, secret: str, meter: Meter, provider: str, model: str, u: Usage) -> None:
+def priced(model: str, u: Usage, replayed: bool = False) -> float:
+    """What a call cost: nothing when it was replayed from a recording (no provider was called)."""
+    return 0.0 if replayed else cost_of(model or "", u.input, u.output, u.cache_read, u.cache_write)
+
+
+async def record_usage(
+    session: AsyncSession, secret: str, meter: Meter, provider: str, model: str, u: Usage, replayed: bool = False
+) -> None:
     """Records one model call, then sends the 80% warning when it crossed it. Never
-    raises: metering must not break the work it measures."""
+    raises: metering must not break the work it measures. A replayed call is recorded at
+    zero cost and marked, so limits and the Usage page leave it out (they count tokens too)."""
     if not (u.input or u.output or u.cache_read or u.cache_write):
         return
     try:
@@ -166,17 +174,19 @@ async def record_usage(session: AsyncSession, secret: str, meter: Meter, provide
                 text(
                     """insert into usage_events (org_id, provider, model, feature, agent_id, run_id, user_id,
                                                  input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
-                                                 cost_usd)
+                                                 cost_usd, replayed)
                        values (cast(:o as uuid), :p, :m, :f, cast(:a as uuid), cast(:r as uuid), cast(:u as uuid),
-                               :i, :out, :cr, :cw, :cost)"""
+                               :i, :out, :cr, :cw, :cost, :replayed)"""
                 ),
                 {
                     "o": meter.org_id, "p": provider, "m": model or "", "f": meter.feature, "a": meter.agent_id,
                     "r": meter.run_id, "u": meter.user_id, "i": u.input, "out": u.output, "cr": u.cache_read,
-                    "cw": u.cache_write, "cost": cost_of(model or "", u.input, u.output, u.cache_read, u.cache_write),
+                    "cw": u.cache_write, "cost": priced(model, u, replayed), "replayed": replayed,
                 },
             )  # fmt: skip
         await session.commit()
+        if replayed:  # counts against no limit, so it cannot cross one
+            return
         limits = await _applying(session, meter.org_id, provider, meter.agent_id)
         if not limits:
             return

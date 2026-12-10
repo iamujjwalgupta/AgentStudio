@@ -289,7 +289,7 @@ async def _metered_step(
     out = await model_step(deps.http, access, system, messages, max_tokens, tools)
     async with deps.session() as s:
         meter = Meter(run["org_id"], "agent_run", run["agent_id"], run["id"], run.get("started_by"))
-        await record_usage(s, deps.secret, meter, access.engine, access.model, out.usage)
+        await record_usage(s, deps.secret, meter, access.engine, access.model, out.usage, out.replayed)
     return out
 
 

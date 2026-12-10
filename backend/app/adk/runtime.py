@@ -241,7 +241,11 @@ async def _pause(r: AdkRun, drv: Driver, events: list[Event], why: str) -> None:
         o=t["out"],
         cr=t["cache_read"],
         cw=t["cache_write"],
-        cost=num_str(cost_of(r.model_used or r.access.model, t["in"], t["out"], t["cache_read"], t["cache_write"])),
+        cost=num_str(
+            0.0
+            if t.get("replayed")
+            else cost_of(r.model_used or r.access.model, t["in"], t["out"], t["cache_read"], t["cache_write"])
+        ),
     )
     for k in t:
         t[k] = 0

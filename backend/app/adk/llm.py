@@ -191,7 +191,10 @@ class PlatformLlm(BaseLlm):
                 r.engine,
                 model,
                 res.usage,
+                res.replayed,
             )
+        if res.replayed:  # served from a recording: the run is priced at nothing
+            r.tok["replayed"] = 1
         r.tok["in"] += res.usage.input
         r.tok["out"] += res.usage.output
         r.tok["cache_read"] += res.usage.cache_read

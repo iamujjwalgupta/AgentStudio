@@ -24,16 +24,16 @@ async def ws(api, seed):
     )
 
     async def call(org, *, provider="gemini", model="gemini-2.5-pro", feature="agent_run", agent=None, run=None,
-                   user=None, inp=0, out=0, cr=0, cw=0, usd=0.0, at=None, ago="1 hour"):  # fmt: skip
+                   user=None, inp=0, out=0, cr=0, cw=0, usd=0.0, at=None, ago="1 hour", replayed=False):  # fmt: skip
         await seed.sql(
             """insert into usage_events (org_id, provider, model, feature, agent_id, run_id, user_id, input_tokens,
-                                         output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, at)
+                                         output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, replayed, at)
                values (cast(:o as uuid), :p, :m, :f, cast(:a as uuid), cast(:r as uuid), cast(:u as uuid),
-                       :i, :ou, :cr, :cw, :usd,
+                       :i, :ou, :cr, :cw, :usd, :rp,
                        coalesce(cast(cast(:at as text) as timestamptz),
                                 now() - cast(cast(:ago as text) as interval)))""",
             o=org, p=provider, m=model, f=feature, a=agent, r=run, u=user, i=inp, ou=out, cr=cr, cw=cw, usd=usd,
-            at=at, ago=ago,
+            at=at, ago=ago, rp=replayed,
         )  # fmt: skip
 
     def as_(person):
@@ -69,6 +69,7 @@ async def test_the_overview(ws, seed):
     )
     await call(org, provider="openai", model="gpt-4o", inp=50, usd=0.01, ago="2 hours")  # no key any more
     await call(org, inp=999_999, usd=99, ago="400 days")  # long before this month
+    await call(org, agent=agent, run=run, inp=5_000_000, ago="5 minutes", replayed=True)  # a replay: left out
     async with ws["as"](ws["bob"]) as client:
         body = (await client.get("/api/usage?days=7")).json()
 
@@ -108,6 +109,7 @@ async def test_limits_how_far_into_them_and_alerts_named_after_their_key(ws, see
     gone = "00000000-0000-4000-8000-0000000000aa"
     await call(org, inp=600, usd=1.0, ago="1 minute")
     await call(org, agent=agent, out=100, usd=3.0, ago="1 minute")
+    await call(org, agent=agent, inp=900_000, ago="1 minute", replayed=True)
     async with ws["as"](ws["ann"]) as client:
         for body in (
             {"scope": "provider", "target": "gemini", "period": "month", "maxTokens": 1000},

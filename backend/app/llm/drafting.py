@@ -75,7 +75,7 @@ async def draft_text(
         raise WorkspaceKeyError(
             f"The workspace AI key ({label}) is unavailable: {slice16(str(e), 300)} {CHANGE_IT}"
         ) from None
-    await record_usage(session, keys.secret, meter, access.engine, out.model or access.model, out.usage)
+    await record_usage(session, keys.secret, meter, access.engine, out.model or access.model, out.usage, out.replayed)
     return "\n".join(b["text"] for b in out.content if b.get("type") == "text")
 
 

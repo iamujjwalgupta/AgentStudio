@@ -184,3 +184,106 @@ def test_production_refuses_any_mode_but_live(monkeypatch):
     monkeypatch.setenv("MODEL_MODE", "replay")
     with pytest.raises(RuntimeError, match="refused in production"):
         transport.mode()
+
+
+async def _recorded(monkeypatch, run_id: str, messages: list[dict], text: str) -> dict:
+    """One recorded call for a run that opened with these messages: its cassette, as written."""
+    monkeypatch.setenv("MODEL_MODE", "record")
+    transport.bind_run(run_id)
+
+    async def live():
+        return reply(text)
+
+    await transport.through(ACCESS, "sys", messages, TOOLS, live)
+    return transport._read(transport._dir() / f"{run_id}.json")
+
+
+async def test_a_replayed_reply_is_marked_and_a_live_one_is_not(cassettes, monkeypatch):
+    monkeypatch.setenv("MODEL_MODE", "record")
+
+    async def live():
+        return reply("one")
+
+    recorded = await transport.through(ACCESS, "sys", MESSAGES, TOOLS, live)
+    monkeypatch.setenv("MODEL_MODE", "replay")
+    replayed = await transport.through(ACCESS, "sys", MESSAGES, TOOLS, live)
+    # The marker is what meters a replay at zero cost and outside every limit (WS5).
+    assert (recorded.replayed, replayed.replayed) == (False, True)
+
+
+async def test_each_run_claims_the_pending_cassette_that_starts_like_it(cassettes, monkeypatch):
+    other = [{"role": "user", "content": "Begin with account 4200."}]
+    pending = cassettes / "pending"
+    pending.mkdir()
+    for run_id, messages, text in (("rec-a", MESSAGES, "about 4100"), ("rec-b", other, "about 4200")):
+        await _recorded(monkeypatch, run_id, messages, text)
+        (cassettes / f"{run_id}.json").rename(pending / f"{run_id}.json")
+    monkeypatch.setenv("MODEL_MODE", "replay")
+
+    async def never():
+        raise AssertionError("replay called the provider")
+
+    # Started in the opposite order from the files' names: each still gets its own case.
+    transport.bind_run("run-b")
+    b = await transport.through(ACCESS, "sys", other, TOOLS, never)
+    transport.bind_run("run-a")
+    a = await transport.through(ACCESS, "sys", MESSAGES, TOOLS, never)
+    assert (a.content[0]["text"], b.content[0]["text"]) == ("about 4100", "about 4200")
+    assert sorted(p.name for p in pending.iterdir()) == []
+    assert (cassettes / "run-a.json").exists() and (cassettes / "run-b.json").exists()
+
+
+async def test_a_run_never_takes_another_cases_cassette(cassettes, monkeypatch):
+    pending = cassettes / "pending"
+    pending.mkdir()
+    await _recorded(monkeypatch, "rec-a", MESSAGES, "about 4100")
+    (cassettes / "rec-a.json").rename(pending / "rec-a.json")
+    monkeypatch.setenv("MODEL_MODE", "replay")
+    transport.bind_run("run-x")
+    other = [{"role": "user", "content": "Begin with account 4200."}]
+
+    async def never():
+        raise AssertionError("replay called the provider")
+
+    with pytest.raises(transport.CassetteError, match="none in pending/ starts with this run's first request"):
+        await transport.through(ACCESS, "sys", other, TOOLS, never)
+    assert (pending / "rec-a.json").exists()  # left for the run it belongs to
+
+
+async def test_two_runs_of_the_same_case_take_one_cassette_each(cassettes, monkeypatch):
+    pending = cassettes / "pending"
+    pending.mkdir()
+    for run_id, text in (("rec-1", "first"), ("rec-2", "second")):
+        await _recorded(monkeypatch, run_id, MESSAGES, text)
+        (cassettes / f"{run_id}.json").rename(pending / f"{run_id}.json")
+    monkeypatch.setenv("MODEL_MODE", "replay")
+
+    async def never():
+        raise AssertionError("replay called the provider")
+
+    served = []
+    for run_id in ("run-1", "run-2"):
+        transport.bind_run(run_id)
+        served.append((await transport.through(ACCESS, "sys", MESSAGES, TOOLS, never)).content[0]["text"])
+    assert sorted(served) == ["first", "second"]
+    transport.bind_run("run-3")
+    with pytest.raises(transport.CassetteError, match="No cassette for run run-3"):
+        await transport.through(ACCESS, "sys", MESSAGES, TOOLS, never)
+
+
+async def test_a_cassette_claimed_by_another_run_meanwhile_is_skipped(cassettes, monkeypatch):
+    pending = cassettes / "pending"
+    pending.mkdir()
+    await _recorded(monkeypatch, "rec-1", MESSAGES, "one")
+    (cassettes / "rec-1.json").rename(pending / "rec-1.json")
+    request = transport._request(ACCESS, "sys", MESSAGES, TOOLS)
+    real_replace = transport.os.replace
+
+    def raced(src, dst):
+        real_replace(src, cassettes / "someone-else.json")  # taken between the read and the rename
+        raise FileNotFoundError(src)
+
+    monkeypatch.setattr(transport.os, "replace", raced)
+    with pytest.raises(transport.CassetteError, match="No cassette"):
+        transport._claim("run-9", request)
+    assert not (cassettes / "run-9.json").exists()

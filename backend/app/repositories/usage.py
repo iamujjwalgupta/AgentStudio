@@ -90,7 +90,7 @@ async def used_since(session: AsyncSession, org_id: str, scope: str, target: str
     r = await _one(
         session,
         f"""select coalesce(sum({TOKENS}), 0)::float8 as tokens, coalesce(sum(cost_usd), 0)::float8 as usd
-              from usage_events where org_id = cast(:o as uuid) and at >= :since and {on}""",
+              from usage_events where org_id = cast(:o as uuid) and at >= :since and not replayed and {on}""",
         o=org_id,
         since=since,
         t=target,
@@ -132,19 +132,20 @@ async def usage_overview(session: AsyncSession, org_id: str, days: int, *, serve
                    coalesce(sum(cache_read_tokens), 0)::float8 as cache_read,
                    coalesce(sum(cache_write_tokens), 0)::float8 as cache_write,
                    coalesce(sum({TOKENS}), 0)::float8 as tokens, coalesce(sum(cost_usd), 0)::float8 as usd
-              from usage_events where org_id = cast(:o as uuid) and at >= :since group by provider""",
+              from usage_events where org_id = cast(:o as uuid) and at >= :since and not replayed group by provider""",
         **month,
     )
     per_model_month = await _all(
         session,
         """select model, coalesce(sum(cache_read_tokens), 0)::float8 as cache_read, provider
-             from usage_events where org_id = cast(:o as uuid) and at >= :since group by model, provider""",
+             from usage_events where org_id = cast(:o as uuid) and at >= :since and not replayed
+            group by model, provider""",
         **month,
     )
     today = await _all(
         session,
         f"""select provider, coalesce(sum({TOKENS}), 0)::float8 as tokens, coalesce(sum(cost_usd), 0)::float8 as usd
-              from usage_events where org_id = cast(:o as uuid) and at >= :since group by provider""",
+              from usage_events where org_id = cast(:o as uuid) and at >= :since and not replayed group by provider""",
         o=org_id,
         since=starts["day"],
     )
@@ -179,7 +180,7 @@ async def usage_overview(session: AsyncSession, org_id: str, days: int, *, serve
                    coalesce(sum(e.cost_usd), 0)::float8 as usd, count(*)::int as calls,
                    count(distinct e.run_id)::int as runs
               from usage_events e join agents a on a.id = e.agent_id
-             where e.org_id = cast(:o as uuid) and e.at >= :since
+             where e.org_id = cast(:o as uuid) and e.at >= :since and not e.replayed
              group by a.id, a.name, a.status order by tokens desc limit 25""",
         **month,
     )
@@ -187,7 +188,7 @@ async def usage_overview(session: AsyncSession, org_id: str, days: int, *, serve
         session,
         f"""select feature, coalesce(sum({TOKENS}), 0)::float8 as tokens, coalesce(sum(cost_usd), 0)::float8 as usd,
                    count(*)::int as calls
-              from usage_events where org_id = cast(:o as uuid) and at >= :since
+              from usage_events where org_id = cast(:o as uuid) and at >= :since and not replayed
              group by feature order by tokens desc""",
         **month,
     )
@@ -197,7 +198,7 @@ async def usage_overview(session: AsyncSession, org_id: str, days: int, *, serve
                    coalesce(sum({E_TOKENS}), 0)::float8 as tokens,
                    coalesce(sum(e.cost_usd), 0)::float8 as usd, count(*)::int as calls
               from usage_events e left join users us on us.id = e.user_id
-             where e.org_id = cast(:o as uuid) and e.at >= :since
+             where e.org_id = cast(:o as uuid) and e.at >= :since and not e.replayed
              group by e.user_id, us.name order by tokens desc limit 15""",
         **month,
     )
@@ -205,7 +206,7 @@ async def usage_overview(session: AsyncSession, org_id: str, days: int, *, serve
         session,
         f"""select provider, model, coalesce(sum({TOKENS}), 0)::float8 as tokens,
                    coalesce(sum(cost_usd), 0)::float8 as usd, count(*)::int as calls
-              from usage_events where org_id = cast(:o as uuid) and at >= :since
+              from usage_events where org_id = cast(:o as uuid) and at >= :since and not replayed
              group by provider, model order by tokens desc""",
         **month,
     )
@@ -214,7 +215,7 @@ async def usage_overview(session: AsyncSession, org_id: str, days: int, *, serve
         f"""select r.id::text, r.agent_id::text, coalesce(a.name, 'Deleted agent') as agent, r.status, r.started_at,
                    coalesce(sum({E_TOKENS}), 0)::float8 as tokens, coalesce(sum(e.cost_usd), 0)::float8 as usd
               from usage_events e join runs r on r.id = e.run_id left join agents a on a.id = r.agent_id
-             where e.org_id = cast(:o as uuid) and e.at >= :since
+             where e.org_id = cast(:o as uuid) and e.at >= :since and not e.replayed
              group by r.id, r.agent_id, a.name, r.status, r.started_at order by tokens desc limit 10""",
         **month,
     )
@@ -437,7 +438,7 @@ async def usage_csv(session: AsyncSession, org_id: str, *, previous: bool) -> tu
                   e.input_tokens, e.output_tokens, e.cache_read_tokens, e.cache_write_tokens,
                   e.cost_usd::float8 as cost_usd
              from usage_events e left join agents a on a.id = e.agent_id left join users us on us.id = e.user_id
-            where e.org_id = cast(:o as uuid) and e.at >= :start and e.at < :finish order by e.at""",
+            where e.org_id = cast(:o as uuid) and e.at >= :start and e.at < :finish and not e.replayed order by e.at""",
         o=org_id,
         start=bounds["start"],
         finish=bounds["finish"],

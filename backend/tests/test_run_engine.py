@@ -7,13 +7,16 @@ the routes around it."""
 import asyncio
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine import guardrails
 from app.llm import step
+from app.repositories.usage import used_since
 from tests.conftest import PASSWORD, needs_db
 
 pytestmark = needs_db
@@ -138,6 +141,48 @@ async def test_a_run_from_start_to_finish(ws, seed):
     assert [a[0] for a in audit][-2:] == ["Started run", "Run completed"]
     usage = await seed.sql("select feature, input_tokens from usage_events where run_id = cast(:r as uuid)", r=run_id)
     assert usage == [("agent_run", 100), ("agent_run", 100)]
+
+
+async def test_a_replayed_run_costs_nothing_and_counts_against_no_limit(ws, seed, tmp_path, monkeypatch):
+    """Record a run, then replay it (ADR-004, Phase 1a WS5): the same answer, no provider
+    called, and the run and its usage rows priced at nothing and marked as replayed."""
+    agent = await ws["agent"]()
+    monkeypatch.setenv("MODEL_CASSETTES", str(tmp_path))
+    monkeypatch.setenv("MODEL_MODE", "record")
+    outside, _ = scripted(answer("All 14 invoices are clean."), answer("Final: nothing to hold."))
+    async with ws["as"](outside) as client:
+        r = await client.post("/api/runs", json={"agentId": agent, "values": {"period": "Q3"}})
+        recorded = r.json()["runId"]
+        assert (await settled(client, recorded))["run"]["status"] == "completed"
+    (tmp_path / "pending").mkdir()
+    (tmp_path / f"{recorded}.json").rename(tmp_path / "pending" / "case.json")
+
+    monkeypatch.setenv("MODEL_MODE", "replay")
+    nothing, sent = scripted()
+    async with ws["as"](nothing) as client:
+        r = await client.post("/api/runs", json={"agentId": agent, "values": {"period": "Q3"}})
+        replayed = r.json()["runId"]
+        body = await settled(client, replayed)
+    assert body["run"]["status"] == "completed" and body["run"]["output"] == "Final: nothing to hold."
+    assert sent == []  # no provider was called
+
+    def cost(run_id: str):
+        return seed.sql("select cost_usd::float8 from runs where id = cast(:r as uuid)", r=run_id)
+
+    assert (await cost(recorded))[0][0] > 0 and (await cost(replayed))[0][0] == 0
+    usage = await seed.sql(
+        "select run_id::text, replayed, cost_usd::float8, input_tokens from usage_events"
+        " where run_id in (cast(:a as uuid), cast(:b as uuid)) order by run_id, at",
+        a=recorded,
+        b=replayed,
+    )
+    rows = {(run, flag, c == 0, tokens) for run, flag, c, tokens in usage}
+    # The tokens are kept, so a replay still shows what the run used; only the price is nothing.
+    assert rows == {(recorded, False, False, 100), (replayed, True, True, 100)}
+
+    async with AsyncSession(seed.engine) as session:
+        used = await used_since(session, ws["ann"]["org"], "agent", agent, datetime.now(UTC) - timedelta(days=1))
+    assert used["tokens"] == 240  # the recorded run's two calls only
 
 
 async def test_why_a_run_does_not_start(ws, seed):

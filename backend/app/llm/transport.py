@@ -8,10 +8,11 @@ it sits this seam:
     replay    the reply served from the run's cassette; no provider is ever called
 
 The mode is set for a process by MODEL_MODE, with the cassettes in MODEL_CASSETTES (a
-directory). A run's cassette is `<run_id>.json`. In replay mode a run without one claims
-`next.json`, the cassette the caller has put there for the next run (renamed to the run's
-own, so the claim survives a restart). Which run is calling is bound by `bind_run`, once
-per run entry point (classic's `advance`, the ADK runtime).
+directory). A run's cassette is `<run_id>.json`. In replay mode a run without one claims,
+on its first call, the cassette in `pending/` that starts with the same request (renamed to
+the run's own, so the claim survives a restart and two runs never share one; `_claim`).
+Which run is calling is bound by `bind_run`, once per run entry point (classic's
+`advance`, the ADK runtime).
 
 A cassette holds each reply whole (it is needed to replay) and each request only as a
 digest and a redacted summary (it can hold customer data, and is not needed to replay).
@@ -19,8 +20,10 @@ Errors are recorded and replayed as raised. Replay serves calls in sequence and 
 each request against the recording (provider, model, the tools offered, the number of
 messages): a mismatch is "cassette drift", never a wrong reply.
 
-Spike code: production would refuse to start in any mode but live, and cassettes from
-real runs would live in a table with DLP (ADR-004 §2.5). Here they are test data only.
+Production refuses every mode but live (`mode`). Cassettes are test data only, kept with
+the eval suites (phase-1a-plan.md WS5); cassettes of real runs would need a table with DLP
+(ADR-004 §2.5). A replayed reply is marked (`StepOut.replayed`): metered at zero cost and
+left out of usage limits.
 """
 
 import base64
@@ -168,7 +171,13 @@ def _step_out(reply: dict[str, Any]) -> StepOut:
         for b, fc in zip(uses, calls, strict=False):
             if isinstance(fc.get("args"), dict) and fc["args"] == b.get("input"):
                 b["input"] = fc["args"]
-    return StepOut(content=content, usage=Usage(**reply.get("usage") or {}), gemini=gemini, model=reply.get("model"))
+    return StepOut(
+        content=content,
+        usage=Usage(**reply.get("usage") or {}),
+        gemini=gemini,
+        model=reply.get("model"),
+        replayed=True,
+    )
 
 
 Live = Callable[[], Awaitable[StepOut]]
@@ -202,15 +211,51 @@ async def _record(path: Path, run_id: str, a: Access, request: dict[str, Any], l
     return out
 
 
-def _claim(run_id: str) -> Path:
+def _first_key(cassette: dict[str, Any]) -> tuple[str, str] | None:
+    """How a cassette's first recorded request is matched: its canonical form, else its digest."""
+    calls = cassette.get("calls") or []
+    first = (calls[0].get("request") if calls else None) or {}
+    for key in ("canonical", "digest"):
+        if first.get(key):
+            return key, first[key]
+    return None
+
+
+def _claim(run_id: str, request: dict[str, Any]) -> Path:
+    """The run's own cassette, claimed on its first call when it has none yet.
+
+    The harness puts the cassettes to replay in `pending/`; a run takes the one whose first
+    recorded request is the run's own first request (canonical form: equal on both runtimes,
+    and across runs of the same case). Each is renamed to the run's own, once: two runs
+    starting at the same moment cannot take the same one, nor the wrong case's. The older
+    single `next.json` is still claimed when nothing pending matches (Phase 0 tooling)."""
     d = _dir()
     own = d / f"{run_id}.json"
-    if not own.exists():
-        nxt = d / "next.json"
-        if not nxt.exists():
-            raise CassetteError(f"No cassette for run {run_id}, and no next.json to claim.")
-        os.replace(nxt, own)
-    return own
+    if own.exists():
+        return own
+    pending = d / "pending"
+    if pending.is_dir():
+        for p in sorted(pending.glob("*.json")):
+            try:
+                found = _first_key(_read(p))
+            except (OSError, ValueError):
+                continue  # claimed by another run while it was read
+            if found and request.get(found[0]) == found[1]:
+                try:
+                    os.replace(p, own)
+                except FileNotFoundError:
+                    continue  # another run took it first
+                return own
+    nxt = d / "next.json"
+    if nxt.exists():
+        try:
+            os.replace(nxt, own)
+            return own
+        except FileNotFoundError:
+            pass
+    raise CassetteError(
+        f"No cassette for run {run_id}: none in pending/ starts with this run's first request, and no next.json."
+    )
 
 
 def _replay(path: Path, request: dict[str, Any], last: Any = None) -> StepOut:
@@ -278,4 +323,4 @@ async def through(
         last: Any = {"system": system, "tools": tools, "messages": messages}
     else:
         last = messages[-1] if messages and seen_mode else None
-    return _replay(_claim(run_id), request, last)
+    return _replay(_claim(run_id, request), request, last)

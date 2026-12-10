@@ -616,7 +616,10 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     # Billed as the model that answered: a step can be passed to a stronger one.
                     res.model or model,
                     res.usage,
+                    res.replayed,
                 )
+            if res.replayed:  # served from a recording: the run is priced at nothing
+                tok["replayed"] = 1
             tok["in"] += res.usage.input
             tok["out"] += res.usage.output
             # Billed at different rates from fresh input; counted separately.
@@ -964,7 +967,11 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     o=tok["out"],
                     cr=tok["cache_read"],
                     cw=tok["cache_write"],
-                    cost=num_str(cost_of(model, tok["in"], tok["out"], tok["cache_read"], tok["cache_write"])),
+                    cost=num_str(
+                        0.0
+                        if tok.get("replayed")
+                        else cost_of(model, tok["in"], tok["out"], tok["cache_read"], tok["cache_write"])
+                    ),
                 )
                 # A gate holds indefinitely by design, which only works if someone knows.
                 held = [text(u.get("name")) for u in tool_uses if gate_of(u.get("name")) == "approval"]
@@ -1179,8 +1186,9 @@ async def finish(
         except Exception:  # noqa: BLE001 - the review reports the missing file
             log.exception("building the run's files failed", extra={"run_id": run_id})
     review = await _review(deps, run_id, effective) if status == "completed" else None
-    # Cost is priced now and stored, so a later rate change never rewrites history.
-    cost = cost_of(u["model"], u["in"], u["out"], u["cache_read"], u["cache_write"])
+    # Cost is priced now and stored, so a later rate change never rewrites history. A run
+    # replayed from a recording called no provider, so it costs nothing (ADR-004).
+    cost = 0.0 if u.get("replayed") else cost_of(u["model"], u["in"], u["out"], u["cache_read"], u["cache_write"])
     row = await deps.one(
         """update runs set status = :status, output = :output, error = :error, ended_at = now(), locked_at = null,
                   model = coalesce(:model, model),
