@@ -176,7 +176,7 @@ Live = Callable[[], Awaitable[StepOut]]
 
 async def _record(path: Path, run_id: str, a: Access, request: dict[str, Any], live: Live) -> StepOut:
     # Small local files, written once per model call: plain blocking I/O is fine for a test seam.
-    cassette = (
+    cassette: dict[str, Any] = (
         _read(path)
         if path.exists()  # noqa: ASYNC240
         else {

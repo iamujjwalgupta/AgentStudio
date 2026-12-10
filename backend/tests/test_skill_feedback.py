@@ -87,7 +87,7 @@ async def test_saving_attaches_to_the_agent(api, seed, ws):
     assert skills == [body["skill"]["id"]]
     trail = await seed.sql(
         "select detail from audit_events where org_id = cast(:o as uuid)"
-        " and action = 'Created skill from human feedback'",
+        " and action = 'Created skill from human feedback' order by at",
         o=ws["ann"]["org"],
     )
     assert {"attachedToAgentId": ws["agent"], "attachedToAgentName": "AP mailer"}.items() <= trail[0][0].items()

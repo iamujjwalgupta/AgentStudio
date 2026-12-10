@@ -255,7 +255,9 @@ async def test_a_run_held_for_approval_keeps_the_cost_of_every_call(ws, seed):
     assert cost > 0 and cost == meter_cost and cache == meter_cache == 4000 and tokens_in == 8000
 
     [(approval,)] = await seed.sql("select id::text from approvals where run_id = cast(:r as uuid)", r=run)
-    async with ws["as"](ws["ava"], outside=metered({"text": "AP could not be emailed."}, {"text": "Final: hold INV-2."})) as c:
+    async with ws["as"](
+        ws["ava"], outside=metered({"text": "AP could not be emailed."}, {"text": "Final: hold INV-2."})
+    ) as c:
         assert (await c.post(f"/api/approvals/{approval}", json={"decision": "approved"})).status_code == 200
     status, total, tokens_in, cache, meter_cost, meter_cache = await run_and_meter(run)
     assert status == "completed"

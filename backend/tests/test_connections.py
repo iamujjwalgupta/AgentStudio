@@ -41,7 +41,8 @@ async def ws(api, seed):
 
 async def audit(seed, org, action):
     return await seed.sql(
-        "select actor_name, entity_id, detail from audit_events where org_id = cast(:o as uuid) and action = :a",
+        "select actor_name, entity_id, detail from audit_events where org_id = cast(:o as uuid) and action = :a"
+        " order by at",
         o=org,
         a=action,
     )
