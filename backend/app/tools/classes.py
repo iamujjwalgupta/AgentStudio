@@ -1,0 +1,106 @@
+"""What each tool does to the world, how a retry of it is made safe, and what may run beside
+it: the classes of docs/adr/evidence/tool-inventory.md, one entry per tool in catalog.TOOLS.
+
+Phase 1a records them and nothing reads them yet: tests/test_tool_classes.py fails when a
+tool is registered without an entry, so none can be added unclassified. The action log
+(Phase 1b) reads `idempotency` and `verify_hint`; the ADK adapter (Phase 2) reads
+`concurrency` through `may_run_together`. Until then every turn runs one call at a time.
+
+effect:
+    none      reads only
+    internal  writes platform rows or files, inside the workspace
+    external  changes something outside the platform
+idempotency (ADR-006 §2.3; `None` for a read, which is repeated freely):
+    natural          A: the same input gives the same end state
+    keyed            B: the target deduplicates on a key we send
+    lookup           C: we search the target for our key marker, then create if absent
+    lookup_internal  C-int: as C, the marker being the action key on the platform's own row
+    none             D: neither; never retried automatically, a person checks the outcome
+concurrency:
+    P  no side effects, and no dependence on another call in the same turn
+    R  reads or writes run-scoped state a later call in the turn may depend on
+    X  an external write: runs alone, in the order the model asked
+"""
+
+from collections.abc import Iterable
+from typing import Literal, NamedTuple
+
+Effect = Literal["none", "internal", "external"]
+Idempotency = Literal["natural", "keyed", "lookup", "lookup_internal", "none"]
+Concurrency = Literal["P", "R", "X"]
+
+
+class ToolClass(NamedTuple):
+    effect: Effect
+    idempotency: Idempotency | None
+    concurrency: Concurrency
+    # Whether its calls go through the action log (query_files: only when it saves a view).
+    logged: bool
+    # Where a person looks to tell whether a class-D call happened ("Did this happen?").
+    verify_hint: str | None = None
+    # The class it moves to once its Phase 1b change lands (tool-inventory.md §3).
+    planned: Idempotency | None = None
+
+
+_READ = ToolClass("none", None, "P", False)
+
+CLASSES: dict[str, ToolClass] = {
+    "web_search": _READ,
+    "fetch_url": _READ,
+    "read_document": _READ,
+    "load_skill": _READ,
+    "github_read_file": _READ,
+    "jira_search_issues": _READ,
+    "kv_get": _READ,
+    "sql_query": _READ,
+    # Upserts its saved view on (run_id, name); later calls in the run read it.
+    "query_files": ToolClass("internal", "natural", "R", True),
+    # A new file and documents row per call today, so a retry duplicates it: C-int once the
+    # action key is stored on the row (tool-inventory.md §2; corrects ADR-006 §2.3, which says A).
+    "write_file": ToolClass("internal", "none", "R", True, planned="lookup_internal"),
+    "present_result": ToolClass("internal", "none", "R", True, planned="lookup_internal"),
+    # A child run per call today: keyed on the parent's call in Phase 1b.
+    "invoke_agent": ToolClass("internal", "none", "R", True, planned="lookup_internal"),
+    "kv_set": ToolClass("external", "natural", "X", True),
+    "s3_upload_file": ToolClass("external", "natural", "X", True),
+    "send_email": ToolClass(
+        "external", "none", "X", True,
+        "Check the recipients' inboxes or your sent mail for the subject {subject} around {time}.",
+    ),
+    # Writes are D unless the connection declares Idempotency-Key support (then B); a read
+    # changes nothing, but every call stays X until methods are told apart.
+    "http_request": ToolClass(
+        "external", "none", "X", True,
+        "Check {connection}'s system for the effect of {method} {path} around {time}.",
+    ),
+    "jira_create_issue": ToolClass(
+        "external", "none", "X", True, "Search {project} for an issue titled {title}.", planned="lookup"
+    ),
+    "github_create_issue": ToolClass(
+        "external", "none", "X", True, "Search {repo} for an issue titled {title}.", planned="lookup"
+    ),
+    "post_message": ToolClass(
+        "external", "none", "X", True, "Look in {channel} for a message around {time} starting “{start}”."
+    ),
+    "post_teams_message": ToolClass(
+        "external", "none", "X", True, "Look in {channel} for a message around {time} starting “{start}”."
+    ),
+    "sql_execute": ToolClass(
+        "external", "none", "X", True,
+        "Check whether these {count} records already show the change: {purpose}.",
+    ),
+}  # fmt: skip
+
+# A tool with no entry (an MCP tool, until an admin rates it): never retried, never beside another.
+UNRATED = ToolClass("external", "none", "X", True, "Check the system this tool acts on for its effect around {time}.")
+
+
+def class_of(tool_id: str) -> ToolClass:
+    return CLASSES.get(tool_id, UNRATED)
+
+
+def may_run_together(tool_ids: Iterable[str]) -> bool:
+    """Whether one model turn's calls may run at the same time: only when every one is P.
+    Any R or X call (or an unrated tool) makes the whole turn run one call at a time."""
+    ids = list(tool_ids)
+    return len(ids) > 1 and all(class_of(t).concurrency == "P" for t in ids)
