@@ -43,6 +43,7 @@ from app.llm.step import model_step
 from app.notify import approver_emails, notify
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.sandbox.js import len16, rx
+from app.tools.call_class import call_class
 from app.tools.registry import model_tools, tool_by_id
 
 log = logging.getLogger(__name__)
@@ -555,6 +556,7 @@ async def _carry_out_decided(
                     redact=lambda s: apply_dlp(s, spec),
                     # What a person approved names the records it changes.
                     hint_args=_with_impact(a["payload"], a["impact"]),
+                    klass=call_class(a["tool"], a["payload"], ctx),
                 )
                 if done.error is not None:
                     raise _Recorded(done.error)
@@ -1142,6 +1144,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                         execute=_runner(d, use.get("input"), ctx),
                         told_of=lambda out: apply_dlp(safe_trim_tool_output(out), spec),
                         redact=lambda s: apply_dlp(s, spec),
+                        klass=call_class(text(name), use.get("input"), ctx),
                     )
                     if done.error is not None:
                         raise _Recorded(done.error)

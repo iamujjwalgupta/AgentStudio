@@ -166,6 +166,9 @@ either without the other fails CI.
 - **Planned** is the class after the Phase 1b change, if it differs.
 - `write_file`, `present_result` and `invoke_agent` moved from D to C-int in Phase 1b stage 4
   (their rows carry the call's action key).
+- `jira_create_issue` and `github_create_issue` moved from D to C in Phase 1b stage 7: each
+  issue carries the call's key as a marker, and a repeat looks for its own issue first. The
+  hint is kept for when it cannot tell (too many new issues to look through).
 - **Hint** marks the tools that carry a "Did this happen?" hint.
 
 <!-- classes:begin -->
@@ -187,8 +190,8 @@ either without the other fails CI.
 | `s3_upload_file` | external | natural | — | X | yes | no |
 | `send_email` | external | none | — | X | yes | yes |
 | `http_request` | external | none | — | X | yes | yes |
-| `jira_create_issue` | external | none | lookup | X | yes | yes |
-| `github_create_issue` | external | none | lookup | X | yes | yes |
+| `jira_create_issue` | external | lookup | — | X | yes | yes |
+| `github_create_issue` | external | lookup | — | X | yes | yes |
 | `post_message` | external | none | — | X | yes | yes |
 | `post_teams_message` | external | none | — | X | yes | yes |
 | `sql_execute` | external | none | — | X | yes | yes |
@@ -196,9 +199,21 @@ either without the other fails CI.
 <!-- classes:end -->
 
 **Notes:**
-- **`http_request`** is listed as D because that is the default. A connection that declares
-  `Idempotency-Key` support makes its writes B. That is a per-connection setting (action-log
-  plan, step 6), not a per-tool class.
+- **Per call (stage 7, `app/tools/call_class.py`).** The table gives each tool's default. Two
+  tools are safer for some calls:
+
+  | Tool | Call | Connection setting | Class |
+  |---|---|---|---|
+  | `http_request` | GET, HEAD, OPTIONS | any | natural (A) |
+  | `http_request` | PUT, DELETE | `retries: "http"` or `"idempotency-key"` | natural (A) |
+  | `http_request` | POST, PATCH | `retries: "idempotency-key"` (header: `idempotencyHeader`, default `Idempotency-Key`) | keyed (B) |
+  | `http_request` | anything else | none | none (D) |
+  | `sql_execute` | INSERT, UPDATE, DELETE | `markChanges: true` (keeps `agent_studio_changes` in that database) | lookup (C) |
+  | `sql_execute` | INSERT, UPDATE, DELETE | none | none (D) |
+
+  The settings are set through the connections API for now (the Connections form does not show
+  them). A call whose first attempt ran as D is never repeated as anything safer
+  (`action_log.attempted_as`).
 - **`send_email`** stays D even after its `Message-ID` change. SMTP does not deduplicate on
   `Message-ID`; the change only makes duplicates recognisable to the recipient's client.
 

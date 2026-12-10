@@ -2,12 +2,20 @@
 post_message (Slack), post_teams_message, s3_upload_file, jira_create_issue,
 jira_search_issues, github_create_issue, github_read_file, kv_get and kv_set, as
 src/lib/tools.ts carries them out. Every one of them that changes something is
-held for a person's approval by the engine before it gets here."""
+held for a person's approval by the engine before it gets here.
+
+Under the action log (Phase 1b stage 7) a call carries its action key (ctx.extra["action_key"]):
+jira_create_issue and github_create_issue put it on the issue as a marker and, when repeated
+after a run stopped (actions.retry_since()), look for their own issue before making one;
+http_request sends it as an Idempotency-Key where the connection says the API honours one;
+send_email uses it as the Message-ID."""
 
 import asyncio
 import base64
+import math
 import smtplib
 import uuid
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from email.utils import getaddresses
 from typing import Any
@@ -15,6 +23,7 @@ from urllib.parse import parse_qsl, quote, quote_plus, urljoin, urlsplit, urluns
 
 import httpx
 
+from app.engine.actions import CannotTell, retry_since
 from app.engine.context import ToolContext
 from app.export.js import stringify, text, truthy
 from app.integrations import redis_store
@@ -23,9 +32,27 @@ from app.sandbox.js import JsonError, json_parse, rx
 from app.security.ssrf import assert_safe_url
 from app.tools.actions_basic import clip, fetch_error
 from app.tools.actions_data import config_of, conn_of, secret_of
+from app.tools.call_class import READS, http_retries
 from app.tools.registry import action
 
 SMTP_TIMEOUT = 30
+# How far either clock may be off when telling whether a list reaches back to an attempt.
+SKEW = timedelta(minutes=5)
+# How many of the newest issues a repeated create looks through for its own.
+LOOK_BACK = 100
+
+
+def marker(key: str) -> str:
+    """What an issue made under the action log carries, so a repeat can find it."""
+    return f"agent-studio-action:{key}"
+
+
+def _when(value: Any) -> datetime | None:
+    try:
+        t = datetime.fromisoformat(text(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 async def safe_fetch(
@@ -123,7 +150,12 @@ async def http_request(input: dict[str, Any], ctx: ToolContext) -> Any:
     if truthy(body):
         headers["content-type"] = "application/json"
         content = stringify(body).encode("utf-8")
-    res = await safe_fetch(ctx, text(input.get("method")), url, headers=headers, content=content, seconds=30)
+    method = text(input.get("method"))
+    key = ctx.extra.get("action_key")
+    if key and method.upper() not in READS and http_retries(cfg) == "idempotency-key":
+        # The API deduplicates on it (call_class.py): a repeat after a run stopped is one call.
+        headers[text(cfg.get("idempotencyHeader") or "Idempotency-Key")] = text(key)
+    res = await safe_fetch(ctx, method, url, headers=headers, content=content, seconds=30)
     raw = _body_text(res)
     try:
         parsed: Any = json_parse(raw)
@@ -132,7 +164,9 @@ async def http_request(input: dict[str, Any], ctx: ToolContext) -> Any:
     return {"status": res.status_code, "url": url, "body": clip(parsed) if isinstance(parsed, str) else parsed}
 
 
-def _send_mail(config: dict[str, Any], password: str, to: str, subject: str, body: str) -> dict[str, Any]:
+def _send_mail(
+    config: dict[str, Any], password: str, to: str, subject: str, body: str, key: str | None = None
+) -> dict[str, Any]:
     """As nodemailer's sendMail: implicit TLS when `secure`, otherwise STARTTLS when the
     server offers it; HTML when the body looks like HTML."""
     host, port = str(config.get("host") or ""), int(float(config.get("port") or 587))
@@ -143,7 +177,9 @@ def _send_mail(config: dict[str, Any], password: str, to: str, subject: str, bod
     msg["To"] = to
     msg["Subject"] = subject
     domain = (getaddresses([str(sender)])[0][1].rpartition("@")[2] or "localhost") if sender else "localhost"
-    msg["Message-ID"] = f"<{uuid.uuid4()}@{domain}>"
+    # Under the action log, the call's key: a message sent again after a person said it had not
+    # been sent carries the same id, which mail systems that drop duplicates recognise.
+    msg["Message-ID"] = f"<{key or uuid.uuid4()}@{domain}>"
     if rx(r"<[a-z][\s\S]*>", "i").search(body):
         msg.set_content(body, subtype="html")
     else:
@@ -175,6 +211,7 @@ async def send_email(input: dict[str, Any], ctx: ToolContext) -> Any:
         text(input.get("to")),
         text(input.get("subject")),
         text(input.get("body")),
+        ctx.extra.get("action_key"),
     )
 
 
@@ -285,27 +322,29 @@ async def jira_create_issue(input: dict[str, Any], ctx: ToolContext) -> Any:
         raise RuntimeError(
             f'Specify a project key or configure a default project on the Jira connection "{c["name"]}".'
         )
+    key = ctx.extra.get("action_key")
+    auth = f"Basic {_basic(text(cfg.get('email') or ''), secret_of(ctx, c))}"
+    since = retry_since()
+    if key and since:
+        found = await _jira_find(ctx, host, auth, text(project), text(key), since)
+        if found:
+            return {**found, "alreadyCreated": True}
+    paragraphs = [{"type": "paragraph", "content": [{"type": "text", "text": input.get("description")}]}]
+    if key:
+        paragraphs.append({"type": "paragraph", "content": [{"type": "text", "text": f"({marker(text(key))})"}]})
     payload = {
         "fields": {
             "project": {"key": project},
             "summary": input.get("summary"),
             "issuetype": {"name": input.get("issueType") or "Task"},
-            "description": {
-                "type": "doc",
-                "version": 1,
-                "content": [{"type": "paragraph", "content": [{"type": "text", "text": input.get("description")}]}],
-            },
+            "description": {"type": "doc", "version": 1, "content": paragraphs},
         }
     }
     res = await _request(
         ctx,
         "POST",
         f"{host}/rest/api/3/issue",
-        {
-            "authorization": f"Basic {_basic(text(cfg.get('email') or ''), secret_of(ctx, c))}",
-            "content-type": "application/json",
-            "accept": "application/json",
-        },
+        {"authorization": auth, "content-type": "application/json", "accept": "application/json"},
         payload,
     )
     data = _json_or_empty(res)
@@ -317,6 +356,38 @@ async def jira_create_issue(input: dict[str, Any], ctx: ToolContext) -> Any:
         )  # noqa: E501
         raise RuntimeError(f"Jira issue creation failed: {errs}")
     return {"id": data.get("id"), "key": data.get("key"), "url": f"{host}/browse/{text(data.get('key'))}"}
+
+
+async def _jira_find(
+    ctx: ToolContext, host: str, auth: str, project: str, key: str, since: str
+) -> dict[str, Any] | None:
+    """The issue an earlier attempt of this call made, if it made one: the project's issues
+    created since the attempt (and a margin), their descriptions searched for the marker.
+    CannotTell when they cannot all be looked through."""
+    started = _when(since)
+    if started is None:
+        raise CannotTell("the earlier attempt's time is not known")
+    minutes = math.ceil((datetime.now(UTC) - started + SKEW).total_seconds() / 60)
+    jql = f'project = "{project}" AND created >= "-{max(minutes, 1)}m" ORDER BY created DESC'
+    res = await _request(
+        ctx,
+        "GET",
+        f"{host}/rest/api/3/search?jql={quote(jql, safe='')}&maxResults={LOOK_BACK}&fields=summary,description",
+        {"authorization": auth, "accept": "application/json"},
+    )
+    data = _json_or_empty(res)
+    if not res.is_success or not isinstance(data, dict):
+        raise CannotTell(f"Jira's search answered HTTP {res.status_code}")
+    issues = data.get("issues") or []
+    mark = marker(key)
+    for i in issues:
+        if mark in stringify((i.get("fields") or {}).get("description")):
+            k = text(i.get("key"))
+            return {"id": i.get("id"), "key": k, "url": f"{host}/browse/{k}"}
+    total = data.get("total")
+    if isinstance(total, int | float) and total > len(issues):
+        raise CannotTell(f"{int(total)} issues were created in {project} since, too many to look through")
+    return None
 
 
 @action("jira_search_issues")
@@ -389,12 +460,23 @@ def _repo(input: dict[str, Any], cfg: dict[str, Any], name: str) -> str:
 async def github_create_issue(input: dict[str, Any], ctx: ToolContext) -> Any:
     c = conn_of(ctx, "github", input.get("connection"))
     repo = _repo(input, config_of(c), c["name"])
+    token = secret_of(ctx, c)
+    key = ctx.extra.get("action_key")
+    since = retry_since()
+    if key and since:
+        found = await _github_find(ctx, repo, token, text(key), since)
+        if found:
+            return {**found, "alreadyCreated": True}
+    body = input.get("body")
+    if key:
+        # Invisible on the issue page; found again by _github_find.
+        body = f"{text(body) if body is not None else ''}\n\n<!-- {marker(text(key))} -->"
     res = await _request(
         ctx,
         "POST",
         f"https://api.github.com/repos/{repo}/issues",
-        {**_github_headers(secret_of(ctx, c)), "content-type": "application/json"},
-        {"title": input.get("title"), "body": input.get("body"), "labels": input.get("labels") or []},
+        {**_github_headers(token), "content-type": "application/json"},
+        {"title": input.get("title"), "body": body, "labels": input.get("labels") or []},
     )
     data = _json_or_empty(res)
     if not res.is_success:
@@ -405,6 +487,38 @@ async def github_create_issue(input: dict[str, Any], ctx: ToolContext) -> Any:
         "url": data.get("html_url"),
         "state": data.get("state"),
     }  # noqa: E501
+
+
+async def _github_find(ctx: ToolContext, repo: str, token: str, key: str, since: str) -> dict[str, Any] | None:
+    """The issue an earlier attempt of this call made, if it made one: the repository's newest
+    issues, listed (a list is up to date at once; GitHub's search index lags), their bodies
+    searched for the marker. CannotTell when the list does not reach back to the attempt."""
+    started = _when(since)
+    if started is None:
+        raise CannotTell("the earlier attempt's time is not known")
+    res = await _request(
+        ctx,
+        "GET",
+        f"https://api.github.com/repos/{repo}/issues?state=all&sort=created&direction=desc&per_page={LOOK_BACK}",
+        _github_headers(token),
+    )
+    data = _json_or_empty(res)
+    if not res.is_success or not isinstance(data, list):
+        raise CannotTell(f"GitHub's issue list answered HTTP {res.status_code}")
+    mark = marker(key)
+    for i in data:
+        if isinstance(i, dict) and mark in text(i.get("body") or ""):
+            return {
+                "number": i.get("number"),
+                "title": i.get("title"),
+                "url": i.get("html_url"),
+                "state": i.get("state"),
+            }
+    if len(data) >= LOOK_BACK:
+        oldest = _when(data[-1].get("created_at")) if isinstance(data[-1], dict) else None
+        if oldest is None or oldest > started - SKEW:
+            raise CannotTell(f"more than {LOOK_BACK} issues were opened in {repo} since, too many to look through")
+    return None
 
 
 @action("github_read_file")

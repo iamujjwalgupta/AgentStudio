@@ -43,10 +43,9 @@ def test_the_inventorys_totals():
     assert by["R"] == ["invoke_agent", "present_result", "query_files", "write_file"]
     assert sum(c.logged for c in CLASSES.values()) == 13
     d_now = sorted(t for t, c in CLASSES.items() if c.effect == "external" and c.idempotency == "none")
-    assert d_now == [
-        "github_create_issue", "http_request", "jira_create_issue", "post_message", "post_teams_message",
-        "send_email", "sql_execute",
-    ]  # fmt: skip
+    # Stage 7: GitHub and Jira find their own issues (C). http_request and sql_execute are D
+    # by default and safer per call where their connection says so (call_class.py).
+    assert d_now == ["http_request", "post_message", "post_teams_message", "send_email", "sql_execute"]
     # write_file and present_result are under the action log, ungated as they are (decision 3).
     assert CLASSES["write_file"].logged and CLASSES["present_result"].logged
 

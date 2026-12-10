@@ -18,7 +18,14 @@ call runs, and *done* or *failed* (committed) when it ends. A resume that finds 
                             to check it.
 
 A tool's *current* class decides, never its planned one: until write_file stores its key on
-the documents row it is D, and a crash after it fails the run instead of writing twice.
+the documents row it is D, and a crash after it fails the run instead of writing twice. The
+class can depend on the call (app/tools/call_class.py): an HTTP GET is repeatable, a POST is
+not unless its connection sends an Idempotency-Key.
+
+An external lookup tool (C: jira_create_issue, github_create_issue, sql_execute with marked
+changes) is told when it is being repeated (retry_since()): it looks for its own marker first,
+and makes the change only if it finds none. One that cannot tell (CannotTell) is treated as D:
+asked about, never repeated blind.
 
 Runtime-neutral: the caller (classic's tool loop, the ADK tool) passes the call and how to
 carry it out, and decides what the model is told. Nothing here imports an engine.
@@ -28,6 +35,7 @@ import hashlib
 import json
 import string
 from collections.abc import Awaitable, Callable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -61,6 +69,24 @@ class NotYet(Exception):
     run whose lease has not run out). Nothing is recorded: the log row stays intended, the
     run is put down where it is, and recovery picks it up again later (app/engine/recovery.py).
     Only raised for a call that is safe to repeat (lookup_internal: invoke_agent)."""
+
+
+class CannotTell(Exception):
+    """Raised by a lookup tool being repeated that cannot tell whether its first attempt made
+    the change (too many candidates to search, the search itself failed): the call is then
+    treated as one that cannot be repeated, and a person is asked."""
+
+
+# Set while a logged call is carried out again after an attempt whose outcome is unknown: when
+# that attempt started (the log row's created_at). None on a first attempt, and when a person
+# said the earlier attempt did not happen.
+_RETRY_SINCE: ContextVar[str | None] = ContextVar("action_retry_since", default=None)
+
+
+def retry_since() -> str | None:
+    """For a lookup tool: when the earlier attempt of this call started, if this is a repeat of
+    an attempt whose outcome is unknown; None otherwise (nothing to look for)."""
+    return _RETRY_SINCE.get()
 
 
 @dataclass(frozen=True)
@@ -130,7 +156,7 @@ async def _fault(deps: Deps, point: str) -> None:
 
 async def _row(deps: Deps, key: str) -> dict[str, Any] | None:
     return await deps.one(
-        """select state, result_ref #>> '{}' as told, error, created_at::text as created_at
+        """select state, result_ref #>> '{}' as told, error, created_at::text as created_at, attempted_as
              from action_log where idempotency_key = :k""",
         k=key,
     )
@@ -179,8 +205,9 @@ async def perform(
     if row is None:
         await _fault(deps, "before_intended")
         inserted = await deps.one(
-            """insert into action_log (run_id, org_id, tool, tool_call_id, idempotency_key, state, request_digest)
-               values (cast(:r as uuid), cast(:o as uuid), :t, :c, :k, 'intended', :g)
+            """insert into action_log (run_id, org_id, tool, tool_call_id, idempotency_key, state, request_digest,
+                                      attempted_as)
+               values (cast(:r as uuid), cast(:o as uuid), :t, :c, :k, 'intended', :g, :a)
                on conflict (idempotency_key) do nothing
                returning idempotency_key""",
             r=run_id,
@@ -189,6 +216,7 @@ async def perform(
             c=call_id,
             k=key,
             g=request_digest(args),
+            a=klass.idempotency or "read",
         )
         if inserted is None:
             # Another process logged it between our read and our write: treat it as found.
@@ -196,6 +224,10 @@ async def perform(
         else:
             await _fault(deps, "after_intended")
 
+    if row is not None and row.get("attempted_as") == "none" and klass.idempotency in RETRYABLE:
+        # Its first attempt could not be repeated (made before its connection was set to allow
+        # it): it left no key or marker to find, so it is still treated as it was then.
+        klass = klass._replace(idempotency="none")
     if row is not None:
         state = row["state"]
         if state in ("done", "confirmed_done"):
@@ -221,14 +253,30 @@ async def perform(
         if state != "intended":
             await _set(deps, key, "intended")
 
+    # A repeat of an attempt that may have happened: a lookup tool looks for it first.
+    since = row["created_at"] if row is not None and row["state"] in ("intended", "uncertain") else None
+    token = _RETRY_SINCE.set(since)
     try:
         out = await execute(key)
     except NotYet:
         raise  # not a failure: left intended, carried on later under the same key
+    except CannotTell as e:
+        await _set(deps, key, "uncertain")
+        hint = redact(verify_hint(tool_id, args if hint_args is None else hint_args, since or "", klass))
+        raise ActionUncertain(
+            tool_id,
+            key,
+            f"{label} may already have been carried out, and its system could not tell ({message_of(e)}), so it "
+            "was not run again." + (f" To find out whether it happened: {hint}" if hint else ""),
+            hint=hint,
+            attempted_at=since or "",
+        ) from None
     except Exception as e:  # noqa: BLE001 - a definite failure: recorded, and the model is told
         msg = message_of(e)
         await _set(deps, key, "failed", error=msg)
         return Performed(key, told=None, error=msg)
+    finally:
+        _RETRY_SINCE.reset(token)
     await _fault(deps, "after_execute")
     told = told_of(out)
     await _set(deps, key, "done", told=told)

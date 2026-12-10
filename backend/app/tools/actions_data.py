@@ -21,12 +21,14 @@ from uuid import UUID
 import asyncpg
 
 from app.deliverables.model import CHART_CATEGORY_CAP, TABLE_ROW_CAP, format_value, guess_format, humanize, normalize
+from app.engine.actions import retry_since
 from app.engine.context import ToolContext, message_of
 from app.engine.figures import refusal, run_known, typed_in_query, untraced, untraced_in
 from app.export.js import UNDEFINED, num_str, number, stringify, text, trim, truthy
 from app.sandbox.js import js_number, len16
 from app.security.crypto import decrypt
 from app.tools import file_sql, impact
+from app.tools.call_class import marks_changes
 from app.tools.file_sql import clean_select, open_file_session, run_files, save_view, saved_views
 from app.tools.file_tables import describe_tables, is_total_row, read_table_file, sql_names
 from app.tools.papa import parse as papa_parse
@@ -389,8 +391,12 @@ async def sql_execute_check(input: dict[str, Any], ctx: ToolContext) -> dict[str
 async def sql_execute(input: dict[str, Any], ctx: ToolContext) -> Any:
     c, trimmed = _write_statement(input, ctx)
     approved = ctx.extra.get("approved_impact")
-    if isinstance(approved, dict) and approved.get("count"):
-        return await _execute_as_approved(c, trimmed, approved, ctx)
+    as_approved = approved if isinstance(approved, dict) and approved.get("count") else None
+    key = ctx.extra.get("action_key")
+    if key and marks_changes(config_of(c)):
+        return await _execute_marked(c, trimmed, as_approved, ctx, text(key))
+    if as_approved:
+        return await _execute_as_approved(c, trimmed, as_approved, ctx)
     conn = await _connect(secret_of(ctx, c), 15)
     try:
         r = await pg_select(conn, trimmed)
@@ -433,6 +439,82 @@ async def _execute_as_approved(c: dict[str, Any], trimmed: str, approved: dict[s
         "command": status[0] if status else None,
         "rowCount": len(r["rows"]),
         "asApproved": True,
+        "rows": r["rows"][:50],
+    }
+
+
+# In a database whose connection marks changes (call_class.py): one row per change an agent made
+# there, written in the change's own transaction, so a change is never made twice.
+MARKS = "agent_studio_changes"
+MARKS_TABLE = f"""create table if not exists {MARKS} (
+    action_key text primary key,
+    made_at timestamptz not null default now(),
+    command text,
+    row_count integer
+)"""
+
+
+async def _marked(conn: asyncpg.Connection, c: dict[str, Any], key: str) -> dict[str, Any] | None:
+    found = await conn.fetchrow(f"select command, row_count from {MARKS} where action_key = $1", key)
+    if found is None:
+        return None
+    return {
+        "connection": c["name"],
+        "command": found["command"],
+        "rowCount": found["row_count"],
+        "alreadyMade": True,
+        "note": "This change was already made by an earlier attempt of this action, so it was not made again.",
+    }
+
+
+async def _execute_marked(
+    c: dict[str, Any], trimmed: str, approved: dict[str, Any] | None, ctx: ToolContext, key: str
+) -> Any:
+    """Makes the change at most once: the statement and its marker row (MARKS) commit together
+    or not at all. A repeat after a run stopped (retry_since) finds the marker and answers from
+    it; a repeat racing the first attempt waits on the marker's key and then finds it."""
+    conn = await _connect(secret_of(ctx, c), 15)
+    try:
+        with contextlib.suppress(asyncpg.UniqueViolationError, asyncpg.DuplicateTableError):
+            await conn.execute(MARKS_TABLE)  # two sessions creating it at once: one wins
+        if retry_since() and (done := await _marked(conn, c, key)):
+            return done
+        t = conn.transaction()
+        await t.start()
+        try:
+            try:
+                await conn.execute(f"insert into {MARKS} (action_key) values ($1)", key)
+            except asyncpg.UniqueViolationError:
+                await t.rollback()
+                return await _marked(conn, c, key)
+            r = await pg_select(conn, impact.returning(trimmed) if approved else trimmed)
+            if approved and not impact.same_records(approved, r["rows"]):
+                await t.rollback()
+                raise RuntimeError(
+                    f"The records this change would affect are no longer the ones approved ({len(r['rows'])} now, "
+                    f"{approved.get('count')} approved), so nothing was changed. Check the data again and ask for a "
+                    "new approval if the change is still needed."
+                )
+            status = (r["status"] or "").split()
+            command = status[0] if status else None
+            count = len(r["rows"]) if approved else (int(status[-1]) if status and status[-1].isdigit() else None)
+            await conn.execute(
+                f"update {MARKS} set command = $2, row_count = $3 where action_key = $1", key, command, count
+            )
+            await t.commit()
+        except RuntimeError:
+            raise
+        except BaseException:
+            with contextlib.suppress(Exception):
+                await t.rollback()
+            raise
+    finally:
+        await conn.close()
+    return {
+        "connection": c["name"],
+        "command": command,
+        "rowCount": count,
+        **({"asApproved": True} if approved else {}),
         "rows": r["rows"][:50],
     }
 

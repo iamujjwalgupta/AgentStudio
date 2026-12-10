@@ -67,24 +67,30 @@ CLASSES: dict[str, ToolClass] = {
         "external", "none", "X", True,
         "Check the recipients' inboxes or your sent mail for the subject {subject} around {time}.",
     ),
-    # Writes are D unless the connection declares Idempotency-Key support (then B); a read
-    # changes nothing, but every call stays X until methods are told apart.
+    # D by default. Per call (call_class.py): GET/HEAD/OPTIONS are A; PUT/DELETE are A when
+    # the connection says its API follows HTTP semantics; POST/PATCH are B when it says the API
+    # honours an Idempotency-Key header. Every call stays X.
     "http_request": ToolClass(
         "external", "none", "X", True,
         "Check {connection}'s system for the effect of {method} {path} around {time}.",
     ),
+    # C (stage 7): each issue carries the call's action key as a marker; repeated after a run
+    # stopped, the tool looks for its own issue first. The hint is for when it cannot tell.
     "jira_create_issue": ToolClass(
-        "external", "none", "X", True, "Search {project} for an issue titled {title}.", planned="lookup"
+        "external", "lookup", "X", True, "Search {project} for an issue titled {summary}."
     ),
     "github_create_issue": ToolClass(
-        "external", "none", "X", True, "Search {repo} for an issue titled {title}.", planned="lookup"
+        "external", "lookup", "X", True, "Search {repo} for an issue titled {title}."
     ),
+    # Slack and Teams incoming webhooks can neither deduplicate nor be searched: D.
     "post_message": ToolClass(
         "external", "none", "X", True, "Look in {channel} for a message around {time} starting “{start}”."
     ),
     "post_teams_message": ToolClass(
         "external", "none", "X", True, "Look in {channel} for a message around {time} starting “{start}”."
     ),
+    # D by default; C per call when its connection marks changes (call_class.py): the statement
+    # and a marker row commit together in one transaction, so it is made at most once.
     "sql_execute": ToolClass(
         "external", "none", "X", True,
         "Check whether these {count} records already show the change: {purpose}.",
