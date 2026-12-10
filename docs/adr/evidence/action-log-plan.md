@@ -3,6 +3,13 @@
 Date: 2026-12-10. Status: **plan for Phase 1b planning. Nothing here is implemented.** Phase 1b
 has not started.
 
+**Superseded in two places by [phase-1b-plan.md](phase-1b-plan.md):**
+- the order of the work (its §6 replaces §8 here), with fail-closed recovery for class D until
+  outcome checks are on;
+- the module location: `app/engine/actions.py` (its decision 7).
+
+The mechanism below is unchanged.
+
 **Inputs:**
 - ADR-006 (the action log, §2.1–2.6);
 - decision 3 of the Phase 1a approval: the action log is mandatory for every side-effecting
