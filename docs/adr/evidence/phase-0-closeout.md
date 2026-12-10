@@ -1,11 +1,18 @@
 # Phase 0 close-out package
 
-Date: 2026-12-10. Status: Phase 0 accepted as successful. Phase 1 has **not** started.
+Date: 2026-12-10. Status: Phase 0 accepted as **Go with conditions**; this package is the
+working recommendation. Phase 1 has **not** started.
 
 Evidence:
 - [spike-1.md](spike-1.md), [spike-2.md](spike-2.md), [spike-3.md](spike-3.md);
 - [phase-0-status.md](phase-0-status.md);
 - [equivalence-trial_balance-provisional.md](equivalence-trial_balance-provisional.md).
+
+Follow-up, also 2026-12-10:
+- [phase-1-readiness.md](phase-1-readiness.md): the programme's six decisions, and what is
+  done and left before the Phase 1 start decision;
+- [run-page-verification.md](run-page-verification.md): §5.3, done;
+- [outcome-check-ux-draft.md](outcome-check-ux-draft.md): P4b, drafted.
 
 Code is on `agent_studio_og_latest_code_v2`: commits `0d3de9d`, `705d52f`, `4c762de`, `3d707fa`,
 `da18010`.
