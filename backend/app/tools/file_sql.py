@@ -52,7 +52,9 @@ def _env() -> dict[str, str]:
 
 class _Worker:
     def __init__(self) -> None:
-        flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+        flags = 0
+        if sys.platform == "win32":  # a statement, so mypy skips it when checking for Linux
+            flags = subprocess.CREATE_NO_WINDOW
         self.proc = subprocess.Popen(  # noqa: S603 - our own worker, run with this interpreter
             [sys.executable, "-I", str(WORKER)],
             stdin=subprocess.PIPE,
