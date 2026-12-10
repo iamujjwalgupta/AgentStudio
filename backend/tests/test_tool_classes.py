@@ -2,8 +2,13 @@
 a tool cannot be registered without saying what it does to the world and how a retry of it
 is made safe (Phase 1a WS7)."""
 
+import re
+from pathlib import Path
+
 from app.tools.catalog import TOOLS
-from app.tools.classes import CLASSES, UNRATED, class_of, may_run_together
+from app.tools.classes import CLASSES, UNRATED, ToolClass, class_of, may_run_together
+
+INVENTORY = Path(__file__).resolve().parents[2] / "docs" / "adr" / "evidence" / "tool-inventory.md"
 
 
 def test_every_registered_tool_has_classes_and_no_entry_names_a_tool_that_is_gone():
@@ -58,3 +63,28 @@ def test_an_unrated_tool_is_treated_as_the_riskiest_kind():
     assert class_of("mcp__someone__lookup") is UNRATED
     assert (UNRATED.idempotency, UNRATED.concurrency, UNRATED.logged) == ("none", "X", True)
     assert UNRATED.verify_hint
+
+
+def _row(c: ToolClass) -> list[str]:
+    return [
+        c.effect,
+        c.idempotency or "—",
+        c.planned or "—",
+        c.concurrency,
+        "yes" if c.logged else "no",
+        "yes" if c.verify_hint else "no",
+    ]
+
+
+def test_the_inventory_document_says_what_the_code_says():
+    """tool-inventory.md §5 is the Phase 1b consumable: it must not drift from classes.py."""
+    text = INVENTORY.read_text(encoding="utf-8")
+    table = text.split("<!-- classes:begin -->")[1].split("<!-- classes:end -->")[0]
+    documented = {}
+    for line in table.strip().splitlines()[2:]:
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        name = re.sub(r"[`*]", "", cells[0])
+        documented[name] = cells[1:]
+    expected = {tool_id: _row(c) for tool_id, c in CLASSES.items()}
+    expected["unrated (MCP)"] = _row(UNRATED)
+    assert documented == expected

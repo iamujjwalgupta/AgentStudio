@@ -1,6 +1,12 @@
 # Tool inventory: risk, idempotency and concurrency classes
 
-Date: 2026-12-10. Readiness item R3. Status: **proposed, for Tech Architect review**.
+Date: 2026-12-10. Readiness item R3. Status: **final for Phase 1b planning** (WS6 part 2).
+The classes are in code (`backend/app/tools/classes.py`, WS7) and §5 is checked against it by
+`tests/test_tool_classes.py`. The two ADR-006 corrections in §3 still need Tech Architect sign-off.
+
+**Companion documents:**
+- `action-log-plan.md`: how Phase 1b puts these classes to work;
+- §6 below: which tools may run in parallel, and which stay sequential.
 
 **Inputs:**
 - ADR-006 §2.3 (idempotency classes A–D);
@@ -130,13 +136,154 @@ Date: 2026-12-10. Readiness item R3. Status: **proposed, for Tech Architect revi
 
 ## 4. Where the classes live
 
-Each tool's entry in the registry should carry the classes, beside its risk:
-- `effect: none | internal | external`;
-- `idempotency: natural | keyed | lookup | lookup_internal | none`;
-- `concurrency: P | R | X`;
-- `verify_hint`.
+- **In code:** `backend/app/tools/classes.py` (WS7). One `ToolClass` per tool in
+  `catalog.TOOLS`: `effect`, `idempotency`, `concurrency`, `logged`, `verify_hint`, and
+  `planned` (the class a tool moves to once its Phase 1b change lands).
+- **Unrated tools** (MCP, until an admin rates them) get `UNRATED`: external, class D,
+  concurrency X, logged.
+- **`may_run_together(tool_ids)`** is the scheduling rule of §1. Nothing calls it yet; every
+  turn still runs one call at a time (decision 5).
+- **Checked by `tests/test_tool_classes.py`:**
+  - every registered tool has an entry, so a tool cannot be added unclassified;
+  - medium- and high-risk tools are never reads;
+  - the totals in §2;
+  - §5 below equals the code.
 
-Proposed shape: extend `catalog.Tool`, or add a sibling table checked by a test, so that a tool
-cannot be registered without the classes. This is Phase 1b item 2's first step. Phase 1a only
-records the inventory (this document) and adds the test that fails if a registered tool has no
-entry here. That test is part of Phase 1a's test strategy.
+---
+
+## 5. Final classification (the Phase 1b input)
+
+This table is the consumable. It is compared with `classes.py` by a test, so a change to
+either without the other fails CI.
+
+- **Idempotency** uses the code's names:
+  - `natural` = A;
+  - `keyed` = B;
+  - `lookup` = C;
+  - `lookup_internal` = C-int;
+  - `none` = D;
+  - `—` = a read.
+- **Planned** is the class after the Phase 1b change, if it differs.
+- **Hint** marks the tools that carry a "Did this happen?" hint.
+
+<!-- classes:begin -->
+| Tool | Effect | Idempotency | Planned | Concurrency | Logged | Hint |
+|---|---|---|---|---|---|---|
+| `web_search` | none | — | — | P | no | no |
+| `fetch_url` | none | — | — | P | no | no |
+| `read_document` | none | — | — | P | no | no |
+| `load_skill` | none | — | — | P | no | no |
+| `github_read_file` | none | — | — | P | no | no |
+| `jira_search_issues` | none | — | — | P | no | no |
+| `kv_get` | none | — | — | P | no | no |
+| `sql_query` | none | — | — | P | no | no |
+| `query_files` | internal | natural | — | R | yes | no |
+| `write_file` | internal | none | lookup_internal | R | yes | no |
+| `present_result` | internal | none | lookup_internal | R | yes | no |
+| `invoke_agent` | internal | none | lookup_internal | R | yes | no |
+| `kv_set` | external | natural | — | X | yes | no |
+| `s3_upload_file` | external | natural | — | X | yes | no |
+| `send_email` | external | none | — | X | yes | yes |
+| `http_request` | external | none | — | X | yes | yes |
+| `jira_create_issue` | external | none | lookup | X | yes | yes |
+| `github_create_issue` | external | none | lookup | X | yes | yes |
+| `post_message` | external | none | — | X | yes | yes |
+| `post_teams_message` | external | none | — | X | yes | yes |
+| `sql_execute` | external | none | — | X | yes | yes |
+| *unrated (MCP)* | external | none | — | X | yes | yes |
+<!-- classes:end -->
+
+**Notes:**
+- **`http_request`** is listed as D because that is the default. A connection that declares
+  `Idempotency-Key` support makes its writes B. That is a per-connection setting (action-log
+  plan, step 6), not a per-tool class.
+- **`send_email`** stays D even after its `Message-ID` change. SMTP does not deduplicate on
+  `Message-ID`; the change only makes duplicates recognisable to the recipient's client.
+
+---
+
+## 6. Parallel execution: which tools may run together
+
+**The question.** When one model turn asks for several calls, may they run at the same time?
+
+**The answer:**
+- **Yes, only when every call in the turn is P.**
+- **Otherwise the whole turn runs one call at a time, in the model's order.**
+- Decision 5 keeps every turn sequential until this rule is implemented. That is Phase 2
+  (adapter hardening), not Phase 1b.
+
+### 6.1 May run in parallel (P): 8 tools
+
+Each one changes nothing, and none writes the shared `ToolContext`. Checked on 2026-12-10:
+- `ctx.extra` is read only by R and X actions (`write_file`, `present_result`, `sql_execute`,
+  and a helper of theirs);
+- `approved_impact` is set only around a gated (X) call.
+
+| Tool | Why it is safe | Caveat for the Phase 2 implementation |
+|---|---|---|
+| `load_skill` | Reads the agent's attached skills from `ctx.skills` | None |
+| `read_document` | Reads workspace files | Large files are parsed in memory, so cap concurrent parses |
+| `kv_get` | A read | It must not share a turn with `kv_set`. The rule ensures this, because `kv_set` is X |
+| `sql_query` | Runs in a read-only transaction (`default_transaction_read_only = on`) | Each call takes a connection from the target's pool, so cap per connection at its pool size |
+| `fetch_url` | A GET, with SSRF checks on every hop | Per-host politeness: cap concurrent fetches to one host |
+| `web_search` | A paid read | Cost: check the spend limit for the whole turn before starting, so parallel calls cannot overshoot a cap together |
+| `github_read_file` | A read | GitHub penalises concurrent requests with secondary rate limits, so cap per connection at 2 |
+| `jira_search_issues` | A read | Rate limits per site, so cap per connection at 2 |
+
+### 6.2 Must stay sequential (R and X): 13 tools, plus every unrated tool
+
+| Group | Tools | Why |
+|---|---|---|
+| **R** (run state) | `query_files`, `write_file`, `present_result`, `invoke_agent` | Each reads or writes something a later call in the turn may use: a saved view, the run's earlier steps (figures checks), a deliverable, a child run. Their order is part of the result. |
+| **X** (external writes) | `kv_set`, `s3_upload_file`, `send_email`, `http_request`, `jira_create_issue`, `github_create_issue`, `post_message`, `post_teams_message`, `sql_execute` | Each changes another system. It runs alone, in the model's order, under the action log. An approval or an outcome check can pause the run between two of them, which a parallel batch cannot do cleanly. |
+| **Unrated** | MCP tools | Unknown effects, so they are treated as X until an admin rates them. |
+
+**Later candidates** (not proposed now):
+- `http_request` with GET, HEAD or OPTIONS could become P once the method is known before the
+  call is scheduled.
+- `query_files` without `save_as` changes nothing and could become P. It is R today because
+  the class is per tool, not per call.
+
+### 6.3 Evidence: how often parallelism would apply
+
+Source: the 81 Phase 0 recordings in `backend/phase0/results/cassettes` (real Gemini runs of
+the three lighthouse agents, both runtimes).
+
+| Turns | Count | Share |
+|---|---|---|
+| Turns with at least one tool call | 1,090 | 100% |
+| Turns with more than one call | 84 | 7.7% |
+| All P, so they could run in parallel | 42 (89 calls) | **3.9%** |
+| Mixed P and X (`sql_query` with `sql_execute`) | 21 | 1.9% |
+| R only (two `write_file` calls) | 21 | 1.9% |
+
+- **What the parallel turns contain:**
+  - 37 are `load_skill` with `read_document`, at the start of a run;
+  - 5 also add `sql_query`.
+- **The gain is about one tool latency per run.** That is small against model latency. The
+  mixed turns show why the rule must look at the whole turn: running `sql_query` beside
+  `sql_execute` would make the read's result depend on timing.
+
+**Recommendation:**
+- Keep sequential execution as the only mode through Phase 1b.
+- In Phase 2, implement the rule behind a setting, default off. Turn it on only after the
+  equivalence run passes with it on.
+
+### 6.4 Conditions for implementing the rule (Phase 2)
+
+1. **Results in the model's order.**
+   - Tool results go back to the model in call order, not completion order.
+   - Steps are written in call order, after the batch completes. The run page, snapshots and
+     the evals gate then see the same sequence as today.
+   - The model's next request is unchanged, so cassettes recorded sequentially still replay.
+2. **Per-call failures.** A failing call does not cancel its siblings. The repeated-failure
+   counter (`same_failures`) is computed in call order after the batch.
+3. **Limits.**
+   - A per-turn cap (proposed: 4);
+   - the per-connection caps in §6.1;
+   - spend and token limits checked for the whole batch before it starts.
+4. **Tests.**
+   - A P tool must not write `ToolContext`: a test, by inspecting each P action's writes or by
+     running it against a frozen context.
+   - `may_run_together` is the only place the decision is made, for both runtimes.
+5. **Evals.** The equivalence run with the setting on must match the run with it off.
