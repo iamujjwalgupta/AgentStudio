@@ -227,7 +227,7 @@ I resolved the app together with `google-adk==2.15.1` into a scratch file, witho
 
 | Roadmap assumption | What the spikes showed | Effect |
 |---|---|---|
-| Record/replay (initiative 1) is the first big build, about 6–8 weeks within Phase 1 | The seam exists and is tested (`transport.py`, 10 tests); replay works on both runtimes and across them | **Smaller.** Harden and wire into CI, rather than build. |
+| Record/replay (initiative 1) is Phase 1's first build, from scratch | The seam exists and is tested (`transport.py`, 10 tests); replay works on both runtimes and across them | **Smaller.** Harden and wire into CI, rather than build. |
 | The ADK thin slice is Phase 2 | It runs Agent A at 10/10, and `PlatformSessionService` works | **Earlier.** Ungated agents can follow once the dependencies and CI are in. |
 | Approvals on ADK are Phase 3 and risky | Both mechanisms are proven across processes, with crash safety | **Lower risk.** Approvals stay behind the action log, which is now the true gate. |
 | Idempotency is hardening | ADK itself re-executes confirmed calls | **On the critical path** for gated agents. |
@@ -288,8 +288,8 @@ exists).
 3. The remaining roadmap items for this phase (skill packages, minimal platform policy, security
    items 5–6) follow, as planned.
 
-**Phases 4–6** (MCP, ADK as default, identity) are unchanged in content. They may start earlier
-by the time Phases 1–2 save.
+**Phases 4–6** (MCP, ADK as default, identity) are unchanged in content. They may start earlier,
+using the time saved in Phases 1–2.
 
 **Critical path:**
 Step 0 (dependencies) → 1a (CI with strict replay) → 1b (action log + interface) → Phase 2
