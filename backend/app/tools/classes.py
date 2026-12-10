@@ -55,12 +55,12 @@ CLASSES: dict[str, ToolClass] = {
     "sql_query": _READ,
     # Upserts its saved view on (run_id, name); later calls in the run read it.
     "query_files": ToolClass("internal", "natural", "R", True),
-    # A new file and documents row per call today, so a retry duplicates it: C-int once the
-    # action key is stored on the row (tool-inventory.md §2; corrects ADR-006 §2.3, which says A).
-    "write_file": ToolClass("internal", "none", "R", True, planned="lookup_internal"),
-    "present_result": ToolClass("internal", "none", "R", True, planned="lookup_internal"),
-    # A child run per call today: keyed on the parent's call in Phase 1b.
-    "invoke_agent": ToolClass("internal", "none", "R", True, planned="lookup_internal"),
+    # Each finds its own earlier effect by the call's action key, stored on the row it makes
+    # (documents.action_key, deliverables.action_key, runs.parent_action_key; Phase 1b stage 4):
+    # repeated after a run stopped, it answers with that row instead of making a second one.
+    "write_file": ToolClass("internal", "lookup_internal", "R", True),
+    "present_result": ToolClass("internal", "lookup_internal", "R", True),
+    "invoke_agent": ToolClass("internal", "lookup_internal", "R", True),
     "kv_set": ToolClass("external", "natural", "X", True),
     "s3_upload_file": ToolClass("external", "natural", "X", True),
     "send_email": ToolClass(

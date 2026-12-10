@@ -4,14 +4,17 @@ A run is stopped where the process could die (Deps.fault raises Crash, which not
 the engine catches), then resumed by a fresh advance() from what the database holds, as a
 second worker would after the lease ran out: never from what the first one had in memory.
 
-write_file and sql_execute are class D today: a call that may already have happened is
-never repeated, and the run fails closed (Phase 1b Decision 2). A call already recorded is
-answered from the log. The resumed turn carries on under the ids the model gave."""
+A call that may already have happened and cannot be repeated (class D: sql_execute, and the
+outbound actions) is never repeated, and the run fails closed (Phase 1b Decision 2). Since
+stage 4, write_file, present_result and invoke_agent find the row they already made by the
+call's action key and carry on (C-int). A call already recorded is answered from the log. The
+resumed turn carries on under the ids the model gave."""
 
 import asyncio
 import json
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -21,6 +24,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.engine.actions import idempotency_key
 from app.engine.context import Deps
 from app.engine.orchestrator import advance, resume_after_approvals, start_run
+from app.tools.classes import CLASSES, ToolClass
 from tests.conftest import make_settings, needs_db
 from tests.test_figures import call, say
 from tests.test_held_actions import PURPOSE, TABLE, no_waiting, scratch  # noqa: F401 - fixtures
@@ -250,7 +254,9 @@ async def test_interrupted_before_the_call_started_it_carries_on_and_runs_it_onc
     assert answered_ids(done["state"]) == [use["id"]]
 
 
-async def test_interrupted_after_a_class_d_call_ran_it_is_never_repeated(ws):
+async def test_interrupted_after_a_class_d_call_ran_it_is_never_repeated(ws, monkeypatch):
+    # write_file as it was rated before stage 4 (D): stands for any call that cannot be repeated.
+    monkeypatch.setitem(CLASSES, "write_file", ToolClass("internal", "none", "R", True))
     model = Model(call(("write_file", NOTE)), say("Wrote the note."), say("Wrote the note."))
     run_id = await crashed(ws, WRITER, model, "after_execute")
     assert await ws["files"](run_id) == 1
@@ -269,6 +275,87 @@ async def test_interrupted_after_a_class_d_call_ran_it_is_never_repeated(ws):
     assert [(t, s) for t, c, k, s in await ws["log"](run_id)] == [("write_file", "uncertain")]
     assert [c for t, c, k, s in await ws["log"](run_id)] == [use["id"]]
     assert ("tool", "write_file", "Write a file — outcome unknown", "error") in await ws["steps"](run_id)
+
+
+# --- stage 4: the platform's own writes find what they already made -------------------
+
+
+async def test_interrupted_after_write_file_ran_it_finds_its_file_and_carries_on(ws):
+    model = Model(call(("write_file", NOTE)), say("Wrote the note."), say("Wrote the note."))
+    run_id = await crashed(ws, WRITER, model, "after_execute")
+    [(doc, path, key)] = await ws["seed"].sql(
+        "select id::text, path, action_key from documents where run_id = cast(:r as uuid)", r=run_id
+    )
+    use = saved_call((await ws["row"](run_id))["state"])
+    assert key == idempotency_key(run_id, use["id"]), "the row carries the call's key"
+    assert Path(path).name.startswith(key[:16]), "named by the key, so a repeat writes the same file"
+    asked = len(model.sent)
+
+    await ws["lease_runs_out"](run_id)
+    await advance(ws["deps"](model), run_id, ws["user"])
+
+    r = await ws["row"](run_id)
+    assert r["status"] == "completed", r["error"]
+    assert await ws["files"](run_id) == 1, "no second file"
+    assert json.loads(model.told(asked)["result"])["downloadUrl"] == f"/api/documents/{doc}"
+    assert [(t, s) for t, c, k, s in await ws["log"](run_id)] == [("write_file", "done")]
+
+
+SHOW = {"title": "Payment run", "summary": "Nothing to hold.", "kpis": [{"label": "Invoices", "value": "14"}]}
+
+
+async def test_interrupted_after_present_result_ran_it_shows_the_result_once(ws):
+    spec = {**WRITER, "name": "Presenter", "tools": []}
+    model = Model(call(("present_result", SHOW)), say("Shown."), say("Shown."))
+    run_id = await crashed(ws, spec, model, "after_execute")
+    [(made, key)] = await ws["seed"].sql(
+        "select id::text, action_key from deliverables where run_id = cast(:r as uuid)", r=run_id
+    )
+    assert key == idempotency_key(run_id, saved_call((await ws["row"](run_id))["state"])["id"])
+    asked = len(model.sent)
+
+    await ws["lease_runs_out"](run_id)
+    await advance(ws["deps"](model), run_id, ws["user"])
+
+    assert (await ws["row"](run_id))["status"] == "completed"
+    [(n,)] = await ws["seed"].sql("select count(*) from deliverables where run_id = cast(:r as uuid)", r=run_id)
+    assert n == 1, "not shown a second time"
+    told = json.loads(model.told(asked)["result"])
+    assert told["deliverable"] == made and told["shown"]["figures"] == ["Invoices: 14"]
+
+
+async def test_a_delegated_run_stopped_with_its_parent_is_carried_on_not_started_again(ws):
+    """The child stops partway through writing its file, and the parent with it. Resumed,
+    the parent finds the child it started, the child finds the file it wrote, and both finish."""
+    child_spec = {**WRITER, "name": "Child writer"}
+    await ws["seed"].agent(ws["ann"]["org"], "Child writer", spec=child_spec)
+    parent = {**WRITER, "name": "Delegator", "tools": [{"id": "invoke_agent", "gate": "auto"}]}
+    model = Model(
+        call(("invoke_agent", {"agent": "Child writer", "input": "Write the note."})),  # parent
+        call(("write_file", NOTE)),  # child: stops after writing
+        say("Child wrote it."),  # child, resumed
+        say("Child wrote it."),
+        say("The child wrote the note."),  # parent, resumed
+        say("The child wrote the note."),
+    )
+    run_id = await crashed(ws, parent, model, "after_execute")
+    children = await ws["seed"].sql(
+        "select id::text, status, parent_action_key from runs where parent_run_id = cast(:r as uuid)", r=run_id
+    )
+    [(child, status, key)] = children
+    assert status == "running" and await ws["files"](child) == 1
+    assert key == idempotency_key(run_id, saved_call((await ws["row"](run_id))["state"])["id"])
+
+    for r in (run_id, child):
+        await ws["lease_runs_out"](r)
+    await advance(ws["deps"](model), run_id, ws["user"])
+
+    assert (await ws["row"](run_id))["status"] == "completed"
+    assert (await ws["row"](child))["status"] == "completed"
+    again = await ws["seed"].sql("select count(*) from runs where parent_run_id = cast(:r as uuid)", r=run_id)
+    assert again[0][0] == 1, "no second child"
+    assert await ws["files"](child) == 1, "the child wrote its file once"
+    assert model.replies == []
 
 
 async def test_interrupted_after_the_call_was_recorded_it_is_answered_from_the_log(ws):

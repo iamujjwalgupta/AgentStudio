@@ -13,7 +13,7 @@ MAX_DEPTH = 3
 
 @action("invoke_agent")
 async def invoke_agent(input: dict[str, Any], ctx: ToolContext) -> Any:
-    from app.engine.orchestrator import start_run
+    from app.engine.orchestrator import advance, start_run
     from app.engine.swarm import _published_spec
 
     agent = input.get("agent")
@@ -58,18 +58,37 @@ async def invoke_agent(input: dict[str, Any], ctx: ToolContext) -> Any:
             )
 
     spec, ver = await _published_spec(deps, target)
-    child_id = await start_run(
-        deps,
-        org_id=ctx.org_id,
-        agent_id=target["id"],
-        spec=spec,
-        version=ver or None,
-        input=text(input.get("input") or "Perform delegated task."),
-        user={"id": ctx.user_id, "name": "Delegating Agent"},
-        trigger=f"delegation:{ctx.agent_id or 'parent'}",
-        parent_run_id=ctx.run_id,
-        wait_for_completion=True,
+    delegating = {"id": ctx.user_id, "name": "Delegating Agent"}
+    # Under the action log (ACTION_LOG_ENABLED) the call carries its key: a call repeated
+    # after the run stopped finds the child run it already started instead of starting
+    # another, and carries that one on if it stopped too (once its lease has run out).
+    key = ctx.extra.get("action_key")
+    started = (
+        await deps.one(
+            "select id::text as id from runs where org_id = cast(:o as uuid) and parent_action_key = :k",
+            o=ctx.org_id,
+            k=key,
+        )
+        if key
+        else None
     )
+    if started:
+        child_id = started["id"]
+        await advance(deps, child_id, delegating)
+    else:
+        child_id = await start_run(
+            deps,
+            org_id=ctx.org_id,
+            agent_id=target["id"],
+            spec=spec,
+            version=ver or None,
+            input=text(input.get("input") or "Perform delegated task."),
+            user=delegating,
+            trigger=f"delegation:{ctx.agent_id or 'parent'}",
+            parent_run_id=ctx.run_id,
+            wait_for_completion=True,
+            parent_action_key=key or None,
+        )
     child = await deps.one("select status, output, error from runs where id = cast(:r as uuid)", r=child_id)
     assert child is not None
     if child["status"] == "completed":

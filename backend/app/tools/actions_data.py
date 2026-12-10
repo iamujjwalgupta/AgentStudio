@@ -23,7 +23,7 @@ import asyncpg
 from app.deliverables.model import CHART_CATEGORY_CAP, TABLE_ROW_CAP, format_value, guess_format, humanize, normalize
 from app.engine.context import ToolContext, message_of
 from app.engine.figures import refusal, run_known, typed_in_query, untraced, untraced_in
-from app.export.js import num_str, number, stringify, text, trim, truthy
+from app.export.js import UNDEFINED, num_str, number, stringify, text, trim, truthy
 from app.sandbox.js import js_number, len16
 from app.security.crypto import decrypt
 from app.tools import file_sql, impact
@@ -32,7 +32,7 @@ from app.tools.file_tables import describe_tables, is_total_row, read_table_file
 from app.tools.papa import parse as papa_parse
 from app.tools.papa import unparse
 from app.tools.registry import action, preflight
-from app.tools.run_documents import find_document, not_given, run_documents
+from app.tools.run_documents import find_document, not_given, run_documents, written_by_call
 
 # ── connections ──────────────────────────────────────────────────────────────────
 
@@ -628,8 +628,25 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
     if not isinstance(filename, str):
         raise TypeError(f'The "path" argument must be of type string. Received {stringify(filename)}')
     safe = re.sub(r"[^\w.\- ]+", "_", Path(filename.replace("\\", "/")).name, flags=re.ASCII)
+    extras = {
+        **({"copiedFrom": source, "rowsDropped": dropped, "rowsKept": kept} if dropped is not None else {}),
+        **({"totalLineNotCopied": copied_totals} if copied_totals else {}),
+    }
+    # Under the action log (ACTION_LOG_ENABLED) the call carries its key: a call repeated
+    # after the run stopped finds the file it already wrote, and is answered with it.
+    key = ctx.extra.get("action_key")
+    if key:
+        made = await written_by_call(ctx, key)
+        if made:
+            return {
+                "file": made["name"],
+                "bytes": made["size_bytes"],
+                "downloadUrl": f"/api/documents/{made['id']}",
+                **extras,
+            }
     folder = ctx.deps.storage_root / "artifacts" / ctx.org_id
-    target = folder / f"{int(time.time() * 1000)}-{safe}"
+    # Named by the key when there is one, so a repeat writes the same file, not a second one.
+    target = folder / f"{key[:16] if key else int(time.time() * 1000)}-{safe}"
     body = content if isinstance(content, str) else text(content)
 
     def save() -> int:
@@ -640,8 +657,8 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
 
     size = await asyncio.to_thread(save)
     row = await ctx.deps.one(
-        """insert into documents (org_id, name, mime, path, size_bytes, uploaded_by, run_id)
-           values (cast(:o as uuid), :n, 'generated', :p, :s, cast(:u as uuid), cast(:r as uuid))
+        """insert into documents (org_id, name, mime, path, size_bytes, uploaded_by, run_id, action_key)
+           values (cast(:o as uuid), :n, 'generated', :p, :s, cast(:u as uuid), cast(:r as uuid), :k)
            returning id::text as id""",
         o=ctx.org_id,
         n=safe,
@@ -650,15 +667,10 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
         u=ctx.user_id,
         # The run's own deliverable: shown first on its page and in the conversation.
         r=ctx.run_id,
+        k=key or None,
     )
     assert row is not None
-    return {
-        "file": safe,
-        "bytes": size,
-        "downloadUrl": f"/api/documents/{row['id']}",
-        **({"copiedFrom": source, "rowsDropped": dropped, "rowsKept": kept} if dropped is not None else {}),
-        **({"totalLineNotCopied": copied_totals} if copied_totals else {}),
-    }
+    return {"file": safe, "bytes": size, "downloadUrl": f"/api/documents/{row['id']}", **extras}
 
 
 _NUMERIC = re.compile(r"^-?\d+(\.\d+)?$")
@@ -674,6 +686,17 @@ def _as_figure(v: Any) -> Any:
 
 @action("present_result")
 async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
+    # Under the action log the call carries its key: a call repeated after the run stopped
+    # is answered with the result it already showed, which is not shown a second time.
+    key = ctx.extra.get("action_key")
+    if key:
+        made = await ctx.deps.one(
+            "select id::text as id, spec from deliverables where org_id = cast(:o as uuid) and action_key = :k",
+            o=ctx.org_id,
+            k=key,
+        )
+        if made:
+            return _presented(made["id"], made["spec"])
     # The input is updated in place, as in the TypeScript: what the run records as the
     # call is the result as shown, with its figures filled in.
     kpis = input["kpis"] if isinstance(input.get("kpis"), list) else []
@@ -778,14 +801,23 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
     view = ctx.extra.get("result_view")
     d = normalize({**input, "kpis": kpis, "charts": charts, "tables": tables, "sources": sources, "view": view})
     row = await ctx.deps.one(
-        """insert into deliverables (org_id, run_id, agent_id, spec)
-           values (cast(:o as uuid), cast(:r as uuid), cast(:a as uuid), cast(:s as jsonb)) returning id::text as id""",
+        """insert into deliverables (org_id, run_id, agent_id, spec, action_key)
+           values (cast(:o as uuid), cast(:r as uuid), cast(:a as uuid), cast(:s as jsonb), :k)
+           returning id::text as id""",
         o=ctx.org_id,
         r=ctx.run_id,
         a=ctx.agent_id,
         s=stringify(d),
+        k=key or None,
     )
     assert row is not None
+    return _presented(row["id"], d, view)
+
+
+def _presented(deliverable_id: str, d: dict[str, Any], view: Any = UNDEFINED) -> dict[str, Any]:
+    """What the model is told of a result it showed."""
+    if view is UNDEFINED:
+        view = d.get("view")
     # A dashboard (not a summary card) with a full set of figures and nothing drawn reads
     # as a report: it is shown as it is, and the agent is asked once more.
     no_charts = view != "summary" and not d["charts"] and len(d["kpis"]) >= 3 and len(d["tables"]) > 0
@@ -806,7 +838,7 @@ async def present_result(input: dict[str, Any], ctx: ToolContext) -> Any:
             "figures in your final message, and keep it short: the dashboard carries the detail."
         )
     return {
-        "deliverable": row["id"],
+        "deliverable": deliverable_id,
         "shown": {
             "figures": [f"{k['label']}: {format_value(k['value'], k.get('format'), d['currency'])}" for k in d["kpis"]],
             "charts": [f"{c['title']} ({len(c['categories'])} points)" for c in d["charts"]],

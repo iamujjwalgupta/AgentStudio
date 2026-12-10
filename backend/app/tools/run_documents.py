@@ -83,3 +83,15 @@ def not_given(name: Any, docs: list[dict[str, Any]], what: str = "document") -> 
         f'No {what} named "{text(name)}" was given to this run. An agent opens only the files given to its run '
         f"and the files it wrote. Files this run can open: {listed}"
     )
+
+
+async def written_by_call(ctx: ToolContext, key: str) -> dict[str, Any] | None:
+    """The file a run's call already wrote, by the call's action key (write_file under the
+    action log): repeated after the run stopped, the call is answered with it."""
+    return await ctx.deps.one(
+        """select id::text as id, name, size_bytes from documents
+            where org_id = cast(:o as uuid) and run_id = cast(:r as uuid) and action_key = :k""",
+        o=ctx.org_id,
+        r=ctx.run_id,
+        k=key,
+    )

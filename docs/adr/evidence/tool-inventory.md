@@ -164,6 +164,8 @@ either without the other fails CI.
   - `none` = D;
   - `—` = a read.
 - **Planned** is the class after the Phase 1b change, if it differs.
+- `write_file`, `present_result` and `invoke_agent` moved from D to C-int in Phase 1b stage 4
+  (their rows carry the call's action key).
 - **Hint** marks the tools that carry a "Did this happen?" hint.
 
 <!-- classes:begin -->
@@ -178,9 +180,9 @@ either without the other fails CI.
 | `kv_get` | none | — | — | P | no | no |
 | `sql_query` | none | — | — | P | no | no |
 | `query_files` | internal | natural | — | R | yes | no |
-| `write_file` | internal | none | lookup_internal | R | yes | no |
-| `present_result` | internal | none | lookup_internal | R | yes | no |
-| `invoke_agent` | internal | none | lookup_internal | R | yes | no |
+| `write_file` | internal | lookup_internal | — | R | yes | no |
+| `present_result` | internal | lookup_internal | — | R | yes | no |
+| `invoke_agent` | internal | lookup_internal | — | R | yes | no |
 | `kv_set` | external | natural | — | X | yes | no |
 | `s3_upload_file` | external | natural | — | X | yes | no |
 | `send_email` | external | none | — | X | yes | yes |

@@ -274,8 +274,15 @@ class _Recorded(Exception):
 
 
 def _runner(d: Any, args: Any, ctx: ToolContext) -> Callable[[str], Awaitable[Any]]:
-    async def run(_key: str) -> Any:
-        return await d.run(args, ctx)
+    """Carries out a logged call with its action key at hand (ctx.extra["action_key"]): a tool
+    that finds its own earlier effect by the key (lookup_internal) is safe to repeat."""
+
+    async def run(key: str) -> Any:
+        ctx.extra["action_key"] = key
+        try:
+            return await d.run(args, ctx)
+        finally:
+            ctx.extra.pop("action_key", None)
 
     return run
 
@@ -465,6 +472,7 @@ async def start_run(
     follow_up: bool = False,
     api_key_id: str | None = None,
     rate_counted: bool = False,
+    parent_action_key: str | None = None,
 ) -> str:
     """Records a run and starts it. `rate_counted`: the caller has already counted this
     run against the agent's rate limit (the public API does), so it is not counted twice."""
@@ -488,10 +496,10 @@ async def start_run(
         state["checked"] = True
     row = await deps.one(
         """insert into runs (org_id, agent_id, version, spec, trigger, input, state, started_by, dry_run, inputs,
-                             parent_run_id, chat_id, message, api_key_id)
+                             parent_run_id, chat_id, message, api_key_id, parent_action_key)
            values (cast(:org as uuid), cast(:agent as uuid), :version, cast(:spec as jsonb), :trigger, :input,
                    cast(:state as jsonb), cast(cast(:user as text) as uuid), :dry, cast(:inputs as jsonb),
-                   cast(:parent as uuid), cast(:chat as uuid), :message, cast(:key as uuid))
+                   cast(:parent as uuid), cast(:chat as uuid), :message, cast(:key as uuid), :action_key)
            returning id::text""",
         org=org_id,
         agent=agent_id,
@@ -509,6 +517,8 @@ async def start_run(
         chat=chat_id,
         message=message,
         key=api_key_id,
+        # The parent's call that started it (invoke_agent under the action log).
+        action_key=parent_action_key,
     )
     assert row is not None
     run_id: str = row["id"]
