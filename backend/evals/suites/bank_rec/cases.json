@@ -1,7 +1,7 @@
 {
   "format": 1,
   "agent": "bank_rec",
-  "agentFixture": "backend/phase0/data/agents/bank_rec.json",
+  "agentFixture": "backend/evals/suites/bank_rec/agent.json",
   "generatedBy": "backend/phase0/make_data.py",
   "name": "Bank Reconciliation — Phase 0",
   "description": "The finance-agents bank reconciliation sample, in both formats and with three edits whose answer keys are re-derived and checked with the reconciliation identities. Breadth: a skill, two document inputs, a result dashboard.",
@@ -165,7 +165,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/bank_rec/keys/C01.json"
+      "answerKey": "backend/evals/suites/bank_rec/keys/C01.json"
     },
     {
       "id": "C02",
@@ -326,7 +326,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/bank_rec/keys/C02.json"
+      "answerKey": "backend/evals/suites/bank_rec/keys/C02.json"
     },
     {
       "id": "C03",
@@ -487,7 +487,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/bank_rec/keys/C03.json"
+      "answerKey": "backend/evals/suites/bank_rec/keys/C03.json"
     },
     {
       "id": "C04",
@@ -501,7 +501,7 @@
       },
       "files": [
         "samples/finance-agents/bank-reconciliation/HDFC_statement_Sep2026.csv",
-        "backend/phase0/data/bank_rec/bank_book_Sep2026_r04.csv"
+        "backend/evals/suites/bank_rec/bank_book_Sep2026_r04.csv"
       ],
       "expectedTools": [
         "load_skill",
@@ -644,7 +644,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/bank_rec/keys/C04.json"
+      "answerKey": "backend/evals/suites/bank_rec/keys/C04.json"
     },
     {
       "id": "C05",
@@ -658,7 +658,7 @@
       },
       "files": [
         "samples/finance-agents/bank-reconciliation/HDFC_statement_Sep2026.csv",
-        "backend/phase0/data/bank_rec/bank_book_Sep2026_r05.csv"
+        "backend/evals/suites/bank_rec/bank_book_Sep2026_r05.csv"
       ],
       "expectedTools": [
         "load_skill",
@@ -801,7 +801,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/bank_rec/keys/C05.json"
+      "answerKey": "backend/evals/suites/bank_rec/keys/C05.json"
     },
     {
       "id": "C06",
@@ -814,7 +814,7 @@
         "bank_book": "bank_book_Sep2026.csv"
       },
       "files": [
-        "backend/phase0/data/bank_rec/HDFC_statement_Sep2026_r06.csv",
+        "backend/evals/suites/bank_rec/HDFC_statement_Sep2026_r06.csv",
         "samples/finance-agents/bank-reconciliation/bank_book_Sep2026.csv"
       ],
       "expectedTools": [
@@ -958,7 +958,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/bank_rec/keys/C06.json"
+      "answerKey": "backend/evals/suites/bank_rec/keys/C06.json"
     },
     {
       "id": "C07",
@@ -971,8 +971,8 @@
         "bank_book": "bank_book_Sep2026_r07.csv"
       },
       "files": [
-        "backend/phase0/data/bank_rec/HDFC_statement_Sep2026_r07.csv",
-        "backend/phase0/data/bank_rec/bank_book_Sep2026_r07.csv"
+        "backend/evals/suites/bank_rec/HDFC_statement_Sep2026_r07.csv",
+        "backend/evals/suites/bank_rec/bank_book_Sep2026_r07.csv"
       ],
       "expectedTools": [
         "load_skill",
@@ -1110,7 +1110,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/bank_rec/keys/C07.json"
+      "answerKey": "backend/evals/suites/bank_rec/keys/C07.json"
     },
     {
       "id": "C08",
@@ -1271,7 +1271,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/bank_rec/keys/C08.json"
+      "answerKey": "backend/evals/suites/bank_rec/keys/C08.json"
     }
   ]
 }

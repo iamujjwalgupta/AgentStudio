@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from phase0.lighthouse import AGENTS, DATA, setting, write_json
+from phase0.lighthouse import AGENTS, agent_fixture, setting, write_json
 
 
 async def export() -> None:
@@ -76,7 +76,7 @@ async def export() -> None:
                          "allowWrites": bool(conn["w"]), "scope": s.get("scope", "")}
                     )  # fmt: skip
                 write_json(
-                    DATA / "agents" / f"{key}.json",
+                    agent_fixture(key),
                     {
                         "format": 1,
                         "source": {

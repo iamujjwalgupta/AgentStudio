@@ -34,10 +34,10 @@ import asyncpg
 
 from phase0.lighthouse import (
     DATA,
-    EVALS,
     LEDGER_DB,
     REPO,
     SAMPLES_BANK,
+    cases_file,
     read_json,
     server_dsn,
     test_database_url,
@@ -994,11 +994,11 @@ def _names_one_transaction(entry: dict[str, Any], statement: Path, book: Path) -
 
 def write_eval(key: str, name: str, description: str, cases: list[dict[str, Any]]) -> None:
     write_json(
-        EVALS / f"{key}.json",
+        cases_file(key),
         {
             "format": 1,
             "agent": key,
-            "agentFixture": f"backend/phase0/data/agents/{key}.json",
+            "agentFixture": f"backend/evals/suites/{key}/agent.json",
             "generatedBy": "backend/phase0/make_data.py",
             "name": name,
             "description": description,

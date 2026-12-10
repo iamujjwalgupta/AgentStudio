@@ -17,8 +17,9 @@ from sqlalchemy.engine import make_url
 PHASE0 = Path(__file__).resolve().parent
 BACKEND = PHASE0.parent
 REPO = BACKEND.parent
-DATA = PHASE0 / "data"
-EVALS = PHASE0 / "evals"
+# The suites moved to backend/evals/suites (Phase 1a WS6): one folder per agent, holding its
+# frozen fixture (agent.json), its cases (cases.json), its files and answer keys.
+DATA = BACKEND / "evals" / "suites"
 SAMPLES_BANK = REPO / "samples" / "finance-agents" / "bank-reconciliation"
 
 TEST_DB = "agent_studio_v2"  # the only application database this package writes to
@@ -71,6 +72,14 @@ def agent_id(key: str, runtime: str = "classic") -> str:
 
 def skill_id(key: str) -> str:
     return fixed_id(f"skill/{key}")
+
+
+def agent_fixture(key: str) -> Path:
+    return DATA / key / "agent.json"
+
+
+def cases_file(key: str) -> Path:
+    return DATA / key / "cases.json"
 
 
 def read_json(path: Path) -> Any:

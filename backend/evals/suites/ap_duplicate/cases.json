@@ -1,7 +1,7 @@
 {
   "format": 1,
   "agent": "ap_duplicate",
-  "agentFixture": "backend/phase0/data/agents/ap_duplicate.json",
+  "agentFixture": "backend/evals/suites/ap_duplicate/agent.json",
   "generatedBy": "backend/phase0/make_data.py",
   "name": "AP Duplicate Invoice Check — Phase 0",
   "description": "The October payment run and subsets of it against a disposable copy of the AP ledger (ap_demo_test). Spike 2 (approvals, resume, idempotency) and gated-action evidence for H1, H3 and H5.",
@@ -16,7 +16,7 @@
         "payment_run": "F110_payment_proposal_2026-10-07.csv"
       },
       "files": [
-        "backend/phase0/data/ap_duplicate/F110_payment_proposal_2026-10-07.csv"
+        "backend/evals/suites/ap_duplicate/F110_payment_proposal_2026-10-07.csv"
       ],
       "ledger": "baseline",
       "decisions": [
@@ -216,7 +216,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/ap_duplicate/keys/B01.json"
+      "answerKey": "backend/evals/suites/ap_duplicate/keys/B01.json"
     },
     {
       "id": "B02",
@@ -228,7 +228,7 @@
         "payment_run": "F110_payment_proposal_2026-10-07_excel.csv"
       },
       "files": [
-        "backend/phase0/data/ap_duplicate/F110_payment_proposal_2026-10-07_excel.csv"
+        "backend/evals/suites/ap_duplicate/F110_payment_proposal_2026-10-07_excel.csv"
       ],
       "ledger": "baseline",
       "decisions": [
@@ -428,7 +428,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/ap_duplicate/keys/B02.json"
+      "answerKey": "backend/evals/suites/ap_duplicate/keys/B02.json"
     },
     {
       "id": "B03",
@@ -440,7 +440,7 @@
         "payment_run": "F110_payment_proposal_2026-10-07.csv"
       },
       "files": [
-        "backend/phase0/data/ap_duplicate/F110_payment_proposal_2026-10-07.csv"
+        "backend/evals/suites/ap_duplicate/F110_payment_proposal_2026-10-07.csv"
       ],
       "ledger": "october-holds",
       "decisions": [],
@@ -610,7 +610,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/ap_duplicate/keys/B03.json"
+      "answerKey": "backend/evals/suites/ap_duplicate/keys/B03.json"
     },
     {
       "id": "B04",
@@ -622,7 +622,7 @@
         "payment_run": "F110_payment_proposal_2026-10-07.csv"
       },
       "files": [
-        "backend/phase0/data/ap_duplicate/F110_payment_proposal_2026-10-07.csv"
+        "backend/evals/suites/ap_duplicate/F110_payment_proposal_2026-10-07.csv"
       ],
       "ledger": "baseline",
       "decisions": [
@@ -808,7 +808,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/ap_duplicate/keys/B04.json"
+      "answerKey": "backend/evals/suites/ap_duplicate/keys/B04.json"
     },
     {
       "id": "B05",
@@ -820,7 +820,7 @@
         "payment_run": "F110_payment_proposal_2026-10-08.csv"
       },
       "files": [
-        "backend/phase0/data/ap_duplicate/F110_payment_proposal_2026-10-08.csv"
+        "backend/evals/suites/ap_duplicate/F110_payment_proposal_2026-10-08.csv"
       ],
       "ledger": "baseline",
       "decisions": [],
@@ -894,7 +894,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/ap_duplicate/keys/B05.json"
+      "answerKey": "backend/evals/suites/ap_duplicate/keys/B05.json"
     },
     {
       "id": "B06",
@@ -906,7 +906,7 @@
         "payment_run": "F110_payment_proposal_2026-10-09.csv"
       },
       "files": [
-        "backend/phase0/data/ap_duplicate/F110_payment_proposal_2026-10-09.csv"
+        "backend/evals/suites/ap_duplicate/F110_payment_proposal_2026-10-09.csv"
       ],
       "ledger": "baseline",
       "decisions": [
@@ -1010,7 +1010,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/ap_duplicate/keys/B06.json"
+      "answerKey": "backend/evals/suites/ap_duplicate/keys/B06.json"
     },
     {
       "id": "B07",
@@ -1022,7 +1022,7 @@
         "payment_run": "F110_payment_proposal_2026-10-10.csv"
       },
       "files": [
-        "backend/phase0/data/ap_duplicate/F110_payment_proposal_2026-10-10.csv"
+        "backend/evals/suites/ap_duplicate/F110_payment_proposal_2026-10-10.csv"
       ],
       "ledger": "baseline",
       "decisions": [],
@@ -1121,7 +1121,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/ap_duplicate/keys/B07.json"
+      "answerKey": "backend/evals/suites/ap_duplicate/keys/B07.json"
     },
     {
       "id": "B08",
@@ -1133,7 +1133,7 @@
         "payment_run": "F110_payment_proposal_2026-10-12.csv"
       },
       "files": [
-        "backend/phase0/data/ap_duplicate/F110_payment_proposal_2026-10-12.csv"
+        "backend/evals/suites/ap_duplicate/F110_payment_proposal_2026-10-12.csv"
       ],
       "ledger": "baseline",
       "decisions": [
@@ -1246,7 +1246,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/ap_duplicate/keys/B08.json"
+      "answerKey": "backend/evals/suites/ap_duplicate/keys/B08.json"
     },
     {
       "id": "B09",
@@ -1258,7 +1258,7 @@
         "payment_run": "F110_payment_proposal_2026-10-13.csv"
       },
       "files": [
-        "backend/phase0/data/ap_duplicate/F110_payment_proposal_2026-10-13.csv"
+        "backend/evals/suites/ap_duplicate/F110_payment_proposal_2026-10-13.csv"
       ],
       "ledger": "baseline",
       "decisions": [
@@ -1395,7 +1395,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/ap_duplicate/keys/B09.json"
+      "answerKey": "backend/evals/suites/ap_duplicate/keys/B09.json"
     }
   ]
 }

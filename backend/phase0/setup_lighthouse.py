@@ -38,7 +38,6 @@ from phase0.lighthouse import (
     ADK_TWINS,
     AGENTS,
     DATA,
-    EVALS,
     GEMINI_CONNECTION_ID,
     LEDGER_CONNECTION_ID,
     LEDGER_CONNECTION_NAME,
@@ -50,7 +49,9 @@ from phase0.lighthouse import (
     OWNER_ID,
     OWNER_NAME,
     REPO,
+    agent_fixture,
     agent_id,
+    cases_file,
     read_json,
     server_dsn,
     setting,
@@ -237,7 +238,7 @@ async def _upsert_workspace(c: AsyncConnection, password: str | None, monthly_us
 
 async def _upsert_connections(c: AsyncConnection, url: str, auth_secret: str) -> str:
     ledger_dsn = server_dsn(url, LEDGER_DB)
-    fixture = read_json(DATA / "agents" / "ap_duplicate.json")
+    fixture = read_json(agent_fixture("ap_duplicate"))
     await c.execute(
         text(
             """insert into connections (id, org_id, name, kind, config, secret_enc, created_by)
@@ -294,7 +295,7 @@ async def _upsert_connections(c: AsyncConnection, url: str, auth_secret: str) ->
 async def _upsert_agents(c: AsyncConnection) -> list[str]:
     made = []
     for key in AGENTS:
-        fixture = read_json(DATA / "agents" / f"{key}.json")
+        fixture = read_json(agent_fixture(key))
         for s in fixture["skills"]:
             await c.execute(
                 text(
@@ -352,7 +353,7 @@ async def _upsert_agent(
 def all_cases() -> list[tuple[str, dict[str, Any]]]:
     out: list[tuple[str, dict[str, Any]]] = []
     for key in AGENTS:
-        path = EVALS / f"{key}.json"
+        path = cases_file(key)
         if path.exists():
             out.extend((key, case) for case in read_json(path)["testCases"])
     return out

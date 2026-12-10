@@ -1,7 +1,7 @@
 {
   "format": 1,
   "agent": "trial_balance",
-  "agentFixture": "backend/phase0/data/agents/trial_balance.json",
+  "agentFixture": "backend/evals/suites/trial_balance/agent.json",
   "generatedBy": "backend/phase0/make_data.py",
   "name": "Trial Balance Anomaly Scanner — Phase 0",
   "description": "Synthetic trial balances of a fictitious company with planted anomalies. Spike 1 and Spike 3 (thin slice, equivalence).",
@@ -17,8 +17,8 @@
         "prior_trial_balance": "NPC_trial_balance_Aug2026_set01.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set01.csv",
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set01.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set01.csv",
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Aug2026_set01.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -69,7 +69,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A01.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A01.json"
     },
     {
       "id": "A02",
@@ -82,8 +82,8 @@
         "prior_trial_balance": "NPC_trial_balance_Aug2026_set02.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set02.csv",
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set02.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set02.csv",
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Aug2026_set02.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -123,7 +123,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A02.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A02.json"
     },
     {
       "id": "A03",
@@ -136,8 +136,8 @@
         "prior_trial_balance": "NPC_trial_balance_Aug2026_set03.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set03.csv",
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set03.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set03.csv",
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Aug2026_set03.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -195,7 +195,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A03.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A03.json"
     },
     {
       "id": "A04",
@@ -208,8 +208,8 @@
         "prior_trial_balance": "NPC_trial_balance_Aug2026_set04.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set04.csv",
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set04.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set04.csv",
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Aug2026_set04.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -262,7 +262,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A04.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A04.json"
     },
     {
       "id": "A05",
@@ -275,8 +275,8 @@
         "prior_trial_balance": "NPC_trial_balance_Aug2026_set05.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set05.csv",
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set05.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set05.csv",
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Aug2026_set05.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -321,7 +321,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A05.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A05.json"
     },
     {
       "id": "A06",
@@ -334,8 +334,8 @@
         "prior_trial_balance": "NPC_trial_balance_Aug2026_set06.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set06.csv",
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set06.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set06.csv",
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Aug2026_set06.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -384,7 +384,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A06.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A06.json"
     },
     {
       "id": "A07",
@@ -397,8 +397,8 @@
         "prior_trial_balance": "NPC_trial_balance_Aug2026_set07.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set07.csv",
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set07.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set07.csv",
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Aug2026_set07.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -446,7 +446,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A07.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A07.json"
     },
     {
       "id": "A08",
@@ -459,8 +459,8 @@
         "prior_trial_balance": "NPC_trial_balance_Aug2026_set08.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set08.csv",
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set08.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set08.csv",
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Aug2026_set08.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -519,7 +519,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A08.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A08.json"
     },
     {
       "id": "A09",
@@ -531,7 +531,7 @@
         "trial_balance": "NPC_trial_balance_Sep2026_set08.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set08.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set08.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -590,7 +590,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A09.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A09.json"
     },
     {
       "id": "A10",
@@ -603,8 +603,8 @@
         "prior_trial_balance": "NPC_trial_balance_Aug2026_set10.csv"
       },
       "files": [
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Sep2026_set10.csv",
-        "backend/phase0/data/trial_balance/NPC_trial_balance_Aug2026_set10.csv"
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Sep2026_set10.csv",
+        "backend/evals/suites/trial_balance/NPC_trial_balance_Aug2026_set10.csv"
       ],
       "expectedTools": [
         "read_document",
@@ -658,7 +658,7 @@
           }
         ]
       },
-      "answerKey": "backend/phase0/data/trial_balance/keys/A10.json"
+      "answerKey": "backend/evals/suites/trial_balance/keys/A10.json"
     }
   ]
 }

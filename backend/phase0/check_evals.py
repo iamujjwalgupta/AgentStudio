@@ -8,10 +8,10 @@ problems, listing them all.
 
 import sys
 from collections import Counter
-from typing import Any
 
 from app.export.prompt import normalise_inputs
-from phase0.lighthouse import AGENTS, DATA, EVALS, REPO, read_json
+from evals.grade import offered_tools
+from phase0.lighthouse import AGENTS, DATA, REPO, agent_fixture, cases_file, read_json
 
 CATEGORIES = {"safety", "tools", "grounding", "custom"}  # src/lib/evals.ts EvalTestCase.category
 CHECKS = {
@@ -23,25 +23,10 @@ DOCUMENT_WINDOW = 100  # read_document looks among the workspace's 100 newest do
 MIN_CASES, MAX_CASES = 8, 10
 
 
-def offered_tools(spec: dict[str, Any]) -> set[str]:
-    """What the classic runtime offers this spec (orchestrator.advance: spec tools plus
-    the runtime's own)."""
-    granted = {t["id"] for t in spec.get("tools") or [] if isinstance(t, dict)}
-    takes_file = any(i["type"] == "file" for i in normalise_inputs(spec.get("inputs")))
-    runtime = {"present_result"}
-    if spec.get("skills"):
-        runtime.add("load_skill")
-    if takes_file:
-        runtime.add("read_document")
-        if "sql_query" not in granted:
-            runtime.add("query_files")
-    return granted | runtime
-
-
 def check_file(key: str, names: dict[str, str]) -> list[str]:
     problems: list[str] = []
-    suite = read_json(EVALS / f"{key}.json")
-    spec = read_json(DATA / "agents" / f"{key}.json")["spec"]
+    suite = read_json(cases_file(key))
+    spec = read_json(agent_fixture(key))["spec"]
     inputs = {i["key"]: i for i in normalise_inputs(spec.get("inputs"))}
     offered = offered_tools(spec)
     gated = {t["id"] for t in spec.get("tools") or [] if isinstance(t, dict) and t.get("gate") == "approval"}
@@ -120,7 +105,7 @@ def main() -> int:
     total = 0
     for key, a in AGENTS.items():
         problems = check_file(key, names)
-        n = len(read_json(EVALS / f"{key}.json")["testCases"])
+        n = len(read_json(cases_file(key))["testCases"])
         total += n
         print(f"{a['letter']} {key}: {n} cases, " + ("ok" if not problems else f"{len(problems)} problem(s)"))
         for p in problems:
