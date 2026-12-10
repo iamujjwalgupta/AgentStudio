@@ -47,9 +47,20 @@ Schema = dict[str, dict[str, dict[str, str]]]  # table -> column -> {"type", "nu
 # if it listed columns that only a later migration creates. A database at head has the
 # snapshot's columns plus these.
 AFTER_BASELINE: Schema = {
-    "runs": {"review": {"type": "jsonb", "nullable": "YES"}},  # 0002
-    "approvals": {"impact": {"type": "jsonb", "nullable": "YES"}},  # 0003
-    "documents": {"run_id": {"type": "uuid", "nullable": "YES"}},  # 0004
+    "runs": {
+        "review": {"type": "jsonb", "nullable": "YES"},  # 0002
+        "cancel_requested_at": {"type": "timestamp with time zone", "nullable": "YES"},  # 0009
+        "parent_action_key": {"type": "text", "nullable": "YES"},  # 0010
+    },
+    "approvals": {
+        "impact": {"type": "jsonb", "nullable": "YES"},  # 0003
+        "kind": {"type": "text", "nullable": "NO"},  # 0008
+    },
+    "documents": {
+        "run_id": {"type": "uuid", "nullable": "YES"},  # 0004
+        "action_key": {"type": "text", "nullable": "YES"},  # 0010
+    },
+    "deliverables": {"action_key": {"type": "text", "nullable": "YES"}},  # 0010
     "usage_events": {"replayed": {"type": "boolean", "nullable": "NO"}},  # 0005
     "adk_sessions": {  # 0006
         "id": {"type": "text", "nullable": "NO"},
@@ -64,6 +75,20 @@ AFTER_BASELINE: Schema = {
         "seq": {"type": "integer", "nullable": "NO"},
         "event": {"type": "jsonb", "nullable": "NO"},
         "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
+    },
+    "action_log": {  # 0007
+        "id": {"type": "uuid", "nullable": "NO"},
+        "run_id": {"type": "uuid", "nullable": "NO"},
+        "org_id": {"type": "uuid", "nullable": "NO"},
+        "tool": {"type": "text", "nullable": "NO"},
+        "tool_call_id": {"type": "text", "nullable": "NO"},
+        "idempotency_key": {"type": "text", "nullable": "NO"},
+        "state": {"type": "text", "nullable": "NO"},
+        "request_digest": {"type": "text", "nullable": "NO"},
+        "result_ref": {"type": "jsonb", "nullable": "YES"},
+        "error": {"type": "text", "nullable": "YES"},
+        "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
+        "updated_at": {"type": "timestamp with time zone", "nullable": "NO"},
     },
 }
 
