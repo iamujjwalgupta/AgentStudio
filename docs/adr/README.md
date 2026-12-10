@@ -2,6 +2,8 @@
 
 > **Current review (2026-12-10):** start with [phase-1b-review-package.md](phase-1b-review-package.md)
 > and, for management, [executive-summary.md](executive-summary.md).
+> **Sign-off meeting:** [phase-1b-signoff-meeting.md](phase-1b-signoff-meeting.md) (checklist, decisions,
+> assumptions, Day-1 plan, reuse and archive).
 
 These six decisions must be approved before any implementation work under
 `docs/IMPLEMENTATION_ROADMAP.md` (revision 2) begins. Together with the Phase 0 spikes

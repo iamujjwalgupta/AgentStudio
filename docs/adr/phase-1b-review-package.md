@@ -19,6 +19,7 @@ Date: 2026-12-10. Branch `agent_studio_og_latest_code_v2`.
 | # | Document | What it is | Status |
 |---|---|---|---|
 | 1 | [executive-summary.md](executive-summary.md) | One page for management | New |
+| 1a | [phase-1b-signoff-meeting.md](phase-1b-signoff-meeting.md) | **The sign-off meeting:** checklist, decisions to approve or defer, rework assumptions, Day-1 plan, reuse and archive | New |
 | 2 | [evidence/phase-0-closeout.md](evidence/phase-0-closeout.md) | Phase 0 result: Go with conditions C1–C6; spike evidence; spend | Accepted |
 | 3 | [evidence/phase-1a-status.md](evidence/phase-1a-status.md) | Phase 1a completion: eight workstreams, CI runs, exit criteria, open items | Accepted |
 | 4 | [evidence/phase-1b-signoff.md](evidence/phase-1b-signoff.md) | **The decisions to sign:** summary, nine decisions, Decision 6 in detail, migration review, readiness score, sign-off sheet | For sign-off |
