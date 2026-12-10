@@ -12,6 +12,8 @@ dependencies = [
     "cryptography>=51.0.0",
     "duckdb==1.5.6",
     "fastapi>=0.165.0",
+    # Exact pin: an ADK upgrade follows the procedure in backend/README.md (ADR-001).
+    "google-adk==2.15.1",
     "httpx>=0.29.0",
     "langfuse>=5.3.0",
     "langgraph>=1.2.25",
@@ -32,6 +34,15 @@ dependencies = [
 
 [tool.uv]
 package = false
+# Held back for google-adk 2.15.1 (ADR-001 amendment; docs/adr/evidence/phase-0-closeout.md §4).
+# Remove a line only when ADK's own caps allow the newer version AND the upgrade procedure in
+# backend/README.md has passed. tests/test_dependency_holds.py fails if these drift.
+constraint-dependencies = [
+    "websockets<16",              # ADK: >=15.0.1,<16    (was 17.4, now 15.0.1)
+    "tenacity<9.2.0",             # google-genai: <9.2.0 (was 9.2.1, now 9.1.4)
+    "opentelemetry-api<=1.45.2",  # ADK: <=1.45.2        (was 1.45.3, now 1.45.2)
+    "opentelemetry-sdk<=1.45.2",  # ADK: <=1.45.2        (was 1.45.3, now 1.45.2)
+]
 
 [dependency-groups]
 dev = [
@@ -52,7 +63,16 @@ line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM", "TID251"]
+
+# Only app/adk/ talks to ADK (ADR-002 §2.1): everything else goes through the runtime switch.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"google.adk".msg = "Only app/adk/ may import ADK (ADR-002 §2.1)."
+"google.genai".msg = "Only app/adk/ may import google.genai (ADR-002 §2.1)."
+
+[tool.ruff.lint.per-file-ignores]
+"app/adk/**" = ["TID251"]
+"tests/test_adk*.py" = ["TID251"]
 
 [tool.mypy]
 python_version = "3.12"

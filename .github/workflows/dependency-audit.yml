@@ -1,0 +1,40 @@
+# Known advisories against the backend's locked dependencies, including the packages held
+# back for google-adk (websockets, tenacity, opentelemetry; backend/README.md). Weekly, and
+# whenever the lock changes. A finding against a held package is decided by the Tech
+# Architect: Option B (overrides) or revert (docs/adr/evidence/phase-1a-plan.md, WS1 and §5).
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  push:
+    paths:
+      - backend/uv.lock
+      - backend/pyproject.toml
+  pull_request:
+    paths:
+      - backend/uv.lock
+      - backend/pyproject.toml
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: pip-audit (backend lock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Export the locked runtime dependencies
+        run: uv export --frozen --no-hashes --no-dev --no-emit-project > requirements-audit.txt
+
+      - name: Audit
+        run: uvx pip-audit@2.10.1 -r requirements-audit.txt --no-deps --disable-pip --progress-spinner off

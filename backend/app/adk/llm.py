@@ -67,11 +67,12 @@ def to_messages(contents: list[types.Content], spec: dict[str, Any]) -> list[dic
     out: list[dict[str, Any]] = []
     # An action that fills in its own arguments (present_result) changes them in classic's
     # history too, so the model reads them filled in on its next call. Its step keeps them.
-    filled = {
-        p.function_response.id: s["input"]
+    filled: dict[str, Any] = {
+        fid: s["input"]
         for c in contents
         for p in c.parts or []
         if p.function_response
+        and (fid := p.function_response.id)
         and isinstance(s := (p.function_response.response or {}).get("_step"), dict)
         and isinstance(s.get("input"), dict)
     }
@@ -82,7 +83,7 @@ def to_messages(contents: list[types.Content], spec: dict[str, Any]) -> list[dic
             for p in parts:
                 if p.function_call:
                     fc = p.function_call
-                    args = filled.get(fc.id, dict(fc.args or {}))
+                    args = filled.get(fc.id or "", dict(fc.args or {}))
                     blocks.append({"type": "tool_use", "id": fc.id, "name": fc.name, "input": args})
                 elif p.text and not p.thought:
                     blocks.append({"type": "text", "text": p.text})

@@ -1,9 +1,7 @@
-"""Phase 0, Spike 1: the ADK adapter's translations, offline (no model calls).
+"""The ADK adapter's translations, offline (no model calls). From Phase 0, Spike 1.
 
-Runs only in the spike environment (google-adk is not in the app's own; see
-app/adk/README.md):
-
-    ../../.venv-adk/Scripts/python.exe -m pytest tests/test_adk_spike.py
+google-adk is in the app's lock (Phase 1a), so these run everywhere; a missing ADK fails
+them rather than skipping them.
 
 G2 asks that tool calls, parallel tool calls and usage cross PlatformLlm intact. The live
 Agent A runs made no parallel calls, so they are checked here with a scripted reply.
@@ -14,21 +12,18 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
+from google.adk.events import Event
+from google.adk.models.llm_request import LlmRequest
+from google.genai import types
 
-pytest.importorskip("google.adk")
-
-from google.adk.events import Event  # noqa: E402
-from google.adk.models.llm_request import LlmRequest  # noqa: E402
-from google.genai import types  # noqa: E402
-
-from app.adk import llm as adk_llm  # noqa: E402
-from app.adk.llm import PlatformLlm, to_messages, with_notes  # noqa: E402
-from app.adk.project import rows  # noqa: E402
-from app.adk.state import AdkRun  # noqa: E402
-from app.engine.context import ToolContext  # noqa: E402
-from app.engine.orchestrator import safe_trim_tool_output  # noqa: E402
-from app.llm.access import Access  # noqa: E402
-from app.llm.calls import StepOut, Usage  # noqa: E402
+from app.adk import llm as adk_llm
+from app.adk.llm import PlatformLlm, to_messages, with_notes
+from app.adk.project import rows
+from app.adk.state import AdkRun
+from app.engine.context import ToolContext
+from app.engine.orchestrator import safe_trim_tool_output
+from app.llm.access import Access
+from app.llm.calls import StepOut, Usage
 
 SIG = "Q2lRQUJjMkE="  # a thought signature, base64 as Gemini's REST API writes it
 
