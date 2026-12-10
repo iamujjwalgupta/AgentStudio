@@ -2,7 +2,8 @@
 
 The workspace is made fresh for each case in the test database: one owner, a **dummy**
 Gemini key (replays never call a provider; record mode on a scripted case answers from the
-script), and the case's agent twice, as classic and as its ADK twin. It is removed after.
+script), the case's skills and files (a suite case), and the case's agent twice, as classic
+and as its ADK twin. It is removed after, with the files.
 
 The app runs in-process (ASGI) with every outbound request answered by `outside`. On a
 replay, `refuse_outside` fails any request loudly, so a run that would reach a provider,
@@ -11,6 +12,7 @@ or anything else, cannot pass.
 
 import asyncio
 import json
+import shutil
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -22,10 +24,20 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import Settings
 from app.main import create_app
 from app.security.crypto import encrypt
-from evals.cases import Case
+from evals.cases import REPO, Case
 from tests.conftest import PASSWORD, Seed
 
 Outside = Callable[[httpx.Request], httpx.Response]
+MIMES = {
+    ".csv": "text/csv",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".md": "text/markdown",
+}
+
+
+class NeedsLedger(Exception):
+    """The case works on a ledger database, which the harness does not make yet (the
+    AP-duplicate suite: its replays wait for the ledger fixture and, on ADK, the action log)."""
 
 
 @dataclass
@@ -37,22 +49,61 @@ class Workspace:
 
 @asynccontextmanager
 async def workspace(engine: AsyncEngine, settings: Settings, case: Case) -> AsyncIterator[Workspace]:
+    if case.ledger:
+        raise NeedsLedger(f"{case.key} works on a ledger database, which the harness does not make yet.")
     seed = Seed(engine)
+    org: str | None = None
     try:
         owner = await seed.person("Eval", owns=f"Evals {case.key}")
+        org = owner["org"]
         await seed.sql(
             """insert into connections (org_id, name, kind, config, secret_enc)
                values (cast(:o as uuid), 'Gemini', 'gemini', '{}', :s)""",
-            o=owner["org"],
+            o=org,
             s=encrypt("dummy-key-never-sent", settings.auth_secret.get_secret_value()),
         )
+        skill_ids = [
+            (
+                await seed.sql(
+                    """insert into skills (org_id, name, label, description, instructions, created_by)
+                       values (cast(:o as uuid), :n, :l, :d, :i, cast(:u as uuid)) returning id::text""",
+                    o=org,
+                    n=k["name"],
+                    l=k["label"],
+                    d=k["description"],
+                    i=k["instructions"],
+                    u=owner["id"],
+                )  # fmt: skip
+            )[0][0]
+            for k in case.skills
+        ]
+        await _upload(seed, settings, owner, case.files)
+        spec = {**case.spec, "skills": skill_ids} if case.skills else case.spec
         agents = {
-            "classic": await seed.agent(owner["org"], case.spec["name"], spec=case.spec),
-            "adk": await seed.agent(owner["org"], f"{case.spec['name']} (ADK)", spec={**case.spec, "runtime": "adk"}),
+            "classic": await seed.agent(org, case.key, spec=spec),
+            "adk": await seed.agent(org, f"{case.key} (ADK)", spec={**spec, "runtime": "adk"}),
         }
-        yield Workspace(owner["org"], owner, agents)
+        yield Workspace(org, owner, agents)
     finally:
         await seed.cleanup()
+        if org:
+            shutil.rmtree(settings.storage_root / "uploads" / org, ignore_errors=True)
+
+
+async def _upload(seed: Seed, settings: Settings, owner: dict[str, Any], files: tuple[str, ...]) -> None:
+    """The case's files, as the owner's uploads, in the order the case lists them."""
+    folder = settings.storage_root / "uploads" / owner["org"]
+    folder.mkdir(parents=True, exist_ok=True)
+    for rel in files:
+        src = REPO / rel
+        dest = folder / src.name
+        shutil.copyfile(src, dest)
+        await seed.sql(
+            """insert into documents (org_id, name, mime, path, size_bytes, uploaded_by)
+               values (cast(:o as uuid), :n, :m, :p, :s, cast(:u as uuid))""",
+            o=owner["org"], n=src.name, m=MIMES.get(src.suffix.lower(), "application/octet-stream"),
+            p=str(dest), s=dest.stat().st_size, u=owner["id"],
+        )  # fmt: skip
 
 
 @asynccontextmanager
@@ -76,9 +127,41 @@ def scripted(replies: tuple[dict[str, Any], ...]) -> tuple[Outside, list[dict[st
         sent.append(json.loads(req.content) if req.content else {})
         if not queue:
             return httpx.Response(500, json={"error": {"message": "the case's script has run out"}})
-        return httpx.Response(200, json=queue.pop(0))
+        body = queue.pop(0)
+        return httpx.Response(int(body.get("_status", 200)), json={k: v for k, v in body.items() if k != "_status"})
 
     return outside, sent
+
+
+def replies_of(cassette: dict[str, Any]) -> tuple[dict[str, Any], ...]:
+    """A recording's replies as the provider sent them, so a run can be recorded again from
+    them (a script): the same parts (thought signatures included) and the same usage."""
+    out = []
+    for call in cassette["calls"]:
+        if call.get("error"):
+            e = call["error"]
+            out.append({"_status": e.get("status") or 500, "error": {"message": e["message"]}})
+            continue
+        r = call["reply"]
+        parts = r.get("gemini") or [
+            {"text": b["text"]}
+            if b.get("type") == "text"
+            else {"functionCall": {"name": b["name"], "args": b["input"]}}
+            for b in r["content"]
+            if b.get("type") in ("text", "tool_use")
+        ]
+        u = r.get("usage") or {}
+        out.append(
+            {
+                "candidates": [{"content": {"role": "model", "parts": parts}}],
+                "usageMetadata": {
+                    "promptTokenCount": (u.get("input") or 0) + (u.get("cache_read") or 0),
+                    "cachedContentTokenCount": u.get("cache_read") or 0,
+                    "candidatesTokenCount": u.get("output") or 0,
+                },
+            }
+        )
+    return tuple(out)
 
 
 def refuse_outside() -> tuple[Outside, list[str]]:

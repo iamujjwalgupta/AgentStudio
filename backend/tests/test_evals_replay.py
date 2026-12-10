@@ -6,6 +6,9 @@ cassette in evals/cassettes is replayed, strictly and with the network off,
 - on the other runtime (replay-cross): the other runtime must make the same requests
   (canonical form, strict) and leave behind the same thing.
 
+A suite case's replayed run is also graded (evals/grade.py): the grade must be the one the
+recording earned, check by check.
+
 A replay calls no provider: any outbound request fails the case. It is priced at nothing
 and kept out of limits (WS5). Runs in the `evals` CI job (`pytest -m evals`).
 """
@@ -20,7 +23,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from evals.cases import CASSETTES, RUNTIMES, Case, with_cassettes
+from evals.grade import gather, report
 from evals.harness import refuse_outside, run_case, signed_in, workspace
+from evals.offline import network_off
+from evals.record import grade_summary
 from evals.snapshot import differences, snapshot
 from tests.conftest import TEST_DATABASE_URL, make_settings, needs_db
 
@@ -42,6 +48,17 @@ def replaying(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("ENV", raising=False)
     (tmp_path / "cassettes" / "pending").mkdir(parents=True)
     return tmp_path
+
+
+def test_the_network_guard_refuses_any_host_but_the_database_and_loopback():
+    import socket
+
+    with network_off("postgresql+asyncpg://u:p@db.internal:5432/x") as refused:
+        with pytest.raises(socket.gaierror):
+            socket.getaddrinfo("generativelanguage.googleapis.com", 443)
+        socket.getaddrinfo("127.0.0.1", 5432)
+    assert refused == ["generativelanguage.googleapis.com"]
+    assert socket.getaddrinfo("127.0.0.1", 5432)  # restored
 
 
 def test_every_case_has_a_cassette_for_each_runtime_it_was_recorded_on():
@@ -66,15 +83,19 @@ async def test_a_recorded_case_replays_to_the_same_run(pair: tuple[Case, str, st
     try:
         async with workspace(engine, settings, case) as ws:
             outside, refused = refuse_outside()
-            async with signed_in(settings, ws, outside) as client:
-                run_id = await run_case(client, ws.agents[runtime], case)
+            with network_off(TEST_DATABASE_URL) as unresolved:  # type: ignore[arg-type]
+                async with signed_in(settings, ws, outside) as client:
+                    run_id = await run_case(client, ws.agents[runtime], case)
             actual = await snapshot(engine, settings, run_id)
             cost = await _costs(engine, run_id)
+            graded = grade_summary(report(case.graded, await gather(engine, settings, run_id))) if case.graded else None
     finally:
         await engine.dispose()
 
     assert refused == [], f"the replay reached out: {refused}"
+    assert unresolved == [], f"the replay tried to resolve: {unresolved}"
     assert differences(expected, actual) == {}
+    assert graded == expected.get("grade")
     # Every recorded call was served, so the runtime asked for exactly what was recorded.
     served = json.loads((replaying / "cassettes" / f"{run_id}.cursor").read_text(encoding="utf-8"))["served"]
     assert served == len(cassette["calls"])

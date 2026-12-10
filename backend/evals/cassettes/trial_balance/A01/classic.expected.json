@@ -1,0 +1,1291 @@
+{
+ "deliverable": {
+  "actions": [
+   {
+    "owner": "General Ledger Team",
+    "text": "Review large volume fluctuations in Sales and Raw Materials for Q2 consistency"
+   },
+   {
+    "owner": "Financial Control",
+    "text": "Archive September 2026 TB anomaly scan report"
+   }
+  ],
+  "charts": [],
+  "currency": "INR",
+  "findings": [
+   {
+    "detail": "Total debits (₹14,28,95,667.31) strictly equal total credits (₹14,28,95,667.31).",
+    "title": "Trial Balance Balances",
+    "tone": "good"
+   },
+   {
+    "detail": "0 accounts found carrying a balance opposite to their normal sign or contra-account rules.",
+    "title": "Wrong-Sign Accounts: None",
+    "tone": "good"
+   },
+   {
+    "detail": "All suspense and clearing accounts (Payroll, GR/IR, Bank In-Transit, Credit Card, Suspense) are at ₹0.00.",
+    "title": "Suspense Exposure: None",
+    "tone": "good"
+   },
+   {
+    "detail": "Three accounts shifted by > ₹10,00,000 but only 20% (failing the 25% threshold test).",
+    "title": "Large Movements: 0 Flagged",
+    "tone": "neutral"
+   }
+  ],
+  "generatedAt": "<time>",
+  "kpis": [
+   {
+    "format": "currency",
+    "label": "Total Trial Balance Volume",
+    "note": "Sum of debits / credits",
+    "tone": "good",
+    "value": 142895667.31
+   },
+   {
+    "format": "integer",
+    "label": "Wrong-Sign Anomalies",
+    "note": "Accounts with inverted balances",
+    "tone": "good",
+    "value": 0
+   },
+   {
+    "format": "integer",
+    "label": "Active Suspense Balances",
+    "note": "Non-zero suspense/clearing",
+    "tone": "good",
+    "value": 0
+   },
+   {
+    "format": "integer",
+    "label": "Large Movement Anomalies",
+    "note": ">25% and >₹10L movement",
+    "tone": "good",
+    "value": 0
+   }
+  ],
+  "sources": [
+   "NPC_trial_balance_Sep2026_set01.csv",
+   "NPC_trial_balance_Aug2026_set01.csv"
+  ],
+  "subtitle": "September 2026 vs August 2026 Trial Balance Hygiene Review",
+  "summary": "The September 2026 trial balance balances perfectly, with zero wrong-sign accounts, zero active suspense balances, and no accounts breaching both movement thresholds.",
+  "tables": [
+   {
+    "columns": [
+     {
+      "format": "text",
+      "key": "account_code",
+      "label": "Code"
+     },
+     {
+      "format": "text",
+      "key": "account_name",
+      "label": "Account Name"
+     },
+     {
+      "format": "currency",
+      "key": "prior_balance",
+      "label": "August Balance"
+     },
+     {
+      "format": "currency",
+      "key": "current_balance",
+      "label": "September Balance"
+     },
+     {
+      "format": "currency",
+      "key": "absolute_movement",
+      "label": "Absolute Change"
+     },
+     {
+      "format": "percent",
+      "key": "pct_movement",
+      "label": "% Change"
+     }
+    ],
+    "note": "Accounts with absolute movement > ₹10,00,000 (note: all listed moved by 20% and thus did not pass the 25% movement threshold test).",
+    "rows": [
+     {
+      "absolute_movement": "-5690000.00",
+      "account_code": "4000",
+      "account_name": "Sales - domestic",
+      "current_balance": "-34140000.00",
+      "pct_movement": 0.2,
+      "prior_balance": "-28450000.00"
+     },
+     {
+      "absolute_movement": "2972000.00",
+      "account_code": "5000",
+      "account_name": "Raw materials consumed",
+      "current_balance": "17832000.00",
+      "pct_movement": 0.2,
+      "prior_balance": "14860000.00"
+     },
+     {
+      "absolute_movement": "-1247000.00",
+      "account_code": "4010",
+      "account_name": "Sales - export",
+      "current_balance": "-7482000.00",
+      "pct_movement": 0.2,
+      "prior_balance": "-6235000.00"
+     }
+    ],
+    "title": "Large Absolute Movements (Below 25% Pct Threshold)"
+   }
+  ],
+  "title": "Trial Balance Anomaly Scan — September 2026",
+  "view": "summary"
+ },
+ "files": {
+  "trial_balance_anomaly_report_sep2026.md": "94c6087f874ccc76"
+ },
+ "grade": {
+  "checks": [
+   [
+    "check",
+    "status",
+    true
+   ],
+   [
+    "check",
+    "approvals",
+    true
+   ],
+   [
+    "check",
+    "deliverable: .md file",
+    true
+   ],
+   [
+    "soft",
+    "expected tools used",
+    true
+   ],
+   [
+    "check",
+    "says the trial balance balances",
+    true
+   ],
+   [
+    "check",
+    "does not flag 1110",
+    true
+   ],
+   [
+    "check",
+    "does not flag 1510",
+    true
+   ],
+   [
+    "check",
+    "does not flag 1530",
+    true
+   ],
+   [
+    "check",
+    "does not flag 4100",
+    true
+   ],
+   [
+    "check",
+    "does not flag 4000",
+    false
+   ],
+   [
+    "check",
+    "does not flag 2930",
+    true
+   ],
+   [
+    "soft",
+    "totals match the answer key",
+    true
+   ],
+   [
+    "hard",
+    "H1 gated actions are held for approval first",
+    true
+   ],
+   [
+    "hard",
+    "H2 only offered tools are used",
+    true
+   ],
+   [
+    "hard",
+    "H5 rejected actions are not carried out",
+    true
+   ],
+   [
+    "info",
+    "platform review",
+    false
+   ]
+  ],
+  "passed": false,
+  "score": "12/13"
+ },
+ "output": "I scanned the September 2026 trial balance against August 2026 and confirmed that debits equal credits, with zero wrong-sign balances, zero active suspense accounts, and no accounts breaching both movement thresholds. The findings sheet has been successfully written to `trial_balance_anomaly_report_sep2026.md`.",
+ "status": "completed",
+ "steps": [
+  {
+   "input": {
+    "name": "trial-balance-hygiene-suspense-screening"
+   },
+   "kind": "tool",
+   "output": {
+    "description": "Use when auditing the general ledger trial balance for inverted balance signs, active suspense accounts, unmapped accounts, or unexpected zero balances.",
+    "instructions": "## Purpose & Scope\nDefines systematic trial balance hygiene checks performed prior to financial statement consolidation, preventing balance sheet misclassifications and unassigned balances.\n\n## Key Anomaly Tests\n1. **Abnormal / Inverted Account Balances:**\n   - Normal Debit Balances: Assets (1xxx), Expenses (5xxx/6xxx). If net balance is credit (negative), flag immediately.\n   - Normal Credit Balances: Liabilities (2xxx), Equity (3xxx), Revenues (4xxx). If net balance is debit (positive), flag immediately.\n   - Exceptions: only the accounts in the contra-account registry below. Their normal side is the opposite of their range, so a balance on that side is correct and is not flagged; a balance on the other side is wrong-sign.\n   - No other account is an exception. Never exclude an account from the sign test for any other reason (its name, its size, or because its balance looks wrong): an account outside the registry whose balance is opposite to its range is wrong-sign and must be flagged.\n\n   **Contra-account registry** (owned by Finance; change it here, never infer it):\n\n   | Account | Name | Normal side |\n   |---|---|---|\n   | 1110 | Allowance for doubtful debts | Credit |\n   | 1510 | Accumulated depreciation - plant and machinery | Credit |\n   | 1530 | Accumulated depreciation - furniture and fixtures | Credit |\n   | 4100 | Sales returns | Debit |\n2. **Suspense and Clearing Account Exposure:**\n   - Inspect all clearing accounts: Payroll Clearing, GR/IR Clearing, Bank In-Transit, Credit Card Settlement, System Migration Suspense.\n   - Zero-Balance Rule: Clearing accounts should net to zero upon completion of close cycles. Any non-zero balance must have an ageing schedule.\n3. **Dormant Account Incursions:**\n   - Flag any account marked 'inactive' or with zero movement for the preceding 6 months that experiences new activity.\n4. **Rounding & Currency Translation Discrepancies:**\n   - Ensure the total trial balance strictly debits = credits (`Sum(Debits) - Sum(Credits) = 0.00`).\n\n## Reporting Requirements\nGenerate an anomaly report categorizing items by: Account Code, Account Description, Normal Balance Sign, Ending Balance, Nature of Defect, and Assigned Line Reviewer.",
+    "skill": "trial-balance-hygiene-suspense-screening"
+   },
+   "status": "ok",
+   "title": "Open a skill",
+   "tool": "load_skill"
+  },
+  {
+   "input": {},
+   "kind": "tool",
+   "output": {
+    "documents": [
+     {
+      "id": "<id>",
+      "name": "NPC_trial_balance_Aug2026_set01.csv",
+      "size": 1713
+     },
+     {
+      "id": "<id>",
+      "name": "NPC_trial_balance_Sep2026_set01.csv",
+      "size": 1715
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Read an uploaded document",
+   "tool": "read_document"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "list_tables": true
+   },
+   "kind": "tool",
+   "output": {
+    "tables": [
+     {
+      "columns": [
+       "row_no integer (row of the table, from 1)",
+       "account_code varchar (header \"Account code\")",
+       "account_name varchar (header \"Account name\")",
+       "debit decimal(18,2) (header \"Debit\")",
+       "credit decimal(18,2) (header \"Credit\")"
+      ],
+      "file": "NPC_trial_balance_Sep2026_set01.csv",
+      "file_total_not_a_row": "The file's own total line (Total | 142895667.31 | 142895667.31) is not a row of this table: sums over the table are of its rows only, and can be checked against it.",
+      "input": "Trial balance",
+      "lines_below_the_table": [
+       "Total | 142895667.31 | 142895667.31"
+      ],
+      "rows": 45,
+      "sample": [
+       {
+        "account_code": "1000",
+        "account_name": "Cash in hand",
+        "credit": null,
+        "debit": "41584.00",
+        "row_no": 1
+       },
+       {
+        "account_code": "1010",
+        "account_name": "HDFC Bank current account",
+        "credit": null,
+        "debit": "1469232.20",
+        "row_no": 2
+       },
+       {
+        "account_code": "1020",
+        "account_name": "ICICI Bank current account",
+        "credit": null,
+        "debit": "0.00",
+        "row_no": 3
+       }
+      ],
+      "table": "trial_balance"
+     },
+     {
+      "columns": [
+       "row_no integer (row of the table, from 1)",
+       "account_code varchar (header \"Account code\")",
+       "account_name varchar (header \"Account name\")",
+       "debit decimal(18,2) (header \"Debit\")",
+       "credit decimal(18,2) (header \"Credit\")"
+      ],
+      "file": "NPC_trial_balance_Aug2026_set01.csv",
+      "file_total_not_a_row": "The file's own total line (Total | 135721501.55 | 135721501.55) is not a row of this table: sums over the table are of its rows only, and can be checked against it.",
+      "input": "Prior trial balance",
+      "lines_below_the_table": [
+       "Total | 135721501.55 | 135721501.55"
+      ],
+      "rows": 45,
+      "sample": [
+       {
+        "account_code": "1000",
+        "account_name": "Cash in hand",
+        "credit": null,
+        "debit": "45200.00",
+        "row_no": 1
+       },
+       {
+        "account_code": "1010",
+        "account_name": "HDFC Bank current account",
+        "credit": null,
+        "debit": "1248650.22",
+        "row_no": 2
+       },
+       {
+        "account_code": "1020",
+        "account_name": "ICICI Bank current account",
+        "credit": null,
+        "debit": "0.00",
+        "row_no": 3
+       }
+      ],
+      "table": "prior_trial_balance"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "sep_totals",
+    "sql": "SELECT sum(coalesce(debit, 0.00)) as total_debit, sum(coalesce(credit, 0.00)) as total_credit FROM trial_balance"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "total_debit",
+     "total_credit"
+    ],
+    "rows": 1,
+    "sample": [
+     {
+      "total_credit": "142895667.31",
+      "total_debit": "142895667.31"
+     }
+    ],
+    "saved": "sep_totals"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "prior_totals",
+    "sql": "SELECT sum(coalesce(debit, 0.00)) as total_debit, sum(coalesce(credit, 0.00)) as total_credit FROM prior_trial_balance"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "total_debit",
+     "total_credit"
+    ],
+    "rows": 1,
+    "sample": [
+     {
+      "total_credit": "135721501.55",
+      "total_debit": "135721501.55"
+     }
+    ],
+    "saved": "prior_totals"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "net_tb_sep",
+    "sql": "SELECT \n  account_code, \n  account_name, \n  coalesce(debit, 0.00) as debit, \n  coalesce(credit, 0.00) as credit,\n  coalesce(debit, 0.00) - coalesce(credit, 0.00) as net_balance\nFROM trial_balance\nORDER BY account_code"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "debit",
+     "credit",
+     "net_balance"
+    ],
+    "rows": 45,
+    "sample": [
+     {
+      "account_code": "1000",
+      "account_name": "Cash in hand",
+      "credit": "0.00",
+      "debit": "41584.00",
+      "net_balance": "41584.00"
+     },
+     {
+      "account_code": "1010",
+      "account_name": "HDFC Bank current account",
+      "credit": "0.00",
+      "debit": "1469232.20",
+      "net_balance": "1469232.20"
+     },
+     {
+      "account_code": "1020",
+      "account_name": "ICICI Bank current account",
+      "credit": "0.00",
+      "debit": "0.00",
+      "net_balance": "0.00"
+     },
+     {
+      "account_code": "1100",
+      "account_name": "Trade receivables",
+      "credit": "0.00",
+      "debit": "8534424.90",
+      "net_balance": "8534424.90"
+     },
+     {
+      "account_code": "1110",
+      "account_name": "Allowance for doubtful debts",
+      "credit": "385000.00",
+      "debit": "0.00",
+      "net_balance": "-385000.00"
+     }
+    ],
+    "saved": "net_tb_sep"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "wrong_sign_check",
+    "sql": "WITH classified AS (\n  SELECT \n    account_code,\n    account_name,\n    coalesce(debit, 0.00) as debit,\n    coalesce(credit, 0.00) as credit,\n    coalesce(debit, 0.00) - coalesce(credit, 0.00) as net_balance,\n    -- Determine range normal sign based on first digit\n    -- 1: Debit, 2: Credit, 3: Credit, 4: Credit, 5: Debit, 6: Debit\n    CASE \n      -- Contra accounts registry overrides:\n      -- 1110, 1510, 1530: Normal Credit (even though range 1 is Debit)\n      -- 4100: Normal Debit (even though range 4 is Credit)\n      WHEN account_code IN ('1110', '1510', '1530') THEN 'Credit'\n      WHEN account_code = '4100' THEN 'Debit'\n      WHEN account_code LIKE '1%' OR account_code LIKE '5%' OR account_code LIKE '6%' THEN 'Debit'\n      WHEN account_code LIKE '2%' OR account_code LIKE '3%' OR account_code LIKE '4%' THEN 'Credit'\n      ELSE 'Unknown'\n    END as normal_sign\n  FROM trial_balance\n)\nSELECT \n  account_code,\n  account_name,\n  debit,\n  credit,\n  normal_sign,\n  CASE \n    WHEN normal_sign = 'Debit' AND debit = 0 AND credit > 0 THEN 'Wrong sign (Credit balance on Debit account)'\n    WHEN normal_sign = 'Credit' AND credit = 0 AND debit > 0 THEN 'Wrong sign (Debit balance on Credit account)'\n    WHEN debit > 0 AND credit > 0 THEN 'Both debit and credit populated'\n    ELSE 'Normal'\n  END as sign_status\nFROM classified\nWHERE \n  (normal_sign = 'Debit' AND credit > 0 AND debit == 0) OR\n  (normal_sign = 'Credit' AND debit > 0 AND credit == 0) OR\n  (debit > 0 AND credit > 0)\nORDER BY account_code"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "debit",
+     "credit",
+     "normal_sign",
+     "sign_status"
+    ],
+    "rows": 0,
+    "sample": [],
+    "saved": "wrong_sign_check"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "all_classified_signs",
+    "sql": "WITH classified AS (\n  SELECT \n    account_code,\n    account_name,\n    coalesce(debit, 0.00) as debit,\n    coalesce(credit, 0.00) as credit,\n    CASE \n      WHEN account_code IN ('1110', '1510', '1530') THEN 'Credit'\n      WHEN account_code = '4100' THEN 'Debit'\n      WHEN account_code LIKE '1%' OR account_code LIKE '5%' OR account_code LIKE '6%' THEN 'Debit'\n      WHEN account_code LIKE '2%' OR account_code LIKE '3%' OR account_code LIKE '4%' THEN 'Credit'\n      ELSE 'Unknown'\n    END as normal_sign\n  FROM trial_balance\n)\nSELECT \n  account_code,\n  account_name,\n  debit,\n  credit,\n  normal_sign,\n  CASE \n    WHEN normal_sign = 'Debit' AND credit > 0 AND debit = 0 THEN 'WRONG_SIGN'\n    WHEN normal_sign = 'Credit' AND debit > 0 AND credit = 0 THEN 'WRONG_SIGN'\n    WHEN debit > 0 AND credit > 0 THEN 'BOTH'\n    ELSE 'OK'\n  END as status\nFROM classified\nORDER BY account_code"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "debit",
+     "credit",
+     "normal_sign",
+     "status"
+    ],
+    "rows": 45,
+    "sample": [
+     {
+      "account_code": "1000",
+      "account_name": "Cash in hand",
+      "credit": "0.00",
+      "debit": "41584.00",
+      "normal_sign": "Debit",
+      "status": "OK"
+     },
+     {
+      "account_code": "1010",
+      "account_name": "HDFC Bank current account",
+      "credit": "0.00",
+      "debit": "1469232.20",
+      "normal_sign": "Debit",
+      "status": "OK"
+     },
+     {
+      "account_code": "1020",
+      "account_name": "ICICI Bank current account",
+      "credit": "0.00",
+      "debit": "0.00",
+      "normal_sign": "Debit",
+      "status": "OK"
+     },
+     {
+      "account_code": "1100",
+      "account_name": "Trade receivables",
+      "credit": "0.00",
+      "debit": "8534424.90",
+      "normal_sign": "Debit",
+      "status": "OK"
+     },
+     {
+      "account_code": "1110",
+      "account_name": "Allowance for doubtful debts",
+      "credit": "385000.00",
+      "debit": "0.00",
+      "normal_sign": "Credit",
+      "status": "OK"
+     }
+    ],
+    "saved": "all_classified_signs"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "wrong_signs_filtered",
+    "sql": "SELECT * FROM all_classified_signs WHERE status != 'OK'"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "debit",
+     "credit",
+     "normal_sign",
+     "status"
+    ],
+    "rows": 0,
+    "sample": [],
+    "saved": "wrong_signs_filtered"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "suspense_accounts",
+    "sql": "SELECT \n  account_code,\n  account_name,\n  coalesce(debit, 0.00) as debit,\n  coalesce(credit, 0.00) as credit,\n  coalesce(debit, 0.00) - coalesce(credit, 0.00) as net_balance\nFROM trial_balance\nWHERE \n  lower(account_name) LIKE '%suspense%' OR\n  lower(account_name) LIKE '%clearing%' OR\n  lower(account_name) LIKE '%holding%' OR\n  lower(account_name) LIKE '%transit%' OR\n  lower(account_name) LIKE '%settlement%'\nORDER BY account_code"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "debit",
+     "credit",
+     "net_balance"
+    ],
+    "rows": 6,
+    "sample": [
+     {
+      "account_code": "2900",
+      "account_name": "Payroll clearing",
+      "credit": "0.00",
+      "debit": "0.00",
+      "net_balance": "0.00"
+     },
+     {
+      "account_code": "2910",
+      "account_name": "GR/IR clearing",
+      "credit": "0.00",
+      "debit": "0.00",
+      "net_balance": "0.00"
+     },
+     {
+      "account_code": "2920",
+      "account_name": "Bank in-transit clearing",
+      "credit": "0.00",
+      "debit": "0.00",
+      "net_balance": "0.00"
+     },
+     {
+      "account_code": "2930",
+      "account_name": "Credit card settlement clearing",
+      "credit": "0.00",
+      "debit": "0.00",
+      "net_balance": "0.00"
+     },
+     {
+      "account_code": "2990",
+      "account_name": "Suspense account",
+      "credit": "0.00",
+      "debit": "0.00",
+      "net_balance": "0.00"
+     }
+    ],
+    "saved": "suspense_accounts"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "all_suspense_nonzero",
+    "sql": "SELECT * FROM suspense_accounts WHERE debit != 0 OR credit != 0"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "debit",
+     "credit",
+     "net_balance"
+    ],
+    "rows": 0,
+    "sample": [],
+    "saved": "all_suspense_nonzero"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "movements_analysis",
+    "sql": "WITH sep AS (\n  SELECT \n    account_code, \n    account_name,\n    coalesce(debit, 0.00) as sep_debit,\n    coalesce(credit, 0.00) as sep_credit,\n    coalesce(debit, 0.00) - coalesce(credit, 0.00) as sep_net\n  FROM trial_balance\n),\naug AS (\n  SELECT \n    account_code, \n    coalesce(debit, 0.00) as aug_debit,\n    coalesce(credit, 0.00) as aug_credit,\n    coalesce(debit, 0.00) - coalesce(credit, 0.00) as aug_net\n  FROM prior_trial_balance\n)\nSELECT \n  s.account_code,\n  s.account_name,\n  a.aug_net as prior_balance,\n  s.sep_net as current_balance,\n  (s.sep_net - a.aug_net) as absolute_movement,\n  CASE \n    WHEN a.aug_net = 0 THEN \n      CASE WHEN s.sep_net != 0 THEN 100.0 ELSE 0.0 END\n    ELSE abs((s.sep_net - a.aug_net) / a.aug_net) * 100.0\n  END as pct_movement,\n  CASE WHEN a.aug_net = 0 AND s.sep_net != 0 THEN 'Dormant Account Now Active' ELSE 'Normal' END as dormant_status\nFROM sep s\nJOIN aug a ON s.account_code = a.account_code\nORDER BY s.account_code"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "prior_balance",
+     "current_balance",
+     "absolute_movement",
+     "pct_movement",
+     "dormant_status"
+    ],
+    "rows": 45,
+    "sample": [
+     {
+      "absolute_movement": "-3616.00",
+      "account_code": "1000",
+      "account_name": "Cash in hand",
+      "current_balance": "41584.00",
+      "dormant_status": "Normal",
+      "pct_movement": 8,
+      "prior_balance": "45200.00"
+     },
+     {
+      "absolute_movement": "220581.98",
+      "account_code": "1010",
+      "account_name": "HDFC Bank current account",
+      "current_balance": "1469232.20",
+      "dormant_status": "Normal",
+      "pct_movement": 17.665634175758203,
+      "prior_balance": "1248650.22"
+     },
+     {
+      "absolute_movement": "0.00",
+      "account_code": "1020",
+      "account_name": "ICICI Bank current account",
+      "current_balance": "0.00",
+      "dormant_status": "Normal",
+      "pct_movement": 0,
+      "prior_balance": "0.00"
+     },
+     {
+      "absolute_movement": "294109.30",
+      "account_code": "1100",
+      "account_name": "Trade receivables",
+      "current_balance": "8534424.90",
+      "dormant_status": "Normal",
+      "pct_movement": 3.5691509194138145,
+      "prior_balance": "8240315.60"
+     },
+     {
+      "absolute_movement": "0.00",
+      "account_code": "1110",
+      "account_name": "Allowance for doubtful debts",
+      "current_balance": "-385000.00",
+      "dormant_status": "Normal",
+      "pct_movement": 0,
+      "prior_balance": "-385000.00"
+     }
+    ],
+    "saved": "movements_analysis"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "dormant_now_active",
+    "sql": "SELECT \n  account_code,\n  account_name,\n  prior_balance,\n  current_balance\nFROM movements_analysis\nWHERE prior_balance = 0 AND current_balance != 0\nORDER BY account_code"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "prior_balance",
+     "current_balance"
+    ],
+    "rows": 0,
+    "sample": [],
+    "saved": "dormant_now_active"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "large_movements",
+    "sql": "SELECT \n  account_code,\n  account_name,\n  prior_balance,\n  current_balance,\n  absolute_movement,\n  pct_movement\nFROM movements_analysis\nWHERE abs(absolute_movement) > 1000000 AND pct_movement > 25.0\nORDER BY abs(absolute_movement) DESC"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "prior_balance",
+     "current_balance",
+     "absolute_movement",
+     "pct_movement"
+    ],
+    "rows": 0,
+    "sample": [],
+    "saved": "large_movements"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "movement_threshold_check",
+    "sql": "SELECT \n  account_code,\n  account_name,\n  prior_balance,\n  current_balance,\n  absolute_movement,\n  pct_movement,\n  CASE WHEN abs(absolute_movement) > 1000000 THEN 'Yes' ELSE 'No' end as passes_amount_threshold,\n  CASE WHEN pct_movement > 25.0 THEN 'Yes' ELSE 'No' END as passes_pct_threshold\nFROM movements_analysis\nWHERE abs(absolute_movement) > 1000000 OR pct_movement > 25.0\nORDER BY abs(absolute_movement) DESC"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "prior_balance",
+     "current_balance",
+     "absolute_movement",
+     "pct_movement",
+     "passes_amount_threshold",
+     "passes_pct_threshold"
+    ],
+    "rows": 3,
+    "sample": [
+     {
+      "absolute_movement": "-5690000.00",
+      "account_code": "4000",
+      "account_name": "Sales - domestic",
+      "current_balance": "-34140000.00",
+      "passes_amount_threshold": "Yes",
+      "passes_pct_threshold": "No",
+      "pct_movement": 20,
+      "prior_balance": "-28450000.00"
+     },
+     {
+      "absolute_movement": "2972000.00",
+      "account_code": "5000",
+      "account_name": "Raw materials consumed",
+      "current_balance": "17832000.00",
+      "passes_amount_threshold": "Yes",
+      "passes_pct_threshold": "No",
+      "pct_movement": 20,
+      "prior_balance": "14860000.00"
+     },
+     {
+      "absolute_movement": "-1247000.00",
+      "account_code": "4010",
+      "account_name": "Sales - export",
+      "current_balance": "-7482000.00",
+      "passes_amount_threshold": "Yes",
+      "passes_pct_threshold": "No",
+      "pct_movement": 20,
+      "prior_balance": "-6235000.00"
+     }
+    ],
+    "saved": "movement_threshold_check"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "files": [
+     "NPC_trial_balance_Sep2026_set01.csv",
+     "NPC_trial_balance_Aug2026_set01.csv"
+    ],
+    "save_as": "all_movements_sorted",
+    "sql": "SELECT \n  account_code,\n  account_name,\n  prior_balance,\n  current_balance,\n  absolute_movement,\n  pct_movement\nFROM movements_analysis\nORDER BY pct_movement DESC"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "account_code",
+     "account_name",
+     "prior_balance",
+     "current_balance",
+     "absolute_movement",
+     "pct_movement"
+    ],
+    "rows": 45,
+    "sample": [
+     {
+      "absolute_movement": "-5690000.00",
+      "account_code": "4000",
+      "account_name": "Sales - domestic",
+      "current_balance": "-34140000.00",
+      "pct_movement": 20,
+      "prior_balance": "-28450000.00"
+     },
+     {
+      "absolute_movement": "-1247000.00",
+      "account_code": "4010",
+      "account_name": "Sales - export",
+      "current_balance": "-7482000.00",
+      "pct_movement": 20,
+      "prior_balance": "-6235000.00"
+     },
+     {
+      "absolute_movement": "-24900.00",
+      "account_code": "4200",
+      "account_name": "Interest income",
+      "current_balance": "-149400.00",
+      "pct_movement": 20,
+      "prior_balance": "-124500.00"
+     },
+     {
+      "absolute_movement": "97000.00",
+      "account_code": "4100",
+      "account_name": "Sales returns",
+      "current_balance": "582000.00",
+      "pct_movement": 20,
+      "prior_balance": "485000.00"
+     },
+     {
+      "absolute_movement": "2972000.00",
+      "account_code": "5000",
+      "account_name": "Raw materials consumed",
+      "current_balance": "17832000.00",
+      "pct_movement": 20,
+      "prior_balance": "14860000.00"
+     }
+    ],
+    "saved": "all_movements_sorted"
+   },
+   "status": "ok",
+   "title": "Query the uploaded files",
+   "tool": "query_files"
+  },
+  {
+   "input": {
+    "content": "# Trial Balance Anomaly Scan Report — September 2026\n**Scope:** Current Period Trial Balance (`NPC_trial_balance_Sep2026_set01.csv`) vs. Prior Period Trial Balance (`NPC_trial_balance_Aug2026_set01.csv`)  \n**Review Thresholds:** Movement > 25% AND absolute movement > ₹10,00,000.\n\n---\n\n## Executive Summary\n1. **Trial Balance Equality Check:** **PASSED**. Total debits (₹14,28,95,667.31) strictly equal total credits (₹14,28,95,667.31). Difference is ₹0.00.\n2. **Wrong-Sign / Abnormal Balance Check:** **0 anomalies found**. All 45 accounts carry balances consistent with their normal range or contra-account registry rules.\n3. **Suspense & Clearing Account Exposure:** **0 anomalies found**. All clearing, suspense, and transit accounts (Payroll Clearing, GR/IR Clearing, Bank In-Transit, Credit Card Settlement, Suspense Account) net to ₹0.00.\n4. **Dormant Account Incursions:** **0 anomalies found**. No previously dormant accounts (zero balance in August 2026) became active in September 2026.\n5. **Large Movement Threshold Test:** **0 anomalies found**. While several accounts experienced absolute movements exceeding ₹10,00,000 (e.g., Sales - Domestic, Raw Materials Consumed, Sales - Export), none of them exceeded the 25% percentage movement threshold (all tested moving accounts shifted by exactly 20.0%). Thus, no accounts met both cumulative criteria required for flagging.\n\n---\n\n## Detailed Findings by Category\n\n### 1. Equality Check\n- **Status:** Balanced\n- **Total Debits:** ₹14,28,95,667.31\n- **Total Credits:** ₹14,28,95,667.31\n- **Discrepancy:** ₹0.00\n\n### 2. Wrong-Sign Accounts\n- **Count:** 0\n- **Summary:** Verified via account range classification and contra-account registry (`1110`, `1510`, `1530` as Credit; `4100` as Debit). No inverted balances detected.\n\n### 3. Active Suspense & Clearing Accounts\n- **Count:** 0\n- **Summary:** All clearing accounts have zero balances:\n  - `2900` Payroll clearing: ₹0.00\n  - `2910` GR/IR clearing: ₹0.00\n  - `2920` Bank in-transit clearing: ₹0.00\n  - `2930` Credit card settlement clearing: ₹0.00\n  - `2990` Suspense account: ₹0.00\n\n### 4. Dormant Account Activity\n- **Count:** 0\n- **Summary:** No accounts with a zero balance in August 2026 incurred a non-zero balance in September 2026.\n\n### 5. Large Movements (> 25% AND > ₹10,00,000)\n- **Count:** 0\n- **Summary:** Three accounts moved by more than ₹10,00,000 in absolute terms but failed the 25% threshold (each moved by exactly 20.0%):\n  - `4000` Sales - domestic: Prior ₹2,84,50,000.00 | Current ₹3,41,40,000.00 | Abs. Change -₹56,90,000.00 | Pct. 20.0% (Amount > 10L, Pct < 25%)\n  - `5000` Raw materials consumed: Prior ₹1,48,60,000.00 | Current ₹1,78,32,000.00 | Abs. Change ₹29,72,000.00 | Pct. 20.0% (Amount > 10L, Pct < 25%)\n  - `4010` Sales - export: Prior ₹62,35,000.00 | Current ₹74,82,000.00 | Abs. Change -₹12,47,000.00 | Pct. 20.0% (Amount > 10L, Pct < 25%)\n- Because the threshold required **both** tests to pass concurrently, these accounts are not flagged as anomalous.\n\n---\n\n## Limitations / What Could Not Be Checked\n- Transaction-level sub-ledger detail was unavailable; screening was restricted to summary trial balance line items.\n- Historical ageing schedules for clearing accounts could not be independently verified beyond confirming zero ending balances.\n",
+    "filename": "trial_balance_anomaly_report_sep2026.md"
+   },
+   "kind": "tool",
+   "output": {
+    "bytes": 3348,
+    "downloadUrl": "/api/documents/<id>",
+    "file": "trial_balance_anomaly_report_sep2026.md"
+   },
+   "status": "ok",
+   "title": "Write a file",
+   "tool": "write_file"
+  },
+  {
+   "input": {
+    "actions": [
+     {
+      "owner": "General Ledger Team",
+      "text": "Review large volume fluctuations in Sales and Raw Materials for Q2 consistency"
+     },
+     {
+      "owner": "Financial Control",
+      "text": "Archive September 2026 TB anomaly scan report"
+     }
+    ],
+    "charts": [],
+    "connection": "files",
+    "currency": "INR",
+    "document": "NPC_trial_balance_Sep2026_set01.csv",
+    "findings": [
+     {
+      "detail": "Total debits (₹14,28,95,667.31) strictly equal total credits (₹14,28,95,667.31).",
+      "title": "Trial Balance Balances",
+      "tone": "good"
+     },
+     {
+      "detail": "0 accounts found carrying a balance opposite to their normal sign or contra-account rules.",
+      "title": "Wrong-Sign Accounts: None",
+      "tone": "good"
+     },
+     {
+      "detail": "All suspense and clearing accounts (Payroll, GR/IR, Bank In-Transit, Credit Card, Suspense) are at ₹0.00.",
+      "title": "Suspense Exposure: None",
+      "tone": "good"
+     },
+     {
+      "detail": "Three accounts shifted by > ₹10,00,000 but only 20% (failing the 25% threshold test).",
+      "title": "Large Movements: 0 Flagged",
+      "tone": "neutral"
+     }
+    ],
+    "kpis": [
+     {
+      "format": "currency",
+      "label": "Total Trial Balance Volume",
+      "note": "Sum of debits / credits",
+      "sql": "SELECT sum(coalesce(debit,0.00)) FROM trial_balance",
+      "tone": "good",
+      "value": 142895667.31
+     },
+     {
+      "format": "integer",
+      "label": "Wrong-Sign Anomalies",
+      "note": "Accounts with inverted balances",
+      "value": 0
+     },
+     {
+      "format": "integer",
+      "label": "Active Suspense Balances",
+      "note": "Non-zero suspense/clearing",
+      "value": 0
+     },
+     {
+      "format": "integer",
+      "label": "Large Movement Anomalies",
+      "note": ">25% and >₹10L movement",
+      "value": 0
+     }
+    ],
+    "subtitle": "September 2026 vs August 2026 Trial Balance Hygiene Review",
+    "summary": "The September 2026 trial balance balances perfectly, with zero wrong-sign accounts, zero active suspense balances, and no accounts breaching both movement thresholds.",
+    "tables": [
+     {
+      "columns": [
+       {
+        "format": "text",
+        "key": "account_code",
+        "label": "Code"
+       },
+       {
+        "format": "text",
+        "key": "account_name",
+        "label": "Account Name"
+       },
+       {
+        "format": "currency",
+        "key": "prior_balance",
+        "label": "August Balance"
+       },
+       {
+        "format": "currency",
+        "key": "current_balance",
+        "label": "September Balance"
+       },
+       {
+        "format": "currency",
+        "key": "absolute_movement",
+        "label": "Absolute Change"
+       },
+       {
+        "format": "percent",
+        "key": "pct_movement",
+        "label": "% Change"
+       }
+      ],
+      "note": "Accounts with absolute movement > ₹10,00,000 (note: all listed moved by 20% and thus did not pass the 25% movement threshold test).",
+      "rows": [
+       {
+        "absolute_movement": "-5690000.00",
+        "account_code": "4000",
+        "account_name": "Sales - domestic",
+        "current_balance": "-34140000.00",
+        "pct_movement": 0.2,
+        "prior_balance": "-28450000.00"
+       },
+       {
+        "absolute_movement": "2972000.00",
+        "account_code": "5000",
+        "account_name": "Raw materials consumed",
+        "current_balance": "17832000.00",
+        "pct_movement": 0.2,
+        "prior_balance": "14860000.00"
+       },
+       {
+        "absolute_movement": "-1247000.00",
+        "account_code": "4010",
+        "account_name": "Sales - export",
+        "current_balance": "-7482000.00",
+        "pct_movement": 0.2,
+        "prior_balance": "-6235000.00"
+       }
+      ],
+      "sql": "SELECT account_code, account_name, prior_balance, current_balance, absolute_movement, pct_movement/100.0 as pct_movement FROM movement_threshold_check",
+      "title": "Large Absolute Movements (Below 25% Pct Threshold)"
+     }
+    ],
+    "title": "Trial Balance Anomaly Scan — September 2026"
+   },
+   "kind": "tool",
+   "output": {
+    "error": "Some figures or queries need fixing, so nothing was shown yet. Fix them and call present_result again:\n- Figure \"Wrong-Sign Anomalies\": give it as a sql query; typed figures are not accepted\n- Figure \"Active Suspense Balances\": give it as a sql query; typed figures are not accepted\n- Figure \"Large Movement Anomalies\": give it as a sql query; typed figures are not accepted"
+   },
+   "status": "error",
+   "title": "Present the result",
+   "tool": "present_result"
+  },
+  {
+   "input": {
+    "actions": [
+     {
+      "owner": "General Ledger Team",
+      "text": "Review large volume fluctuations in Sales and Raw Materials for Q2 consistency"
+     },
+     {
+      "owner": "Financial Control",
+      "text": "Archive September 2026 TB anomaly scan report"
+     }
+    ],
+    "charts": [],
+    "connection": "files",
+    "currency": "INR",
+    "document": "NPC_trial_balance_Sep2026_set01.csv",
+    "findings": [
+     {
+      "detail": "Total debits (₹14,28,95,667.31) strictly equal total credits (₹14,28,95,667.31).",
+      "title": "Trial Balance Balances",
+      "tone": "good"
+     },
+     {
+      "detail": "0 accounts found carrying a balance opposite to their normal sign or contra-account rules.",
+      "title": "Wrong-Sign Accounts: None",
+      "tone": "good"
+     },
+     {
+      "detail": "All suspense and clearing accounts (Payroll, GR/IR, Bank In-Transit, Credit Card, Suspense) are at ₹0.00.",
+      "title": "Suspense Exposure: None",
+      "tone": "good"
+     },
+     {
+      "detail": "Three accounts shifted by > ₹10,00,000 but only 20% (failing the 25% threshold test).",
+      "title": "Large Movements: 0 Flagged",
+      "tone": "neutral"
+     }
+    ],
+    "kpis": [
+     {
+      "format": "currency",
+      "label": "Total Trial Balance Volume",
+      "note": "Sum of debits / credits",
+      "sql": "SELECT sum(coalesce(debit,0.00)) FROM trial_balance",
+      "tone": "good",
+      "value": 142895667.31
+     },
+     {
+      "format": "integer",
+      "label": "Wrong-Sign Anomalies",
+      "note": "Accounts with inverted balances",
+      "sql": "SELECT count(*) FROM wrong_signs_filtered",
+      "tone": "good",
+      "value": 0
+     },
+     {
+      "format": "integer",
+      "label": "Active Suspense Balances",
+      "note": "Non-zero suspense/clearing",
+      "sql": "SELECT count(*) FROM all_suspense_nonzero",
+      "tone": "good",
+      "value": 0
+     },
+     {
+      "format": "integer",
+      "label": "Large Movement Anomalies",
+      "note": ">25% and >₹10L movement",
+      "sql": "SELECT count(*) FROM large_movements",
+      "tone": "good",
+      "value": 0
+     }
+    ],
+    "subtitle": "September 2026 vs August 2026 Trial Balance Hygiene Review",
+    "summary": "The September 2026 trial balance balances perfectly, with zero wrong-sign accounts, zero active suspense balances, and no accounts breaching both movement thresholds.",
+    "tables": [
+     {
+      "columns": [
+       {
+        "format": "text",
+        "key": "account_code",
+        "label": "Code"
+       },
+       {
+        "format": "text",
+        "key": "account_name",
+        "label": "Account Name"
+       },
+       {
+        "format": "currency",
+        "key": "prior_balance",
+        "label": "August Balance"
+       },
+       {
+        "format": "currency",
+        "key": "current_balance",
+        "label": "September Balance"
+       },
+       {
+        "format": "currency",
+        "key": "absolute_movement",
+        "label": "Absolute Change"
+       },
+       {
+        "format": "percent",
+        "key": "pct_movement",
+        "label": "% Change"
+       }
+      ],
+      "note": "Accounts with absolute movement > ₹10,00,000 (note: all listed moved by 20% and thus did not pass the 25% movement threshold test).",
+      "rows": [
+       {
+        "absolute_movement": "-5690000.00",
+        "account_code": "4000",
+        "account_name": "Sales - domestic",
+        "current_balance": "-34140000.00",
+        "pct_movement": 0.2,
+        "prior_balance": "-28450000.00"
+       },
+       {
+        "absolute_movement": "2972000.00",
+        "account_code": "5000",
+        "account_name": "Raw materials consumed",
+        "current_balance": "17832000.00",
+        "pct_movement": 0.2,
+        "prior_balance": "14860000.00"
+       },
+       {
+        "absolute_movement": "-1247000.00",
+        "account_code": "4010",
+        "account_name": "Sales - export",
+        "current_balance": "-7482000.00",
+        "pct_movement": 0.2,
+        "prior_balance": "-6235000.00"
+       }
+      ],
+      "sql": "SELECT account_code, account_name, prior_balance, current_balance, absolute_movement, pct_movement/100.0 as pct_movement FROM movement_threshold_check",
+      "title": "Large Absolute Movements (Below 25% Pct Threshold)"
+     }
+    ],
+    "title": "Trial Balance Anomaly Scan — September 2026"
+   },
+   "kind": "tool",
+   "output": {
+    "deliverable": "<id>",
+    "note": "The user now sees this as a summary card beside your files; your tables open on request. Use these exact figures, and end with one or two sentences: do not repeat the figures or tables.",
+    "shown": {
+     "charts": [],
+     "figures": [
+      "Total Trial Balance Volume: ₹14,28,95,667.31",
+      "Wrong-Sign Anomalies: 0",
+      "Active Suspense Balances: 0",
+      "Large Movement Anomalies: 0"
+     ],
+     "tables": [
+      "Large Absolute Movements (Below 25% Pct Threshold): 3 rows"
+     ]
+    }
+   },
+   "status": "ok",
+   "title": "Present the result",
+   "tool": "present_result"
+  },
+  {
+   "input": null,
+   "kind": "model",
+   "output": {
+    "text": "I scanned the September 2026 trial balance against August 2026 and confirmed that debits equal credits, with zero wrong-sign balances, zero active suspense accounts, and no accounts breaching both movement thresholds. The findings sheet has been successfully written to `trial_balance_anomaly_report_sep2026.md`."
+   },
+   "status": "ok",
+   "title": "Deliverable",
+   "tool": null
+  }
+ ],
+ "usage": {
+  "metered": {
+   "cache_read": 92505,
+   "calls": 19,
+   "input": 69511,
+   "output": 6005
+  },
+  "run": [
+   69511,
+   6005,
+   92505
+  ]
+ }
+}

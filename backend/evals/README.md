@@ -6,13 +6,19 @@ recordings, the recordings themselves, and the code that replays them in CI.
 ## The gate
 
 The `evals` CI job runs `pytest -m evals` (`tests/test_evals_replay.py`). Every case with a
-cassette is replayed **strictly** (`MODEL_REPLAY_STRICT=1`) and **with the network off**
-(any outbound request fails the case). It is replayed:
+cassette is replayed **strictly** (`MODEL_REPLAY_STRICT=1`) and **with the network off**, at
+two layers:
+- the app's HTTP client refuses every host but the model replay (`harness.refuse_outside`);
+- name resolution refuses every host but loopback and the test database (`offline.network_off`).
+  So a tool or library that opens its own connection fails the case too.
+
+It is replayed:
 
 | Check | What runs | Passes when |
 |---|---|---|
 | replay-classic, replay-adk | each cassette on the runtime that recorded it | the run leaves exactly what the recording left: status, output, steps, usage, deliverable, written files (`snapshot.py`) |
 | replay-cross | each cassette on the other runtime | the other runtime makes the same requests (canonical form) and leaves the same things |
+| grade (suite cases) | the rule grader on each replayed run | the grade equals the one recorded with the cassette (`expected["grade"]`) |
 
 Every recorded call must be served, and the replayed run must be priced at nothing, with its
 usage rows marked `replayed` (WS5). ADK is switched on in this job only
@@ -22,15 +28,29 @@ usage rows marked `replayed` (WS5). ADK is switched on in this job only
 
 ```
 evals/
-  cases.py          the cases, by suite: the agent's spec, what the run is given, its decisions,
-                    and for a scripted case the provider's replies
-  harness.py        a fresh workspace per case (owner, dummy key, the agent and its ADK twin),
-                    the app in-process, and a run driven to its end
+  suites/<suite>/   a Finance suite (owner: Finance): README.md (its cases), agent.json (the
+                    lighthouse agent), cases.json (inputs and checks), and the case files
+                    (CSVs, keys/, ledger fixtures)
+  cases.py          every case: the scripted smoke case, and one per suite case (the suite's
+                    agent, the case's input, files, skills and decisions)
+  grade.py          the rule grader (ADR-003): gathers a run's record and grades it against
+                    its case's checks. `python -m evals.grade --run <id> --case <id>`
+  harness.py        a fresh workspace per case (owner, dummy key, the agent and its ADK twin,
+                    its skills and uploaded files), the app in-process, a run driven to its end
+  offline.py        the name-resolution guard
   snapshot.py       what a run left behind, normalised, and the differences between two
-  record.py         records a scripted case's cassettes
+  record.py         records a case's cassettes
   cassettes/<suite>/<case>/<runtime>.json            the recording (ADR-004 format)
-  cassettes/<suite>/<case>/<runtime>.expected.json   what that run left behind
+  cassettes/<suite>/<case>/<runtime>.expected.json   what that run left behind, and its grade
 ```
+
+**The suites:**
+
+| Suite | Agent | Cases | Replayable now |
+|---|---|---|---|
+| `trial_balance` | Agent A, ungated | A01–A10 | Yes. A01 is recorded on both runtimes. |
+| `ap_duplicate` | Agent B, gated, with a ledger | B01–B09 | Not yet: the ledger database fixture and the ADK action log are Phase 1b (`docs/adr/evidence/action-log-plan.md` §6) |
+| `bank_rec` | Agent C, scheduled | C01–C08 | Yes, once recorded (R6). Replayed as a manual run. |
 
 ## Cassette policy
 
@@ -41,16 +61,15 @@ evals/
   `uv run python -m evals.record --case <suite>/<case>` against a test database
   (`TEST_DATABASE_URL`; the real one is refused). Re-record after a change that alters what the
   platform sends or records, and review the diff of the `.expected.json` like code.
-- **Live cases** (the 15 A cases on both runtimes) are recorded during the full equivalence
-  run (R6) with `MODEL_MODE=record`, and placed here the same way. Until then the gate runs on
-  the scripted cases.
+- **Live cases** come from a real model run, recorded with `MODEL_MODE=record` during the full
+  equivalence run (R6). `--from <cassette>` turns such a recording into a committed one:
+  `uv run python -m evals.record --case trial_balance/A01 --runtime classic --from <file>`
+  replays the recorded replies through the harness, then writes the cassette, its expected
+  snapshot and its grade. A01 was made this way from Phase 0's recordings.
+- **One recording per case and runtime.** A model's answers vary between runs (A01 graded
+  6/13 to 13/13 on Gemini Flash in Phase 0). The gate checks that the platform reproduces a
+  recording exactly, not that the model is good; the equivalence run (R6) measures quality.
 - **A replay claims its cassette** from `MODEL_CASSETTES/pending/`: the one whose first
   request matches the run's own (`app/llm/transport.py`, `_claim`). Two runs never share one.
 - **A drift is a failure, not something to re-record away.** When a change means the platform
   now asks the model something different, say so in the PR and re-record deliberately.
-
-## Still to come (WS6)
-
-- The rule grader (`phase0/grade.py`) and the Finance suites (`phase0/data`, `phase0/evals`)
-  move here, each suite with an owner (Finance) and a list of its cases.
-- The workspace fixture gains the suites' uploaded files, so recorded A cases can replay.
