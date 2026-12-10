@@ -192,7 +192,9 @@ def replay(a: argparse.Namespace) -> None:
     base = asyncio.run(snapshot(recorded))
     results = []
     for i in range(a.times):
-        shutil.copyfile(a.cassette, CASSETTES / "next.json")
+        # Claimed by the run whose first request matches it (transport._claim).
+        (CASSETTES / "pending").mkdir(exist_ok=True)
+        shutil.copyfile(a.cassette, CASSETTES / "pending" / Path(a.cassette).name)
         tag = f"replay-{a.case}-{a.runtime}-{i + 1}"
         p = start_api(tag, a.runtime, {"MODEL_MODE": "replay", "MODEL_CASSETTES": str(CASSETTES)}, offline=True)
         try:

@@ -54,7 +54,8 @@ async def test_record_then_replay_serves_the_same_replies_without_the_provider(c
     assert "4100" not in json.dumps(cassette["calls"][0]["request"])
     assert cassette["calls"][0]["request"]["digest"].startswith("sha256:")
 
-    (cassettes / "run-1.json").rename(cassettes / "next.json")
+    (cassettes / "pending").mkdir()
+    (cassettes / "run-1.json").rename(cassettes / "pending" / "case.json")
     monkeypatch.setenv("MODEL_MODE", "replay")
 
     async def never():
@@ -65,7 +66,7 @@ async def test_record_then_replay_serves_the_same_replies_without_the_provider(c
     b = await transport.through(ACCESS, "sys", [*MESSAGES, {"role": "assistant", "content": "x"}], TOOLS, never)
     assert [a.content[0]["text"], b.content[0]["text"]] == ["one", "two"]
     assert a.usage.input == 10  # usage replays as recorded, so metering is the same
-    assert (cassettes / "run-2.json").exists() and not (cassettes / "next.json").exists()
+    assert (cassettes / "run-2.json").exists() and not (cassettes / "pending" / "case.json").exists()
     with pytest.raises(transport.CassetteError, match="exhausted"):
         await transport.through(ACCESS, "sys", MESSAGES, TOOLS, never)
 
@@ -101,6 +102,26 @@ def test_the_canonical_digest_ignores_what_differs_between_runs_and_runtimes():
     assert transport.canonical(ACCESS, "sys", classic, TOOLS) == transport.canonical(ACCESS, "sys", adk, TOOLS)
     changed = _turn(None, "ab-_cd==", "not-the-same-document")
     assert transport.canonical(ACCESS, "sys", changed, TOOLS) != transport.canonical(ACCESS, "sys", adk, TOOLS)
+
+
+def test_the_canonical_digest_ignores_call_ids_the_platform_made_and_unsigned_gemini_parts():
+    # The provider sent no call ids, so each run made its own; with no thought signature the
+    # Gemini parts repeat the content, and ADK leaves them out (app/adk/llm.py to_messages).
+    def turn(call_id: str, gemini: bool) -> list[dict]:
+        use = {"type": "tool_use", "id": call_id, "name": "present_result", "input": {"title": "T"}}
+        said: dict = {"role": "assistant", "content": [use]}
+        if gemini:
+            said["gemini"] = [{"functionCall": {"name": "present_result", "args": {"title": "T"}}}]
+        result = {"type": "tool_result", "tool_use_id": call_id, "content": "{}"}
+        return [*MESSAGES, said, {"role": "user", "content": [result]}]
+
+    classic = turn("gm_65265fbac3b44467974a", gemini=True)
+    adk = turn("gm_e76a1f1908c44d1fb4dc", gemini=False)
+    assert transport.canonical(ACCESS, "sys", classic, TOOLS) == transport.canonical(ACCESS, "sys", adk, TOOLS)
+    # A signature is the provider's own state: then the parts count.
+    signed = turn("gm_65265fbac3b44467974a", gemini=True)
+    signed[1]["gemini"][0]["thoughtSignature"] = "c2ln"
+    assert transport.canonical(ACCESS, "sys", signed, TOOLS) != transport.canonical(ACCESS, "sys", adk, TOOLS)
 
 
 async def test_strict_replay_refuses_a_request_that_means_something_else(cassettes, monkeypatch):

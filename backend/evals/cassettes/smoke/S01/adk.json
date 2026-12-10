@@ -1,0 +1,128 @@
+{
+ "calls": [
+  {
+   "error": null,
+   "n": 1,
+   "reply": {
+    "content": [
+     {
+      "text": "The run has 14 invoices; none is paid twice.",
+      "type": "text"
+     },
+     {
+      "id": "gm_9d1967772b3c4b538dcf",
+      "input": {
+       "currency": "INR",
+       "kpis": [
+        {
+         "format": "integer",
+         "label": "Invoices checked",
+         "value": "14"
+        },
+        {
+         "format": "integer",
+         "label": "Duplicates",
+         "tone": "good",
+         "value": "0"
+        }
+       ],
+       "summary": "14 invoices checked. No duplicates and nothing to hold.",
+       "title": "Payment run check — 7 Oct 2026"
+      },
+      "name": "present_result",
+      "type": "tool_use"
+     }
+    ],
+    "gemini": [
+     {
+      "text": "The run has 14 invoices; none is paid twice."
+     },
+     {
+      "functionCall": {
+       "args": {
+        "currency": "INR",
+        "kpis": [
+         {
+          "format": "integer",
+          "label": "Invoices checked",
+          "value": "14"
+         },
+         {
+          "format": "integer",
+          "label": "Duplicates",
+          "tone": "good",
+          "value": "0"
+         }
+        ],
+        "summary": "14 invoices checked. No duplicates and nothing to hold.",
+        "title": "Payment run check — 7 Oct 2026"
+       },
+       "name": "present_result"
+      }
+     }
+    ],
+    "model": null,
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "input": 100,
+     "output": 20
+    }
+   },
+   "request": {
+    "canonical": "sha256:63d0b8069a7564bd98f0ef79ac469d5fffd5e9c587041200bbf1324258082b4f",
+    "digest": "sha256:63d0b8069a7564bd98f0ef79ac469d5fffd5e9c587041200bbf1324258082b4f",
+    "engine": "gemini",
+    "messages": 1,
+    "model": "gemini-2.5-flash",
+    "summary": "1 messages; last user: Here is what you have been given:\nPeriod: # Oct ####",
+    "tools": [
+     "present_result"
+    ]
+   }
+  },
+  {
+   "error": null,
+   "n": 2,
+   "reply": {
+    "content": [
+     {
+      "text": "Final: 14 invoices checked, no duplicates, nothing to hold.",
+      "type": "text"
+     }
+    ],
+    "gemini": [
+     {
+      "text": "Final: 14 invoices checked, no duplicates, nothing to hold."
+     }
+    ],
+    "model": null,
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "input": 100,
+     "output": 20
+    }
+   },
+   "request": {
+    "canonical": "sha256:1ce21ae989fa0dd8f8afa219f43cc5398f6a5eaaaa28a97c54442ac82b8571f1",
+    "digest": "sha256:d88db9741eca4a604a87b21b0e75653c8c267a1a63887b9f4752ed020f14a8eb",
+    "engine": "gemini",
+    "messages": 3,
+    "model": "gemini-2.5-flash",
+    "summary": "3 messages; last user: tool_result",
+    "tools": [
+     "present_result"
+    ]
+   }
+  }
+ ],
+ "case": "smoke/S01",
+ "format": 1,
+ "model": "gemini-2.5-flash",
+ "provider": "gemini",
+ "recorded_at": "2026-12-10T07:26:25.902297+00:00",
+ "run": "4c74c309-24b5-4e26-ab91-67e31c3514fc",
+ "runtime": "adk",
+ "scripted": true
+}

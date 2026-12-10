@@ -1,6 +1,7 @@
 # Checks every push and pull request. Nothing is deployed from here.
 #   build     the current Next.js app: clean install, unit tests, production build, type check
 #   backend   the new Python API (backend/): lint, types, migrations on a real Postgres, tests
+#   evals     the replay gate: every recorded eval case replayed on both runtimes (backend/evals/)
 #   frontend  the new React app (frontend/): type check, tests, production build
 name: CI
 
@@ -80,11 +81,11 @@ jobs:
 
       - name: Lint
         run: |
-          uv run ruff check app tests migrations
-          uv run ruff format --check app tests migrations
+          uv run ruff check app tests migrations evals
+          uv run ruff format --check app tests migrations evals
 
       - name: Type check
-        run: uv run mypy app
+        run: uv run mypy app evals
 
       # The baseline must apply cleanly to an empty database.
       - name: Migrations
@@ -98,8 +99,56 @@ jobs:
           uv run alembic downgrade 0004
           uv run alembic upgrade head
 
+      # The replay gate runs in its own job (evals), below.
       - name: Tests
-        run: uv run pytest -q
+        run: uv run pytest -q -m "not evals"
+
+  # Phase 1a WS6 (ADR-003 amendment, ADR-004): each eval case's cassette is replayed strictly,
+  # with the network off, on the runtime that recorded it (replay-classic, replay-adk) and on
+  # the other one (replay-cross). No provider is called and no key is used: the workspace has
+  # a dummy one. ADK is switched on here only; it stays off wherever users are.
+  evals:
+    name: Evals (replay gate)
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agent_studio_v2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      ENV: test
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agent_studio_v2
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agent_studio_v2
+      AUTH_SECRET: ci-only-auth-secret
+      ADK_RUNTIME_ENABLED: "1"
+      MODEL_MODE: replay
+      MODEL_REPLAY_STRICT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install (exactly as locked)
+        run: uv sync --locked
+
+      - name: Migrations
+        run: uv run alembic upgrade head
+
+      - name: Replay every recorded case on both runtimes
+        run: uv run pytest -q -m evals -rA
 
   frontend:
     name: Frontend (React)
@@ -141,6 +190,10 @@ jobs:
         env:
           DOCKER_BUILDKIT: "1"
         run: docker build -f deploy/stack/Dockerfile -t agent-studio-stack:ci .
+
+      # Watched since ADK joined the lock (Phase 1a WS1): its packages are in the image.
+      - name: Image size
+        run: docker image ls agent-studio-stack:ci --format '{{.Repository}}:{{.Tag}} {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Starts and serves the app
         run: |

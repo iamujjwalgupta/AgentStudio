@@ -92,16 +92,28 @@ def digest(a: Access, system: str, messages: list[dict[str, Any]], tools: list[d
 
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
+# A tool call's id as the platform makes one when the provider sends none (calls.new_call_id).
+_CALL_ID = re.compile(r"\b(?:gm|call)_[0-9a-f]{20}\b")
+
+
+def _signed(parts: Any) -> bool:
+    return isinstance(parts, list) and any(
+        isinstance(p, dict) and (p.get("thoughtSignature") or p.get("thought_signature")) for p in parts
+    )
 
 
 def _canon(v: Any) -> Any:
     """What a request means, without what differs from run to run or runtime to runtime:
-    ids the run makes (documents, rows) are masked, Gemini's own call ids dropped, and a
-    thought signature written in one base64 alphabet (ADK writes the URL-safe one)."""
+    ids the run makes (documents, rows, tool calls) are masked, Gemini's own call ids
+    dropped, and a thought signature written in one base64 alphabet (ADK writes the
+    URL-safe one). A message's Gemini parts count only when one carries a thought
+    signature: unsigned, they say what its content says (classic keeps them, ADK not)."""
     if isinstance(v, dict):
         out = {}
         for k, x in v.items():
             if k == "id" and isinstance(x, str) and x.startswith(("call_", "adk-")):
+                continue
+            if k == "gemini" and not _signed(x):
                 continue
             if k in ("thoughtSignature", "thought_signature") and isinstance(x, str):
                 out["thoughtSignature"] = base64.b64encode(
@@ -113,7 +125,7 @@ def _canon(v: Any) -> Any:
     if isinstance(v, list):
         return [_canon(x) for x in v]
     if isinstance(v, str):
-        return _UUID.sub("<uuid>", v)
+        return _CALL_ID.sub("<call>", _UUID.sub("<uuid>", v))
     return v
 
 
@@ -227,8 +239,7 @@ def _claim(run_id: str, request: dict[str, Any]) -> Path:
     The harness puts the cassettes to replay in `pending/`; a run takes the one whose first
     recorded request is the run's own first request (canonical form: equal on both runtimes,
     and across runs of the same case). Each is renamed to the run's own, once: two runs
-    starting at the same moment cannot take the same one, nor the wrong case's. The older
-    single `next.json` is still claimed when nothing pending matches (Phase 0 tooling)."""
+    starting at the same moment cannot take the same one, nor the wrong case's."""
     d = _dir()
     own = d / f"{run_id}.json"
     if own.exists():
@@ -246,16 +257,7 @@ def _claim(run_id: str, request: dict[str, Any]) -> Path:
                 except FileNotFoundError:
                     continue  # another run took it first
                 return own
-    nxt = d / "next.json"
-    if nxt.exists():
-        try:
-            os.replace(nxt, own)
-            return own
-        except FileNotFoundError:
-            pass
-    raise CassetteError(
-        f"No cassette for run {run_id}: none in pending/ starts with this run's first request, and no next.json."
-    )
+    raise CassetteError(f"No cassette for run {run_id}: none in pending/ starts with this run's first request.")
 
 
 def _replay(path: Path, request: dict[str, Any], last: Any = None) -> StepOut:

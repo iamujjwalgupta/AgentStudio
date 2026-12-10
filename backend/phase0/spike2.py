@@ -259,7 +259,8 @@ def scenario(a: argparse.Namespace) -> dict[str, Any]:
     CASSETTES.mkdir(parents=True, exist_ok=True)
     mode = "record" if a.record else "replay"
     if not a.record:
-        shutil.copyfile(a.cassette, CASSETTES / "next.json")
+        (CASSETTES / "pending").mkdir(exist_ok=True)
+        shutil.copyfile(a.cassette, CASSETTES / "pending" / Path(a.cassette).name)
     env = {
         "MODEL_MODE": mode,
         "MODEL_CASSETTES": str(CASSETTES),
