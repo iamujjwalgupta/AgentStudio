@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["local", "test", "staging", "production"]
@@ -112,6 +112,20 @@ class Settings(BaseSettings):
     # few at a time, so it cannot use up the database pool (5 + 5) or the model's rate limit.
     # Several instances share the backlog: each claims different runs.
     recovery_max_in_flight: int = 5
+
+    # Staging drills (app/staging/drills.py): model and outbound calls are answered by a script
+    # inside the process (nothing leaves it), and the process stops itself at the kill point a
+    # drill names, so crash, redeploy and recovery can be measured on a real deployment
+    # (drills/run.py). Refused in production. Off by default.
+    staging_drills_enabled: bool = False
+    # How long the scripted model takes to answer, so runs are mid-flight when a drill stops them.
+    staging_drill_delay_seconds: float = 2.0
+
+    @model_validator(mode="after")
+    def _no_drills_in_production(self) -> "Settings":
+        if self.staging_drills_enabled and self.env == "production":
+            raise ValueError("STAGING_DRILLS_ENABLED is refused when ENV is production.")
+        return self
 
     # The built React app (frontend/dist), served by the API itself in production so
     # one container is the whole app. Unset in development, where Vite serves it.

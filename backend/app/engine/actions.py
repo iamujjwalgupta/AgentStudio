@@ -149,9 +149,22 @@ def _default_told(out: Any) -> str:
     return out if isinstance(out, str) else stringify(out)
 
 
-async def _fault(deps: Deps, point: str) -> None:
+_AT: ContextVar[tuple[str, str, Any] | None] = ContextVar("action_at", default=None)
+
+
+def faulting_action() -> tuple[str, str, Any] | None:
+    """For a Deps.fault: the call at the kill point, as (run id, idempotency key, args). Staging drills
+    (app/staging/drills.py) read it to stop the process at the call a drill named."""
+    return _AT.get()
+
+
+async def _fault(deps: Deps, point: str, run_id: str, key: str, args: Any) -> None:
     if deps.fault is not None:
-        deps.fault(point)
+        token = _AT.set((run_id, key, args))
+        try:
+            deps.fault(point)
+        finally:
+            _AT.reset(token)
 
 
 async def _row(deps: Deps, key: str) -> dict[str, Any] | None:
@@ -203,7 +216,7 @@ async def perform(
     row = await _row(deps, key)
 
     if row is None:
-        await _fault(deps, "before_intended")
+        await _fault(deps, "before_intended", run_id, key, args)
         inserted = await deps.one(
             """insert into action_log (run_id, org_id, tool, tool_call_id, idempotency_key, state, request_digest,
                                       attempted_as)
@@ -222,7 +235,7 @@ async def perform(
             # Another process logged it between our read and our write: treat it as found.
             row = await _row(deps, key)
         else:
-            await _fault(deps, "after_intended")
+            await _fault(deps, "after_intended", run_id, key, args)
 
     if row is not None and row.get("attempted_as") == "none" and klass.idempotency in RETRYABLE:
         # Its first attempt could not be repeated (made before its connection was set to allow
@@ -277,8 +290,8 @@ async def perform(
         return Performed(key, told=None, error=msg)
     finally:
         _RETRY_SINCE.reset(token)
-    await _fault(deps, "after_execute")
+    await _fault(deps, "after_execute", run_id, key, args)
     told = told_of(out)
     await _set(deps, key, "done", told=told)
-    await _fault(deps, "after_done")
+    await _fault(deps, "after_done", run_id, key, args)
     return Performed(key, told=told, result=out)

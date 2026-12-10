@@ -41,13 +41,14 @@ class Deps:
     sessionmaker: async_sessionmaker[AsyncSession]
     http: httpx.AsyncClient
     settings: Settings
-    # Tests only: called at each point of the action log (app/engine/actions.py, KILL_POINTS)
-    # and may raise to stand for the process dying there. Never set outside tests.
+    # Called at each point of the action log (app/engine/actions.py, KILL_POINTS) and may raise,
+    # or end the process, to stand for it dying there. Set by tests, and by staging drills
+    # (STAGING_DRILLS_ENABLED, never in production); otherwise None.
     fault: Callable[[str], None] | None = None
 
     @classmethod
     def of(cls, app: Any) -> "Deps":
-        return cls(app.state.sessionmaker, app.state.http, app.state.settings)
+        return cls(app.state.sessionmaker, app.state.http, app.state.settings, getattr(app.state, "fault", None))
 
     @property
     def secret(self) -> str:

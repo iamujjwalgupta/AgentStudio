@@ -16,6 +16,9 @@ async def health(request: Request) -> JSONResponse:
     try:
         async with request.app.state.engine.connect() as conn:
             await conn.execute(text("select 1"))
-        return JSONResponse({"ok": True, "db": True, "build": build})
+        body = {"ok": True, "db": True, "build": build}
+        if request.app.state.settings.staging_drills_enabled:
+            body["drills"] = True  # drills/run.py refuses a target that does not say so
+        return JSONResponse(body)
     except Exception:
         return JSONResponse({"ok": False, "db": False, "build": build}, status_code=503)

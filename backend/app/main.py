@@ -80,6 +80,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # To outside services: model providers, tools, connection tests. Follows
         # redirects, as fetch does.
         app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(30, connect=10), follow_redirects=True)
+        app.state.fault = None
+        if settings.staging_drills_enabled:  # staging only: refused in production by the settings
+            from app.staging import drills
+
+            await app.state.http.aclose()
+            drills.install(
+                app.state, settings.storage_root, settings.staging_drill_delay_seconds, httpx.Timeout(30, connect=10)
+            )
         log.info("app.started", env=settings.env, build=app.state.build)
         try:
             # Scheduled agents, fired from here when SCHEDULER_ENABLED is set; interrupted runs
