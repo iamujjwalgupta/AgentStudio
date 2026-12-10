@@ -11,6 +11,7 @@ import { effectiveGate, raisedByFloor } from "./gates";
 import { skillsFor } from "./skills";
 import { normaliseInputs, specSkillIds, type AgentSpec } from "./types";
 import { maskPII, checkRateLimit } from "./guardrails";
+import { answeredCalls } from "./held";
 
 const STORAGE = STORAGE_ROOT;
 
@@ -686,7 +687,9 @@ export async function resumeAfterApprovals(runId: string, user: { id: string; na
     return;
   }
   const results = [...(run.state.partial || [])];
-  const handled = new Set(results.map((r: any) => r.tool_use_id));
+  // Every approval of the run is read: one already answered (an earlier turn's included)
+  // is never carried out again (src/lib/held.ts).
+  const handled = answeredCalls(run.state);
 
   for (const a of decided) {
     if (handled.has(a.tool_use_id)) continue;

@@ -415,21 +415,9 @@ async def test_a_crash_before_the_pause_was_saved_asks_nobody_twice(ws, ledger, 
     assert await scratch() == [(1, False, "x"), (2, False, "x"), (3, False, None)]
 
 
-@pytest.mark.parametrize(
-    "on",
-    [
-        True,
-        pytest.param(
-            False,
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="Without the log, resuming a run's second held turn carries out the first turn's approved "
-                "calls again (every approval of the run is read; Next.js does the same).",
-            ),
-        ),
-    ],
-    ids=["log-on", "log-off"],
-)
+# A correctness fix on both engines, with or without the log: resuming a run's later held turn
+# carried out every approval of the run again (Next.js did the same; src/lib/held.ts).
+@pytest.mark.parametrize("on", [True, False], ids=["log-on", "log-off"])
 async def test_a_second_held_turn_does_not_repeat_the_first(ws, ledger, scratch, on):  # noqa: F811
     model = Model(
         call(("sql_execute", {"sql": MARK, "purpose": PURPOSE})),
@@ -445,3 +433,46 @@ async def test_a_second_held_turn_does_not_repeat_the_first(ws, ledger, scratch,
 
     assert (await ws["row"](run_id))["status"] == "completed"
     assert await scratch() == [(1, False, "x"), (2, False, "x"), (3, False, "y")]
+
+
+@pytest.mark.parametrize("on", [True, False], ids=["log-on", "log-off"])
+async def test_a_rejection_is_not_given_again_when_a_later_turn_is_approved(ws, ledger, scratch, on):  # noqa: F811
+    model = Model(
+        call(("sql_execute", {"sql": MARK, "purpose": PURPOSE})),
+        call(("sql_execute", {"sql": MARK_3, "purpose": PURPOSE})),
+        say("Marked 3."),
+        say("Marked 3."),
+    )
+    run_id = await ws["start"](ledger, model, on=on)
+    await ws["decide"](run_id, "rejected")
+    await resume_after_approvals(ws["deps"](model, on=on), run_id, ws["user"])
+    assert (await ws["row"](run_id))["status"] == "awaiting_approval"
+    await ws["decide"](run_id)
+    await resume_after_approvals(ws["deps"](model, on=on), run_id, ws["user"])
+
+    assert (await ws["row"](run_id))["status"] == "completed"
+    assert await scratch() == [(1, False, None), (2, False, None), (3, False, "y")]
+    steps = [(title, status) for kind, tool, title, status in await ws["steps"](run_id) if tool == "sql_execute"]
+    assert [st for _, st in steps].count("rejected") == 1, steps
+    assert [t for t, st in steps if t.endswith("approved and executed")] == [
+        "Execute SQL write statement — approved and executed"
+    ]
+    # Each held call was answered once: the rejection was not given to the model again.
+    answers = answered_ids((await ws["row"](run_id))["state"])
+    assert len(answers) == len(set(answers)) == 2
+
+
+def test_answered_calls_reads_the_conversation_and_the_held_answers():
+    from app.engine.orchestrator import answered_calls
+
+    state = {
+        "messages": [
+            {"role": "user", "content": "Go."},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "a"}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "a", "content": "ok"}]},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "b"}, {"type": "tool_use", "id": "c"}]},
+        ],
+        "partial": [{"type": "tool_result", "tool_use_id": "b", "content": "ok"}],
+    }
+    assert answered_calls(state) == {"a", "b"}
+    assert answered_calls({}) == set()

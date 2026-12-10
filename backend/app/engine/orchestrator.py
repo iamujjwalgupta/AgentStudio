@@ -280,6 +280,19 @@ def _runner(d: Any, args: Any, ctx: ToolContext) -> Callable[[str], Awaitable[An
     return run
 
 
+def answered_calls(state: dict[str, Any]) -> set[Any]:
+    """The calls a run's model has already been given an answer to: in its conversation, and
+    in the answers held while it waited for a person (`partial`)."""
+    answered = {r.get("tool_use_id") for r in state.get("partial") or [] if isinstance(r, dict)}
+    for m in state.get("messages") or []:
+        content = m.get("content") if isinstance(m, dict) and m.get("role") == "user" else None
+        if isinstance(content, list):
+            answered |= {
+                b.get("tool_use_id") for b in content if isinstance(b, dict) and b.get("type") == "tool_result"
+            }
+    return answered
+
+
 def _calls_of(message: Any) -> list[dict[str, Any]]:
     content = message.get("content") if isinstance(message, dict) else None
     return (
@@ -1259,15 +1272,11 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
         return
     state = run["state"] if isinstance(run["state"], dict) else {}
     results = list(state.get("partial") or [])
-    handled = {r.get("tool_use_id") for r in results}
+    # Every approval of the run is read: one already answered (this turn's, or an earlier
+    # turn's, carried out or rejected when that turn resumed) is never carried out again.
+    handled = answered_calls(state)
 
     log_actions = deps.settings.action_log_enabled
-    if log_actions:
-        # Only this turn's held calls. Every approval of the run is read, and an earlier turn's
-        # were carried out when that turn resumed: without this they would be carried out again.
-        current = {u.get("id") for u in _calls_of((state.get("messages") or [None])[-1])}
-        decided = [a for a in decided if a["tool_use_id"] in current]
-
     for a in decided:
         if a["tool_use_id"] in handled:
             continue
