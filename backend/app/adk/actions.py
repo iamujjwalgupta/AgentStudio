@@ -65,7 +65,7 @@ async def decision(r: AdkRun, call_id: str) -> dict[str, Any] | None:
     """The approval the platform recorded for a call (the decision that counts)."""
     return await r.deps.one(
         """select id::text as id, tool, payload, status, comment, impact, decided_by::text as decided_by
-             from approvals where run_id = cast(:r as uuid) and tool_use_id = :u""",
+             from approvals where run_id = cast(:r as uuid) and tool_use_id = :u and kind = 'action'""",
         r=r.run_id,
         u=call_id,
     )

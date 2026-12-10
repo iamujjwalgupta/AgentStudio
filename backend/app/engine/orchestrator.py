@@ -327,8 +327,9 @@ def _with_impact(payload: Any, impact: Any) -> Any:
 
 async def _approval_for(deps: Deps, run_id: str, call_id: Any) -> dict[str, Any] | None:
     return await deps.one(
-        """select tool, tool_use_id, payload, status, comment, impact from approvals
-            where run_id = cast(:r as uuid) and tool_use_id = :u order by created_at desc limit 1""",
+        """select tool, tool_use_id, payload, status, comment, impact, decided_by::text as decided_by from approvals
+            where run_id = cast(:r as uuid) and tool_use_id = :u and kind = 'action'
+            order by created_at desc limit 1""",
         r=run_id,
         u=call_id,
     )
@@ -348,6 +349,57 @@ async def _stop_uncertain(deps: Deps, run_id: str, tool: str, message: str, usag
         status="error",
     )
     await finish(deps, run_id, "failed", None, message, usage)
+
+
+async def _on_uncertain(
+    deps: Deps,
+    run: dict[str, Any],
+    tool: str,
+    call_id: Any,
+    args: Any,
+    e: ActionUncertain,
+    usage: dict[str, Any],
+    approval: dict[str, Any] | None = None,
+) -> None:
+    """A call that may already have happened and cannot safely be repeated. With outcome
+    checks on, a person is asked whether it happened and the run waits; otherwise the run
+    fails closed (Decision 2). Either way it is not repeated."""
+    if not deps.settings.outcome_checks_enabled:
+        await _stop_uncertain(deps, run["id"], tool, str(e), usage)
+        return
+    from app.engine.outcome_checks import raise_check
+
+    await raise_check(
+        deps,
+        run_id=run["id"],
+        org_id=run["org_id"],
+        agent_name=text((run.get("spec") or {}).get("name")),
+        tool_id=tool,
+        call_id=text(call_id),
+        args=args,
+        uncertain=e,
+        approval=approval,
+    )
+    # The turn it stopped in is already saved; the run's usage so far is kept with the pause.
+    await deps.q(
+        """update runs set status = 'awaiting_outcome_check', locked_at = null,
+                  model = coalesce(:model, model),
+                  input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
+                  cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
+                  cost_usd = cost_usd + cast(:cost as numeric)
+            where id = cast(:r as uuid)""",
+        r=run["id"],
+        model=usage.get("model") or None,
+        i=usage["in"],
+        o=usage["out"],
+        cr=usage["cache_read"],
+        cw=usage["cache_write"],
+        cost=num_str(
+            0.0
+            if usage.get("replayed")
+            else cost_of(usage.get("model") or "", usage["in"], usage["out"], usage["cache_read"], usage["cache_write"])
+        ),
+    )
 
 
 async def _carry_out_decided(
@@ -727,8 +779,10 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         )
 
     state = run["state"] if isinstance(run["state"], dict) else {}
-    log_actions = deps.settings.action_log_enabled
-    open_turn = _open_turn(state) if log_actions else None
+    # A run stopped partway through a turn the log saved carries on with it under the log, even
+    # if the log has since been switched off: its calls are never repeated unlogged.
+    open_turn = _open_turn(state)
+    log_actions = deps.settings.action_log_enabled or open_turn is not None
     messages: list[dict[str, Any]] = list(state.get("messages") or [])
     steps: int = state.get("steps") or 0
     nudges: int = state.get("nudges") or 0
@@ -859,7 +913,9 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     try:
                         await _carry_out_decided(deps, ctx, spec, run_id, held_for, results, log_actions=True)
                     except ActionUncertain as e:
-                        await _stop_uncertain(deps, run_id, text(name), str(e), usage())
+                        await _on_uncertain(
+                            deps, run, text(name), use.get("id"), use.get("input"), e, usage(), approval=held_for
+                        )
                         return True
                     continue
                 # Nobody is asked to approve what the platform would refuse to carry out.
@@ -956,8 +1012,9 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     duration_ms=_ms(ts),
                 )
             except ActionUncertain as e:
-                # It may have happened, and cannot safely be repeated: the run stops (Decision 2).
-                await _stop_uncertain(deps, run_id, text(name), str(e), usage())
+                # It may have happened, and cannot safely be repeated: a person is asked, or
+                # the run stops (Decision 2).
+                await _on_uncertain(deps, run, text(name), use.get("id"), use.get("input"), e, usage())
                 return True
             except Exception as e:  # noqa: BLE001 - the model is told, and can recover
                 msg = message_of(e)
@@ -1263,8 +1320,9 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
     if not run:
         return
     decided = await deps.q(
-        """select tool, tool_use_id, payload, status, comment, impact from approvals
-            where run_id = cast(:r as uuid) order by created_at asc""",
+        # Action approvals only: an outcome check is answered, never carried out (outcome_checks.py).
+        """select tool, tool_use_id, payload, status, comment, impact, decided_by::text as decided_by from approvals
+            where run_id = cast(:r as uuid) and kind = 'action' order by created_at asc""",
         r=run_id,
     )
     spec = run["spec"] or {}
@@ -1297,7 +1355,7 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
         try:
             await _carry_out_decided(deps, ctx, spec, run_id, a, results, log_actions=log_actions)
         except ActionUncertain as e:
-            await _stop_uncertain(deps, run_id, a["tool"], str(e), NO_USAGE)
+            await _on_uncertain(deps, run, a["tool"], a["tool_use_id"], a["payload"], e, NO_USAGE, approval=a)
             return
 
     messages = [*(state.get("messages") or []), {"role": "user", "content": results}]
@@ -1316,6 +1374,47 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
     )
     # The lease is already held from the transition above.
     await advance(deps, run_id, user, True)
+
+
+async def resume_after_outcome_check(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
+    """Called once an outcome check is answered "happened" or "did not happen": the run
+    carries on with the turn it stopped in, and the action log answers the call."""
+    pending = await deps.one(
+        "select count(*)::int as n from approvals where run_id = cast(:r as uuid) and status = 'pending'", r=run_id
+    )
+    if pending and pending["n"] > 0:
+        return
+    # As for approvals: exactly one caller moves the run on.
+    run = await deps.one(
+        """update runs set status = 'running', locked_at = now()
+            where id = cast(:r as uuid) and status = 'awaiting_outcome_check' returning id::text as id""",
+        r=run_id,
+    )
+    if not run:
+        return
+    await advance(deps, run_id, user, True)
+
+
+async def stop_at_outcome_check(deps: Deps, run_id: str, user: dict[str, Any], label: str) -> None:
+    """Ends a run whose person chose to stop it at an outcome check: the action is neither
+    repeated nor assumed to have happened."""
+    run = await deps.one(
+        """update runs set status = 'running', locked_at = now()
+            where id = cast(:r as uuid) and status = 'awaiting_outcome_check' returning id::text as id""",
+        r=run_id,
+    )
+    if not run:
+        return
+    who = text(user.get("name"))
+    await add_step(deps, run_id, kind="approval", title=f"Run stopped by {who} at an outcome check", status="rejected")
+    await finish(
+        deps,
+        run_id,
+        "failed",
+        None,
+        f"Stopped by {who} at an outcome check: {label} was neither repeated nor assumed to have happened.",
+        NO_USAGE,
+    )
 
 
 # ── finishing ────────────────────────────────────────────────────────────────────

@@ -86,10 +86,10 @@ async def ws(seed, tmp_path):
     sessions = async_sessionmaker(seed.engine, expire_on_commit=False)
     clients: list[httpx.AsyncClient] = []
 
-    def deps(model: Model, *, on: bool = True, fault: Callable[[str], None] | None = None) -> Deps:
+    def deps(model: Model, *, on: bool = True, fault: Callable[[str], None] | None = None, **opts: Any) -> Deps:
         http = httpx.AsyncClient(transport=httpx.MockTransport(model))
         clients.append(http)
-        settings = make_settings(action_log_enabled=on, storage_dir=str(tmp_path / "storage"))
+        settings = make_settings(action_log_enabled=on, storage_dir=str(tmp_path / "storage"), **opts)
         return Deps(sessions, http, settings, fault=fault)
 
     async def start(spec: dict, model: Model, **kw: Any) -> str:
@@ -170,6 +170,7 @@ async def ws(seed, tmp_path):
         "lease_runs_out": lease_runs_out,
         "decide": decide,
         "seed": seed,
+        "storage": str(tmp_path / "storage"),
     }
     for c in clients:
         await c.aclose()

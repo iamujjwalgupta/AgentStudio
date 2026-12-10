@@ -46,10 +46,14 @@ class ActionUncertain(Exception):
     """A call that cannot safely be repeated was started, and its outcome is unknown. The run
     must not carry on as if it had, or had not, happened."""
 
-    def __init__(self, tool_id: str, key: str, message: str) -> None:
+    def __init__(self, tool_id: str, key: str, message: str, *, hint: str = "", attempted_at: str = "") -> None:
         super().__init__(message)
         self.tool_id = tool_id
         self.key = key
+        # Where a person looks to tell whether it happened, and when it was started: what an
+        # outcome check shows (app/engine/outcome_checks.py).
+        self.hint = hint
+        self.attempted_at = attempted_at
 
 
 @dataclass(frozen=True)
@@ -201,8 +205,14 @@ async def perform(
                 f"{label} may already have been carried out: the run stopped after starting it and before "
                 "recording its result, so it was not run again."
                 + (f" To find out whether it happened: {hint}" if hint else ""),
+                hint=hint,
+                attempted_at=row["created_at"],
             )
-        # intended or uncertain for a class that is safe to repeat, or confirmed_not_done.
+        # intended or uncertain for a class that is safe to repeat, or confirmed_not_done (a
+        # person said it did not happen). Marked started again first: if this attempt is cut
+        # short too, a class-D call is asked about again rather than repeated unasked.
+        if state != "intended":
+            await _set(deps, key, "intended")
 
     try:
         out = await execute(key)

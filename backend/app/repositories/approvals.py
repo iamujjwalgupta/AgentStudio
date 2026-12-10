@@ -8,6 +8,10 @@ else can, in which case the decision is allowed and stamped as self-approved.
 
 Deciding (which carries out the approved action and resumes the run) is in
 app/api/approvals.py.
+
+Outcome checks ("Did this happen?", app/engine/outcome_checks.py) are listed here too,
+marked by kind and put first while they wait: a run is stopped behind each one. They ask
+for a fact, not a judgement, so the person who started the run may answer (no four-eyes).
 """
 
 from typing import Any, Literal
@@ -22,7 +26,8 @@ CANNOT_DECIDE = "Only the workspace owner and people with the approver role can 
 Filter = Literal["pending", "decided", "all"]
 
 _WHERE: dict[str, str] = {
-    "pending": "ap.org_id = cast(:o as uuid) and ap.status = 'pending' order by ap.created_at asc",
+    "pending": "ap.org_id = cast(:o as uuid) and ap.status = 'pending'"
+    " order by (ap.kind = 'outcome_check') desc, ap.created_at asc",
     "decided": "ap.org_id = cast(:o as uuid) and ap.status in ('approved', 'rejected')"
     " order by coalesce(ap.decided_at, ap.created_at) desc limit 50",
     "all": "ap.org_id = cast(:o as uuid) order by ap.created_at desc limit 100",
@@ -66,7 +71,7 @@ async def list_approvals(
                 text(
                     f"""select ap.id::text, ap.run_id::text, ap.org_id::text, ap.tool, ap.tool_use_id, ap.payload,
                                ap.impact, ap.status, ap.comment, ap.decided_by::text, ap.decided_at, ap.created_at,
-                               ap.self_approved, r.agent_id::text, r.started_by::text, r.parent_run_id::text,
+                               ap.self_approved, ap.kind, r.agent_id::text, r.started_by::text, r.parent_run_id::text,
                                a.name as agent_name, left(r.input, 1200) as run_input, r.status as run_status,
                                us.name as started_by_name, ud.name as decided_by_name, pa.name as parent_agent_name
                           from approvals ap
@@ -90,7 +95,11 @@ async def list_approvals(
     out = []
     for r in rows:
         mine = r["started_by"] == user_id
-        blocked = CANNOT_DECIDE if not eligible else own_run_reason(others) if mine and others > 0 else None
+        if r["kind"] == "outcome_check":
+            blocked = None if eligible else CANNOT_DECIDE
+            mine = False  # a fact, not a judgement: answered by whoever can decide, no self-approval stamp
+        else:
+            blocked = CANNOT_DECIDE if not eligible else own_run_reason(others) if mine and others > 0 else None
         tool = TOOLS.get(r["tool"])
         out.append(
             {

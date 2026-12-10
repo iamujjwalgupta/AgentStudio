@@ -91,6 +91,13 @@ class Settings(BaseSettings):
     # Off by default: off, the engine behaves exactly as before.
     action_log_enabled: bool = False
 
+    # Outcome checks (Phase 1b stage 5, ADR-006 §2.4): with the action log on, a call that may
+    # already have happened and cannot be repeated asks a person "Did this happen?" instead of
+    # failing the run. Off by default, and only for databases whose Next.js app has the guard
+    # (src/lib/approval-kind.ts, Decision 6). Off, such a run fails closed (Decision 2); a
+    # check already raised stays answerable either way.
+    outcome_checks_enabled: bool = False
+
     # The built React app (frontend/dist), served by the API itself in production so
     # one container is the whole app. Unset in development, where Vite serves it.
     frontend_dist: str | None = None

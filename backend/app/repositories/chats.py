@@ -116,7 +116,7 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
     approvals = await _rows(
         session,
         """select a.id::text as id, a.run_id::text as run_id, a.tool, a.payload, a.impact, a.status, a.comment,
-                  u.name as decided_by_name
+                  a.kind, u.name as decided_by_name
              from approvals a left join users u on u.id = a.decided_by
             where a.run_id = any(cast(:ids as uuid[])) order by a.created_at""",
         ids=ids,
@@ -186,6 +186,9 @@ async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: 
                 "approvals": [
                     {
                         "id": a["id"],
+                        # "outcome_check" asks whether an interrupted action happened; it is
+                        # answered on the Approvals page, never approved or rejected.
+                        "kind": a["kind"],
                         "tool": a["tool"],
                         "label": TOOLS[a["tool"]].label if a["tool"] in TOOLS else a["tool"],
                         "risk": TOOLS[a["tool"]].risk if a["tool"] in TOOLS else "medium",

@@ -5,6 +5,10 @@ Deciding records the decision, then resumes the run: the approved action is carr
 out and the agent carries on, until it finishes or holds another action. The answer
 comes once that is done. If the run cannot resume, the decision still stands and the
 answer says why.
+
+An outcome check ("Did this happen?", app/engine/outcome_checks.py) is answered on the same
+path with {"outcome": "happened" | "did_not_happen" | "stop"}, never with a decision: it is a
+statement of fact, so Approve and Reject are refused for it, and four-eyes does not apply.
 """
 
 import uuid
@@ -15,12 +19,18 @@ from fastapi.responses import JSONResponse
 
 from app.api.deps import CurrentUser, Session
 from app.engine.context import Deps, message_of
-from app.engine.orchestrator import resume_after_approvals
-from app.repositories.approvals import decision_check, list_approvals
+from app.engine.orchestrator import resume_after_approvals, resume_after_outcome_check, stop_at_outcome_check
+from app.engine.outcome_checks import ANSWERS, answer_check, check_of
+from app.repositories.approvals import CANNOT_DECIDE, can_decide, decision_check, list_approvals
+from app.tools.catalog import TOOLS
 
 router = APIRouter(tags=["approvals"])
 
 DECIDED = "That approval has already been decided."
+ANSWERED = "That check has already been answered."
+NOT_A_DECISION = "This asks whether an action happened: answer happened, did_not_happen or stop, not approve or reject."
+NOT_AN_OUTCOME = "This is an approval: decide it with approved or rejected."
+NOTE_NEEDED = "Say how you checked: a high-risk action is run again only with a note."
 
 
 @router.get("/approvals", operation_id="listApprovals")
@@ -44,23 +54,37 @@ async def decide_approval(
     except ValueError:
         body = None
     body = body if isinstance(body, dict) else {}
-    decision = body.get("decision")
-    if decision not in ("approved", "rejected"):
-        return JSONResponse({"error": "Decision must be approved or rejected."}, status_code=400)
     try:
         approval_id = str(uuid.UUID(approval_id))
     except ValueError:
-        return JSONResponse({"error": "Not found"}, status_code=404)
+        if "outcome" in body:
+            return JSONResponse({"error": "Not found"}, status_code=404)
+        approval_id = ""
     deps = Deps.of(request.app)
 
-    # Read before writing: who may decide depends on who started the run.
-    pending = await deps.one(
-        """select ap.id::text as id, ap.status, ap.tool, ap.run_id::text as run_id, r.started_by::text as started_by
-             from approvals ap join runs r on r.id = ap.run_id
-            where ap.id = cast(:a as uuid) and ap.org_id = cast(:o as uuid)""",
-        a=approval_id,
-        o=user.org_id,
+    # Read before writing: who may decide depends on who started the run, and what is asked
+    # (an approval or an outcome check) on the row's kind.
+    pending = (
+        await deps.one(
+            """select ap.id::text as id, ap.status, ap.tool, ap.run_id::text as run_id, ap.kind, ap.impact,
+                      r.started_by::text as started_by
+                 from approvals ap join runs r on r.id = ap.run_id
+                where ap.id = cast(:a as uuid) and ap.org_id = cast(:o as uuid)""",
+            a=approval_id,
+            o=user.org_id,
+        )
+        if approval_id
+        else None
     )
+    if pending and pending["kind"] == "outcome_check":
+        return await _answer_check(deps, user, pending, body)
+    if "outcome" in body and "decision" not in body:
+        if not pending:
+            return JSONResponse({"error": "Not found"}, status_code=404)
+        return JSONResponse({"error": NOT_AN_OUTCOME}, status_code=400)
+    decision = body.get("decision")
+    if decision not in ("approved", "rejected"):
+        return JSONResponse({"error": "Decision must be approved or rejected."}, status_code=400)
     if not pending:
         return JSONResponse({"error": "Not found"}, status_code=404)
     if pending["status"] != "pending":
@@ -132,3 +156,96 @@ async def decide_approval(
             {"error": resume_error},
         )
     return {"ok": True, "runId": decided["run_id"], "selfApproved": self_approved, "resumeError": resume_error}
+
+
+async def _answer_check(deps: Deps, user: Any, pending: dict[str, Any], body: dict[str, Any]) -> dict | JSONResponse:
+    """Answers "Did this happen?" (app/engine/outcome_checks.py). 400 for a decision or an
+    unknown answer, 409 once answered, 403 for someone who may not decide approvals."""
+    outcome = body.get("outcome")
+    if "decision" in body or outcome not in ANSWERS:
+        return JSONResponse({"error": NOT_A_DECISION}, status_code=400)
+    if pending["status"] != "pending":
+        return JSONResponse({"error": ANSWERED}, status_code=409)
+    actor = {"id": user.id, "name": user.name}
+    if not can_decide(user.is_owner, user.role):
+        await deps.audit(
+            user.org_id,
+            actor,
+            "Outcome check answer refused",
+            "approval",
+            pending["id"],
+            {"tool": pending["tool"], "runId": pending["run_id"], "reason": CANNOT_DECIDE},
+        )
+        return JSONResponse({"error": CANNOT_DECIDE}, status_code=403)
+    comment = body.get("comment") if isinstance(body.get("comment"), str) else None
+    tool = TOOLS.get(pending["tool"])
+    # Running a high-risk action again needs a word on how the person checked (D4).
+    if outcome == "did_not_happen" and tool and tool.risk == "high" and not (comment or "").strip():
+        return JSONResponse({"error": NOTE_NEEDED}, status_code=400)
+
+    answered = await answer_check(
+        deps, check_id=pending["id"], org_id=user.org_id, answer=outcome, comment=comment, user=actor
+    )
+    if not answered:
+        return JSONResponse({"error": ANSWERED}, status_code=409)
+    check = check_of(answered["impact"])
+    label = check.get("label") or pending["tool"]
+    await deps.audit(
+        user.org_id,
+        actor,
+        {
+            "happened": "Outcome confirmed: happened",
+            "did_not_happen": "Outcome confirmed: did not happen — action run again",
+            "stop": "Run stopped at an outcome check",
+        }[outcome],
+        "approval",
+        pending["id"],
+        {
+            "tool": pending["tool"],
+            "runId": pending["run_id"],
+            "key": check.get("key"),
+            **({"comment": comment} if comment else {}),
+        },
+    )
+    if outcome == "did_not_happen":
+        from app.engine.orchestrator import add_step
+
+        await add_step(
+            deps,
+            pending["run_id"],
+            kind="approval",
+            tool=pending["tool"],
+            title=f"{label} — confirmed not done by {user.name}; carried out once more",
+            output={"comment": comment} if comment else None,
+            status="ok",
+        )
+    elif outcome == "happened":
+        from app.engine.orchestrator import add_step
+
+        await add_step(
+            deps,
+            pending["run_id"],
+            kind="approval",
+            tool=pending["tool"],
+            title=f"{label} — confirmed done by {user.name}; not repeated",
+            output={"comment": comment} if comment else None,
+            status="ok",
+        )
+
+    resume_error: str | None = None
+    try:
+        if outcome == "stop":
+            await stop_at_outcome_check(deps, pending["run_id"], actor, label)
+        else:
+            await resume_after_outcome_check(deps, pending["run_id"], actor)
+    except Exception as e:  # noqa: BLE001 - reported in the answer and the audit trail, as for decisions
+        resume_error = message_of(e)
+        await deps.audit(
+            user.org_id,
+            actor,
+            "Run could not resume after an outcome check",
+            "run",
+            pending["run_id"],
+            {"error": resume_error},
+        )
+    return {"ok": True, "runId": pending["run_id"], "outcome": outcome, "resumeError": resume_error}

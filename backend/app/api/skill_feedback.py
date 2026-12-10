@@ -58,7 +58,8 @@ async def synthesize(body: SynthesizeIn, request: Request, user: CurrentUser, se
                              from approvals ap
                              join runs r on r.id = ap.run_id
                              join agents a on a.id = r.agent_id
-                            where ap.id = cast(:i as uuid) and ap.org_id = cast(:o as uuid)"""
+                            where ap.id = cast(:i as uuid) and ap.org_id = cast(:o as uuid)
+                              and ap.kind = 'action'"""
                     ),
                     {"i": body.approvalId, "o": user.org_id},
                 )
