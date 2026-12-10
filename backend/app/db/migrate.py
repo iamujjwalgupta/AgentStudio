@@ -50,6 +50,21 @@ AFTER_BASELINE: Schema = {
     "runs": {"review": {"type": "jsonb", "nullable": "YES"}},  # 0002
     "approvals": {"impact": {"type": "jsonb", "nullable": "YES"}},  # 0003
     "documents": {"run_id": {"type": "uuid", "nullable": "YES"}},  # 0004
+    "usage_events": {"replayed": {"type": "boolean", "nullable": "NO"}},  # 0005
+    "adk_sessions": {  # 0006
+        "id": {"type": "text", "nullable": "NO"},
+        "app_name": {"type": "text", "nullable": "NO"},
+        "user_id": {"type": "text", "nullable": "NO"},
+        "state": {"type": "jsonb", "nullable": "NO"},
+        "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
+        "updated_at": {"type": "timestamp with time zone", "nullable": "NO"},
+    },
+    "adk_events": {  # 0006
+        "session_id": {"type": "text", "nullable": "NO"},
+        "seq": {"type": "integer", "nullable": "NO"},
+        "event": {"type": "jsonb", "nullable": "NO"},
+        "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
+    },
 }
 
 

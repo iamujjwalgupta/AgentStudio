@@ -90,6 +90,14 @@ jobs:
       - name: Migrations
         run: uv run alembic upgrade head
 
+      # Every migration after the baseline must undo cleanly and apply again (Phase 1a WS4).
+      # 0004 is the last revision before Phase 1. Only on CI's empty database: a downgrade
+      # drops tables, so it never runs against a database with data in it.
+      - name: Migrations round trip
+        run: |
+          uv run alembic downgrade 0004
+          uv run alembic upgrade head
+
       - name: Tests
         run: uv run pytest -q
 
