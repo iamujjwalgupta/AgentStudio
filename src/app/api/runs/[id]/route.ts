@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { toolById } from "@/lib/tools";
 import { canDecide, CANNOT_DECIDE, otherApproverCount } from "@/lib/approvals";
 import { STUCK_MINUTES } from "@/lib/run-list";
+import { actionOnly } from "@/lib/approval-kind";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const steps = await q(`select * from run_steps where run_id = $1 order by idx asc`, [id]);
   const rawApprovals = await q<any>(
     `select a.*, us.name as decided_by_name from approvals a left join users us on us.id = a.decided_by
-     where a.run_id = $1 order by a.created_at asc`,
+     where a.run_id = $1 and ${actionOnly("a")} order by a.created_at asc`,
     [id],
   );
   // The same rule as the Approvals page: who may decide, and why not when they cannot.

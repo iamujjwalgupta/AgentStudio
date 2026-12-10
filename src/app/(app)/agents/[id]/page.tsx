@@ -10,6 +10,7 @@ import { enginesFor } from "@/lib/models";
 import { emptySpec } from "@/lib/types";
 import { domainTaxonomy, skillUsage } from "@/lib/agent-list";
 import { canDeleteAgent } from "@/lib/agent-perms";
+import { actionOnly } from "@/lib/approval-kind";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,7 @@ export default async function AgentPage({
     ),
     one<any>(
       `select count(*)::int as n from approvals ap join runs r on r.id = ap.run_id
-        where r.agent_id = $1 and ap.status = 'pending'`,
+        where r.agent_id = $1 and ap.status = 'pending' and ${actionOnly("ap")}`,
       [id],
     ),
     // Every skill the workspace has, not only the attached ones: the builder is

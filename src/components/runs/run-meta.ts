@@ -3,6 +3,9 @@
 export const RUN_STATUS: Record<string, { label: string; cls: string; dot: string }> = {
   running: { label: "Running", cls: "blue", dot: "live" },
   awaiting_approval: { label: "Waiting for approval", cls: "amber", dot: "wait" },
+  // Raised and answered in the Agent Studio app (lib/approval-kind).
+  awaiting_outcome_check: { label: "Waiting for a check in Agent Studio", cls: "amber", dot: "wait" },
+  cancelled: { label: "Cancelled", cls: "grey", dot: "bad" },
   completed: { label: "Succeeded", cls: "green", dot: "ok" },
   failed: { label: "Failed", cls: "red", dot: "bad" },
   rejected: { label: "Finished, an action was rejected", cls: "grey", dot: "bad" },

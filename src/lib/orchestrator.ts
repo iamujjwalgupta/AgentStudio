@@ -12,6 +12,7 @@ import { skillsFor } from "./skills";
 import { normaliseInputs, specSkillIds, type AgentSpec } from "./types";
 import { maskPII, checkRateLimit } from "./guardrails";
 import { answeredCalls } from "./held";
+import { actionOnly } from "./approval-kind";
 
 const STORAGE = STORAGE_ROOT;
 
@@ -674,7 +675,8 @@ export async function resumeAfterApprovals(runId: string, user: { id: string; na
   if (!run) return;
 
   const decided = await q<any>(
-    `select * from approvals where run_id = $1 order by created_at asc`,
+    // Outcome checks are never carried out here (lib/approval-kind): only action approvals.
+    `select * from approvals where run_id = $1 and ${actionOnly()} order by created_at asc`,
     [runId],
   );
   // As in advance(): a setup failure must fail the run, not escape to the caller

@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/ai";
 import { decisionCheck } from "@/lib/approvals";
 import { resumeAfterApprovals } from "@/lib/orchestrator";
+import { actionOnly } from "@/lib/approval-kind";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -19,7 +20,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const pending = await one<any>(
     `select ap.id, ap.status, ap.tool, ap.run_id, r.started_by
        from approvals ap join runs r on r.id = ap.run_id
-      where ap.id = $1 and ap.org_id = $2`,
+      where ap.id = $1 and ap.org_id = $2 and ${actionOnly("ap")}`,
     [id, u.orgId],
   );
   if (!pending) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -39,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const a = await one<any>(
     `update approvals set status = $3, comment = $4, decided_by = $5, decided_at = now(), self_approved = $6
-     where id = $1 and org_id = $2 and status = 'pending' returning *`,
+     where id = $1 and org_id = $2 and status = 'pending' and ${actionOnly()} returning *`,
     [id, u.orgId, decision, comment || null, u.id, check.selfApproved],
   );
   if (!a) return NextResponse.json({ error: "That approval has already been decided." }, { status: 409 });

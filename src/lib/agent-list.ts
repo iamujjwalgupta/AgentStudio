@@ -1,4 +1,5 @@
 import { q } from "./db";
+import { actionOnly } from "./approval-kind";
 
 /**
  * One page of the Agents list, filtered, searched and sorted in the database.
@@ -133,7 +134,7 @@ export async function listAgentsPage(orgId: string, query: AgentListQuery): Prom
   if (flag === "recent") where.push("exists (select 1 from runs r where r.agent_id = b.id and r.started_at > now() - interval '7 days')");
   if (flag === "awaiting") {
     where.push(`exists (select 1 from approvals ap join runs r on r.id = ap.run_id
-                         where r.agent_id = b.id and ap.status = 'pending')`);
+                         where r.agent_id = b.id and ap.status = 'pending' and ${actionOnly("ap")})`);
   }
   if (needle) {
     const p = add(`%${likeEscape(needle)}%`);
@@ -162,7 +163,7 @@ export async function listAgentsPage(orgId: string, query: AgentListQuery): Prom
             (select count(*)::int from runs r where r.agent_id = b.id) as run_count,
             lr.started_at as last_run_at, lr.status as last_run_status,
             (select count(*)::int from approvals ap join runs r on r.id = ap.run_id
-              where r.agent_id = b.id and ap.status = 'pending') as pending_approvals
+              where r.agent_id = b.id and ap.status = 'pending' and ${actionOnly("ap")}) as pending_approvals
        from b
        left join lateral (
          select r.started_at, r.status from runs r where r.agent_id = b.id order by r.started_at desc limit 1
@@ -198,7 +199,7 @@ async function summaryFor(orgId: string): Promise<AgentListSummary> {
               select 1 from runs r where r.agent_id = a.id and r.started_at > now() - interval '7 days'))::int as ran_this_week,
             count(*) filter (where exists (
               select 1 from approvals ap join runs r on r.id = ap.run_id
-               where r.agent_id = a.id and ap.status = 'pending'))::int as awaiting
+               where r.agent_id = a.id and ap.status = 'pending' and ${actionOnly("ap")}))::int as awaiting
        from agents a where a.org_id = $1`,
     [orgId],
   );

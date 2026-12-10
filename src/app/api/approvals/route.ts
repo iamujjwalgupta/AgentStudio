@@ -3,6 +3,7 @@ import { q } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canDecide, CANNOT_DECIDE, otherApproverCount } from "@/lib/approvals";
 import { toolById } from "@/lib/tools";
+import { actionOnly } from "@/lib/approval-kind";
 
 export const runtime = "nodejs";
 
@@ -11,11 +12,13 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const filter = searchParams.get("status") || "pending";
 
-  let whereClause = "ap.org_id = $1 and ap.status = 'pending' order by ap.created_at asc";
+  // Outcome checks are answered in the Agent Studio app, never here (lib/approval-kind).
+  const own = `ap.org_id = $1 and ${actionOnly("ap")}`;
+  let whereClause = `${own} and ap.status = 'pending' order by ap.created_at asc`;
   if (filter === "decided") {
-    whereClause = "ap.org_id = $1 and ap.status in ('approved', 'rejected') order by coalesce(ap.decided_at, ap.created_at) desc limit 50";
+    whereClause = `${own} and ap.status in ('approved', 'rejected') order by coalesce(ap.decided_at, ap.created_at) desc limit 50`;
   } else if (filter === "all") {
-    whereClause = "ap.org_id = $1 order by ap.created_at desc limit 100";
+    whereClause = `${own} order by ap.created_at desc limit 100`;
   }
 
   const rows = await q<any>(

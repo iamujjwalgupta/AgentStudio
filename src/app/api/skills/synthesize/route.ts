@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { one } from "@/lib/db";
 import { synthesizeSkillFromCorrection, type CorrectionContext } from "@/lib/ai";
 import { draftingError } from "@/lib/models";
+import { actionOnly } from "@/lib/approval-kind";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
          from approvals ap
          join runs r on r.id = ap.run_id
          join agents a on a.id = r.agent_id
-        where ap.id = $1 and ap.org_id = $2`,
+        where ap.id = $1 and ap.org_id = $2 and ${actionOnly("ap")}`,
       [approvalId, u.orgId],
     );
     if (!row) {

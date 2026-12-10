@@ -5,6 +5,7 @@ import { toolById } from "./tools";
 import { STUCK_MINUTES } from "./run-list";
 import { formatValue, normalizeDeliverable, type Deliverable } from "./deliverable";
 import { emptySpec, normaliseInputs, type AgentSpec } from "./types";
+import { actionOnly } from "./approval-kind";
 
 /**
  * Conversations with an agent. Each turn is an ordinary run; this gathers a
@@ -53,7 +54,7 @@ export async function chatTurns(u: SessionUser, chatId: string, fileInputKeys: s
   const ids = runs.map((r) => r.id);
   const [steps, approvals, deliverables] = await Promise.all([
     q<any>(`select run_id, kind, tool, title, status, duration_ms from run_steps where run_id = any($1::uuid[]) order by run_id, idx`, [ids]),
-    q<any>(`select id, run_id, tool, payload, status, comment from approvals where run_id = any($1::uuid[]) order by created_at`, [ids]),
+    q<any>(`select id, run_id, tool, payload, status, comment from approvals where run_id = any($1::uuid[]) and ${actionOnly()} order by created_at`, [ids]),
     q<any>(
       `select distinct on (run_id) id, run_id, spec from deliverables where run_id = any($1::uuid[]) order by run_id, created_at desc`,
       [ids],

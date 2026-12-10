@@ -11,6 +11,7 @@ import GuidedDemo, { TourLauncher } from "@/components/GuidedDemo";
 import RailToggle from "@/components/RailToggle";
 import SidebarNav from "@/components/SidebarNav";
 import { buildInfo } from "@/lib/build-info";
+import { actionOnly } from "@/lib/approval-kind";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let running = 0;
   try {
     const [ap, sh, rn] = await Promise.all([
-      q<any>(`select count(*)::int as n from approvals where org_id = $1 and status = 'pending'`, [user.orgId]),
+      q<any>(`select count(*)::int as n from approvals where org_id = $1 and status = 'pending' and ${actionOnly()}`, [user.orgId]),
       q<any>(`select count(*)::int as n from agent_shares where to_user_id = $1 and status = 'pending'`, [user.id]),
       // Runs still working; one "running" for longer than half an hour has stopped (see lib/run-list).
       q<any>(`select count(*)::int as n from runs where org_id = $1 and status = 'running' and started_at >= now() - interval '30 minutes'`, [user.orgId]),

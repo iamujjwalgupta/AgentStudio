@@ -1,4 +1,5 @@
 import { one, q } from "./db";
+import { actionOnly } from "./approval-kind";
 
 /**
  * The Runs list: filtered and paged on the server, with the numbers above it.
@@ -80,7 +81,7 @@ export async function listRuns(orgId: string, f: RunFilters) {
               (coalesce(r.input_tokens,0) + coalesce(r.output_tokens,0) + coalesce(r.cache_read_tokens,0) + coalesce(r.cache_write_tokens,0))::int as tokens,
               coalesce(r.dry_run, false) as dry_run, r.parent_run_id,
               (select count(*)::int from run_steps s where s.run_id = r.id) as steps,
-              (select count(*)::int from approvals ap where ap.run_id = r.id and ap.status = 'pending') as waiting,
+              (select count(*)::int from approvals ap where ap.run_id = r.id and ap.status = 'pending' and ${actionOnly("ap")}) as waiting,
               (r.status = 'running' and r.started_at < now() - interval '${STUCK_MINUTES} minutes') as stuck
          ${base}
         order by r.started_at desc

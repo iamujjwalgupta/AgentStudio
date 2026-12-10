@@ -37,6 +37,8 @@ function took(from: string, to?: string | null) {
 const STATUS: Record<string, { label: string; cls: string }> = {
   running: { label: "Working", cls: "live" },
   awaiting_approval: { label: "Waiting for a decision", cls: "wait" },
+  awaiting_outcome_check: { label: "Waiting for a check", cls: "wait" },
+  cancelled: { label: "Cancelled", cls: "bad" },
   completed: { label: "Done", cls: "ok" },
   failed: { label: "Failed", cls: "bad" },
   rejected: { label: "Stopped", cls: "bad" },

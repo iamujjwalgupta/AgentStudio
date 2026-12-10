@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { q, one } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { actionOnly } from "@/lib/approval-kind";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         }
         const approvals = await q<any>(
           `select a.*, us.name as decided_by_name from approvals a left join users us on us.id = a.decided_by
-            where a.run_id = $1 order by a.created_at asc`,
+            where a.run_id = $1 and ${actionOnly("a")} order by a.created_at asc`,
           [id]
         );
 
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
             // Updated approvals
             const pendingApprovals = await q<any>(
               `select a.*, us.name as decided_by_name from approvals a left join users us on us.id = a.decided_by
-                where a.run_id = $1 order by a.created_at asc`,
+                where a.run_id = $1 and ${actionOnly("a")} order by a.created_at asc`,
               [id]
             );
             sendEvent("approvals", pendingApprovals);

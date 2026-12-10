@@ -1,6 +1,7 @@
 import { one, q } from "./db";
 import { maskPII } from "./guardrails";
 import { toolById } from "./tools";
+import { actionOnly } from "./approval-kind";
 
 /**
  * A run as another application sees it: where it has got to, its answer once
@@ -28,7 +29,7 @@ export async function runResult(runId: string, origin: string) {
 
   const steps = await q<any>(`select tool from run_steps where run_id = $1 order by idx asc`, [runId]);
   const held = run.status === "awaiting_approval"
-    ? await q<any>(`select tool, created_at from approvals where run_id = $1 and status = 'pending' order by created_at`, [runId])
+    ? await q<any>(`select tool, created_at from approvals where run_id = $1 and status = 'pending' and ${actionOnly()} order by created_at`, [runId])
     : [];
 
   let output: string | null = run.output ?? null;
