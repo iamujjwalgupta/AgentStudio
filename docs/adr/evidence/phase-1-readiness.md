@@ -1,113 +1,122 @@
 # Phase 1 readiness checklist
 
-Date: 2026-12-10.
+Date: 2026-12-10. Status: **final for the Phase 1a start.** Updated after the programme's
+second decision of the day.
 
 **Status:**
-- **Phase 0:** accepted as **Go with conditions**.
-- **Phase 1:** **not started.** Broad implementation waits for a formal start decision.
+- **Phase 0:** accepted as Go with conditions.
+- **Phase 1a:** approved to start. **Implementation-ready, not started.** Plan:
+  [phase-1a-plan.md](phase-1a-plan.md).
+- **Phase 1b, gated-agent migration and any user-facing ADK rollout:** **not approved.**
 
 **Inputs:**
-- [phase-0-closeout.md](phase-0-closeout.md): conditions C1–C6 and prerequisites P1–P10;
-- the ADR amendments ("Amendments after Phase 0" in ADR-001 to ADR-006);
+- [phase-0-closeout.md](phase-0-closeout.md);
+- the ADR amendments (ADR-001 to ADR-006);
 - [run-page-verification.md](run-page-verification.md);
-- [outcome-check-ux-draft.md](outcome-check-ux-draft.md).
+- [outcome-check-ux-draft.md](outcome-check-ux-draft.md);
+- [tool-inventory.md](tool-inventory.md);
+- [spike-code-triage.md](spike-code-triage.md);
+- [governance-location.md](governance-location.md);
+- [phase-1a-plan.md](phase-1a-plan.md).
 
-**How to read the "Blocking" column:**
-- **Blocks start:** must be closed before the formal Phase 1 start decision.
-- **Blocks start (by instruction):** the programme asked for it before implementation. It does
-  not change the architecture, because a fallback is already decided. It could be moved to its
-  real gate without adding architectural risk.
-- **Blocks later gate:** must be closed before the named later point, not before start.
-- **Non-blocking:** housekeeping, or part of Phase 1 work itself.
+**The "Blocking" column:**
+- **Blocks 1a:** must be closed before Phase 1a work starts.
+- **Blocks 1b:** must be closed before Phase 1b work starts.
+- **Go-live gate:** must be closed before **any agent is switched to ADK for users.**
+- **Non-blocking:** housekeeping, or work inside a phase.
 
-**Owners** are the roles suggested in the close-out. Replace them with names at the start meeting.
+**Owners** are suggested roles. Replace them with names.
 
 ---
 
 ## 1. Decisions recorded (2026-12-10)
 
-| # | Decision | Where it is recorded |
+| # | Decision | Recorded in |
 |---|---|---|
-| 1 | Accept the ADR amendments as proposed, pending Tech Architect sign-off | Status line and amendments section of ADR-001 to ADR-006 |
-| 2 | Governance rules stay in the adapter boundary | ADR-002 §2.6, amendment |
-| 3 | Replay usage is metered at zero cost | ADR-004, amendment |
-| 4 | Dependency strategy Option A, with the downgraded versions documented | ADR-001, amendment (dependency table) |
-| 5 | ADK tool execution is sequential by default until tools are classified for concurrency | ADR-002 §2.4, amendment |
-| 6 | The action log is mandatory for every ADK agent with side effects | ADR-006, amendment |
+| 1 | Accept the ADR amendments as proposed, pending Tech Architect sign-off | ADR-001 to ADR-006, status lines and amendments |
+| 2 | Governance rules stay in the adapter boundary | ADR-002 amendment 4; justification in [governance-location.md](governance-location.md) |
+| 3 | Replay usage is metered at zero cost | ADR-004 amendment; implemented in 1a (WS5, with migration 0005) |
+| 4 | Dependency Option A, with the held versions documented explicitly | ADR-001 amendment; [phase-1a-plan.md](phase-1a-plan.md) WS1 and WS2 |
+| 5 | ADK tool execution is sequential until tools are classified for concurrency | ADR-002 amendment 2; classes proposed in [tool-inventory.md](tool-inventory.md) |
+| 6 | The action log is mandatory for every ADK agent with side effects | ADR-006 amendment 1. The inventory shows this includes ungated agents (`write_file`, `present_result`). |
+| 7 | **Start Phase 1a.** Keep Claude validation and the full equivalence run as gates before any user-facing ADK rollout. Do not begin Phase 1b, gated-agent migration or any user-facing ADK rollout. | This document; [phase-1a-plan.md](phase-1a-plan.md) |
+
+**Go-live gates,** all required before any agent is switched to ADK for users:
+
+| Gate | Item | Condition |
+|---|---|---|
+| Claude validation | R5 | C3 |
+| Full equivalence run | R6 | C4 |
+| Tech Architect sign-off | R1 | C6 |
+| Action log complete | R10 | C2 |
+| Run page complete for outcome checks (added by the run-page check) | R9 | C5 |
 
 ---
 
 ## 2. Completed
 
-| Item | Evidence | Closes |
-|---|---|---|
-| Spikes 1–3: ADK runs the platform's agents through our model layer, tools, approvals and records; pause and resume across processes; no double execution through a crash; deterministic replay on both runtimes; strict cross-runtime replay | spike-1.md, spike-2.md, spike-3.md, phase-0-status.md | G1 (Gemini), G3 (first half), G4–G6 |
-| Provisional equivalence for Agent A, k = 1, 10 cases per runtime | equivalence-trial_balance-provisional.md | G7, provisional |
-| Close-out package | phase-0-closeout.md | |
-| ADR amendments written | ADR-001 to ADR-006 | P1, pending sign-off |
-| **Dependency Option A proved in a scratch environment.** Joint resolution anchored to the current lock: 15 packages added; websockets 17.4 → 15.0.1; tenacity 9.2.1 → 9.1.4; OpenTelemetry 1.45.3 → 1.45.2 (and 0.66b3 → 0.66b2). App code imports none of these directly. Full suite: **1705 passed, 3 failed.** The 3 failures are the known pre-existing ones: two unrelated to ADK, and `test_migrate`, which fails because of the Phase 0 spike tables in the test database. | ADR-001, amendment | P2, except the branch commit |
-| **Run-page verification on ADK records.** All run states render like classic. Pending outcome checks crash the run page and the inbox (the expected UX gap). | run-page-verification.md | C5 for ungated agents and for approval states; P10 |
-| Outcome-check UX and approval flow drafted ("Did this happen?") | outcome-check-ux-draft.md | P4b, draft. Decisions D1–D5 are open. |
-| Tool-filled arguments shown to the model, as classic does | ADR-002 §2.3, amendment | P4a |
-| Replay metering decided (zero cost) | Decision 3 | P4c (build is Phase 1a) |
-
----
-
-## 3. Remaining conditions and items
-
-| # | Item | Owner | Effort | Blocking | Notes |
-|---|---|---|---|---|---|
-| R1 | **Tech Architect sign-off** on the six ADR amendments | Tech Architect | 0.5–1 day of review | **Blocks start** (C6) | The only architecture item still open. After sign-off, the status lines change to "Accepted". |
-| R2 | **Outcome-check decisions D1–D5:** "Stop the run instead"; `verify_hint` mandatory; reminder intervals; typed note required on "No"; one inbox | Product + Finance owner | One 1-hour review | **Blocks start** | Decides the `approvals.kind` and API shape built in Phase 1b. The draft has a recommendation for each. |
-| R3 | **Tool inventory:** an ADR-006 class (A–D) and a concurrency class for every side-effecting tool | Engineer + Tech Architect | 2–3 days | **Blocks start** | The action log scope (decision 6) and the sequential default (decision 5) both depend on this list. It also sets which tools need a `verify_hint`. |
-| R4 | **Budget and Anthropic key.** About $4.10 of the $25 December cap is left. R5 and R6 together need about $7–12. Either raise the cap or schedule them after the January reset. | Programme owner | Admin only | **Blocks start (by instruction)** | `ANTHROPIC_API_KEY` is empty today, so R5 cannot run. |
-| R5 | **Claude validation:** G1/G2 on Claude; Agent A's 10 cases on classic and on ADK; thinking blocks and `tool_use` ids; strict replay across runtimes | Engineer | 0.5–1 day, plus about $4–8 | **Blocks start (by instruction).** Its real gate is C3: any non-Gemini agent on ADK. | Uses the existing Phase 0 tooling. If it fails, the fallback is already decided: ADK serves Gemini only and other providers stay on classic. No Phase 1a or 1b item depends on the result. |
-| R6 | **Full equivalence run, Agent A:** at least 15 cases, k = 3 per runtime (90 runs); strict replay of each case first (free) | Finance (cases) + engineer (run) | 1–2 days for Finance to write 5 cases; 0.5 day to run; about $3–4 | **Blocks start (by instruction).** Its real gate is C4: Agent A switched to ADK for users. | Agent B's run (about $45) belongs to the gated-agent phase, not here. |
-| R7 | **Option A on a branch:** add the pin and `constraint-dependencies` to `pyproject.toml`; `uv lock`; full suite; smoke test one classic and one ADK run | Engineer | 0.5–1 day | Blocks later gate (C1: any ADK code in the app) | Already proved in a scratch environment. The committed version is Phase 1a item 1. |
-| R8 | **Security check of the held versions:** websockets 15.0.1, tenacity 9.1.4, OpenTelemetry 1.45.2 | Engineer / security | 0.5 day | Blocks later gate (C1) | If an advisory affects us, Option B (overrides) is the named fallback. |
-| R9 | **Outcome-check screen built** (Phase 1b item 4), then rows 9 and 10 of the run-page check re-run | Frontend lead + engineer | About 1–1.5 weeks | Blocks later gate: outcome checks enabled; any gated ADK agent visible to users (rest of C5) | Until then, outcome checks stay off on runs users can see. |
-| R10 | **Action log on every side-effecting tool** (C2) | Engineer | Phase 1b item 2 | Blocks later gate: any gated agent on ADK | Scope comes from R3. |
-| R11 | **Eval suites to 15+ cases:** A +5 (shared with R6), B +6, C +7 | Finance + engineer | 3–5 days for Finance in total | A's cases: part of R6. B and C: blocks later gate (their equivalence runs). | |
-| R12 | **Spike code disposition:** harden `transport.py`, `sessions.py`, `project.py`; rewrite `runtime.py`, `actions.py` against ADR-005; tag the spike commits | Tech Architect | 0.5 day | **Blocks start** | Stops spike code from being treated as production code by default. |
-| R13 | **CI environment:** Postgres service, Alembic schema, seeded test workspace with a dummy key, cassette policy | Engineer | 2–3 days | Non-blocking (Phase 1a item 3) | |
-| R14 | **Alembic migrations:** `action_log`, `approvals.kind`, `awaiting_outcome_check`, `adk_sessions`, `adk_events` | Engineer | Phase 1b item 3 | Non-blocking (Phase 1 work) | The spike created these tables by hand in the test database only. |
-| R15 | **Phase 0 test workspace teardown** | Engineer | 0.5 day | Non-blocking. Do it after R5, R6 and R9. | Drops the four spike tables, after which `test_migrate` passes again. Three runs are left waiting on purpose: `4a7ff3de` (ADK, awaiting approval), `f42263d4` (classic, awaiting approval), `e6c20d84` (ADK, outcome check pending). Keep them for R9's re-check, then decide or stop them. |
-
----
-
-## 4. What the start decision needs
-
-**Strictly by the close-out conditions,** the start decision needs four items. Each is a
-review or a short task, not build work.
-
-| Item | Effort |
+| Item | Evidence |
 |---|---|
-| R1 | 0.5–1 day |
-| R2 | 1 hour |
-| R3 | 2–3 days |
-| R12 | 0.5 day |
+| Spikes 1–3 (G1 on Gemini, G3 projection, G4–G6) and provisional G7 | spike-1/2/3.md, phase-0-status.md, equivalence-trial_balance-provisional.md |
+| Close-out package | phase-0-closeout.md |
+| ADR amendments written (P1, pending sign-off) | ADR-001 to ADR-006 |
+| **Dependency Option A proved** in a scratch environment: 15 added, 10 changed. Full suite **1705 passed, 3 failed** (the known 3). With ADK's real types, `mypy app` finds **no errors in `app/adk/`**. | ADR-001 amendment; phase-1a-plan.md WS1 |
+| **Run-page verification** on ADK records: pass, except pending outcome checks, which crash the run page and the inbox (the expected UX gap) | run-page-verification.md |
+| Outcome-check UX and approval flow drafted | outcome-check-ux-draft.md |
+| **Tool inventory:** risk, effect, idempotency and concurrency class for all 21 tools | tool-inventory.md |
+| **Spike-code triage:** harden, rewrite, promote or archive for every spike file | spike-code-triage.md |
+| **Governance location:** final recommendation, adapter boundary plus an observer tripwire | governance-location.md |
+| **Phase 1a implementation plan:** dependencies, lock strategy, runtime switch, migrations, replay hardening, CI replay jobs, tests, rollback | phase-1a-plan.md |
 
-When these are closed, **no architectural question is open:**
-- the runtime, the boundary, governance placement, replay, the execution interface and
-  idempotency are all decided and amended;
-- the Claude path has a decided fallback;
-- every other remaining item is a gate on a later step, and the table names that gate.
+---
 
-**The programme's instruction adds R4–R6** (budget and key, the Claude validation and the full
-equivalence run). The R4 key is the long pole; spend only becomes available in January.
-Alternatives:
-- start Phase 1a when R1–R3 and R12 are closed, and keep R5 and R6 as hard gates on C3 and C4.
-  Phase 1a (dependencies, record/replay hardening, CI, the evals core) is runtime-neutral and
-  does not depend on either result;
-- or wait for R5 and R6 as instructed.
+## 3. Remaining items
 
-**Suggested sequence to a decision:**
-1. **This week:**
-   - R1 sign-off, R2 review and R12 (all short);
-   - start R3, R7 and R8;
-   - Finance starts the 5 extra A cases.
-2. **When the key and budget arrive (R4):** R5 and R6, about 1–2 days in total.
-3. **Formal Phase 1 start meeting:**
-   - review this table;
-   - confirm every "Blocks start" row is closed;
-   - assign named owners.
+| # | Item | Owner | Effort | Blocking | Status and notes |
+|---|---|---|---|---|---|
+| R1 | Tech Architect sign-off on the ADR amendments, with the corrections this work found (§4) | Tech Architect | 1 day of review | **Go-live gate.** Recommended before 1b starts, because 1b builds ADR-005 and ADR-006. | Open. 1a may proceed: if Option A were rejected, WS1 reverts cleanly (plan §5). |
+| R2 | Outcome-check decisions D1–D5 | Product + Finance owner | 1-hour review | **Blocks 1b** (the outcome-check build) | Open. The draft recommends an answer for each. |
+| R3 | Review of the tool inventory: classes, the `write_file`/`present_result` correction, `verify_hint` wording | Tech Architect + engineer | 0.5 day | **Blocks 1b** (the action log). For 1a it is recorded as data (WS7) and can change. | Proposed. |
+| R4 | Budget and Anthropic key. About $4.10 of December's $25 is left; R5 and R6 need about $7–12. | Programme owner | Admin | Go-live gate (through R5 and R6) | Open. `ANTHROPIC_API_KEY` is empty. January is the expected window. |
+| R5 | **Claude validation** (G1/G2 on Claude; thinking blocks; `tool_use` ids; strict cross-runtime replay) | Engineer | 0.5–1 day, plus about $4–8 | **Go-live gate** (C3) | Waiting for R4. The fallback is decided: Claude agents stay on classic. |
+| R6 | **Full equivalence run, Agent A** (15+ cases, k = 3, 90 runs), recorded in `MODEL_MODE=record` so it also yields CI's cassettes | Finance (cases) + engineer | 1–2 days for Finance, 0.5 day to run; about $3–4 | **Go-live gate** (C4) | Waiting for R4 and R11. Better run after WS5, so recording uses the hardened seam. |
+| R7 | Option A committed to the lock | Engineer | 1.5–2 days | Inside 1a (WS1) | Planned. |
+| R8 | Security audit of the held versions, plus a weekly audit job | Engineer / Security | 0.5 day | Inside 1a (WS1). It must pass before WS1 merges. | Planned. |
+| R9 | Outcome-check screen built, then the run-page check re-run on the outcome-check states | Frontend lead + engineer | About 1–1.5 weeks | **Go-live gate** for any run that can have an outcome check | Phase 1b. |
+| R10 | **Action log on every side-effecting tool,** gated and ungated, on both runtimes, with the per-tool changes from the inventory (§3) | Engineer | Phase 1b, about 2 weeks including kill tests | **Go-live gate** (C2) | Phase 1b. |
+| R11 | Eval suites to 15+ cases (A +5, B +6, C +7) | Finance + engineer | 3–5 days for Finance | A's cases: needed for R6. B and C: before their equivalence runs. | Open. It can start now. |
+| R12 | Spike-code triage review | Tech Architect | 0.5 day | Non-blocking for 1a. 1a only hardens `transport.py`, which is uncontroversial. **Blocks 1b** (the rewrites). | Proposed. |
+| R13 | CI environment for replays | Engineer | Inside 1a (WS6) | Inside 1a | Planned. |
+| R14 | Migrations: 0005 and 0006 in 1a; `action_log`, `approvals.kind`, `awaiting_outcome_check` and the action-key columns in 1b | Engineer | 1a: 1–1.5 days | 1a part: inside 1a (WS4). 1b part: inside 1b. | Planned, approach in plan WS4. |
+| R15 | Phase 0 workspace teardown | Engineer | 0.5 day | Non-blocking. Do it after R5, R6 and R9. | The three waiting runs (`4a7ff3de`, `f42263d4`, `e6c20d84`) are kept for R9. The spike tables `adk_*` are adopted by 0006 (WS4); `action_log` and `spike_effects` go at teardown. |
+| R16 | **Runtime switch `ADK_RUNTIME_ENABLED`, off by default** | Engineer | 0.5 day | **Inside 1a, mandatory, landing with or before WS1** | **New.** The draft save route stores any spec key, so once ADK is installed a builder could publish an `adk` agent and run it. The switch prevents an unplanned user-facing rollout, and is the kill switch later. |
+| R17 | **CI baseline is red today:** ruff (`tests/test_approvals.py:258`), mypy (3 errors in `transport.py`), and 2 known test failures to reproduce in a fresh database | Engineer | 0.5–1 day | First task of 1a (WS0) | **New,** found 2026-12-10. |
+
+---
+
+## 4. Corrections to the ADRs found by this work (for R1)
+
+1. **ADR-006 §2.3:**
+   - `write_file` is not naturally idempotent: each call adds a file and a `documents` row. It
+     becomes C-int with an action key;
+   - `present_result` (a `deliverables` row), `invoke_agent` (a child run) and
+     `query_files save_as` are added to the table.
+2. **ADR-006 amendment 1:** "agents with side effects" includes ungated agents. Agent A writes
+   files and presents results, so the action-log go-live gate applies to it too.
+3. **ADR-002 §2.1, §2.6, §3 and §5:** governance in the adapter. `plugin.py` becomes an
+   observer tripwire. The plugin moves to the alternatives with reasons
+   ([governance-location.md](governance-location.md) §5).
+4. **ADR-002 §2.4:** add the concurrency classes P, R and X and the scheduling rule
+   ([tool-inventory.md](tool-inventory.md) §1).
+5. **ADR-005:** add the runtime switch as the platform's kill switch for ADK dispatch (R16).
+
+---
+
+## 5. Phase gates at a glance
+
+| Gate | Needs | Status |
+|---|---|---|
+| **Start Phase 1a** | Decision 7; the plan | **Ready.** No open blockers. WS0 (R17) is the first task. |
+| **Exit Phase 1a** | The plan's §7 exit criteria | Not started |
+| **Start Phase 1b** | 1a exit; R1 (recommended); R2; R3; R12 | Open |
+| **First user-facing ADK agent** | R1, R5, R6, R9 (where outcome checks can occur), R10; then the switch turned on for that environment only | Open |
