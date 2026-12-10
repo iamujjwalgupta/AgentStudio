@@ -117,6 +117,11 @@ if [ -n "${MIGRATE_ARGS}" ]; then
 fi
 
 step "Deploying the Cloud Run service '${STACK_SERVICE}'"
+if [ "${MIN_INSTANCES}" = "0" ]; then
+  # The scheduler and automatic recovery (RECOVERY_ENABLED) run inside the app, with CPU kept
+  # on (--no-cpu-throttling below): with no instance up, neither runs until someone opens the app.
+  warn "MIN_INSTANCES=0: scheduled agents and run recovery stop whenever no instance is running. Use 1."
+fi
 DEPLOY_ARGS=(
   --image="${STACK_IMAGE}:${TAG}"
   --region="${REGION}"

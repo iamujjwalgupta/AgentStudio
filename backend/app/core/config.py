@@ -108,6 +108,10 @@ class Settings(BaseSettings):
     recovery_interval_seconds: float = 60
     # Takeovers after which a run that keeps stopping is ended instead (a crash loop).
     recovery_max_attempts: int = 3
+    # Runs one instance carries on at once: after an outage the backlog is worked through a
+    # few at a time, so it cannot use up the database pool (5 + 5) or the model's rate limit.
+    # Several instances share the backlog: each claims different runs.
+    recovery_max_in_flight: int = 5
 
     # The built React app (frontend/dist), served by the API itself in production so
     # one container is the whole app. Unset in development, where Vite serves it.

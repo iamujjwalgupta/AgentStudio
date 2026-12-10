@@ -27,13 +27,18 @@ parent, which carries it on through the action log (actions_agents.py); a parent
 one of its children is held under a live lease. Should the parent reach a child that is still
 held, the parent is put down (actions.NotYet) and taken up again on a later pass.
 
-Every takeover is one atomic claim, so several app instances (or a stopped worker coming back)
-never work on the same run at once. A run taken over RECOVERY_MAX_ATTEMPTS times that keeps
-stopping is ended, failed, with the reason, rather than retried for ever.
+Every takeover is one atomic claim (FOR UPDATE SKIP LOCKED), so several app instances share a
+backlog without two taking the same run, and each claim writes a new lease owner: a stopped
+worker that comes back finds the run is no longer its own and stops (orchestrator.LeaseLost).
+Each instance carries on at most RECOVERY_MAX_IN_FLIGHT runs at once. A run taken over
+RECOVERY_MAX_ATTEMPTS times that keeps stopping is ended, failed, with the reason, rather than
+retried for ever. When the app is stopped (a deploy, a scale-in) it hands its runs back
+(orchestrator.hand_back_all), so they are taken over within a minute, not a lease later.
 """
 
 import asyncio
 import contextlib
+import time
 from typing import Any
 
 import structlog
@@ -45,6 +50,7 @@ from app.engine.orchestrator import (
     advance,
     dispatch,
     finish,
+    hand_back_all,
     resume_after_approvals,
     resume_after_outcome_check,
     stop_at_outcome_check,
@@ -59,32 +65,44 @@ ACTOR = {"name": "Automatic recovery"}
 GRACE = "1 minute"
 PER_PASS = 20
 
-CANDIDATES = f"""
+# A parent waits while one of its children is being worked on.
+_NO_CHILD_HELD = f"""not exists (select 1 from runs c where c.parent_run_id = r.id and c.status = 'running'
+                                 and c.locked_at >= now() - interval '{LEASE}')"""
+
+# Running runs whose lease ran out, claimed in one statement: rows another worker is claiming at
+# the same moment are skipped, so instances share a backlog and never take the same run.
+TAKE = f"""
+with picked as (
+    select r.id from runs r
+     where r.resumable and r.status = 'running'
+       and coalesce(r.locked_at, r.started_at) < now() - interval '{LEASE}'
+       -- A child still inside its parent's call is carried on by the parent.
+       and not exists (select 1 from runs p where p.id = r.parent_run_id and p.status = 'running')
+       and {_NO_CHILD_HELD}
+     order by r.started_at
+     limit :n
+       for update of r skip locked
+)
+update runs r set locked_at = now(), recovery_attempts = r.recovery_attempts + 1, lease_owner = gen_random_uuid()
+  from picked where r.id = picked.id
+returning r.id::text as id, r.org_id::text as org_id, r.started_by::text as started_by,
+          r.recovery_attempts, r.lease_owner::text as owner
+"""
+
+# Runs whose decisions (or outcome-check answer) were recorded but never acted on.
+DECIDED = f"""
 select r.id::text as id, r.status, r.org_id::text as org_id, r.started_by::text as started_by
   from runs r
- where r.resumable
-   and (
-         (r.status = 'running' and coalesce(r.locked_at, r.started_at) < now() - interval '{LEASE}')
-      or (r.status in ('awaiting_approval', 'awaiting_outcome_check')
-          and not exists (select 1 from approvals a where a.run_id = r.id and a.status = 'pending')
-          and (select max(a.decided_at) from approvals a where a.run_id = r.id) < now() - interval '{GRACE}')
-   )
-   -- A child still inside its parent's call is carried on by the parent.
-   and not (r.status = 'running'
-            and exists (select 1 from runs p where p.id = r.parent_run_id and p.status = 'running'))
-   -- A parent waits while one of its children is being worked on.
-   and not exists (select 1 from runs c where c.parent_run_id = r.id and c.status = 'running'
-                     and c.locked_at >= now() - interval '{LEASE}')
+ where r.resumable and r.status in ('awaiting_approval', 'awaiting_outcome_check')
+   and not exists (select 1 from approvals a where a.run_id = r.id and a.status = 'pending')
+   and (select max(a.decided_at) from approvals a where a.run_id = r.id) < now() - interval '{GRACE}'
+   and {_NO_CHILD_HELD}
  order by r.started_at
  limit :n
 """
 
-CLAIM = f"""
-update runs set locked_at = now(), recovery_attempts = recovery_attempts + 1
- where id = cast(:r as uuid) and resumable and status = 'running'
-   and coalesce(locked_at, started_at) < now() - interval '{LEASE}'
-returning recovery_attempts
-"""
+# What this process's worker is carrying on (background passes): at most RECOVERY_MAX_IN_FLIGHT.
+_in_flight: set[asyncio.Task[Any]] = set()
 
 
 def gave_up(attempts: int) -> str:
@@ -100,11 +118,15 @@ async def _as(deps: Deps, user_id: str | None) -> dict[str, Any]:
     return {"id": user_id or "", "name": (who or {}).get("name") or ACTOR["name"]}
 
 
+def _start(work: Any, run_id: str) -> None:
+    task = dispatch(work, run_id)
+    _in_flight.add(task)
+    task.add_done_callback(_in_flight.discard)
+
+
 async def _carry_on_running(deps: Deps, c: dict[str, Any], background: bool) -> str:
-    claimed = await deps.one(CLAIM, r=c["id"])
-    if not claimed:
-        return "taken"  # another worker claimed it first, or it moved on
-    attempts = int(claimed["recovery_attempts"])
+    """A run this worker has just claimed (TAKE)."""
+    attempts = int(c["recovery_attempts"])
     if attempts > deps.settings.recovery_max_attempts:
         why = gave_up(attempts - 1)
         await finish(deps, c["id"], "failed", None, why, NO_USAGE)
@@ -113,9 +135,9 @@ async def _carry_on_running(deps: Deps, c: dict[str, Any], background: bool) -> 
         )
         return "ended"
     await deps.audit(c["org_id"], ACTOR, "Run carried on after an interruption", "run", c["id"], {"attempt": attempts})
-    work = advance(deps, c["id"], await _as(deps, c["started_by"]), True)
+    work = advance(deps, c["id"], await _as(deps, c["started_by"]), c["owner"])
     if background:
-        dispatch(work, c["id"])
+        _start(work, c["id"])
     else:
         await work
     return "resumed"
@@ -142,39 +164,55 @@ async def _carry_on_decided(deps: Deps, c: dict[str, Any], background: bool) -> 
             work = resume_after_outcome_check(deps, c["id"], who)
     await deps.audit(c["org_id"], ACTOR, "Run carried on after its decision", "run", c["id"], {"waited": c["status"]})
     if background:
-        dispatch(work, c["id"])
+        _start(work, c["id"])
     else:
         await work
     return "resumed"
 
 
 async def recover_once(deps: Deps, *, background: bool = False, limit: int = PER_PASS) -> dict[str, Any]:
-    """One pass: finds the runs to carry on and carries each on (in the background when
-    `background`, as the worker does; awaited otherwise). What became of each."""
+    """One pass: claims the runs to carry on and carries each on (in the background when
+    `background`, as the worker does, at most RECOVERY_MAX_IN_FLIGHT at once; awaited
+    otherwise). What became of each."""
     if not deps.settings.action_log_enabled:
         return {"skipped": "The action log is off: a resumed run could repeat what it had done.", "runs": {}}
-    found = await deps.q(CANDIDATES, n=limit)
+    room = max(0, min(limit, deps.settings.recovery_max_in_flight - len(_in_flight))) if background else limit
     out: dict[str, str] = {}
-    for c in found:
+    if room == 0:
+        return {"runs": out, "busy": len(_in_flight)}
+    taken = await deps.q(TAKE, n=room)
+    decided = await deps.q(DECIDED, n=room - len(taken)) if len(taken) < room else []
+    for c in taken:
         try:
-            if c["status"] == "running":
-                out[c["id"]] = await _carry_on_running(deps, c, background)
-            else:
-                out[c["id"]] = await _carry_on_decided(deps, c, background)
+            out[c["id"]] = await _carry_on_running(deps, c, background)
         except Exception as e:  # noqa: BLE001 - one run's failure never stops the others
             out[c["id"]] = f"error: {message_of(e)}"
             log.error("recovery.run_failed", run_id=c["id"], error=message_of(e))
-    return {"runs": out}
+    for c in decided:
+        try:
+            out[c["id"]] = await _carry_on_decided(deps, c, background)
+        except Exception as e:  # noqa: BLE001
+            out[c["id"]] = f"error: {message_of(e)}"
+            log.error("recovery.run_failed", run_id=c["id"], error=message_of(e))
+    return {"runs": out, "busy": len(_in_flight)}
 
 
 async def run_recovery(deps: Deps, every: float) -> None:
     """The worker: a pass now, then one every `every` seconds, until cancelled."""
-    log.info("recovery.started", every=every)
+    log.info("recovery.started", every=every, max_in_flight=deps.settings.recovery_max_in_flight)
     while True:
         try:
+            t0 = time.monotonic()
             r = await recover_once(deps, background=True)
             for run_id, what in r["runs"].items():
                 log.info("recovery.run", run_id=run_id, outcome=what)
+            # One line a pass: a log-based metric of it shows the worker is alive on an instance.
+            log.info(
+                "recovery.pass",
+                carried_on=len(r["runs"]),
+                in_flight=r.get("busy", 0),
+                ms=int((time.monotonic() - t0) * 1000),
+            )
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 - the worker outlives a bad pass
@@ -201,3 +239,8 @@ async def recovery_running(deps: Deps):  # type: ignore[no-untyped-def]
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
+            # Stopped (a deploy, a scale-in): the runs this instance was working on are handed
+            # back, so another instance takes them over within a minute, not a lease later.
+            handed = await hand_back_all()
+            if handed:
+                log.info("recovery.handed_back", runs=handed)

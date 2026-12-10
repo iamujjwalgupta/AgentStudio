@@ -53,6 +53,7 @@ AFTER_BASELINE: Schema = {
         "parent_action_key": {"type": "text", "nullable": "YES"},  # 0010
         "resumable": {"type": "boolean", "nullable": "NO"},  # 0011
         "recovery_attempts": {"type": "integer", "nullable": "NO"},  # 0011
+        "lease_owner": {"type": "uuid", "nullable": "YES"},  # 0012
     },
     "approvals": {
         "impact": {"type": "jsonb", "nullable": "YES"},  # 0003
@@ -91,6 +92,7 @@ AFTER_BASELINE: Schema = {
         "error": {"type": "text", "nullable": "YES"},
         "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
         "updated_at": {"type": "timestamp with time zone", "nullable": "NO"},
+        "attempted_as": {"type": "text", "nullable": "YES"},  # 0012
     },
 }
 

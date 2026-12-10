@@ -18,6 +18,7 @@ import logging
 import math
 import re
 import time
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -49,14 +50,29 @@ log = logging.getLogger(__name__)
 # How long a worker may hold a run before another may take it over.
 LEASE = "5 minutes"
 HEARTBEAT_SECONDS = 45
+# A run handed back when its worker is stopped (a deploy, a scale-in: hand_back_all) may be
+# taken over this long after, not a whole lease later: long enough for a request already on
+# its way to an outside system to land before anyone looks for what it did.
+HAND_BACK_SECONDS = 30
+
+
+class LeaseLost(BaseException):  # noqa: N818 - not an error: the run is someone else's now
+    """This worker no longer holds the run: it stalled past its lease (a paused instance, a long
+    blocking call) and another worker took the run over (runs.lease_owner, migration 0012). The
+    worker stops where it is and leaves the run to its new holder. A BaseException, so no handler
+    of a tool's or model's errors records it as the run failing."""
+
 
 # What the engine reads of a run.
 RUN_COLUMNS = """id::text as id, org_id::text as org_id, agent_id::text as agent_id, spec, status, state, input,
-  started_by::text as started_by, chat_id::text as chat_id, dry_run"""
+  started_by::text as started_by, chat_id::text as chat_id, dry_run, resumable"""
 
 # Runs started in this process and still being worked on, so they are not lost to
 # garbage collection before they finish.
 _running: set[asyncio.Task[Any]] = set()
+# The runs this process is working on that recovery can carry on elsewhere (runs.resumable),
+# and the task working on each: handed back when the process is stopped (hand_back_all).
+_held: dict[str, asyncio.Task[Any]] = {}
 
 
 FIGURES_RULE = (
@@ -254,8 +270,62 @@ async def add_step(deps: Deps, run_id: str, **s: Any) -> None:
     )
 
 
-async def _save_state(deps: Deps, run_id: str, state: dict[str, Any]) -> None:
-    await deps.q("update runs set state = cast(:s as jsonb) where id = cast(:r as uuid)", r=run_id, s=stringify(state))
+async def _save_state(deps: Deps, run_id: str, state: dict[str, Any], owner: str | None = None) -> None:
+    """Saves the run's state; with `owner`, only while that worker still holds the run."""
+    if owner is None:
+        await deps.q(
+            "update runs set state = cast(:s as jsonb) where id = cast(:r as uuid)", r=run_id, s=stringify(state)
+        )
+        return
+    saved = await deps.one(
+        """update runs set state = cast(:s as jsonb)
+            where id = cast(:r as uuid) and lease_owner = cast(:o as uuid) returning 1 as saved""",
+        r=run_id,
+        s=stringify(state),
+        o=owner,
+    )
+    if not saved:
+        raise LeaseLost(run_id)
+
+
+async def _hold(deps: Deps, run_id: str, owner: str) -> None:
+    """Renews the lease before the next step, if this worker still holds the run."""
+    held = await deps.one(
+        """update runs set locked_at = now()
+            where id = cast(:r as uuid) and lease_owner = cast(:o as uuid) returning 1 as held""",
+        r=run_id,
+        o=owner,
+    )
+    if not held:
+        raise LeaseLost(run_id)
+
+
+async def _hand_back(deps: Deps, run_id: str, owner: str) -> None:
+    """Gives up a run this worker was stopped in the middle of, so recovery takes it over
+    HAND_BACK_SECONDS from now rather than a whole lease later. Not a takeover that failed:
+    the recovery attempt that takes it over is not counted."""
+    await deps.q(
+        f"""update runs set locked_at = now() - interval '{LEASE}' + interval '1 second' * :s,
+                  lease_owner = null, recovery_attempts = recovery_attempts - 1
+            where id = cast(:r as uuid) and status = 'running' and resumable
+              and lease_owner = cast(:o as uuid)""",
+        r=run_id,
+        o=owner,
+        s=HAND_BACK_SECONDS,
+    )
+
+
+async def hand_back_all(seconds: float = 5) -> int:
+    """When the process is being stopped: stops its work on every run recovery can carry on
+    (each hands itself back as it stops, in advance()), and waits up to `timeout` seconds for
+    them. Runs recovery cannot carry on are left alone, as before. How many were stopped."""
+    # `seconds`: the app has about ten in all after Cloud Run's stop signal.
+    tasks = set(_held.values())
+    for t in tasks:
+        t.cancel()
+    if tasks:
+        await asyncio.wait(tasks, timeout=seconds)
+    return len(tasks)
 
 
 def _ms(t0: float) -> int:
@@ -627,7 +697,7 @@ def resumable(deps: Deps, spec: dict[str, Any]) -> bool:
     )
 
 
-def dispatch(work: Any, run_id: str) -> None:
+def dispatch(work: Any, run_id: str) -> asyncio.Task[Any]:
     """Carries on with a run after the request that started it has been answered."""
 
     async def guarded() -> None:
@@ -639,6 +709,7 @@ def dispatch(work: Any, run_id: str) -> None:
     task = asyncio.get_running_loop().create_task(guarded())
     _running.add(task)
     task.add_done_callback(_running.discard)
+    return task
 
 
 # ── the loop ─────────────────────────────────────────────────────────────────────
@@ -687,15 +758,46 @@ def _usage(model: str, t: dict[str, int]) -> dict[str, Any]:
 NO_USAGE: dict[str, Any] = {"model": "", "in": 0, "out": 0, "cache_read": 0, "cache_write": 0}
 
 
-async def _heartbeat(deps: Deps, run_id: str) -> None:
-    """Refreshes the lease while this worker is busy, so a long tool call is not
-    mistaken for a dead worker."""
+async def _heartbeat(
+    deps: Deps,
+    run_id: str,
+    owner: str | None = None,
+    lost: asyncio.Event | None = None,
+    work: asyncio.Task[Any] | None = None,
+) -> None:
+    """Refreshes the lease while this worker is busy, so a long tool call is not mistaken for a
+    dead worker. With `owner` (classic): should another worker have taken the run over meanwhile
+    (this one stalled past its lease), stops this worker's work on it at once (`lost` is set,
+    `work` cancelled). Without (the ADK runtime): refreshes the lease of the running run."""
     while True:
         await asyncio.sleep(HEARTBEAT_SECONDS)
-        with contextlib.suppress(Exception):
-            await deps.q(
-                "update runs set locked_at = now() where id = cast(:r as uuid) and status = 'running'", r=run_id
+        if owner is None:
+            with contextlib.suppress(Exception):
+                await deps.q(
+                    "update runs set locked_at = now() where id = cast(:r as uuid) and status = 'running'", r=run_id
+                )
+            continue
+        try:
+            if await deps.one(
+                """update runs set locked_at = now()
+                    where id = cast(:r as uuid) and status = 'running' and lease_owner = cast(:o as uuid)
+                returning 1 as held""",
+                r=run_id,
+                o=owner,
+            ):
+                continue
+            now = await deps.one(
+                "select status, lease_owner::text as owner from runs where id = cast(:r as uuid)", r=run_id
             )
+        except Exception:  # noqa: BLE001 - a database blip: try again at the next beat
+            continue
+        if now and now["owner"] != owner:
+            # Claimed by another worker since (it may even have finished the run): stop.
+            if lost is not None:
+                lost.set()
+            if work is not None:
+                work.cancel()
+        return  # the run moved on (this worker ended or paused it) or was lost
 
 
 async def _refused_runtime(deps: Deps, run: dict[str, Any], user: dict[str, Any]) -> bool:
@@ -711,20 +813,29 @@ async def _refused_runtime(deps: Deps, run: dict[str, Any], user: dict[str, Any]
     return True
 
 
-async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: bool = False) -> None:
+async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: bool | str = False) -> None:
     """Drives the plan–act–observe loop until the run completes or reaches an
-    approval gate. `held_lease`: set by resume_after_approvals, which has already
-    claimed the run."""
+    approval gate. `held_lease`: set by a caller that has already claimed the run
+    (resume_after_approvals, recovery), as the lease owner token it wrote when it can."""
     transport.bind_run(run_id)  # record/replay (ADR-004): the run these model calls belong to
+    # This worker's claim on the run (runs.lease_owner): checked before each step, each logged
+    # action and each save, so a worker that lost the run to another stops.
+    owner = held_lease if isinstance(held_lease, str) else str(uuid.uuid4())
     run = (
-        await deps.one(f"select {RUN_COLUMNS} from runs where id = cast(:r as uuid)", r=run_id)
+        await deps.one(
+            f"""update runs set locked_at = now(), lease_owner = cast(:o as uuid)
+                 where id = cast(:r as uuid) returning {RUN_COLUMNS}""",
+            r=run_id,
+            o=owner,
+        )
         if held_lease
         else await deps.one(
-            f"""update runs set locked_at = now()
+            f"""update runs set locked_at = now(), lease_owner = cast(:o as uuid)
                  where id = cast(:r as uuid) and status = 'running'
                    and (locked_at is null or locked_at < now() - interval '{LEASE}')
                 returning {RUN_COLUMNS}""",
             r=run_id,
+            o=owner,
         )
     )
     # No row: another worker holds it, or it is no longer running. Nothing to do.
@@ -876,7 +987,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 continue
             if opened:
                 # Saved before every call, with the answers so far (Phase 1b Decision 4).
-                await _save_state(deps, run_id, snapshot(turn=results))
+                await _save_state(deps, run_id, owner=owner, state=snapshot(turn=results))
             d = tool_by_id(name)
             if d is None or name not in offered:
                 # A made-up action is shown in the run and answered with the real list,
@@ -1144,17 +1255,22 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             return True
 
         messages.append({"role": "user", "content": results})
-        await _save_state(deps, run_id, snapshot())
+        await _save_state(deps, run_id, owner=owner, state=snapshot())
         return False
 
-    heartbeat = asyncio.get_running_loop().create_task(_heartbeat(deps, run_id))
+    work = asyncio.current_task()
+    assert work is not None
+    lost = asyncio.Event()
+    heartbeat = asyncio.get_running_loop().create_task(_heartbeat(deps, run_id, owner, lost, work))
+    if run["resumable"]:
+        _held[run_id] = work
     put_down = False
     try:
         # A run stopped partway through a tool turn carries on with it (action log on).
         if open_turn is not None and await tool_turn(*open_turn):
             return
         while True:
-            await deps.q("update runs set locked_at = now() where id = cast(:r as uuid)", r=run_id)
+            await _hold(deps, run_id, owner)
 
             # Checked before every model call, not only at the start: one long run must not
             # carry the key, or this agent, past its usage limit.
@@ -1195,6 +1311,9 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     res.usage,
                     res.replayed,
                 )
+            # A model call can be long: the run may have been taken over meanwhile (this worker
+            # stalled past its lease). Its reply is acted on only by the run's holder.
+            await _hold(deps, run_id, owner)
             if res.replayed:  # served from a recording: the run is priced at nothing
                 tok["replayed"] = 1
             tok["in"] += res.usage.input
@@ -1262,7 +1381,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                         ),
                     }
                 )
-                await _save_state(deps, run_id, snapshot())
+                await _save_state(deps, run_id, owner=owner, state=snapshot())
                 continue
 
             if untried:
@@ -1280,7 +1399,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                         ),
                     }
                 )
-                await _save_state(deps, run_id, snapshot())
+                await _save_state(deps, run_id, owner=owner, state=snapshot())
                 continue
 
             if announcing:
@@ -1297,17 +1416,17 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                         ),
                     }
                 )
-                await _save_state(deps, run_id, snapshot())
+                await _save_state(deps, run_id, owner=owner, state=snapshot())
                 continue
 
             if retry_figures:
                 figures_checked = True
                 messages.append({"role": "user", "content": refusal(stated, "Your answer") + " Then answer again."})
-                await _save_state(deps, run_id, snapshot())
+                await _save_state(deps, run_id, owner=owner, state=snapshot())
                 continue
             if stated:
                 state["untracedFigures"] = stated
-                await _save_state(deps, run_id, snapshot())
+                await _save_state(deps, run_id, owner=owner, state=snapshot())
 
             if in_grace:
                 if not reply:
@@ -1327,7 +1446,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     state["noFinalAnswer"] = True
                     await add_step(deps, run_id, kind="model", title="Deliverable", output={"text": reply})
                 # Recorded for the review: the answer was written when the budget ran out.
-                await _save_state(deps, run_id, snapshot())
+                await _save_state(deps, run_id, owner=owner, state=snapshot())
 
             if not tool_uses:
                 await finish(deps, run_id, "completed", reply, None, usage(), spec)
@@ -1338,10 +1457,25 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 return
     except NotYet:
         put_down = True
+    except LeaseLost:
+        log.warning("run.lease_lost run=%s: another worker took it over; this one stops", run_id)
+    except asyncio.CancelledError:
+        if lost.is_set():
+            # Stopped by its own heartbeat: the run is another worker's now. Nothing to undo.
+            work.uncancel()
+            log.warning("run.lease_lost run=%s: another worker took it over; this one stopped", run_id)
+            return
+        # Stopped from outside (the process is shutting down): handed back for recovery.
+        if run["resumable"]:
+            heartbeat.cancel()
+            await _hand_back(deps, run_id, owner)
+        raise
     except Exception as e:  # noqa: BLE001
         await finish(deps, run_id, "failed", None, message_of(e), usage())
     finally:
         heartbeat.cancel()
+        if _held.get(run_id) is work:
+            del _held[run_id]
         if put_down:
             with contextlib.suppress(asyncio.CancelledError):
                 await heartbeat
@@ -1358,11 +1492,13 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
     # Exactly one caller can move the run out of 'awaiting_approval'. Without this, two
     # approvers deciding the last two gates at the same instant would both carry out
     # the approved actions.
+    owner = str(uuid.uuid4())
     run = await deps.one(
-        f"""update runs set status = 'running', locked_at = now()
+        f"""update runs set status = 'running', locked_at = now(), lease_owner = cast(:o as uuid)
             where id = cast(:r as uuid) and status = 'awaiting_approval'
             returning {RUN_COLUMNS}""",
         r=run_id,
+        o=owner,
     )
     if not run:
         return
@@ -1398,7 +1534,11 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
         if log_actions:
             # Saved before each call with the answers so far: a run stopped here is carried on
             # by advance() with the same calls, and nothing done is done again (Decision 4).
-            await _save_state(deps, run_id, {**state, "partial": [], "turn": {"results": results}})
+            try:
+                await _save_state(deps, run_id, {**state, "partial": [], "turn": {"results": results}}, owner)
+            except LeaseLost:
+                log.warning("run.lease_lost run=%s: another worker took it over; this one stops", run_id)
+                return
         try:
             await _carry_out_decided(deps, ctx, spec, run_id, a, results, log_actions=log_actions)
         except ActionUncertain as e:
@@ -1410,21 +1550,26 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
             return
 
     messages = [*(state.get("messages") or []), {"role": "user", "content": results}]
-    await _save_state(
-        deps,
-        run_id,
-        {
-            "messages": messages,
-            "partial": [],
-            "steps": state.get("steps", UNDEFINED),
-            "nudges": state.get("nudges") or 0,
-            "checked": truthy(state.get("checked")),
-            "figuresChecked": truthy(state.get("figuresChecked")),
-            "budgetWarned": truthy(state.get("budgetWarned")),
-        },
-    )
+    try:
+        await _save_state(
+            deps,
+            run_id,
+            {
+                "messages": messages,
+                "partial": [],
+                "steps": state.get("steps", UNDEFINED),
+                "nudges": state.get("nudges") or 0,
+                "checked": truthy(state.get("checked")),
+                "figuresChecked": truthy(state.get("figuresChecked")),
+                "budgetWarned": truthy(state.get("budgetWarned")),
+            },
+            owner,
+        )
+    except LeaseLost:
+        log.warning("run.lease_lost run=%s: another worker took it over; this one stops", run_id)
+        return
     # The lease is already held from the transition above.
-    await advance(deps, run_id, user, True)
+    await advance(deps, run_id, user, owner)
 
 
 async def resume_after_outcome_check(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
@@ -1436,14 +1581,16 @@ async def resume_after_outcome_check(deps: Deps, run_id: str, user: dict[str, An
     if pending and pending["n"] > 0:
         return
     # As for approvals: exactly one caller moves the run on.
+    owner = str(uuid.uuid4())
     run = await deps.one(
-        """update runs set status = 'running', locked_at = now()
+        """update runs set status = 'running', locked_at = now(), lease_owner = cast(:o as uuid)
             where id = cast(:r as uuid) and status = 'awaiting_outcome_check' returning id::text as id""",
         r=run_id,
+        o=owner,
     )
     if not run:
         return
-    await advance(deps, run_id, user, True)
+    await advance(deps, run_id, user, owner)
 
 
 async def stop_at_outcome_check(deps: Deps, run_id: str, user: dict[str, Any], label: str) -> None:
