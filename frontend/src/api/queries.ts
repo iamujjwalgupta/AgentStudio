@@ -14,6 +14,8 @@ import {
   type ConnectionTypes,
   auditQuery,
   type DecisionResult,
+  type OutcomeAnswer,
+  type OutcomeResult,
   type ExportBundle,
   type ExportRuntime,
   type ExportTarget,
@@ -253,6 +255,20 @@ export function useDecideApproval() {
   return useMutation({
     mutationFn: ({ id, decision, comment }: { id: string; decision: "approved" | "rejected"; comment: string }) =>
       api<DecisionResult>(`/approvals/${id}`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: APPROVALS_KEY }),
+        qc.invalidateQueries({ queryKey: ["nav-counts"] }),
+      ]),
+  });
+}
+
+/** Answers "Did this happen?" for a run stopped mid-action (app/engine/outcome_checks.py). */
+export function useAnswerCheck() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, outcome, comment }: { id: string; outcome: OutcomeAnswer; comment: string }) =>
+      api<OutcomeResult>(`/approvals/${id}`, { method: "POST", body: JSON.stringify({ outcome, comment }) }),
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: APPROVALS_KEY }),

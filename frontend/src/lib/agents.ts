@@ -16,4 +16,6 @@ export const RUN_STATE: Record<string, { label: string; cls: string }> = {
   rejected: { label: "Finished without a rejected action", cls: "bad" },
   running: { label: "Running", cls: "live" },
   awaiting_approval: { label: "Waiting for approval", cls: "wait" },
+  awaiting_outcome_check: { label: "Waiting for a check", cls: "wait" },
+  cancelled: { label: "Cancelled", cls: "bad" },
 };

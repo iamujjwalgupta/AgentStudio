@@ -20,7 +20,23 @@ export type Impact = {
   total: { column: string; value: string } | null;
   summary: string;
   connection?: string;
+  /** On an outcome check: what is asked (app/engine/outcome_checks.py). Alone when the action had no preview. */
+  outcomeCheck?: OutcomeCheck;
 };
+
+export type OutcomeCheck = {
+  key: string;
+  label: string;
+  attemptedAt?: string;
+  verifyHint?: string;
+  attempt?: number;
+  approvedBy?: string;
+  answer?: "happened" | "did_not_happen" | "stop";
+};
+
+/** A database change worked out before approval: an impact can also carry only an outcome check. */
+const changeOf = (impact?: Impact | null) =>
+  impact && Array.isArray(impact.rows) && Array.isArray(impact.changes) && Array.isArray(impact.identify) ? impact : null;
 
 const ROWS_SHOWN = 10;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -74,7 +90,7 @@ function Change({ c }: { c: Impact["changes"][number] }) {
 export function ApprovalImpact({
   tool,
   payload,
-  impact,
+  impact: given,
   toolLabel,
 }: {
   tool: string;
@@ -83,6 +99,7 @@ export function ApprovalImpact({
   toolLabel: string;
 }) {
   const [all, setAll] = useState(false);
+  const impact = changeOf(given);
   const purpose = payload && typeof payload === "object" ? (payload as Record<string, unknown>).purpose : undefined;
   const why = typeof purpose === "string" && purpose.trim() ? (
     <p className="aim-why">

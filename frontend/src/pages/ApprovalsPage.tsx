@@ -5,6 +5,7 @@ import { useApprovals, useDecideApproval, useSkillDownloads } from "@/api/querie
 import { useCurrentUser } from "@/app/RequireAuth";
 import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
 import { AlertIcon, BookIcon, CheckIcon, ClockIcon, CrossIcon, ShieldIcon } from "@/components/icons";
+import { OutcomeCheckCard, checkTitle, decisionLabel, isOutcomeCheck } from "@/components/OutcomeCheck";
 import { Pagination } from "@/components/Pagination";
 import SkillFromCorrectionModal, { type CorrectionModalContext } from "@/components/SkillFromCorrectionModal";
 import { SkillDownloadRequests } from "@/components/SkillDownloadRequests";
@@ -14,6 +15,9 @@ import { SkillDownloadRequests } from "@/components/SkillDownloadRequests";
  * do, and the decisions already made. The Next.js app's ApprovalsInbox.
  *
  * A rejection can be turned into a skill ("teach"), here or from the decided list.
+ *
+ * Outcome checks ("Did this happen?") wait here too, listed first: a run stopped mid-action
+ * and asks whether it took effect. They are answered, never approved (OutcomeCheck.tsx).
  */
 
 const RISK: Record<string, { label: string; cls: string }> = {
@@ -68,6 +72,8 @@ export function ApprovalsPage() {
   useEffect(() => setPage(1), [term, outcome, pageSize]);
 
   const current = pending.find((a) => a.id === selected) ?? null;
+  const checks = pending.filter(isOutcomeCheck);
+  const titleOf = (a: Approval) => (isOutcomeCheck(a) ? checkTitle(a) : approvalTitle(a));
   const showRaw = !!current && rawFor === current.id;
   const mineToDecide = pending.filter((a) => a.canDecide).length;
   const oldest = pending.length
@@ -109,7 +115,9 @@ export function ApprovalsPage() {
       (a) =>
         (!outcome || a.status === outcome) &&
         (!n ||
-          [a.agent_name, a.tool_label, a.tool, a.decided_by_name, a.comment].some((v) => (v || "").toLowerCase().includes(n))),
+          [a.agent_name, a.tool_label, a.tool, a.decided_by_name, a.comment, decisionLabel(a).label].some((v) =>
+            (v || "").toLowerCase().includes(n),
+          )),
     );
   }, [decided, term, outcome]);
   const pageRows = shownDecided.slice((page - 1) * pageSize, page * pageSize);
@@ -126,6 +134,9 @@ export function ApprovalsPage() {
       tone: pending.length ? "warn" : "",
       hint: pending.length && mineToDecide < pending.length ? `${mineToDecide} you can decide` : undefined,
     },
+    ...(checks.length
+      ? [{ key: "pending" as Tab, label: "Need a check", value: checks.length, tone: "warn", hint: "a run stopped mid-action" }]
+      : []),
     { key: "pending", label: "Waiting longest", value: oldest ? ago(oldest.created_at) : "—" },
     { key: "decided", label: "Decided in the last 7 days", value: decidedWeek.length },
     { key: "decided", label: "Rejected in the last 7 days", value: decidedWeek.filter((a) => a.status === "rejected").length },
@@ -227,9 +238,10 @@ export function ApprovalsPage() {
                   <button className={a.id === selected ? "on" : ""} onClick={() => setSelected(a.id)} aria-pressed={a.id === selected}>
                     <span className={`apx-risk-dot ${a.tool_risk}`} title={RISK[a.tool_risk]?.label} />
                     <span className="grow">
-                      <b>{approvalTitle(a)}</b>
+                      <b>{titleOf(a)}</b>
                       <span>{a.agent_name}</span>
                     </span>
+                    {isOutcomeCheck(a) && <span className="apx-kind">Check</span>}
                     <span className="apx-age">
                       <ClockIcon size={11} /> {ago(a.created_at)}
                     </span>
@@ -243,7 +255,35 @@ export function ApprovalsPage() {
               ))}
             </ul>
 
-            {current && (
+            {current && isOutcomeCheck(current) && (
+              <section className="apx-detail" aria-label="Selected outcome check">
+                <OutcomeCheckCard
+                  key={current.id}
+                  a={current}
+                  agentName={current.agent_name}
+                  meta={
+                    <>
+                      <Link to={`/agents/${current.agent_id}`}>{current.agent_name}</Link>
+                      <span>·</span>
+                      <Link to={`/runs/${current.run_id}`}>Open the run</Link>
+                      {current.started_by_name && (
+                        <>
+                          <span>·</span>
+                          <span>started by {current.started_by_name}</span>
+                        </>
+                      )}
+                      <span>·</span>
+                      <span>waiting {ago(current.created_at)}</span>
+                    </>
+                  }
+                  onAnswered={(text) => {
+                    setError("");
+                    setNotice({ text });
+                  }}
+                />
+              </section>
+            )}
+            {current && !isOutcomeCheck(current) && (
               <section className="apx-detail" aria-label="Selected approval">
                 <div className="apx-detail-head">
                   <div className="grow">
@@ -393,16 +433,14 @@ export function ApprovalsPage() {
                 <div key={a.id} className="al-row" role="row" style={{ cursor: "default" }}>
                   <div className="al-main">
                     <span className="al-name" style={{ cursor: "default" }}>
-                      {approvalTitle(a)}
+                      {titleOf(a)}
                     </span>
                     <div className="al-desc">
                       <Link to={`/agents/${a.agent_id}`}>{a.agent_name}</Link>
                     </div>
                   </div>
                   <div>
-                    <span className={`pill ${a.status === "approved" ? "green" : "red"}`}>
-                      {a.status === "approved" ? "Approved" : "Rejected"}
-                    </span>
+                    <span className={`pill ${decisionLabel(a).cls}`}>{decisionLabel(a).label}</span>
                     {a.self_approved && <div className="al-small dim">self-approved</div>}
                   </div>
                   <div className="al-small">{a.decided_by_name || "—"}</div>
@@ -414,7 +452,7 @@ export function ApprovalsPage() {
                     <Link className="btn sm al-run" to={`/runs/${a.run_id}`}>
                       Run
                     </Link>
-                    {a.status === "rejected" && (
+                    {a.status === "rejected" && !isOutcomeCheck(a) && (
                       <button
                         className="icon-act"
                         title="Turn this rejection into a skill"

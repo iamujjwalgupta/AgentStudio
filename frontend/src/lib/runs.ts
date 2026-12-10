@@ -3,6 +3,9 @@
 export const RUN_STATUS: Record<string, { label: string; cls: string; dot: string }> = {
   running: { label: "Running", cls: "blue", dot: "live" },
   awaiting_approval: { label: "Waiting for approval", cls: "amber", dot: "wait" },
+  // Stopped mid-action: someone is asked under Approvals whether the action happened.
+  awaiting_outcome_check: { label: "Waiting for a check", cls: "amber", dot: "wait" },
+  cancelled: { label: "Cancelled", cls: "grey", dot: "" },
   completed: { label: "Succeeded", cls: "green", dot: "ok" },
   failed: { label: "Failed", cls: "red", dot: "bad" },
   rejected: { label: "Finished, an action was rejected", cls: "grey", dot: "bad" },

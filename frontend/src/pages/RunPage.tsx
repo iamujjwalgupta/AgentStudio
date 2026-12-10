@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError, type RunApproval, type RunDetail, type RunStep } from "@/api/client";
 import { runKey, useDecideApproval, useRun } from "@/api/queries";
 import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
+import { OutcomeCheckCard, checkTitle, decisionLabel, isOutcomeCheck } from "@/components/OutcomeCheck";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
 import { ResultSummary } from "@/components/ResultSummary";
 import { RunFiles } from "@/components/RunFiles";
@@ -344,7 +345,9 @@ export function RunPage() {
         <div className="rv-summary">
           <ResultSummary
             d={result}
-            decisions={decided.map((a) => ({ title: approvalTitle(a), status: a.status, decidedBy: a.decided_by_name, comment: a.comment }))}
+            decisions={decided
+              .filter((a) => !isOutcomeCheck(a))
+              .map((a) => ({ title: approvalTitle(a), status: a.status, decidedBy: a.decided_by_name, comment: a.comment }))}
             dashboard={showDashboard}
             onDashboard={() => setShowDashboard(!showDashboard)}
           />
@@ -358,7 +361,20 @@ export function RunPage() {
 
       <div className="rv-grid">
         <div className="rv-main">
-          {pending.map((a) => {
+          {pending.filter(isOutcomeCheck).map((a) => (
+            <section key={a.id} className="rv-card rv-waiting">
+              <OutcomeCheckCard
+                a={a}
+                agentName={run.agent_name}
+                onAnswered={(text) => {
+                  setActionError(null);
+                  setNotice({ text });
+                  q.refetch();
+                }}
+              />
+            </section>
+          ))}
+          {pending.filter((a) => !isOutcomeCheck(a)).map((a) => {
             const busy = decide.isPending && decide.variables?.id === a.id;
             return (
               <section key={a.id} className="rv-card rv-waiting">
@@ -594,18 +610,16 @@ export function RunPage() {
               <ul className="rv-list">
                 {decided.map((d) => (
                   <li key={d.id}>
-                    <span className={`pill ${d.status === "approved" ? "green" : "red"}`}>
-                      {d.status === "approved" ? "Approved" : "Rejected"}
-                    </span>
+                    <span className={`pill ${decisionLabel(d).cls}`}>{decisionLabel(d).label}</span>
                     <div className="grow">
-                      <b>{approvalTitle(d)}</b>
+                      <b>{isOutcomeCheck(d) ? checkTitle(d) : approvalTitle(d)}</b>
                       <span>
                         {d.decided_by_name ? `by ${d.decided_by_name}` : ""}
                         {d.decided_at ? ` · ${when(d.decided_at)}` : ""}
                       </span>
                       {d.comment && <em>“{d.comment}”</em>}
                     </div>
-                    {d.status === "rejected" && (
+                    {d.status === "rejected" && !isOutcomeCheck(d) && (
                       <button
                         className="icon-act"
                         title="Turn this rejection into a skill"

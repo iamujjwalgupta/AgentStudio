@@ -73,6 +73,8 @@ export const RUN_STATE: Record<string, { label: string; cls: string }> = {
   rejected: { label: "Action rejected", cls: "bad" },
   running: { label: "Running", cls: "live" },
   awaiting_approval: { label: "Waiting for approval", cls: "wait" },
+  awaiting_outcome_check: { label: "Waiting for a check", cls: "wait" },
+  cancelled: { label: "Cancelled", cls: "bad" },
 };
 
 /** Key order does not matter to a spec, so compare it with sorted keys. */
@@ -866,6 +868,7 @@ export function StatusPill({ status }: { status: string }) {
     completed: "green",
     running: "grey",
     awaiting_approval: "amber",
+    awaiting_outcome_check: "amber",
     failed: "red",
     rejected: "red",
   };
@@ -873,6 +876,7 @@ export function StatusPill({ status }: { status: string }) {
     completed: "Completed",
     running: "Running",
     awaiting_approval: "Waiting on you",
+    awaiting_outcome_check: "Waiting for a check",
     failed: "Failed",
     rejected: "Rejected",
   };

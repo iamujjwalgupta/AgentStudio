@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { SkillMarkdown } from "@/components/SkillMarkdown";
 import { ApprovalImpact, approvalTitle, type Impact } from "@/components/ApprovalImpact";
+import { checkTitle } from "@/components/OutcomeCheck";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
 import { ResultSummary } from "@/components/ResultSummary";
 import { RunFiles, type RunOutput } from "@/components/RunFiles";
@@ -32,6 +33,8 @@ export type ChatTurn = {
   contract?: Contract;
   approvals: {
     id: string;
+    /** "outcome_check": the turn stopped mid-action; answered under Approvals, never here. */
+    kind?: "action" | "outcome_check";
     tool: string;
     label: string;
     risk: string;
@@ -74,6 +77,8 @@ function took(from: string, to?: string | null) {
 const STATUS: Record<string, { label: string; cls: string }> = {
   running: { label: "Working", cls: "live" },
   awaiting_approval: { label: "Waiting for a decision", cls: "wait" },
+  awaiting_outcome_check: { label: "Waiting for a check in Approvals", cls: "wait" },
+  cancelled: { label: "Cancelled", cls: "bad" },
   completed: { label: "Done", cls: "ok" },
   failed: { label: "Failed", cls: "bad" },
   rejected: { label: "Stopped", cls: "bad" },
@@ -611,8 +616,9 @@ function Turn({
     : needsReview
       ? { label: "Done – needs review", cls: "wait" }
       : STATUS[t.status] ?? { label: t.status, cls: "" };
-  const pending = t.approvals.filter((a) => a.status === "pending");
-  const decided = t.approvals.filter((a) => a.status !== "pending");
+  const pending = t.approvals.filter((a) => a.status === "pending" && a.kind !== "outcome_check");
+  const asked = t.approvals.filter((a) => a.status === "pending" && a.kind === "outcome_check");
+  const decided = t.approvals.filter((a) => a.status !== "pending" && a.kind !== "outcome_check");
   const toolSteps = t.steps.filter((x) => x.kind === "tool");
   const stepLabel = (x: ChatTurn["steps"][number]) =>
     x.kind === "model" ? (x.title && x.title !== "Deliverable" && x.title !== "Reasoning" ? x.title : "Thinking it through") : x.title || x.tool || x.kind;
@@ -672,6 +678,20 @@ function Turn({
               </div>
             </div>
           )}
+
+          {asked.map((a) => (
+            <section key={a.id} className="ch-approval" data-testid="chat-outcome-check">
+              <div className="ch-approval-head">
+                <AlertIcon size={13} /> <b>{checkTitle({ ...a, tool_label: a.label })}</b>
+                <span className="grow" />
+                <span className="ch-approval-kicker">Needs a check</span>
+              </div>
+              <div className="ch-approval-blocked">
+                The agent stopped after starting this action and before recording the result. Someone who can decide
+                approvals confirms whether it happened. <Link to="/approvals">Answer it in Approvals →</Link>
+              </div>
+            </section>
+          ))}
 
           {pending.map((a) => (
             <section key={a.id} className="ch-approval">

@@ -228,6 +228,8 @@ export type Approval = {
   payload: unknown;
   /** What it would do, worked out by the platform from the data (held database changes). */
   impact?: Impact | null;
+  /** "outcome_check": a run stopped mid-action asks whether it happened (answered, never approved). */
+  kind?: ApprovalKind;
   status: "pending" | "approved" | "rejected";
   comment: string | null;
   created_at: string;
@@ -249,6 +251,11 @@ export type ApprovalList = { approvals: Approval[]; canDecide: boolean };
 
 /** What deciding returns: the action was carried out (or the agent told it was rejected) and the run carried on. */
 export type DecisionResult = { ok: boolean; runId: string; selfApproved: boolean; resumeError: string | null };
+
+export type ApprovalKind = "action" | "outcome_check";
+export type OutcomeAnswer = "happened" | "did_not_happen" | "stop";
+/** What answering an outcome check returns: the run carried on, ran the action again, or stopped. */
+export type OutcomeResult = { ok: boolean; runId: string; outcome: OutcomeAnswer; resumeError: string | null };
 
 // ---- Runs (GET /api/runs/list) -----------------------------------------------------
 
@@ -600,6 +607,7 @@ export type RunApproval = {
   tool_risk: "low" | "medium" | "high";
   payload: unknown;
   impact?: Impact | null;
+  kind?: ApprovalKind;
   status: "pending" | "approved" | "rejected";
   comment: string | null;
   decided_at: string | null;
