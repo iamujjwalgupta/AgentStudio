@@ -1,7 +1,7 @@
 # Phase 1b: implementation package, for Tech Architect review
 
 Date: 2026-12-10. Status: **for review before coding starts. Nothing in this document is
-implemented.** Phase 1a is complete and accepted. ADK stays off by default (`ADK_RUNTIME_ENABLED`),
+implemented.** Decisions and sign-off: [phase-1b-signoff.md](phase-1b-signoff.md). Phase 1a is complete and accepted. ADK stays off by default (`ADK_RUNTIME_ENABLED`),
 and no agent runs on it for users.
 
 **What Phase 1b delivers** (from the Phase 0 close-out, re-cut by the Phase 1a decisions):
@@ -67,7 +67,7 @@ fixes. **Every migration is expand-only.** No stage changes what a user sees unt
 | | |
 |---|---|
 | **Work** | `0007_action_log`, `0008_approval_kind`, `0009_run_status_outcome_check_cancel`, `0010_action_keys` (§4). Adoption on `agent_studio_v2`: the spike's `action_log` is renamed, 0007 applied, and the Phase 0 rows copied. Rehearsed on a copy first, like 0006. |
-| **Effort** | 2–3 days |
+| **Effort** | 2.5–3.5 days, including Decision 6's marker and trigger |
 | **Rollback** | Each has a tested downgrade, CI-only. In any shared database, rollback means reverting the code and leaving the schema: every addition is nullable, defaulted or unused. 0009's downgrade refuses to run while any run is in a new status, rather than rewriting history. |
 | **Tests** | The CI round trip (downgrade, then `upgrade head`) on an empty database. A test that the current engine's inserts still succeed: approvals without `kind`, documents and deliverables without keys. A constraint test: every existing status still accepted. |
 | **Risks** | 0009 replaces a check constraint on `runs`. It takes a short exclusive lock, so it is added `NOT VALID`, then validated. |
@@ -220,8 +220,8 @@ All are Alembic, expand-only, with a downgrade tested in CI. They are never run 
 
 | Migration | Change |
 |---|---|
-| `0007_action_log` | Table `action_log` as ADR-006 §2.2: `idempotency_key` unique, state check. Indexes on `(run_id)` and on `(state)` where `intended` or `uncertain`. |
-| `0008_approval_kind` | `approvals.kind text not null default 'action'`, check `in ('action','outcome_check')`. |
+| `0007_action_log` | Table `action_log` as ADR-006 §2.2: `idempotency_key` unique, state check. Indexes on `(run_id)` and on `(state)` where `intended` or `uncertain`. **Refuses to run unless the database carries the `platform_engine = python` marker** (Decision 6). |
+| `0008_approval_kind` | `approvals.kind text not null default 'action'`, check `in ('action','outcome_check')`. A trigger refuses changes to outcome-check rows unless the transaction sets `agent_studio.writer = 'python'` (Decision 6). |
 | `0009_run_status_outcome_check_cancel` | The `runs.status` check re-created with `awaiting_outcome_check` and `cancelled` added (`NOT VALID`, then validated). `runs.cancel_requested_at timestamptz null`. |
 | `0010_action_keys` | `documents.action_key`, `deliverables.action_key`, `runs.parent_action_key`: each nullable text, with a unique partial index `where … is not null`. |
 | `0011_run_jobs` | Table `run_jobs` as ADR-005 §2.3, with the one-live-job-per-run unique index. |
@@ -247,7 +247,7 @@ All are Alembic, expand-only, with a downgrade tested in CI. They are never run 
 | R1 | Stage 3 changes the classic engine, the production path for every agent | Medium / high | Full suite, strict evals replay, and a replay of the Phase 0 lighthouse cases on classic before merge. The extra state save changes no model request, so cassettes still match. |
 | R2 | Recovery is switched on (stage 7, `postgres`) before the log and outcome checks are in place | Low / high: duplicate external actions | The sweeper exists only in the `postgres` backend, and that backend is enabled only after stages 3–6 (§6). The plan's exit criteria check it. |
 | R3 | A tool is misclassified as A–C when it is really D | Low / high | Classes are test-locked; unrated means D; kill matrix per tool; Tech Architect review of the inventory (R3 of readiness). |
-| R4 | **The Next.js app shares the database** and shows outcome checks as approvals, and unknown statuses | Medium / medium | Decision 6. Recommended: a two-line guard in Next.js's approvals queries (`kind = 'action'`) and a "Waiting" or "Cancelled" fallback for unknown statuses, landing before stage 5 in any shared database. Alternatively, do not point both apps at a database where outcome checks can occur. |
+| R4 | **The Next.js app shares the database** and shows outcome checks as approvals, and unknown statuses | Medium / medium | Decision 6: one engine per database, enforced by migration 0007, plus a database trigger on outcome-check rows ([phase-1b-signoff.md](phase-1b-signoff.md) §3). The Next.js resume already ignores runs in `awaiting_outcome_check`, so it cannot re-run an action. |
 | R5 | Outcome checks pile up, or nobody answers | Medium / medium | Notifications and reminders (UX D3). A badge and sorted first. Cancel ends a stuck run. |
 | R6 | GitHub search lags behind a create | Medium / low | Retry the lookup, then fall back to an outcome check (stage 8). |
 | R7 | `result_ref` holds sensitive output | Low / medium | DLP applied; capped; deleted with the run (cascade). |
@@ -292,11 +292,11 @@ tell whether an action happened. That is the at-least-once behaviour ADR-006 rej
 | # | Decision | Recommendation | From |
 |---|---|---|---|
 | 1 | Accept the ADR-006 class corrections: `write_file` C-int, not A; add `present_result`, `invoke_agent` and `query_files` | Yes | action-log plan §9 |
-| 2 | **Interim fail-closed:** until outcome checks are on, a class-D action found *intended* fails the run with a clear message and its hint, and is never re-run | Yes. It is never worse than today. | New |
+| 2 | **Interim fail-closed:** until outcome checks are on, a class-D action found *intended* fails the run with a clear message and its hint, and is never re-run | **Agreed by the programme, 2026-12-10** | New |
 | 3 | `http_request` key support off by default, per connection | Yes | ADR-006 question 4 |
 | 4 | Classic saves state before logged calls (one extra write per such turn) | Yes. Without it the key does not survive a crash (F2). | action-log plan §9 |
 | 5 | Outcome-check UX D1–D5 | As recommended in the UX draft (D1 yes, D3 4 hours then daily, D4 yes, D5 one inbox; D2 is already enforced by a test) | UX draft §9 |
-| 6 | **The Next.js app on a shared database:** a guard in Next.js (filter `kind = 'action'`, show unknown statuses as "Waiting" or "Cancelled"), or keep the apps on separate databases once outcome checks can occur | The guard. It is small and defensive, even though new work is in Python. | New (F5) |
+| 6 | **The Next.js app on a shared database** | **One engine per database, enforced by 0007 (a `platform_engine` marker), plus a trigger on outcome-check rows. No Next.js change.** Revised after reading the Next.js resume path; see [phase-1b-signoff.md](phase-1b-signoff.md) §3. | New (F5) |
 | 7 | Module location: `app/engine/actions.py` (spike-code triage) rather than `app/tools/action_log.py` (action-log plan) | `app/engine/actions.py`. It runs beside the engine and calls tools. | Naming |
 | 8 | ADR-005 in 1b: the full `postgres` backend and worker, or the interface and `inline` only, deferring the queue | The full scope as planned. The sweeper is what makes the log's recovery real, and the go-live gates assume it. If time is short, the queue may slip, but the interface and Cancel may not. | ADR-005 |
 | 9 | ADR-006 questions still open: "It did not happen" for high-risk tools runs at once, or needs a second confirmation; compensation for cancelled runs | Runs at once, with the typed note (D4). Compensation is designed later, not in 1b. | ADR-006 §7 |
