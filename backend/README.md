@@ -108,6 +108,49 @@ uv run mypy app                           # types
 uv run pytest -q                          # tests (add TEST_DATABASE_URL=... for the database ones)
 ```
 
+## ADK and the packages held for it
+
+`google-adk` is pinned exactly in `pyproject.toml`. Three packages are held back for it, as
+explicit `constraint-dependencies` under `[tool.uv]`, each with its reason. As locked
+(ADR-001 amendment):
+
+| Package | Held at | Was | Constrained by |
+|---|---|---|---|
+| websockets | 15.0.1 (`<16`) | 17.4 | ADK `>=15.0.1,<16` |
+| tenacity | 9.1.4 (`<9.2.0`) | 9.2.1 | google-genai `<9.2.0` |
+| opentelemetry-api, -sdk (with -proto, -exporter-otlp-proto-common, -exporter-otlp-proto-http) | 1.45.2 (`<=1.45.2`) | 1.45.3 | ADK `<=1.45.2` |
+| opentelemetry-semantic-conventions, -exporter-http-transport, -exporter-otlp-common | 0.66b2 | 0.66b3 | follow the above |
+
+**Rules:**
+- Only `app/adk/` imports `google.adk` or `google.genai`. Ruff's banned-api rule (TID251)
+  enforces it.
+- Classic runs never load ADK.
+- ADK runs only where `ADK_RUNTIME_ENABLED` is on. It is off by default, and is the kill
+  switch.
+- **Not allowed without the Tech Architect's approval:**
+  - `override-dependencies` to lift ADK's caps;
+  - extras or forked resolutions;
+  - a separate ADK service.
+
+### Upgrading ADK
+
+1. **On a branch,** bump the pin, then run `uv lock --upgrade-package google-adk`. Never
+   combine it with a blanket `uv lock --upgrade`.
+2. **Review the lock diff** package by package, and list every version change in the pull
+   request.
+3. **If ADK lifted a cap,** remove that hold in its own commit and update the table above.
+4. **Run:**
+   - the checks above;
+   - `tests/test_dependency_holds.py`;
+   - `tests/test_adk_*.py`;
+   - the dependency audit.
+5. **Strict replay** of every recorded cassette on both runtimes (the `evals` CI job).
+6. **A live equivalence sample** (k = 1, Agent A) when the budget allows. It is required
+   before the upgrade reaches an environment where people run ADK agents.
+
+Routine upgrades of other packages (`uv lock --upgrade`) carry on as usual. The holds stop
+them lifting the held packages, and `test_dependency_holds.py` fails if anything drifts.
+
 ## Langfuse
 
 Create a project at https://cloud.langfuse.com (free tier), put its keys in `.env`,
