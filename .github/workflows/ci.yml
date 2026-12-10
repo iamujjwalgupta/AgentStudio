@@ -81,11 +81,11 @@ jobs:
 
       - name: Lint
         run: |
-          uv run ruff check app tests migrations evals
-          uv run ruff format --check app tests migrations evals
+          uv run ruff check app tests migrations evals drills
+          uv run ruff format --check app tests migrations evals drills
 
       - name: Type check
-        run: uv run mypy app evals
+        run: uv run mypy app evals drills
 
       # The baseline must apply cleanly to an empty database.
       - name: Migrations
