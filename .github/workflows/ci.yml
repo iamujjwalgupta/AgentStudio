@@ -103,6 +103,13 @@ jobs:
       - name: Tests
         run: uv run pytest -q -m "not evals"
 
+      # Phase 1b stage 3: the same suite with the action log switched on (it is off by
+      # default). Off, the engine behaves exactly as before; on, every existing test must pass.
+      - name: Tests (action log on)
+        env:
+          ACTION_LOG_ENABLED: "1"
+        run: uv run pytest -q -m "not evals"
+
   # Phase 1a WS6 (ADR-003 amendment, ADR-004): each eval case's cassette is replayed strictly,
   # with the network off, on the runtime that recorded it (replay-classic, replay-adk) and on
   # the other one (replay-cross). No provider is called and no key is used: the workspace has
@@ -148,6 +155,11 @@ jobs:
         run: uv run alembic upgrade head
 
       - name: Replay every recorded case on both runtimes
+        run: uv run pytest -q -m evals -rA
+
+      - name: Replay every recorded case with the action log on
+        env:
+          ACTION_LOG_ENABLED: "1"
         run: uv run pytest -q -m evals -rA
 
   frontend:

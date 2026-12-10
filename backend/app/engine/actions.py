@@ -99,7 +99,9 @@ def verify_hint(tool_id: str, args: Any, at: str, klass: ToolClass | None = None
     values["time"] = at
     text = next((str(given[k]) for k in ("text", "message", "body") if given.get(k)), "")
     values.setdefault("start", text[:80])
-    return string.Formatter().vformat(hint, (), values)
+    filled = string.Formatter().vformat(hint, (), values)
+    # A value ending in a full stop, at the end of the hint, would end it twice.
+    return filled[:-1] if filled.endswith("..") else filled
 
 
 def _scalar(v: Any) -> bool:
@@ -148,12 +150,14 @@ async def perform(
     told_of: Callable[[Any], str] = _default_told,
     redact: Callable[[str], str] = lambda s: s,
     klass: ToolClass | None = None,
+    hint_args: Any = None,
 ) -> Performed:
     """Carries out one logged call at most once and returns what the model is told.
 
     `execute(key)` runs the tool. The key is given so a keyed or lookup tool can send it to
     its target or store it on its row. `told_of` turns its answer into what the model sees
-    (the caller applies DLP and trimming). `redact` is applied to the outcome hint. A tool's
+    (the caller applies DLP and trimming). `redact` is applied to the outcome hint, which is
+    filled from `hint_args` when given (what the call was approved to do), else `args`. A tool's
     exception is a definite failure: recorded, and returned as `error`. Raises
     ActionUncertain when a class-D call's outcome is unknown.
     """
@@ -190,7 +194,7 @@ async def perform(
         if state in ("intended", "uncertain") and klass.idempotency not in RETRYABLE:
             if state == "intended":
                 await _set(deps, key, "uncertain")
-            hint = redact(verify_hint(tool_id, args, row["created_at"], klass))
+            hint = redact(verify_hint(tool_id, args if hint_args is None else hint_args, row["created_at"], klass))
             raise ActionUncertain(
                 tool_id,
                 key,

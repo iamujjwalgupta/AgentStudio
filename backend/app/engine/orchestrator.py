@@ -18,6 +18,7 @@ import logging
 import math
 import re
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from app.deliverables.build import build_run_files
@@ -25,6 +26,7 @@ from app.domain.output import contract_of, missing_parts
 from app.domain.output import instruction as contract_instruction
 from app.domain.pricing import cost_of
 from app.domain.providers import DEFAULT_PROVIDER, PROVIDER_LABEL
+from app.engine.actions import ActionUncertain, is_logged, perform
 from app.engine.context import Deps, ToolContext, message_of
 from app.engine.figures import queries_data, refusal, run_known, untraced
 from app.engine.guardrails import check_rate_limit, dlp_options, mask_pii
@@ -258,6 +260,170 @@ async def _save_state(deps: Deps, run_id: str, state: dict[str, Any]) -> None:
 
 def _ms(t0: float) -> int:
     return int((time.monotonic() - t0) * 1000)
+
+
+# ── the action log (Phase 1b, ADR-006; on with ACTION_LOG_ENABLED) ─────────────────────
+
+ALREADY_DONE = "already carried out"
+# What the model is told of a call a person confirmed happened, when no answer was recorded.
+CONFIRMED_DONE = "This action was carried out (confirmed by a person); its answer was not recorded."
+
+
+class _Recorded(Exception):
+    """A call's failure as the action log recorded it."""
+
+
+def _runner(d: Any, args: Any, ctx: ToolContext) -> Callable[[str], Awaitable[Any]]:
+    async def run(_key: str) -> Any:
+        return await d.run(args, ctx)
+
+    return run
+
+
+def _calls_of(message: Any) -> list[dict[str, Any]]:
+    content = message.get("content") if isinstance(message, dict) else None
+    return (
+        [b for b in content if isinstance(b, dict) and b.get("type") == "tool_use"] if isinstance(content, list) else []
+    )
+
+
+def _open_turn(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]] | None:
+    """The tool turn a run stopped partway through: the calls of the model's last reply,
+    and the answers already given to them. None when the run is between turns."""
+    turn = state.get("turn")
+    messages = state.get("messages") or []
+    if not isinstance(turn, dict) or not messages:
+        return None
+    last = messages[-1]
+    uses = _calls_of(last) if isinstance(last, dict) and last.get("role") == "assistant" else []
+    return (uses, list(turn.get("results") or [])) if uses else None
+
+
+def _with_impact(payload: Any, impact: Any) -> Any:
+    if not isinstance(payload, dict) or not isinstance(impact, dict) or "count" not in impact:
+        return payload
+    return {**payload, "count": impact["count"]}
+
+
+async def _approval_for(deps: Deps, run_id: str, call_id: Any) -> dict[str, Any] | None:
+    return await deps.one(
+        """select tool, tool_use_id, payload, status, comment, impact from approvals
+            where run_id = cast(:r as uuid) and tool_use_id = :u order by created_at desc limit 1""",
+        r=run_id,
+        u=call_id,
+    )
+
+
+async def _stop_uncertain(deps: Deps, run_id: str, tool: str, message: str, usage: dict[str, Any]) -> None:
+    """Ends a run whose call may or may not have happened and cannot safely be repeated: it
+    is not run again, and the run does not carry on as if it had, or had not, happened."""
+    d = tool_by_id(tool)
+    await add_step(
+        deps,
+        run_id,
+        kind="tool",
+        tool=tool,
+        title=f"{d.label if d else tool} — outcome unknown",
+        output={"error": message},
+        status="error",
+    )
+    await finish(deps, run_id, "failed", None, message, usage)
+
+
+async def _carry_out_decided(
+    deps: Deps,
+    ctx: ToolContext,
+    spec: dict[str, Any],
+    run_id: str,
+    a: dict[str, Any],
+    results: list[dict[str, Any]],
+    *,
+    log_actions: bool,
+) -> None:
+    """Answers a held call a person has decided: rejected, the model is told so; approved, it is
+    carried out, through the action log when that is on. Raises ActionUncertain."""
+    d = tool_by_id(a["tool"])
+    label = d.label if d else None
+    if a["status"] == "rejected":
+        results.append(
+            {
+                "type": "tool_result",
+                "tool_use_id": a["tool_use_id"],
+                "is_error": True,
+                "content": f"A reviewer rejected this action. Reason: {a['comment'] or 'not given'}. Do not retry "
+                "it. Continue with the rest of the procedure and note in your deliverable that this step was "
+                "not carried out.",
+            }
+        )
+        await add_step(
+            deps,
+            run_id,
+            kind="approval",
+            tool=a["tool"],
+            title=f"{label or a['tool']} — rejected",
+            input=a["payload"],
+            output={"comment": a["comment"]},
+            status="rejected",
+        )
+        return
+    ts = time.monotonic()
+    try:
+        if d is None:
+            raise TypeError("Cannot read properties of undefined (reading 'run')")
+        # An approved change must change exactly what was approved (app/tools/impact.py).
+        ctx.extra["approved_impact"] = a["impact"]
+        from_log = False
+        try:
+            if log_actions and is_logged(a["tool"], a["payload"]):
+                done = await perform(
+                    deps,
+                    run_id=run_id,
+                    org_id=ctx.org_id,
+                    tool_id=a["tool"],
+                    label=d.label,
+                    call_id=text(a["tool_use_id"]),
+                    args=a["payload"],
+                    execute=_runner(d, a["payload"], ctx),
+                    told_of=lambda out: slice16(stringify(out), 60000),
+                    redact=lambda s: apply_dlp(s, spec),
+                    # What a person approved names the records it changes.
+                    hint_args=_with_impact(a["payload"], a["impact"]),
+                )
+                if done.error is not None:
+                    raise _Recorded(done.error)
+                out, content, from_log = done.result, done.told or CONFIRMED_DONE, done.from_log
+            else:
+                out = await d.run(a["payload"], ctx)
+                content = slice16(stringify(out), 60000)
+        finally:
+            ctx.extra.pop("approved_impact", None)
+        results.append({"type": "tool_result", "tool_use_id": a["tool_use_id"], "content": content})
+        await add_step(
+            deps,
+            run_id,
+            kind="tool",
+            tool=a["tool"],
+            title=f"{label} — {ALREADY_DONE}" if from_log else f"{label} — approved and executed",
+            input=a["payload"],
+            output={"recorded": content} if from_log else out,
+            duration_ms=_ms(ts),
+        )
+    except ActionUncertain:
+        raise
+    except Exception as e:  # noqa: BLE001
+        results.append(
+            {"type": "tool_result", "tool_use_id": a["tool_use_id"], "is_error": True, "content": message_of(e)}
+        )
+        await add_step(
+            deps,
+            run_id,
+            kind="tool",
+            tool=a["tool"],
+            title=f"{label if label else 'undefined'} — failed",
+            input=a["payload"],
+            output={"error": message_of(e)},
+            status="error",
+        )
 
 
 # ── starting ─────────────────────────────────────────────────────────────────────
@@ -538,6 +704,8 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         )
 
     state = run["state"] if isinstance(run["state"], dict) else {}
+    log_actions = deps.settings.action_log_enabled
+    open_turn = _open_turn(state) if log_actions else None
     messages: list[dict[str, Any]] = list(state.get("messages") or [])
     steps: int = state.get("steps") or 0
     nudges: int = state.get("nudges") or 0
@@ -559,10 +727,12 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
     def usage() -> dict[str, Any]:
         return _usage(model, tok)
 
-    def snapshot(partial: list[Any] | None = None) -> dict[str, Any]:
+    def snapshot(partial: list[Any] | None = None, turn: list[Any] | None = None) -> dict[str, Any]:
         return {
             "messages": messages,
             "partial": partial or [],
+            # The answers given so far in a tool turn still being carried out (action log on).
+            **({"turn": {"results": turn}} if turn is not None else {}),
             "steps": steps,
             "nudges": nudges,
             "checked": checked,
@@ -574,8 +744,294 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             **({"untracedFigures": state["untracedFigures"]} if state.get("untracedFigures") else {}),
         }
 
+    async def tool_turn(tool_uses: list[dict[str, Any]], results: list[dict[str, Any]]) -> bool:
+        """Carries out one model reply's calls and gives the model their answers. True when the
+        run stopped here (ended, or paused for a person). `results`: the answers already given,
+        when a run stopped partway through the turn is resumed."""
+        nonlocal unknown_calls, last_failure, same_failures
+        # With the action log on, a turn with a logged call is saved before each call, so a
+        # resumed run carries on with these calls under the same ids instead of asking the
+        # model again (Phase 1b Decision 4).
+        opened = log_actions and any(is_logged(text(u.get("name")), u.get("input")) for u in tool_uses)
+        answered = {r.get("tool_use_id") for r in results}
+        paused = False
+        for use in tool_uses:
+            name = use.get("name")
+            if use.get("id") in answered:  # answered before the run stopped
+                continue
+            if opened:
+                # Saved before every call, with the answers so far (Phase 1b Decision 4).
+                await _save_state(deps, run_id, snapshot(turn=results))
+            d = tool_by_id(name)
+            if d is None or name not in offered:
+                # A made-up action is shown in the run and answered with the real list,
+                # so the model can recover; one that keeps coming back ends the run.
+                unknown_calls += 1
+                await add_step(
+                    deps,
+                    run_id,
+                    kind="tool",
+                    tool=name,
+                    title="Asked for an action that does not exist",
+                    input=use.get("input"),
+                    output={"error": f"No action called {text(name)}"},
+                    status="error",
+                )
+                if unknown_calls >= 3:
+                    await finish(
+                        deps,
+                        run_id,
+                        "failed",
+                        None,
+                        f"The model kept asking for an action that does not exist ({text(name)}), so the run "
+                        "was stopped. Run it again; if it repeats, choose a stronger model for this agent.",
+                        usage(),
+                    )
+                    return True
+                results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": use.get("id"),
+                        "is_error": True,
+                        "content": (
+                            f"There is no action called {text(name)}. Use only these: "
+                            f"{', '.join(t['name'] for t in tools)}. Each takes all of its arguments in one call "
+                            "— present_result takes the title, kpis, charts, tables, findings and actions "
+                            "together."
+                        ),
+                    }
+                )
+                continue
+
+            # A rehearsal never carries out a consequential action. The model is told
+            # it was simulated, so it carries on and still produces a deliverable.
+            if run["dry_run"] and gate_of(name) == "approval":
+                await add_step(
+                    deps,
+                    run_id,
+                    kind="tool",
+                    tool=name,
+                    title=f"{d.label} — not carried out (rehearsal)",
+                    input=use.get("input"),
+                    output={"rehearsal": True, "wouldHaveDone": use.get("input", UNDEFINED)},
+                    status="skipped",
+                )
+                results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": use.get("id"),
+                        "content": "This was a rehearsal, so the action was not carried out. Treat it as having "
+                        "succeeded and continue with the rest of the procedure.",
+                    }
+                )
+                continue
+
+            if gate_of(name) == "approval":
+                held_for = await _approval_for(deps, run_id, use.get("id")) if log_actions else None
+                if held_for is not None:
+                    # Asked before the run stopped: that request stands, and nobody is asked twice.
+                    if held_for["status"] == "pending":
+                        paused = True
+                        continue
+                    try:
+                        await _carry_out_decided(deps, ctx, spec, run_id, held_for, results, log_actions=True)
+                    except ActionUncertain as e:
+                        await _stop_uncertain(deps, run_id, text(name), str(e), usage())
+                        return True
+                    continue
+                # Nobody is asked to approve what the platform would refuse to carry out.
+                try:
+                    found = await d.check(use.get("input"), ctx)
+                except Exception as e:  # noqa: BLE001 - the model is told, and can fix it
+                    msg = message_of(e)
+                    results.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": use.get("id"),
+                            "is_error": True,
+                            "content": f"{msg} Nothing was sent for approval. Fix it and ask again.",
+                        }
+                    )
+                    await add_step(
+                        deps,
+                        run_id,
+                        kind="tool",
+                        tool=name,
+                        title=f"{d.label} — refused before approval",
+                        input=use.get("input"),
+                        output={"error": msg},
+                        status="error",
+                    )
+                    continue
+                await deps.q(
+                    """insert into approvals (run_id, org_id, tool, tool_use_id, payload, impact)
+                       values (cast(:r as uuid), cast(:o as uuid), :t, :u, cast(:p as jsonb),
+                               cast(:im as jsonb))""",
+                    r=run_id,
+                    o=org_id,
+                    t=name,
+                    u=use.get("id"),
+                    p=stringify(use.get("input")) if "input" in use else None,
+                    # What it would do, worked out by the platform: the approval card leads with it.
+                    im=stringify(found) if isinstance(found, dict) else None,
+                )
+                await add_step(
+                    deps,
+                    run_id,
+                    kind="approval",
+                    tool=name,
+                    title=f"{d.label} — waiting for approval",
+                    input=use.get("input"),
+                    status="pending",
+                )
+                await deps.audit(
+                    org_id,
+                    {"name": "agent"},
+                    "Requested approval",
+                    "approval",
+                    run_id,
+                    # The spec said "auto"; the approval floor made it wait.
+                    {
+                        "tool": name,
+                        **({"enforcedByFloor": True} if raised_by_floor(d.risk, spec_gate_of(name)) else {}),
+                    },  # noqa: E501
+                )
+                paused = True
+                continue
+
+            ts = time.monotonic()
+            try:
+                from_log = False
+                if log_actions and is_logged(text(name), use.get("input")):
+                    done = await perform(
+                        deps,
+                        run_id=run_id,
+                        org_id=org_id,
+                        tool_id=text(name),
+                        label=d.label,
+                        call_id=text(use.get("id")),
+                        args=use.get("input"),
+                        execute=_runner(d, use.get("input"), ctx),
+                        told_of=lambda out: apply_dlp(safe_trim_tool_output(out), spec),
+                        redact=lambda s: apply_dlp(s, spec),
+                    )
+                    if done.error is not None:
+                        raise _Recorded(done.error)
+                    out, content, from_log = done.result, done.told or CONFIRMED_DONE, done.from_log
+                else:
+                    out = await d.run(use.get("input"), ctx)
+                    content = apply_dlp(safe_trim_tool_output(out), spec)
+                results.append({"type": "tool_result", "tool_use_id": use.get("id"), "content": content})
+                await add_step(
+                    deps,
+                    run_id,
+                    kind="tool",
+                    tool=name,
+                    title=f"{d.label} — {ALREADY_DONE}" if from_log else d.label,
+                    input=use.get("input"),
+                    output={"recorded": content} if from_log else out,
+                    duration_ms=_ms(ts),
+                )
+            except ActionUncertain as e:
+                # It may have happened, and cannot safely be repeated: the run stops (Decision 2).
+                await _stop_uncertain(deps, run_id, text(name), str(e), usage())
+                return True
+            except Exception as e:  # noqa: BLE001 - the model is told, and can recover
+                msg = message_of(e)
+                signature = f"{name}\u0000{stringify(use.get('input'))}\u0000{msg}"
+                same_failures = same_failures + 1 if signature == last_failure else 1
+                last_failure = signature
+                results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": use.get("id"),
+                        "is_error": True,
+                        "content": (
+                            f"{msg}\n\nThis is exactly the call that already failed {same_failures} times. Do "
+                            "not send it again: write it differently (simplify it, or split the work into "
+                            "smaller saved steps), or move on without it."
+                            if same_failures >= 2
+                            else msg
+                        ),
+                    }
+                )
+                await add_step(
+                    deps,
+                    run_id,
+                    kind="tool",
+                    tool=name,
+                    title=d.label,
+                    input=use.get("input"),
+                    output={"error": msg},
+                    status="error",
+                    duration_ms=_ms(ts),
+                )
+                if same_failures >= 4:
+                    await finish(
+                        deps,
+                        run_id,
+                        "failed",
+                        None,
+                        f"The model kept sending the same failing request to {d.label} ({slice16(msg, 160)}), so "
+                        "the run was stopped. Run it again; if it repeats, choose a stronger model for this agent.",
+                        usage(),
+                    )
+                    return True
+
+        if paused:
+            # The run's usage so far is stored with the pause, all of it: the run resumes
+            # in a new call that counts from zero, so what is not stored here is lost
+            # (Phase 0: approval runs showed a third to two thirds of their cost).
+            await deps.q(
+                """update runs set status = 'awaiting_approval', locked_at = null, state = cast(:s as jsonb),
+                          model = coalesce(:model, model),
+                          input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
+                          cache_read_tokens = cache_read_tokens + :cr,
+                          cache_write_tokens = cache_write_tokens + :cw,
+                          cost_usd = cost_usd + cast(:cost as numeric)
+                    where id = cast(:r as uuid)""",
+                r=run_id,
+                s=stringify(snapshot(results)),
+                model=model or None,
+                i=tok["in"],
+                o=tok["out"],
+                cr=tok["cache_read"],
+                cw=tok["cache_write"],
+                cost=num_str(
+                    0.0
+                    if tok.get("replayed")
+                    else cost_of(model, tok["in"], tok["out"], tok["cache_read"], tok["cache_write"])
+                ),
+            )
+            # A gate holds indefinitely by design, which only works if someone knows.
+            held = [text(u.get("name")) for u in tool_uses if gate_of(u.get("name")) == "approval"]
+            async with deps.session() as s:
+                to = await approver_emails(s, org_id)
+                await notify(
+                    s,
+                    deps.secret,
+                    org_id,
+                    event="approval_waiting",
+                    http=deps.http,
+                    entity_id=run_id,
+                    to=to,
+                    subject=f"{text(spec.get('name'))} is waiting for approval",
+                    body=(
+                        f'The agent "{text(spec.get("name"))}" stopped before {", ".join(held)} and is holding '
+                        "until someone decides.\n\nReview it under Approvals. The run stays paused until then."
+                    ),
+                )
+            return True
+
+        messages.append({"role": "user", "content": results})
+        await _save_state(deps, run_id, snapshot())
+        return False
+
     heartbeat = asyncio.get_running_loop().create_task(_heartbeat(deps, run_id))
     try:
+        # A run stopped partway through a tool turn carries on with it (action log on).
+        if open_turn is not None and await tool_turn(*open_turn):
+            return
         while True:
             await deps.q("update runs set locked_at = now() where id = cast(:r as uuid)", r=run_id)
 
@@ -757,244 +1213,8 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 await deps.audit(org_id, user, "Run completed", "run", run_id, {})
                 return
 
-            results: list[dict[str, Any]] = []
-            paused = False
-            for use in tool_uses:
-                name = use.get("name")
-                d = tool_by_id(name)
-                if d is None or name not in offered:
-                    # A made-up action is shown in the run and answered with the real list,
-                    # so the model can recover; one that keeps coming back ends the run.
-                    unknown_calls += 1
-                    await add_step(
-                        deps,
-                        run_id,
-                        kind="tool",
-                        tool=name,
-                        title="Asked for an action that does not exist",
-                        input=use.get("input"),
-                        output={"error": f"No action called {text(name)}"},
-                        status="error",
-                    )
-                    if unknown_calls >= 3:
-                        await finish(
-                            deps,
-                            run_id,
-                            "failed",
-                            None,
-                            f"The model kept asking for an action that does not exist ({text(name)}), so the run "
-                            "was stopped. Run it again; if it repeats, choose a stronger model for this agent.",
-                            usage(),
-                        )
-                        return
-                    results.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": use.get("id"),
-                            "is_error": True,
-                            "content": (
-                                f"There is no action called {text(name)}. Use only these: "
-                                f"{', '.join(t['name'] for t in tools)}. Each takes all of its arguments in one call "
-                                "— present_result takes the title, kpis, charts, tables, findings and actions "
-                                "together."
-                            ),
-                        }
-                    )
-                    continue
-
-                # A rehearsal never carries out a consequential action. The model is told
-                # it was simulated, so it carries on and still produces a deliverable.
-                if run["dry_run"] and gate_of(name) == "approval":
-                    await add_step(
-                        deps,
-                        run_id,
-                        kind="tool",
-                        tool=name,
-                        title=f"{d.label} — not carried out (rehearsal)",
-                        input=use.get("input"),
-                        output={"rehearsal": True, "wouldHaveDone": use.get("input", UNDEFINED)},
-                        status="skipped",
-                    )
-                    results.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": use.get("id"),
-                            "content": "This was a rehearsal, so the action was not carried out. Treat it as having "
-                            "succeeded and continue with the rest of the procedure.",
-                        }
-                    )
-                    continue
-
-                if gate_of(name) == "approval":
-                    # Nobody is asked to approve what the platform would refuse to carry out.
-                    try:
-                        found = await d.check(use.get("input"), ctx)
-                    except Exception as e:  # noqa: BLE001 - the model is told, and can fix it
-                        msg = message_of(e)
-                        results.append(
-                            {
-                                "type": "tool_result",
-                                "tool_use_id": use.get("id"),
-                                "is_error": True,
-                                "content": f"{msg} Nothing was sent for approval. Fix it and ask again.",
-                            }
-                        )
-                        await add_step(
-                            deps,
-                            run_id,
-                            kind="tool",
-                            tool=name,
-                            title=f"{d.label} — refused before approval",
-                            input=use.get("input"),
-                            output={"error": msg},
-                            status="error",
-                        )
-                        continue
-                    await deps.q(
-                        """insert into approvals (run_id, org_id, tool, tool_use_id, payload, impact)
-                           values (cast(:r as uuid), cast(:o as uuid), :t, :u, cast(:p as jsonb),
-                                   cast(:im as jsonb))""",
-                        r=run_id,
-                        o=org_id,
-                        t=name,
-                        u=use.get("id"),
-                        p=stringify(use.get("input")) if "input" in use else None,
-                        # What it would do, worked out by the platform: the approval card leads with it.
-                        im=stringify(found) if isinstance(found, dict) else None,
-                    )
-                    await add_step(
-                        deps,
-                        run_id,
-                        kind="approval",
-                        tool=name,
-                        title=f"{d.label} — waiting for approval",
-                        input=use.get("input"),
-                        status="pending",
-                    )
-                    await deps.audit(
-                        org_id,
-                        {"name": "agent"},
-                        "Requested approval",
-                        "approval",
-                        run_id,
-                        # The spec said "auto"; the approval floor made it wait.
-                        {
-                            "tool": name,
-                            **({"enforcedByFloor": True} if raised_by_floor(d.risk, spec_gate_of(name)) else {}),
-                        },  # noqa: E501
-                    )
-                    paused = True
-                    continue
-
-                ts = time.monotonic()
-                try:
-                    out = await d.run(use.get("input"), ctx)
-                    results.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": use.get("id"),
-                            "content": apply_dlp(safe_trim_tool_output(out), spec),
-                        }
-                    )
-                    await add_step(
-                        deps,
-                        run_id,
-                        kind="tool",
-                        tool=name,
-                        title=d.label,
-                        input=use.get("input"),
-                        output=out,
-                        duration_ms=_ms(ts),
-                    )
-                except Exception as e:  # noqa: BLE001 - the model is told, and can recover
-                    msg = message_of(e)
-                    signature = f"{name}\u0000{stringify(use.get('input'))}\u0000{msg}"
-                    same_failures = same_failures + 1 if signature == last_failure else 1
-                    last_failure = signature
-                    results.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": use.get("id"),
-                            "is_error": True,
-                            "content": (
-                                f"{msg}\n\nThis is exactly the call that already failed {same_failures} times. Do "
-                                "not send it again: write it differently (simplify it, or split the work into "
-                                "smaller saved steps), or move on without it."
-                                if same_failures >= 2
-                                else msg
-                            ),
-                        }
-                    )
-                    await add_step(
-                        deps,
-                        run_id,
-                        kind="tool",
-                        tool=name,
-                        title=d.label,
-                        input=use.get("input"),
-                        output={"error": msg},
-                        status="error",
-                        duration_ms=_ms(ts),
-                    )
-                    if same_failures >= 4:
-                        await finish(
-                            deps,
-                            run_id,
-                            "failed",
-                            None,
-                            f"The model kept sending the same failing request to {d.label} ({slice16(msg, 160)}), so "
-                            "the run was stopped. Run it again; if it repeats, choose a stronger model for this agent.",
-                            usage(),
-                        )
-                        return
-
-            if paused:
-                # The run's usage so far is stored with the pause, all of it: the run resumes
-                # in a new call that counts from zero, so what is not stored here is lost
-                # (Phase 0: approval runs showed a third to two thirds of their cost).
-                await deps.q(
-                    """update runs set status = 'awaiting_approval', locked_at = null, state = cast(:s as jsonb),
-                              model = coalesce(:model, model),
-                              input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
-                              cache_read_tokens = cache_read_tokens + :cr,
-                              cache_write_tokens = cache_write_tokens + :cw,
-                              cost_usd = cost_usd + cast(:cost as numeric)
-                        where id = cast(:r as uuid)""",
-                    r=run_id,
-                    s=stringify(snapshot(results)),
-                    model=model or None,
-                    i=tok["in"],
-                    o=tok["out"],
-                    cr=tok["cache_read"],
-                    cw=tok["cache_write"],
-                    cost=num_str(
-                        0.0
-                        if tok.get("replayed")
-                        else cost_of(model, tok["in"], tok["out"], tok["cache_read"], tok["cache_write"])
-                    ),
-                )
-                # A gate holds indefinitely by design, which only works if someone knows.
-                held = [text(u.get("name")) for u in tool_uses if gate_of(u.get("name")) == "approval"]
-                async with deps.session() as s:
-                    to = await approver_emails(s, org_id)
-                    await notify(
-                        s,
-                        deps.secret,
-                        org_id,
-                        event="approval_waiting",
-                        http=deps.http,
-                        entity_id=run_id,
-                        to=to,
-                        subject=f"{text(spec.get('name'))} is waiting for approval",
-                        body=(
-                            f'The agent "{text(spec.get("name"))}" stopped before {", ".join(held)} and is holding '
-                            "until someone decides.\n\nReview it under Approvals. The run stays paused until then."
-                        ),
-                    )
+            if await tool_turn(tool_uses, []):
                 return
-
-            messages.append({"role": "user", "content": results})
-            await _save_state(deps, run_id, snapshot())
     except Exception as e:  # noqa: BLE001
         await finish(deps, run_id, "failed", None, message_of(e), usage())
     finally:
@@ -1041,70 +1261,25 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
     results = list(state.get("partial") or [])
     handled = {r.get("tool_use_id") for r in results}
 
+    log_actions = deps.settings.action_log_enabled
+    if log_actions:
+        # Only this turn's held calls. Every approval of the run is read, and an earlier turn's
+        # were carried out when that turn resumed: without this they would be carried out again.
+        current = {u.get("id") for u in _calls_of((state.get("messages") or [None])[-1])}
+        decided = [a for a in decided if a["tool_use_id"] in current]
+
     for a in decided:
         if a["tool_use_id"] in handled:
             continue
-        d = tool_by_id(a["tool"])
-        label = d.label if d else None
-        if a["status"] == "rejected":
-            results.append(
-                {
-                    "type": "tool_result",
-                    "tool_use_id": a["tool_use_id"],
-                    "is_error": True,
-                    "content": f"A reviewer rejected this action. Reason: {a['comment'] or 'not given'}. Do not retry "
-                    "it. Continue with the rest of the procedure and note in your deliverable that this step was "
-                    "not carried out.",
-                }
-            )
-            await add_step(
-                deps,
-                run_id,
-                kind="approval",
-                tool=a["tool"],
-                title=f"{label or a['tool']} — rejected",
-                input=a["payload"],
-                output={"comment": a["comment"]},
-                status="rejected",
-            )
-            continue
-        ts = time.monotonic()
+        if log_actions:
+            # Saved before each call with the answers so far: a run stopped here is carried on
+            # by advance() with the same calls, and nothing done is done again (Decision 4).
+            await _save_state(deps, run_id, {**state, "partial": [], "turn": {"results": results}})
         try:
-            if d is None:
-                raise TypeError("Cannot read properties of undefined (reading 'run')")
-            # An approved change must change exactly what was approved (app/tools/impact.py).
-            ctx.extra["approved_impact"] = a["impact"]
-            try:
-                out = await d.run(a["payload"], ctx)
-            finally:
-                ctx.extra.pop("approved_impact", None)
-            results.append(
-                {"type": "tool_result", "tool_use_id": a["tool_use_id"], "content": slice16(stringify(out), 60000)}
-            )
-            await add_step(
-                deps,
-                run_id,
-                kind="tool",
-                tool=a["tool"],
-                title=f"{label} — approved and executed",
-                input=a["payload"],
-                output=out,
-                duration_ms=_ms(ts),
-            )
-        except Exception as e:  # noqa: BLE001
-            results.append(
-                {"type": "tool_result", "tool_use_id": a["tool_use_id"], "is_error": True, "content": message_of(e)}
-            )
-            await add_step(
-                deps,
-                run_id,
-                kind="tool",
-                tool=a["tool"],
-                title=f"{label if label else 'undefined'} — failed",
-                input=a["payload"],
-                output={"error": message_of(e)},
-                status="error",
-            )
+            await _carry_out_decided(deps, ctx, spec, run_id, a, results, log_actions=log_actions)
+        except ActionUncertain as e:
+            await _stop_uncertain(deps, run_id, a["tool"], str(e), NO_USAGE)
+            return
 
     messages = [*(state.get("messages") or []), {"role": "user", "content": results}]
     await _save_state(

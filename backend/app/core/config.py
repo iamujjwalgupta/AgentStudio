@@ -85,6 +85,12 @@ class Settings(BaseSettings):
     # ADK run starts, no paused one resumes). docs/adr/evidence/phase-1a-plan.md, WS3.
     adk_runtime_enabled: bool = False
 
+    # The action log on the classic engine (Phase 1b stage 3, ADR-006): a side-effecting call
+    # is logged before it runs, and a tool turn is saved before each call, so a resumed run
+    # carries on with the same calls and never repeats one that cannot safely be repeated.
+    # Off by default: off, the engine behaves exactly as before.
+    action_log_enabled: bool = False
+
     # The built React app (frontend/dist), served by the API itself in production so
     # one container is the whole app. Unset in development, where Vite serves it.
     frontend_dist: str | None = None
