@@ -26,7 +26,7 @@ from app.domain.output import contract_of, missing_parts
 from app.domain.output import instruction as contract_instruction
 from app.domain.pricing import cost_of
 from app.domain.providers import DEFAULT_PROVIDER, PROVIDER_LABEL
-from app.engine.actions import ActionUncertain, is_logged, perform
+from app.engine.actions import ActionUncertain, NotYet, is_logged, perform
 from app.engine.context import Deps, ToolContext, message_of
 from app.engine.figures import queries_data, refusal, run_known, untraced
 from app.engine.guardrails import check_rate_limit, dlp_options, mask_pii
@@ -351,6 +351,31 @@ async def _stop_uncertain(deps: Deps, run_id: str, tool: str, message: str, usag
     await finish(deps, run_id, "failed", None, message, usage)
 
 
+async def _put_down(deps: Deps, run_id: str, usage: dict[str, Any]) -> None:
+    """Releases a run that cannot go on yet (NotYet) without ending it: still running, its
+    lease given up, its usage so far kept. Recovery takes it over on a later pass. Not a
+    takeover that failed, so it does not count towards the recovery attempts."""
+    await deps.q(
+        """update runs set locked_at = null, recovery_attempts = greatest(recovery_attempts - 1, 0),
+                  model = coalesce(:model, model),
+                  input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
+                  cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
+                  cost_usd = cost_usd + cast(:cost as numeric)
+            where id = cast(:r as uuid) and status = 'running'""",
+        r=run_id,
+        model=usage.get("model") or None,
+        i=usage["in"],
+        o=usage["out"],
+        cr=usage["cache_read"],
+        cw=usage["cache_write"],
+        cost=num_str(
+            0.0
+            if usage.get("replayed")
+            else cost_of(usage.get("model") or "", usage["in"], usage["out"], usage["cache_read"], usage["cache_write"])
+        ),
+    )
+
+
 async def _on_uncertain(
     deps: Deps,
     run: dict[str, Any],
@@ -480,7 +505,7 @@ async def _carry_out_decided(
             output={"recorded": content} if from_log else out,
             duration_ms=_ms(ts),
         )
-    except ActionUncertain:
+    except (ActionUncertain, NotYet):
         raise
     except Exception as e:  # noqa: BLE001
         results.append(
@@ -548,10 +573,10 @@ async def start_run(
         state["checked"] = True
     row = await deps.one(
         """insert into runs (org_id, agent_id, version, spec, trigger, input, state, started_by, dry_run, inputs,
-                             parent_run_id, chat_id, message, api_key_id, parent_action_key)
+                             parent_run_id, chat_id, message, api_key_id, parent_action_key, resumable)
            values (cast(:org as uuid), cast(:agent as uuid), :version, cast(:spec as jsonb), :trigger, :input,
                    cast(:state as jsonb), cast(cast(:user as text) as uuid), :dry, cast(:inputs as jsonb),
-                   cast(:parent as uuid), cast(:chat as uuid), :message, cast(:key as uuid), :action_key)
+                   cast(:parent as uuid), cast(:chat as uuid), :message, cast(:key as uuid), :action_key, :resumable)
            returning id::text""",
         org=org_id,
         agent=agent_id,
@@ -571,6 +596,7 @@ async def start_run(
         key=api_key_id,
         # The parent's call that started it (invoke_agent under the action log).
         action_key=parent_action_key,
+        resumable=resumable(deps, spec),
     )
     assert row is not None
     run_id: str = row["id"]
@@ -587,6 +613,18 @@ async def start_run(
     else:
         dispatch(advance(deps, run_id, user), run_id)
     return run_id
+
+
+def resumable(deps: Deps, spec: dict[str, Any]) -> bool:
+    """Whether a run started now can be carried on by automatic recovery (runs.resumable,
+    app/engine/recovery.py): every call it makes is logged, so none is repeated. Not a team
+    run (swarm.py keeps no turn) nor another runtime (ADK resumes its own session)."""
+    swarm = spec.get("swarm")
+    return (
+        deps.settings.action_log_enabled
+        and runtime_of(spec) == CLASSIC
+        and not (isinstance(swarm, dict) and truthy(swarm.get("enabled")))
+    )
 
 
 def dispatch(work: Any, run_id: str) -> None:
@@ -1016,6 +1054,8 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 # the run stops (Decision 2).
                 await _on_uncertain(deps, run, text(name), use.get("id"), use.get("input"), e, usage())
                 return True
+            except NotYet:
+                raise  # the run is put down where it is (advance), not told of a failure
             except Exception as e:  # noqa: BLE001 - the model is told, and can recover
                 msg = message_of(e)
                 signature = f"{name}\u0000{stringify(use.get('input'))}\u0000{msg}"
@@ -1108,6 +1148,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         return False
 
     heartbeat = asyncio.get_running_loop().create_task(_heartbeat(deps, run_id))
+    put_down = False
     try:
         # A run stopped partway through a tool turn carries on with it (action log on).
         if open_turn is not None and await tool_turn(*open_turn):
@@ -1295,10 +1336,16 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
 
             if await tool_turn(tool_uses, []):
                 return
+    except NotYet:
+        put_down = True
     except Exception as e:  # noqa: BLE001
         await finish(deps, run_id, "failed", None, message_of(e), usage())
     finally:
         heartbeat.cancel()
+        if put_down:
+            with contextlib.suppress(asyncio.CancelledError):
+                await heartbeat
+            await _put_down(deps, run_id, usage())
 
 
 async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
@@ -1356,6 +1403,10 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
             await _carry_out_decided(deps, ctx, spec, run_id, a, results, log_actions=log_actions)
         except ActionUncertain as e:
             await _on_uncertain(deps, run, a["tool"], a["tool_use_id"], a["payload"], e, NO_USAGE, approval=a)
+            return
+        except NotYet:
+            # Its turn is saved before the call: recovery carries it on once the child is free.
+            await _put_down(deps, run_id, NO_USAGE)
             return
 
     messages = [*(state.get("messages") or []), {"role": "user", "content": results}]

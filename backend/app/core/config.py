@@ -98,6 +98,17 @@ class Settings(BaseSettings):
     # check already raised stays answerable either way.
     outcome_checks_enabled: bool = False
 
+    # Automatic recovery (Phase 1b stage 6, app/engine/recovery.py): a worker in the app that
+    # carries on runs whose worker stopped (its lease ran out) and runs whose decision or
+    # answer was recorded but never acted on. Only runs started with the action log on
+    # (runs.resumable), and only while the action log is on: without the log a resumed run
+    # could repeat what it had already done. Off by default. Safe on several instances: each
+    # run is taken over by one atomic claim.
+    recovery_enabled: bool = False
+    recovery_interval_seconds: float = 60
+    # Takeovers after which a run that keeps stopping is ended instead (a crash loop).
+    recovery_max_attempts: int = 3
+
     # The built React app (frontend/dist), served by the API itself in production so
     # one container is the whole app. Unset in development, where Vite serves it.
     frontend_dist: str | None = None

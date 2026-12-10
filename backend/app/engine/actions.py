@@ -56,6 +56,13 @@ class ActionUncertain(Exception):
         self.attempted_at = attempted_at
 
 
+class NotYet(Exception):
+    """A call that cannot finish yet: what it depends on is held by another worker (a child
+    run whose lease has not run out). Nothing is recorded: the log row stays intended, the
+    run is put down where it is, and recovery picks it up again later (app/engine/recovery.py).
+    Only raised for a call that is safe to repeat (lookup_internal: invoke_agent)."""
+
+
 @dataclass(frozen=True)
 class Performed:
     key: str
@@ -216,6 +223,8 @@ async def perform(
 
     try:
         out = await execute(key)
+    except NotYet:
+        raise  # not a failure: left intended, carried on later under the same key
     except Exception as e:  # noqa: BLE001 - a definite failure: recorded, and the model is told
         msg = message_of(e)
         await _set(deps, key, "failed", error=msg)

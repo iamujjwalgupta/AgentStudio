@@ -75,6 +75,14 @@ async def invoke_agent(input: dict[str, Any], ctx: ToolContext) -> Any:
     if started:
         child_id = started["id"]
         await advance(deps, child_id, delegating)
+        # Still running: another worker holds it (its lease has not run out), or it was put down
+        # itself. Its answer is not known yet, so this call is not answered either: the parent
+        # is put down too and carried on later (app/engine/recovery.py), never told "running".
+        now = await deps.one("select status from runs where id = cast(:r as uuid)", r=child_id)
+        if now and now["status"] == "running":
+            from app.engine.actions import NotYet
+
+            raise NotYet(f"The delegated run {child_id} is still being worked on.")
     else:
         child_id = await start_run(
             deps,

@@ -51,6 +51,8 @@ AFTER_BASELINE: Schema = {
         "review": {"type": "jsonb", "nullable": "YES"},  # 0002
         "cancel_requested_at": {"type": "timestamp with time zone", "nullable": "YES"},  # 0009
         "parent_action_key": {"type": "text", "nullable": "YES"},  # 0010
+        "resumable": {"type": "boolean", "nullable": "NO"},  # 0011
+        "recovery_attempts": {"type": "integer", "nullable": "NO"},  # 0011
     },
     "approvals": {
         "impact": {"type": "jsonb", "nullable": "YES"},  # 0003
