@@ -8,6 +8,7 @@ from urllib.parse import quote, urljoin
 import httpx
 
 from app.domain.skills import skill_name
+from app.engine.actions import OutcomeUnknown, may_have_landed
 from app.engine.context import ToolContext
 from app.export.js import slice16, text, trim, truthy
 from app.llm.access import engine_access
@@ -35,10 +36,13 @@ def strip_html(html: str) -> str:
 
 
 def fetch_error(e: Exception) -> Exception:
-    """What fetch() says when a request does not get an answer."""
+    """What fetch() says when a request does not get an answer. When the request may have
+    reached its target before the answer was lost (a read timeout, a dropped connection), the
+    same words as OutcomeUnknown: under the action log that call is not a plain failure."""
+    kind = OutcomeUnknown if may_have_landed(e) else RuntimeError
     if isinstance(e, httpx.TimeoutException):
-        return RuntimeError("The operation was aborted due to timeout")
-    return RuntimeError("fetch failed")
+        return kind("The operation was aborted due to timeout")
+    return kind("fetch failed")
 
 
 async def _meter(ctx: ToolContext, provider: str, model: str, u: Usage) -> None:

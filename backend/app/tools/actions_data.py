@@ -21,7 +21,7 @@ from uuid import UUID
 import asyncpg
 
 from app.deliverables.model import CHART_CATEGORY_CAP, TABLE_ROW_CAP, format_value, guess_format, humanize, normalize
-from app.engine.actions import retry_since
+from app.engine.actions import OutcomeUnknown, retry_since
 from app.engine.context import ToolContext, message_of
 from app.engine.figures import refusal, run_known, typed_in_query, untraced, untraced_in
 from app.export.js import UNDEFINED, num_str, number, stringify, text, trim, truthy
@@ -399,7 +399,8 @@ async def sql_execute(input: dict[str, Any], ctx: ToolContext) -> Any:
         return await _execute_as_approved(c, trimmed, as_approved, ctx)
     conn = await _connect(secret_of(ctx, c), 15)
     try:
-        r = await pg_select(conn, trimmed)
+        with _may_be_applied():  # one statement, committed as it runs
+            r = await pg_select(conn, trimmed)
         status = (r["status"] or "").split()
         return {
             "connection": c["name"],
@@ -409,6 +410,17 @@ async def sql_execute(input: dict[str, Any], ctx: ToolContext) -> Any:
         }
     finally:
         await conn.close()
+
+
+@contextlib.contextmanager
+def _may_be_applied() -> Any:
+    """Around the moment a change commits: if the connection goes then, the database may have
+    committed it before the answer was lost, so the outcome is unknown (actions.OutcomeUnknown),
+    in the same words. Lost before that, the transaction is rolled back: a definite failure."""
+    try:
+        yield
+    except (asyncpg.PostgresConnectionError, OSError) as e:
+        raise OutcomeUnknown(message_of(e)) from e
 
 
 async def _execute_as_approved(c: dict[str, Any], trimmed: str, approved: dict[str, Any], ctx: ToolContext) -> Any:
@@ -430,7 +442,8 @@ async def _execute_as_approved(c: dict[str, Any], trimmed: str, approved: dict[s
                 f"{approved.get('count')} approved), so nothing was changed. Check the data again and ask for a new "
                 "approval if the change is still needed."
             )
-        await t.commit()
+        with _may_be_applied():
+            await t.commit()
     finally:
         await conn.close()
     status = (r["status"] or "").split()
@@ -501,7 +514,8 @@ async def _execute_marked(
             await conn.execute(
                 f"update {MARKS} set command = $2, row_count = $3 where action_key = $1", key, command, count
             )
-            await t.commit()
+            with _may_be_applied():
+                await t.commit()
         except RuntimeError:
             raise
         except BaseException:

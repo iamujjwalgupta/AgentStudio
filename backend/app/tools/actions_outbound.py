@@ -23,7 +23,7 @@ from urllib.parse import parse_qsl, quote, quote_plus, urljoin, urlsplit, urluns
 
 import httpx
 
-from app.engine.actions import CannotTell, retry_since
+from app.engine.actions import GATEWAY_UNKNOWN, CannotTell, OutcomeUnknown, retry_since
 from app.engine.context import ToolContext
 from app.export.js import stringify, text, truthy
 from app.integrations import redis_store
@@ -85,6 +85,12 @@ async def safe_fetch(
     except httpx.HTTPError as e:
         raise fetch_error(e) from None
     raise RuntimeError("fetch failed")
+
+
+def _refused(res: httpx.Response, message: str) -> Exception:
+    """A write's error answer. A gateway answering for a target that did not (502, 504) does not
+    say the change was not made: the same words, as an unknown outcome."""
+    return OutcomeUnknown(message) if res.status_code in GATEWAY_UNKNOWN else RuntimeError(message)
 
 
 def _body_text(res: httpx.Response) -> str:
@@ -156,6 +162,10 @@ async def http_request(input: dict[str, Any], ctx: ToolContext) -> Any:
         # The API deduplicates on it (call_class.py): a repeat after a run stopped is one call.
         headers[text(cfg.get("idempotencyHeader") or "Idempotency-Key")] = text(key)
     res = await safe_fetch(ctx, method, url, headers=headers, content=content, seconds=30)
+    if key and method.upper() not in READS and res.status_code in GATEWAY_UNKNOWN:
+        # A gateway answered for a target that did not: the change may have been made. Under the
+        # action log that is an unknown outcome, not an answer the model may act on by retrying.
+        raise OutcomeUnknown(f"{method.upper()} {url} got HTTP {res.status_code} from a gateway, not from the API")
     raw = _body_text(res)
     try:
         parsed: Any = json_parse(raw)
@@ -196,7 +206,15 @@ def _send_mail(
     with smtp:
         if user:
             smtp.login(user, password)
-        refused = smtp.send_message(msg)
+        try:
+            refused = smtp.send_message(msg)
+        except smtplib.SMTPServerDisconnected as e:
+            # Lost while the message was being handed over: the server may have taken it.
+            raise OutcomeUnknown(str(e) or type(e).__name__) from e
+        except smtplib.SMTPException:
+            raise  # refused by the server, or not sendable as asked: a definite failure
+        except OSError as e:  # the socket dropped or timed out mid-message: the same
+            raise OutcomeUnknown(str(e) or type(e).__name__) from e
     recipients = [addr for _, addr in getaddresses([to]) if addr]
     return {"messageId": msg["Message-ID"], "accepted": [r for r in recipients if r not in refused]}
 
@@ -233,7 +251,7 @@ async def post_message(input: dict[str, Any], ctx: ToolContext) -> Any:
     res = await _post_json(ctx, secret_of(ctx, c), {"text": input.get("text")}, None)
     out = _body_text(res)
     if not res.is_success:
-        raise RuntimeError(f"Slack rejected the message: {out}")
+        raise _refused(res, f"Slack rejected the message: {out}")
     return {"posted": True, "channel": config_of(c).get("channel") or c["name"]}
 
 
@@ -251,7 +269,7 @@ async def post_teams_message(input: dict[str, Any], ctx: ToolContext) -> Any:
     }
     res = await _post_json(ctx, secret_of(ctx, c), payload, 15)
     if not res.is_success:
-        raise RuntimeError(f"Teams webhook rejected the message: {_body_text(res) or f'HTTP {res.status_code}'}")
+        raise _refused(res, f"Teams webhook rejected the message: {_body_text(res) or f'HTTP {res.status_code}'}")
     return {"posted": True, "channel": c["name"]}
 
 
@@ -284,7 +302,7 @@ async def s3_upload_file(input: dict[str, Any], ctx: ToolContext) -> Any:
     except httpx.HTTPError as e:
         raise fetch_error(e) from None
     if not res.is_success:
-        raise RuntimeError(f"S3 upload failed: {_body_text(res) or f'HTTP {res.status_code}'}")
+        raise _refused(res, f"S3 upload failed: {_body_text(res) or f'HTTP {res.status_code}'}")
     return {"uploaded": True, "bucket": config["bucket"], "key": input.get("key"), "url": url}
 
 
@@ -354,7 +372,7 @@ async def jira_create_issue(input: dict[str, Any], ctx: ToolContext) -> Any:
         errs = joined or stringify(
             data.get("errors") if isinstance(data, dict) and data.get("errors") else f"HTTP {res.status_code}"
         )  # noqa: E501
-        raise RuntimeError(f"Jira issue creation failed: {errs}")
+        raise _refused(res, f"Jira issue creation failed: {errs}")
     return {"id": data.get("id"), "key": data.get("key"), "url": f"{host}/browse/{text(data.get('key'))}"}
 
 
@@ -480,7 +498,7 @@ async def github_create_issue(input: dict[str, Any], ctx: ToolContext) -> Any:
     )
     data = _json_or_empty(res)
     if not res.is_success:
-        raise RuntimeError(f"GitHub issue creation failed: {data.get('message') or f'HTTP {res.status_code}'}")
+        raise _refused(res, f"GitHub issue creation failed: {data.get('message') or f'HTTP {res.status_code}'}")
     return {
         "number": data.get("number"),
         "title": data.get("title"),
