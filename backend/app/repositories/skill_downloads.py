@@ -9,6 +9,7 @@ step is audited, and admins hear of new requests by email and Slack."""
 import json
 from typing import Any
 
+import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -62,6 +63,7 @@ async def create_request(
     reason: Any,
     secret: str,
     app_url: str,
+    http: httpx.AsyncClient | None = None,
 ) -> dict[str, Any]:
     why = trim(js_text(reason if reason is not None else ""))
     if not why:
@@ -123,6 +125,7 @@ async def create_request(
         body=f'{user["name"]} would like to download "{skill["label"]}" as a file.\n\nReason: {why}{link}',
         to=await admin_emails(session, org_id),
         entity_id=request["id"],
+        http=http,
     )
     return _times(request)
 
@@ -187,6 +190,7 @@ async def decide_request(
     note: str,
     secret: str,
     app_url: str,
+    http: httpx.AsyncClient | None = None,
 ) -> None:
     req = (
         await _one(
@@ -267,6 +271,7 @@ async def decide_request(
         body=body,
         to=[req["requester_email"]] if req["requester_email"] else [],
         entity_id=request_id,
+        http=http,
     )
 
 

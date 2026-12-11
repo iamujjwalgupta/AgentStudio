@@ -25,6 +25,7 @@ from app.integrations.redis_store import test_redis
 from app.integrations.s3 import test_s3
 from app.llm.access import AccessError, Keys, engine_access
 from app.llm.calls import gemini_key_check, test_model_key
+from app.staging import sink
 
 TEST_MESSAGE = "Agent Studio connection test — you can ignore this."
 
@@ -149,6 +150,8 @@ async def test_connection(
         if kind == "slack":
             return await _webhook(http, secret, {"text": TEST_MESSAGE}, "Test message posted")
         if kind == "smtp":
+            if sink.armed():  # a staging drill: no connection to a real mail server
+                return {"ok": True, "detail": "Staging drill: the mail server was not contacted"}
             try:
                 await asyncio.to_thread(_smtp_check, config, secret)
             except smtplib.SMTPResponseException as e:

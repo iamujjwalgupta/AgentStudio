@@ -81,6 +81,7 @@ async def invite_member(body: InviteIn, request: Request, user: CurrentUser, ses
         session,
         settings.auth_secret.get_secret_value(),
         user.org_id,
+        http=request.app.state.http,
         event="invitation",
         entity_id=inv["id"],
         to=[inv["email"]],

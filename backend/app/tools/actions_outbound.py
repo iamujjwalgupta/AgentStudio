@@ -30,6 +30,7 @@ from app.integrations import redis_store
 from app.integrations.s3 import sign_request
 from app.sandbox.js import JsonError, json_parse, rx
 from app.security.ssrf import assert_safe_url
+from app.staging import sink
 from app.tools.actions_basic import clip, fetch_error
 from app.tools.actions_data import config_of, conn_of, secret_of
 from app.tools.call_class import READS, http_retries
@@ -186,7 +187,12 @@ def _send_mail(
     config: dict[str, Any], password: str, to: str, subject: str, body: str, key: str | None = None
 ) -> dict[str, Any]:
     """As nodemailer's sendMail: implicit TLS when `secure`, otherwise STARTTLS when the
-    server offers it; HTML when the body looks like HTML."""
+    server offers it; HTML when the body looks like HTML. In a staging drill it is kept as a
+    file and never sent (app/staging/sink.py)."""
+    if sink.armed():
+        sink.keep("email", to=to, subject=subject, body=body)
+        accepted = [addr for _, addr in getaddresses([to]) if addr]
+        return {"messageId": f"<drill-{uuid.uuid4().hex}@agent-studio>", "accepted": accepted}
     host, port = str(config.get("host") or ""), int(float(config.get("port") or 587))
     user = config.get("user") or ""
     sender = config.get("from") or user

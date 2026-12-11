@@ -58,6 +58,7 @@ async def share_agent(body: ShareIn, request: Request, user: CurrentUser, sessio
         session,
         request.app.state.settings.auth_secret.get_secret_value(),
         to["org_id"],
+        http=request.app.state.http,
         event="share_received",
         entity_id=share["id"],
         to=[to["email"]],

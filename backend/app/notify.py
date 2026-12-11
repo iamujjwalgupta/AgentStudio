@@ -7,6 +7,8 @@ use), so nothing new has to be configured. Two rules hold throughout:
    because the mail server was down.
 2. Every attempt is recorded in `notifications`, including the ones skipped for
    want of a connection, so a notification that never arrived can be explained.
+3. In a staging drill (app/staging/sink.py) nothing is sent by SMTP, nor by a client of
+   its own: the notice is kept as a file and recorded as skipped.
 """
 
 import asyncio
@@ -20,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.security.crypto import decrypt
+from app.staging import sink
 
 log = structlog.get_logger()
 
@@ -47,6 +50,7 @@ DEFAULTS: dict[str, list[Channel]] = {
 
 SMTP_TIMEOUT = 20
 SLACK_TIMEOUT = 10
+DRILL_KEPT = "Staging drill: kept as a file, not sent."
 
 
 async def _channels_for(session: AsyncSession, org_id: str, event: str) -> list[Channel]:
@@ -111,6 +115,9 @@ async def _connection(session: AsyncSession, org_id: str, kind: str) -> dict[str
 
 def _send_mail(config: dict[str, Any], password: str, to: list[str], subject: str, body: str) -> None:
     """As nodemailer: implicit TLS when `secure`, otherwise STARTTLS when the server offers it."""
+    if sink.armed():  # a staging drill: never by SMTP, whoever calls
+        sink.keep("email", to=to, subject=subject, body=body)
+        return
     host, port = str(config.get("host") or ""), int(config.get("port") or 587)
     user = config.get("user") or ""
     msg = EmailMessage()
@@ -162,8 +169,12 @@ async def _send_email(
     config = c["config"] if isinstance(c["config"], dict) else {}
     password = decrypt(c["secret_enc"], secret) if c["secret_enc"] else ""
     try:
+        drill = sink.armed()
         await asyncio.to_thread(_send_mail, config, password, to, subject, body)
-        await _log(session, org_id, event, "email", "sent", "", who, subject, entity_id)
+        if drill:
+            await _log(session, org_id, event, "email", "skipped", DRILL_KEPT, who, subject, entity_id)
+        else:
+            await _log(session, org_id, event, "email", "sent", "", who, subject, entity_id)
     except Exception as e:  # noqa: BLE001 - recorded, never raised
         await _log(session, org_id, event, "email", "failed", str(e) or type(e).__name__, who, subject, entity_id)
 
@@ -190,6 +201,9 @@ async def _send_slack(
         payload = {"text": f"*{subject}*\n{body}"}
         if http is not None:
             res = await http.post(url, json=payload, timeout=SLACK_TIMEOUT)
+        elif sink.armed():  # a staging drill, and no drill client to send through: kept
+            sink.keep("slack", to=where, subject=subject, body=body)
+            return await _log(session, org_id, event, "slack", "skipped", DRILL_KEPT, where, subject, entity_id)
         else:
             async with httpx.AsyncClient(timeout=SLACK_TIMEOUT) as client:
                 res = await client.post(url, json=payload)

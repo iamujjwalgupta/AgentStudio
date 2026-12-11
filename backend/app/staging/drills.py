@@ -33,6 +33,7 @@ import httpx
 import structlog
 
 from app.engine import actions
+from app.staging import sink
 
 log = structlog.get_logger(__name__)
 
@@ -177,4 +178,10 @@ def install(state: Any, storage_root: Path, delay: float, timeout: httpx.Timeout
     root.mkdir(parents=True, exist_ok=True)
     state.http = httpx.AsyncClient(transport=DrillTransport(root, delay), timeout=timeout, follow_redirects=True)
     state.fault = fault_at(root)
+    sink.arm(root)  # email, and Slack without the client: kept, never sent
     log.warning("drills.on", note="model and outbound calls are scripted in this process; drill crashes are armed")
+
+
+def uninstall() -> None:
+    """When the drill app stops: nothing is kept in place of sending any more."""
+    sink.disarm()

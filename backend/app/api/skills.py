@@ -275,6 +275,7 @@ async def post_download_request(
             reason=body.reason,
             secret=_secret(request),
             app_url=request.app.state.settings.app_url,
+            http=request.app.state.http,
         )
     except DownloadRefused as e:
         await session.commit()  # lapsed approvals were marked expired
@@ -318,6 +319,7 @@ async def post_decision(
             note=slice16(trim(js_text(body.note if body.note is not None else "")), 500),
             secret=_secret(request),
             app_url=request.app.state.settings.app_url,
+            http=request.app.state.http,
         )
     except DownloadRefused as e:
         raise HTTPException(status_code=e.status, detail=e.message) from None

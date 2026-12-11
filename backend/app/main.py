@@ -101,6 +101,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ):
                 yield
         finally:
+            if settings.staging_drills_enabled:
+                from app.staging import drills
+
+                drills.uninstall()
             await app.state.http.aclose()
             await app.state.tracing.stop()
             await app.state.engine.dispose()
