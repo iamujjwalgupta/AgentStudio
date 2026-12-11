@@ -95,7 +95,7 @@ def origin_of(request: Request) -> str:
 
 
 def unfinished(status: str) -> bool:
-    return status in ("running", "awaiting_approval")
+    return status in ("running", "awaiting_approval", "awaiting_outcome_check")
 
 
 MESSAGES = {
@@ -104,6 +104,9 @@ MESSAGES = {
     "again later.",
     "completed": "Finished.",
     "rejected": "Stopped: a person rejected an action the agent wanted to take.",
+    "awaiting_outcome_check": "The agent is waiting for a person to confirm whether an action happened. Ask the "
+    "statusUrl again later.",
+    "cancelled": "Stopped: someone cancelled the run. Anything it had already carried out was not undone.",
 }
 
 
@@ -255,7 +258,18 @@ async def describe(agent_id: str, request: Request, session: Session) -> dict | 
             "runId": {"type": "string"},
             "agentId": {"type": "string"},
             "agentName": {"type": "string"},
-            "status": {"type": "string", "enum": ["running", "awaiting_approval", "completed", "failed", "rejected"]},
+            "status": {
+                "type": "string",
+                "enum": [
+                    "running",
+                    "awaiting_approval",
+                    "awaiting_outcome_check",
+                    "completed",
+                    "failed",
+                    "rejected",
+                    "cancelled",
+                ],
+            },
             "message": {"type": "string", "description": "Where the run has got to, in words."},
             "output": {
                 "type": "string",
@@ -349,7 +363,7 @@ async def describe(agent_id: str, request: Request, session: Session) -> dict | 
                     },
                     "responses": {
                         "200": {
-                            "description": "The run has finished (completed, failed or rejected).",
+                            "description": "The run has finished (completed, failed, rejected or cancelled).",
                             "content": {"application/json": {"schema": run_schema}},
                         },
                         "202": {

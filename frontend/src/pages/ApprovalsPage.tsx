@@ -5,7 +5,7 @@ import { useApprovals, useDecideApproval, useSkillDownloads } from "@/api/querie
 import { useCurrentUser } from "@/app/RequireAuth";
 import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
 import { AlertIcon, BookIcon, CheckIcon, ClockIcon, CrossIcon, ShieldIcon } from "@/components/icons";
-import { OutcomeCheckCard, checkTitle, decisionLabel, isOutcomeCheck } from "@/components/OutcomeCheck";
+import { OutcomeCheckCard, checkTitle, decisionLabel, isOutcomeCheck, isWithdrawn } from "@/components/OutcomeCheck";
 import { Pagination } from "@/components/Pagination";
 import SkillFromCorrectionModal, { type CorrectionModalContext } from "@/components/SkillFromCorrectionModal";
 import { SkillDownloadRequests } from "@/components/SkillDownloadRequests";
@@ -452,7 +452,7 @@ export function ApprovalsPage() {
                     <Link className="btn sm al-run" to={`/runs/${a.run_id}`}>
                       Run
                     </Link>
-                    {a.status === "rejected" && !isOutcomeCheck(a) && (
+                    {a.status === "rejected" && !isOutcomeCheck(a) && !isWithdrawn(a) && (
                       <button
                         className="icon-act"
                         title="Turn this rejection into a skill"

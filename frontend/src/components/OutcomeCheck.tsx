@@ -42,7 +42,19 @@ export const ANSWERED: Record<OutcomeAnswer, { label: string; cls: string }> = {
 };
 
 /** How a decided row reads: an answer for a check, the decision otherwise. */
-export function decisionLabel(a: { kind?: ApprovalKind; status: string; impact?: Impact | null }) {
+/** Withdrawn because its run was cancelled (ADR-005 §2.7): nobody decided it. */
+export function isWithdrawn(a: { status: string; comment?: string | null; decided_by?: string | null }) {
+  return a.status === "rejected" && a.comment === "cancelled" && !a.decided_by;
+}
+
+export function decisionLabel(a: {
+  kind?: ApprovalKind;
+  status: string;
+  impact?: Impact | null;
+  comment?: string | null;
+  decided_by?: string | null;
+}) {
+  if (isWithdrawn(a)) return { label: "Withdrawn — run cancelled", cls: "grey" };
   if (isOutcomeCheck(a)) {
     const answer = checkOf(a).answer;
     return answer ? ANSWERED[answer] : { label: a.status === "approved" ? "Happened" : "Answered", cls: "grey" };

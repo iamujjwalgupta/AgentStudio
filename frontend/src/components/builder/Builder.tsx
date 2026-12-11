@@ -871,6 +871,7 @@ export function StatusPill({ status }: { status: string }) {
     awaiting_outcome_check: "amber",
     failed: "red",
     rejected: "red",
+    cancelled: "grey",
   };
   const label: Record<string, string> = {
     completed: "Completed",
@@ -879,6 +880,7 @@ export function StatusPill({ status }: { status: string }) {
     awaiting_outcome_check: "Waiting for a check",
     failed: "Failed",
     rejected: "Rejected",
+    cancelled: "Cancelled",
   };
   return <span className={`pill ${map[status] || "grey"}`}>{label[status] || status}</span>;
 }

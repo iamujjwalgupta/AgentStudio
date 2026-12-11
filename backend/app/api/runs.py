@@ -18,7 +18,7 @@ from app.domain.output import contract_of
 from app.domain.schedule import to_iso_string
 from app.domain.spec import empty_spec
 from app.engine.context import Deps
-from app.engine.orchestrator import RunRefused
+from app.engine.orchestrator import OPEN, RunRefused, add_step, request_cancel
 from app.engine.run_start import Refused, is_uuid, start_agent_run
 from app.export.js import stringify
 from app.export.prompt import normalise_inputs
@@ -29,7 +29,7 @@ from app.tools.catalog import TOOLS
 
 router = APIRouter(tags=["runs"])
 
-FINISHED = ("completed", "failed", "rejected")
+FINISHED = ("completed", "failed", "rejected", "cancelled")
 
 
 def js_value(v: Any) -> Any:
@@ -198,6 +198,49 @@ async def get_run(run_id: str, user: CurrentUser, session: Session) -> dict | JS
         # What the run was to hand back (app/domain/output.py): its main deliverable is shown first.
         "contract": contract_of(run["spec"] if isinstance(run["spec"], dict) else {}).as_json(),
     }
+
+
+CANNOT_CANCEL = "Only the person who started this run, the workspace owner, admins and approvers can cancel it."
+ENDED = "This run has already ended."
+
+
+def may_cancel(user: Any, started_by: str | None) -> bool:
+    return started_by == user.id or user.is_owner or user.role in ("admin", "approver")
+
+
+@router.post("/runs/{run_id}/cancel", operation_id="cancelRun", response_model=None)
+async def cancel(run_id: str, request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
+    """Cancel a run (ADR-005 §2.7). A run waiting for a person ends at once, its pending
+    approvals withdrawn; a run being worked on stops before its next model or tool call. What it
+    already did is not undone. Answers {status}: "cancelled", or "running" until its worker
+    stops. 404 no such run, 403 not allowed, 409 already ended."""
+    run = (
+        await _one(
+            session,
+            """select id, status, started_by from runs where id = cast(:r as uuid) and org_id = cast(:o as uuid)""",
+            r=run_id,
+            o=user.org_id,
+        )
+        if is_uuid(run_id)
+        else None
+    )
+    if not run:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    deps = Deps.of(request.app)
+    actor = {"id": user.id, "name": user.name}
+    if not may_cancel(user, run["started_by"]):
+        await deps.audit(user.org_id, actor, "Run cancel refused", "run", run_id, {"reason": CANNOT_CANCEL})
+        return JSONResponse({"error": CANNOT_CANCEL}, status_code=403)
+    if run["status"] not in OPEN:
+        return JSONResponse({"error": ENDED, "status": run["status"]}, status_code=409)
+    await session.commit()  # nothing of this session's is held while the run is stopped
+    await add_step(deps, run_id, kind="approval", title=f"Cancel requested by {user.name}", status="rejected")
+    status = await request_cancel(deps, run_id)
+    if status is None:
+        now = await _one(session, "select status from runs where id = cast(:r as uuid)", r=run_id)
+        return JSONResponse({"error": ENDED, "status": (now or {}).get("status")}, status_code=409)
+    await deps.audit(user.org_id, actor, "Cancelled run", "run", run_id, {"status": status, "was": run["status"]})
+    return {"status": status}
 
 
 def _event(name: str, data: Any) -> bytes:

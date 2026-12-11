@@ -86,6 +86,7 @@ export function RunsPage() {
         { key: "completed", label: "Succeeded", value: summary.completed, tone: "ok" },
         ...(summary.needs_review ? [{ key: "needs_review", label: "Needs review", value: summary.needs_review, tone: "warn" }] : []),
         ...(summary.stuck ? [{ key: "stuck", label: "Stopped responding", value: summary.stuck, tone: "warn" }] : []),
+        ...(summary.cancelled ? [{ key: "cancelled", label: "Cancelled", value: summary.cancelled }] : []),
       ]
     : [];
   const totalPages = Math.max(1, Math.ceil(total / pageSize));

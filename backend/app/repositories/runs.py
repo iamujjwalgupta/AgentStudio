@@ -32,7 +32,7 @@ _AGENT_ID = re.compile(r"^[0-9a-f-]{36}$", re.I)
 @dataclass
 class RunFilters:
     q: str = ""
-    status: str = ""  # running | awaiting_approval | completed | failed | rejected | stuck
+    status: str = ""  # running | awaiting_approval | completed | failed | rejected | cancelled | stuck
     trigger: str = ""  # manual | schedule | api | team | rehearsal | test
     agent_id: str = ""
     days: float = 30  # 0 = all time
@@ -147,6 +147,7 @@ async def run_summary(session: AsyncSession, org_id: str, f: RunFilters) -> dict
                           count(*) filter (where r.status = 'awaiting_approval')::int as waiting,
                           count(*) filter (where r.status = 'failed')::int as failed,
                           count(*) filter (where r.status = 'rejected')::int as rejected,
+                          count(*) filter (where r.status = 'cancelled')::int as cancelled,
                           count(*) filter (where r.status = 'completed'
                             and coalesce(r.review->>'status', '') <> 'needs_review')::int as completed,
                           count(*) filter (where r.status = 'completed'

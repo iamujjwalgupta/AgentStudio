@@ -247,7 +247,7 @@ def follow_up_context(turns: list[dict[str, Any]], views: list[str] | None = Non
     the agent answered and the headline of what it presented. Kept short: the agent can
     re-read files and re-query data for detail."""
     views = views or []
-    done = [t for t in turns if t["status"] in ("completed", "failed", "rejected")]
+    done = [t for t in turns if t["status"] in ("completed", "failed", "rejected", "cancelled")]
     if not done:
         return ""
     recent = done[-6:]

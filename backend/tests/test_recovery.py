@@ -279,7 +279,7 @@ async def test_a_run_waiting_for_an_answer_is_left_waiting(ws, ledger, scratch):
     [
         ("happened", "completed", "x", "confirmed_done"),
         ("did_not_happen", "completed", "xx", "done"),
-        ("stop", "failed", "x", "uncertain"),
+        ("stop", "cancelled", "x", "uncertain"),
     ],
 )
 async def test_an_answer_recorded_but_never_acted_on_is_acted_on_once(ws, ledger, scratch, answer, status, marks, log):

@@ -116,6 +116,8 @@ async def invoke_agent(input: dict[str, Any], ctx: ToolContext) -> Any:
             "note": f'The delegated agent "{target["name"]}" requested a gated action that requires human review. It '
             "is waiting in the workspace Approvals queue.",
         }
+    if child["status"] == "cancelled":
+        raise RuntimeError(f'Delegated agent "{target["name"]}" was cancelled before it finished.')
     if child["status"] == "failed":
         raise RuntimeError(
             f'Delegated agent "{target["name"]}" failed: {child["error"] or "Execution terminated unexpectedly"}'

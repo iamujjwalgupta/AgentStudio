@@ -298,6 +298,7 @@ export type RunSummary = {
   rejected: number;
   completed: number;
   needs_review?: number;
+  cancelled?: number;
   cost: number;
   avg_seconds: number;
   agents: { id: string; name: string; n: number }[];
@@ -643,6 +644,8 @@ export type RunDetail = {
     cache_read_tokens: number;
     cache_write_tokens: number;
     cost_usd: string | number;
+    /** Set once someone asked the run to stop (ADR-005 §2.7). */
+    cancel_requested_at?: string | null;
   };
   steps: RunStep[];
   approvals: RunApproval[];

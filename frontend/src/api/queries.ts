@@ -563,6 +563,22 @@ export function useRun(id: string) {
   });
 }
 
+/** Cancels a run: one waiting for a person ends at once, one being worked on stops before
+ * its next step. What it already did is not undone. */
+export function useCancelRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ status: string }>(`/runs/${encodeURIComponent(id)}/cancel`, { method: "POST", body: "{}" }),
+    onSettled: (_r, _e, id) =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: runKey(id) }),
+        qc.invalidateQueries({ queryKey: APPROVALS_KEY }),
+        qc.invalidateQueries({ queryKey: ["nav-counts"] }),
+      ]),
+  });
+}
+
 /** What the run form asks for: the agent's inputs, from the version it will run. */
 export function useRunForm(agentId: string) {
   return useQuery({

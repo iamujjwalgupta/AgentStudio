@@ -182,8 +182,12 @@ async def invoke_worker(
     prompt: Any,
     user: dict[str, Any],
 ) -> dict[str, Any]:
-    """Runs one worker: a child run of a workspace agent, or an outside agent over A2A."""
-    from app.engine.orchestrator import start_run
+    """Runs one worker: a child run of a workspace agent, or an outside agent over A2A. A step
+    boundary: no worker is started for a team run someone cancelled."""
+    from app.engine.orchestrator import RunCancelled, cancel_requested, start_run
+
+    if await cancel_requested(deps, parent_run_id):
+        raise RunCancelled(parent_run_id)
 
     endpoint = worker.get("endpointUrl")
     if (worker.get("type") == "external" or truthy(endpoint)) and truthy(endpoint):
@@ -283,7 +287,12 @@ def _usage(model: str, i: int = 0, o: int = 0) -> dict[str, Any]:
 async def _metered_step(
     deps: Deps, access: Any, run: dict[str, Any], system: str, messages: list[Any], tools: list[Any], max_tokens: int
 ) -> Any:  # noqa: E501
-    """meteredStep: refuses past a usage limit, and records what the step used."""
+    """meteredStep: refuses past a usage limit, and records what the step used. A step
+    boundary: a team run someone cancelled stops here (orchestrator.RunCancelled)."""
+    from app.engine.orchestrator import RunCancelled, cancel_requested
+
+    if await cancel_requested(deps, run["id"]):
+        raise RunCancelled(run["id"])
     async with deps.session() as s:
         await assert_within_limits(s, deps.secret, run["org_id"], access.engine, run["agent_id"])
     out = await model_step(deps.http, access, system, messages, max_tokens, tools)
@@ -310,7 +319,7 @@ def _texts(content: list[dict[str, Any]]) -> str:
 
 
 async def execute_swarm_run(deps: Deps, run: dict[str, Any], user: dict[str, Any]) -> None:
-    from app.engine.orchestrator import engine_of
+    from app.engine.orchestrator import NO_USAGE, RunCancelled, engine_of, finish_cancelled
 
     run_id = run["id"]
     spec = run["spec"]
@@ -340,6 +349,8 @@ async def execute_swarm_run(deps: Deps, run: dict[str, Any], user: dict[str, Any
             await _sequential(deps, run, user, workers, supervisor, model)
         else:
             await _router(deps, run, user, workers, supervisor, access, model)
+    except RunCancelled:
+        await finish_cancelled(deps, run_id, NO_USAGE)
     except Exception as e:  # noqa: BLE001
         await _finish(deps, run_id, "failed", None, message_of(e), _usage(model))
 

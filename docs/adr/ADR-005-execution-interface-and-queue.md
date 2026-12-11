@@ -226,3 +226,13 @@ Accepted by the programme on 2026-12-10, **pending Tech Architect sign-off**. Ev
 2. **Recovery:** the sweeper claims an expired lease, then calls the runtime's `resume`. Tested with ADK in Spike 2 at four kill points.
 3. **The lease is the single-writer guarantee** that ADK's session store lacks (ADR-002 §2.5).
 4. **Cancel** is also the "Stop the run instead" answer to an outcome check, pending decision D1 in `evidence/outcome-check-ux-draft.md`.
+
+## Deviation in Phase 1b (2026-12-11)
+
+**The `Executor` interface (§2.1–2.2), the job table (§2.3) and its separate worker (§2.5) were not built.** Decided by the programme on 2026-12-11.
+
+**Why.** Recovery is already in the app (`backend/app/engine/recovery.py`, Phase 1b stage 6). A lease on the run (`runs.locked_at` + `runs.lease_owner`) gives one writer per run. The app instances share the backlog through `FOR UPDATE SKIP LOCKED` claims. A stopping instance hands its runs back, and each instance carries at most `RECOVERY_MAX_IN_FLIGHT` runs at once. That worker passed the recovery and load tests (`test_recovery*.py`) and the two-process local drill (`backend/drills/run.py`): 32 of 32 crashes recovered, no duplicates and no lock waits. A separate queue would duplicate the leases, claims and hand-back it already has.
+
+**What still applies.** §2.4 claiming and §2.6 recovery, in the in-app form above. §2.7 cancellation is built on `runs.cancel_requested_at`, as written. Runs stop at a step boundary (`orchestrator.request_cancel`, `POST /api/runs/{id}/cancel`), and amendment 4 is built: "stop" at an outcome check ends the run `cancelled`.
+
+**Revisit if** sources other than agent runs (§2.8) need durable dispatch, or one instance's in-flight cap stops covering the backlog.

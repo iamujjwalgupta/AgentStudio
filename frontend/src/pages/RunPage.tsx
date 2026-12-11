@@ -2,9 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, type RunApproval, type RunDetail, type RunStep } from "@/api/client";
-import { runKey, useDecideApproval, useRun } from "@/api/queries";
+import { runKey, useCancelRun, useDecideApproval, useRun } from "@/api/queries";
 import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
-import { OutcomeCheckCard, checkTitle, decisionLabel, isOutcomeCheck } from "@/components/OutcomeCheck";
+import { OutcomeCheckCard, checkTitle, decisionLabel, isOutcomeCheck, isWithdrawn } from "@/components/OutcomeCheck";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
 import { ResultSummary } from "@/components/ResultSummary";
 import { RunFiles } from "@/components/RunFiles";
@@ -33,6 +33,12 @@ import { duration, money, statusOf, tokensText, TRIGGER, triggerKind } from "@/l
  * app's run page (src/components/RunView.tsx). It stays live from the run's feed,
  * and reads the run again every few seconds if the feed drops.
  */
+
+// A run that has not ended, so can still be cancelled.
+const OPEN = new Set(["running", "awaiting_approval", "awaiting_outcome_check"]);
+const CANCEL_CONFIRM =
+  "Cancel this run? It stops before its next step and any approvals it is waiting for are withdrawn. " +
+  "Anything it has already carried out (messages sent, records changed) is not undone.";
 
 const RISK: Record<string, string> = { high: "High risk", medium: "Medium risk", low: "Low risk" };
 const when = (iso?: string | null) =>
@@ -113,6 +119,7 @@ export function RunPage() {
   const q = useRun(id);
   const polling = useRunFeed(id, q.refetch);
   const decide = useDecideApproval();
+  const cancel = useCancelRun();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ text: string; href?: string; link?: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -124,13 +131,15 @@ export function RunPage() {
   const [copied, setCopied] = useState(false);
   const [, tick] = useState(0);
   const running = q.data?.run.status === "running" && !q.data.run.stuck;
+  const unended = OPEN.has(q.data?.run.status ?? "");
+  const cancelling = unended && !!q.data?.run.cancel_requested_at;
 
-  // Read again every few seconds when the feed is not available.
+  // Read again every few seconds when the feed is not available, or while a cancel lands.
   useEffect(() => {
-    if (!polling || !running) return;
+    if (!((polling && running) || cancelling)) return;
     const t = setInterval(() => q.refetch(), 4000);
     return () => clearInterval(t);
-  }, [polling, running, q]);
+  }, [polling, running, cancelling, q]);
 
   // A running clock for "so far".
   useEffect(() => {
@@ -210,6 +219,17 @@ export function RunPage() {
     );
   }
 
+  function onCancel() {
+    if (!window.confirm(CANCEL_CONFIRM)) return;
+    setActionError(null);
+    setNotice(null);
+    // The page's own banner says what became of it (cancelled, or stopping at its next step).
+    cancel.mutate(run.id, {
+      onSuccess: () => q.refetch(),
+      onError: (e) => setActionError(e.message || "The run could not be cancelled."),
+    });
+  }
+
   function download() {
     const url = URL.createObjectURL(new Blob([run.output ?? ""], { type: "text/markdown" }));
     const link = document.createElement("a");
@@ -258,6 +278,17 @@ export function RunPage() {
           )}
         </div>
         <div className="rv-head-actions">
+          {unended && (
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={onCancel}
+              disabled={(cancelling && !run.stuck) || cancel.isPending}
+              title="Stop this run. What it has already done is not undone."
+            >
+              <CrossIcon size={13} /> {cancelling ? "Cancelling…" : "Cancel run"}
+            </button>
+          )}
           <Link to={`/agents/${run.agent_id}`} className="btn btn-ghost">
             Open agent
           </Link>
@@ -289,7 +320,19 @@ export function RunPage() {
           </ul>
         </section>
       )}
-      {running && (
+      {cancelling && (
+        <div className="rv-banner wait" role="status">
+          <span className="al-dot wait" /> Cancelling — the run stops before its next step. Anything it has already
+          carried out is not undone.
+        </div>
+      )}
+      {run.status === "cancelled" && (
+        <div className="rv-banner bad" role="status">
+          <CrossIcon size={14} /> {run.error || "This run was cancelled. Anything it had already carried out was not undone."}{" "}
+          The steps below show what it did before it stopped.
+        </div>
+      )}
+      {running && !cancelling && (
         <div className="rv-banner live">
           <span className="al-dot live" /> Working — this page updates as each step finishes.
         </div>
@@ -306,7 +349,7 @@ export function RunPage() {
           <ShieldIcon size={14} /> Dry run — actions that need approval were described, not carried out.
         </div>
       )}
-      {run.error && (
+      {run.error && run.status !== "cancelled" && (
         <div className="rv-banner bad">
           <AlertIcon size={14} /> {run.error}
         </div>
@@ -619,7 +662,7 @@ export function RunPage() {
                       </span>
                       {d.comment && <em>“{d.comment}”</em>}
                     </div>
-                    {d.status === "rejected" && !isOutcomeCheck(d) && (
+                    {d.status === "rejected" && !isOutcomeCheck(d) && !isWithdrawn(d) && (
                       <button
                         className="icon-act"
                         title="Turn this rejection into a skill"

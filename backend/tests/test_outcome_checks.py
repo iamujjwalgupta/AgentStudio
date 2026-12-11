@@ -7,7 +7,7 @@ failing, and waits. The question is listed on the Approvals page first and answe
 
     happened        the run carries on, told it happened; nothing is repeated
     did_not_happen  the call runs once more (and a second cut-short asks again)
-    stop            the run ends, failed; nothing is repeated or assumed
+    stop            the run ends, cancelled; nothing is repeated or assumed
 
 Also: the wrong kind of answer is refused, a check is answered once, only by people who may
 decide, without four-eyes, and a high-risk re-run needs a note. The legacy Next.js app shares
@@ -240,9 +240,10 @@ async def test_stop_ends_the_run_and_repeats_nothing(ws, monkeypatch, app_as):
         r = await client.post(f"/api/approvals/{check['id']}", json={"outcome": "stop"})
     assert r.status_code == 200, r.text
     r = await ws["row"](run_id)
-    assert r["status"] == "failed"
+    assert r["status"] == "cancelled"
     assert r["error"] == (
-        "Stopped by Ann at an outcome check: Write a file was neither repeated nor assumed to have happened."
+        "Stopped by Ann at an outcome check: Write a file was neither repeated nor assumed to have happened. "
+        "Anything the run had already carried out was not undone."
     )
     assert await ws["files"](run_id) == 1 and len(model.sent) == asked
     assert [s for t, c, k, s in await ws["log"](run_id)] == ["uncertain"], "nothing assumed"

@@ -3,7 +3,7 @@
  * At the new app's address (5190), where its links and examples must point; jsdom's
  * default address (3000) was the Next.js app's.
  */
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import type { RunDetail } from "@/api/client";
 import { fakeApi, renderApp } from "@/test/renderApp";
@@ -276,4 +276,56 @@ test("a result made as a dashboard is still shown as one", async () => {
   await screen.findByRole("heading", { name: "Payment checker", level: 1 });
   expect(document.querySelector(".rv-result")).not.toBeNull();
   expect(screen.queryByRole("region", { name: "Result summary" })).toBeNull();
+});
+
+test("cancelling a held run: asked to confirm, then shown cancelled with its approval withdrawn", async () => {
+  let current = HELD;
+  let cancels = 0;
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  fakeApi({
+    extra: {
+      "GET /api/runs/r1": () => ({ body: current }),
+      "POST /api/runs/r1/cancel": () => {
+        cancels += 1;
+        current = {
+          ...HELD,
+          run: { ...HELD.run, status: "cancelled", ended_at: "2026-10-07T09:02:00.000Z", cancel_requested_at: "2026-10-07T09:02:00.000Z", error: "Cancelled. Anything the run had already carried out was not undone." },
+          approvals: [{ ...HELD.approvals[0], status: "rejected", comment: "cancelled", decided_at: "2026-10-07T09:02:00.000Z" }],
+        };
+        return { body: { status: "cancelled" } };
+      },
+    },
+  });
+  renderApp("/runs/r1");
+  fireEvent.click(await screen.findByRole("button", { name: /Cancel run/ }));
+  expect(confirm.mock.calls[0][0]).toMatch(/not undone/);
+  expect(await screen.findByText(/Cancelled. Anything the run had already carried out was not undone. The steps below/)).toBeTruthy();
+  expect(screen.getByText("Withdrawn — run cancelled")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Cancel run/ })).toBeNull();
+  expect(cancels).toBe(1);
+  confirm.mockRestore();
+});
+
+test("cancelling can be called off at the confirmation, and a run being stopped says so", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  let cancels = 0;
+  const stopping: RunDetail = { ...RUN, run: { ...RUN.run, status: "running", output: null, ended_at: null, started_at: new Date().toISOString(), cancel_requested_at: new Date().toISOString() }, approvals: [] };
+  fakeApi({
+    extra: {
+      "GET /api/runs/r1": () => ({ body: HELD }),
+      "GET /api/runs/r2": () => ({ body: { ...stopping, run: { ...stopping.run, id: "r2" } } }),
+      "POST /api/runs/r1/cancel": () => {
+        cancels += 1;
+        return { body: { status: "cancelled" } };
+      },
+    },
+  });
+  renderApp("/runs/r1");
+  fireEvent.click(await screen.findByRole("button", { name: /Cancel run/ }));
+  expect(cancels).toBe(0);
+  cleanup();
+  renderApp("/runs/r2");
+  expect(await screen.findByText(/Cancelling — the run stops before its next step/)).toBeTruthy();
+  expect((screen.getByRole("button", { name: /Cancelling…/ }) as HTMLButtonElement).disabled).toBe(true);
+  confirm.mockRestore();
 });

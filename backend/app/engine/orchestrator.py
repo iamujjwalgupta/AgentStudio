@@ -64,9 +64,20 @@ class LeaseLost(BaseException):  # noqa: N818 - not an error: the run is someone
     of a tool's or model's errors records it as the run failing."""
 
 
+class RunCancelled(BaseException):  # noqa: N818 - not an error: someone asked the run to stop
+    """Someone cancelled the run (runs.cancel_requested_at, ADR-005 §2.7). Seen at a step
+    boundary (before each model call and each tool call); the worker ends the run cancelled. A
+    BaseException, as LeaseLost, so no handler of a tool's errors records it as a failure."""
+
+
+# A run that has not ended: what Cancel applies to.
+OPEN = ("running", "awaiting_approval", "awaiting_outcome_check")
+CANCELLED = "Cancelled. Anything the run had already carried out was not undone."
+
 # What the engine reads of a run.
 RUN_COLUMNS = """id::text as id, org_id::text as org_id, agent_id::text as agent_id, spec, status, state, input,
-  started_by::text as started_by, chat_id::text as chat_id, dry_run, resumable"""
+  started_by::text as started_by, chat_id::text as chat_id, dry_run, resumable,
+  cancel_requested_at is not null as cancel_requested"""
 
 # Runs started in this process and still being worked on, so they are not lost to
 # garbage collection before they finish.
@@ -290,15 +301,117 @@ async def _save_state(deps: Deps, run_id: str, state: dict[str, Any], owner: str
 
 
 async def _hold(deps: Deps, run_id: str, owner: str) -> None:
-    """Renews the lease before the next step, if this worker still holds the run."""
+    """Renews the lease before the next step, if this worker still holds the run. A step
+    boundary: a run someone cancelled stops here (RunCancelled)."""
     held = await deps.one(
         """update runs set locked_at = now()
-            where id = cast(:r as uuid) and lease_owner = cast(:o as uuid) returning 1 as held""",
+            where id = cast(:r as uuid) and lease_owner = cast(:o as uuid)
+            returning cancel_requested_at is not null as cancelled""",
         r=run_id,
         o=owner,
     )
     if not held:
         raise LeaseLost(run_id)
+    if held["cancelled"]:
+        raise RunCancelled(run_id)
+
+
+async def cancel_requested(deps: Deps, run_id: str) -> bool:
+    """Whether someone has asked the run to stop (for runtimes that hold no lease: swarm.py)."""
+    r = await deps.one("select cancel_requested_at is not null as c from runs where id = cast(:r as uuid)", r=run_id)
+    return bool(r and r["c"])
+
+
+async def finish_cancelled(
+    deps: Deps,
+    run_id: str,
+    usage: dict[str, Any],
+    *,
+    from_status: tuple[str, ...] = ("running",),
+    unheld: bool = False,
+    message: str = CANCELLED,
+) -> bool:
+    """Ends a run cancelled (ADR-005 §2.7), once: only from `from_status`, and with `unheld`
+    only while no worker holds it. Its pending approvals and outcome checks are withdrawn
+    (rejected, "cancelled"), the runs it started that are still open are cancelled with it, and
+    nothing it already did is undone. True when this call ended it."""
+    held = f"and (locked_at is null or locked_at < now() - interval '{LEASE}')" if unheld else ""
+    row = await deps.one(
+        f"""update runs set status = 'cancelled', error = :e, ended_at = now(), locked_at = null,
+                  lease_owner = null, cancel_requested_at = coalesce(cancel_requested_at, now()),
+                  model = coalesce(:model, model),
+                  input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
+                  cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
+                  cost_usd = cost_usd + cast(:cost as numeric)
+            where id = cast(:r as uuid) and status = any(:f) {held}
+            returning org_id::text as org_id""",
+        r=run_id,
+        f=list(from_status),
+        e=message,
+        model=usage.get("model") or None,
+        i=usage["in"],
+        o=usage["out"],
+        cr=usage["cache_read"],
+        cw=usage["cache_write"],
+        cost=num_str(
+            0.0
+            if usage.get("replayed")
+            else cost_of(usage.get("model") or "", usage["in"], usage["out"], usage["cache_read"], usage["cache_write"])
+        ),
+    )
+    if not row:
+        return False
+    from app.engine.outcome_checks import write_as_python
+
+    # Outcome checks are written only by this app (migration 0008), so the withdrawal says so.
+    withdrawn = await write_as_python(
+        deps,
+        """update approvals set status = 'rejected', comment = 'cancelled', decided_at = now()
+            where run_id = cast(:r as uuid) and status = 'pending' returning id""",
+        r=run_id,
+    )
+    await deps.q(
+        "update run_steps set status = 'rejected' where run_id = cast(:r as uuid) and status = 'pending'", r=run_id
+    )
+    await add_step(deps, run_id, kind="output", title="Run cancelled", output={"text": message})
+    await deps.audit(row["org_id"], {"name": "agent"}, "Run cancelled", "run", run_id, {"withdrawn": len(withdrawn)})
+    await _cancel_children(deps, run_id)
+    return True
+
+
+async def _cancel_children(deps: Deps, run_id: str) -> None:
+    for c in await deps.q(
+        "select id::text as id from runs where parent_run_id = cast(:r as uuid) and status = any(:s)",
+        r=run_id,
+        s=list(OPEN),
+    ):
+        await request_cancel(deps, c["id"])
+
+
+async def request_cancel(deps: Deps, run_id: str) -> str | None:
+    """Asks a run to stop. A run waiting for a person, or one no worker holds, ends cancelled
+    now; one a worker is on stops at its next step boundary (before its next model or tool
+    call), and the runs it started are asked too. The run's status after, or None when it had
+    already ended."""
+    row = await deps.one(
+        f"""update runs set cancel_requested_at = coalesce(cancel_requested_at, now())
+             where id = cast(:r as uuid) and status = any(:s)
+            returning status, (locked_at is not null and locked_at >= now() - interval '{LEASE}') as held""",
+        r=run_id,
+        s=list(OPEN),
+    )
+    if not row:
+        return None
+    if row["status"] != "running":
+        await finish_cancelled(deps, run_id, NO_USAGE, from_status=(row["status"],))
+    elif not row["held"]:
+        await finish_cancelled(deps, run_id, NO_USAGE, unheld=True)
+    else:
+        # Its worker ends it at the next boundary; a child it is waiting on is asked now, so the
+        # parent is not left waiting for a child that carries on.
+        await _cancel_children(deps, run_id)
+    now = await deps.one("select status from runs where id = cast(:r as uuid)", r=run_id)
+    return now["status"] if now else None
 
 
 async def _hand_back(deps: Deps, run_id: str, owner: str) -> None:
@@ -477,13 +590,14 @@ async def _on_uncertain(
         approval=approval,
     )
     # The turn it stopped in is already saved; the run's usage so far is kept with the pause.
-    await deps.q(
+    paused = await deps.one(
         """update runs set status = 'awaiting_outcome_check', locked_at = null,
                   model = coalesce(:model, model),
                   input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
                   cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
                   cost_usd = cost_usd + cast(:cost as numeric)
-            where id = cast(:r as uuid)""",
+            where id = cast(:r as uuid)
+        returning cancel_requested_at is not null as cancelled""",
         r=run["id"],
         model=usage.get("model") or None,
         i=usage["in"],
@@ -496,6 +610,9 @@ async def _on_uncertain(
             else cost_of(usage.get("model") or "", usage["in"], usage["out"], usage["cache_read"], usage["cache_write"])
         ),
     )
+    # Cancelled while the call was being made: the check is withdrawn as the run ends.
+    if paused and paused["cancelled"]:
+        await finish_cancelled(deps, run["id"], NO_USAGE, from_status=("awaiting_outcome_check",))
 
 
 async def _carry_out_decided(
@@ -843,6 +960,10 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
     # No row: another worker holds it, or it is no longer running. Nothing to do.
     if not run or run["status"] != "running":
         return
+    # Cancelled while nobody was working on it (a worker that stopped, a pause being resumed).
+    if run["cancel_requested"]:
+        await finish_cancelled(deps, run_id, NO_USAGE)
+        return
     spec: dict[str, Any] = run["spec"] or {}
     org_id: str = run["org_id"]
     agent_id: str = run["agent_id"]
@@ -987,6 +1108,8 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             name = use.get("name")
             if use.get("id") in answered:  # answered before the run stopped
                 continue
+            # A step boundary: a run cancelled since the model asked for this call stops here.
+            await _hold(deps, run_id, owner)
             if opened:
                 # Saved before every call, with the answers so far (Phase 1b Decision 4).
                 await _save_state(deps, run_id, owner=owner, state=snapshot(turn=results))
@@ -1216,14 +1339,15 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             # The run's usage so far is stored with the pause, all of it: the run resumes
             # in a new call that counts from zero, so what is not stored here is lost
             # (Phase 0: approval runs showed a third to two thirds of their cost).
-            await deps.q(
+            paused_row = await deps.one(
                 """update runs set status = 'awaiting_approval', locked_at = null, state = cast(:s as jsonb),
                           model = coalesce(:model, model),
                           input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
                           cache_read_tokens = cache_read_tokens + :cr,
                           cache_write_tokens = cache_write_tokens + :cw,
                           cost_usd = cost_usd + cast(:cost as numeric)
-                    where id = cast(:r as uuid)""",
+                    where id = cast(:r as uuid)
+                returning cancel_requested_at is not null as cancelled""",
                 r=run_id,
                 s=stringify(snapshot(results)),
                 model=model or None,
@@ -1237,6 +1361,10 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     else cost_of(model, tok["in"], tok["out"], tok["cache_read"], tok["cache_write"])
                 ),
             )
+            # Cancelled while this turn was being carried out: it ends here, nobody is asked.
+            if paused_row and paused_row["cancelled"]:
+                await finish_cancelled(deps, run_id, NO_USAGE, from_status=("awaiting_approval",))
+                return True
             # A gate holds indefinitely by design, which only works if someone knows.
             held = [text(u.get("name")) for u in tool_uses if gate_of(u.get("name")) == "approval"]
             async with deps.session() as s:
@@ -1462,6 +1590,11 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         put_down = True
     except LeaseLost:
         log.warning("run.lease_lost run=%s: another worker took it over; this one stops", run_id)
+    except RunCancelled:
+        # Stopped first: the run's lease is let go as it ends, which the heartbeat would read
+        # as the run taken over, and stop this work partway through ending it.
+        heartbeat.cancel()
+        await finish_cancelled(deps, run_id, usage())
     except asyncio.CancelledError:
         if lost.is_set():
             # Stopped by its own heartbeat: the run is another worker's now. Nothing to undo.
@@ -1534,6 +1667,15 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
     for a in decided:
         if a["tool_use_id"] in handled:
             continue
+        # A step boundary, as in advance(): a run cancelled meanwhile carries out nothing more.
+        try:
+            await _hold(deps, run_id, owner)
+        except LeaseLost:
+            log.warning("run.lease_lost run=%s: another worker took it over; this one stops", run_id)
+            return
+        except RunCancelled:
+            await finish_cancelled(deps, run_id, NO_USAGE)
+            return
         if log_actions:
             # Saved before each call with the answers so far: a run stopped here is carried on
             # by advance() with the same calls, and nothing done is done again (Decision 4).
@@ -1597,24 +1739,20 @@ async def resume_after_outcome_check(deps: Deps, run_id: str, user: dict[str, An
 
 
 async def stop_at_outcome_check(deps: Deps, run_id: str, user: dict[str, Any], label: str) -> None:
-    """Ends a run whose person chose to stop it at an outcome check: the action is neither
-    repeated nor assumed to have happened."""
-    run = await deps.one(
-        """update runs set status = 'running', locked_at = now()
-            where id = cast(:r as uuid) and status = 'awaiting_outcome_check' returning id::text as id""",
-        r=run_id,
-    )
-    if not run:
-        return
+    """Ends a run whose person chose to stop it at an outcome check: cancelled (plan stage 5),
+    the action neither repeated nor assumed to have happened."""
     who = text(user.get("name"))
+    now = await deps.one("select status from runs where id = cast(:r as uuid)", r=run_id)
+    if not now or now["status"] != "awaiting_outcome_check":
+        return
     await add_step(deps, run_id, kind="approval", title=f"Run stopped by {who} at an outcome check", status="rejected")
-    await finish(
+    await finish_cancelled(
         deps,
         run_id,
-        "failed",
-        None,
-        f"Stopped by {who} at an outcome check: {label} was neither repeated nor assumed to have happened.",
         NO_USAGE,
+        from_status=("awaiting_outcome_check",),
+        message=f"Stopped by {who} at an outcome check: {label} was neither repeated nor assumed to have "
+        "happened. Anything the run had already carried out was not undone.",
     )
 
 
@@ -1690,7 +1828,7 @@ async def finish(
                   cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
                   cost_usd = cost_usd + cast(:cost as numeric),
                   review = coalesce(cast(:review as jsonb), review)
-            where id = cast(:r as uuid)
+            where id = cast(:r as uuid) and status <> 'cancelled'
             returning org_id::text as org_id""",
         r=run_id,
         status=status,
@@ -1714,7 +1852,7 @@ async def finish(
             {"issues": [i["message"] for i in review["issues"]]},
         )
     # A team run's own ending (app/engine/swarm.py) is not announced, as in the TypeScript.
-    if status == "failed" and announce:
+    if row and status == "failed" and announce:
         await announce_failure(deps, run_id, error)
 
 
