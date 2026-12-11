@@ -863,6 +863,7 @@ engineer.
 | Observability roll-up tables | A view is too slow at real volumes | SQL views + indexes |
 | Cloud Trace, Vertex AI Agent Engine | A production deployment | OTLP to a local collector or Langfuse |
 | Removing the classic engine | No published version has used it for a release cycle | Classic frozen (rule 3) |
+| Jira `/rest/api/3/search/jql` in exported agents: the Node and Python `jira_search_issues` templates in `src/lib/agent-exporter.ts`, the Next.js tool in `src/lib/tools.ts`, then `backend/app/export/templates.json` regenerated (`node backend/tests/fixtures/make_export_templates.mjs`) and the export vectors checked | Next after Phase 1b items 6–8, or sooner if someone exports an agent that searches Jira | Exported packages and the Next.js tool still call the retired `/rest/api/3/search` (Jira Cloud answers 410). The Python backend's tools moved in Phase 1b item 5 |
 
 ## 5. ADRs
 
