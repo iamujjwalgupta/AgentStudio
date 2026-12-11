@@ -97,6 +97,8 @@ class Settings(BaseSettings):
     # (src/lib/approval-kind.ts, Decision 6). Off, such a run fails closed (Decision 2); a
     # check already raised stays answerable either way.
     outcome_checks_enabled: bool = False
+    # Reminders for an unanswered check (UX D3: after 4 hours, then daily), looked for this often.
+    outcome_check_reminder_interval_seconds: float = 300
 
     # Automatic recovery (Phase 1b stage 6, app/engine/recovery.py): a worker in the app that
     # carries on runs whose worker stopped (its lease ran out) and runs whose decision or

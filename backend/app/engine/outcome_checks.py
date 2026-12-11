@@ -10,7 +10,7 @@ of failing: an approvals row of kind 'outcome_check' for the call, and the run w
                      it is not repeated
     did_not_happen   the log reads confirmed_not_done; the call runs once more under the same
                      key (if that attempt is cut short too, a second check is raised)
-    stop             nothing is repeated or assumed; the run ends, failed, with the reason
+    stop             nothing is repeated or assumed; the run ends, cancelled, with the reason
 
 Stored on the existing approval statuses (approved for happened, rejected otherwise) with the
 answer in impact.outcomeCheck.answer, so the approvals status check is unchanged. Four-eyes
@@ -21,8 +21,11 @@ to these rows unless the transaction says it is this app (WRITER), and the Next.
 them out of what it reads (src/lib/approval-kind.ts).
 """
 
+import asyncio
+import contextlib
 from typing import Any, Literal
 
+import structlog
 from sqlalchemy import text as sql
 
 from app.engine.actions import ActionUncertain
@@ -221,3 +224,118 @@ async def answer_check(
         )
         await s.commit()
         return dict(row)
+
+
+# --- reminders (UX D3) --------------------------------------------------------------------------
+
+# A check nobody has answered is raised again: first this long after it was asked, then every
+# REMIND_EVERY after the last reminder, for as long as the run waits on it.
+FIRST_REMINDER = "4 hours"
+REMIND_EVERY = "24 hours"
+PER_PASS = 50
+
+log = structlog.get_logger(__name__)
+
+# Due checks, claimed in one statement: each reminder is recorded on the check (remindedAt,
+# reminders) as it is claimed, so instances running the same pass never send it twice.
+CLAIM_DUE = f"""
+with due as (
+    select a.id from approvals a join runs r on r.id = a.run_id
+     where a.kind = 'outcome_check' and a.status = 'pending' and r.status = 'awaiting_outcome_check'
+       and case when a.impact->'outcomeCheck'->>'remindedAt' is null
+                then a.created_at <= now() - interval '{FIRST_REMINDER}'
+                else cast(a.impact->'outcomeCheck'->>'remindedAt' as timestamptz) <= now() - interval '{REMIND_EVERY}'
+           end
+     order by a.created_at
+     limit :n
+       for update of a skip locked
+)
+update approvals a
+   set impact = jsonb_set(
+         jsonb_set(coalesce(a.impact, '{{}}'::jsonb), '{{outcomeCheck,remindedAt}}', to_jsonb(now())),
+         '{{outcomeCheck,reminders}}',
+         to_jsonb(coalesce(cast(a.impact->'outcomeCheck'->>'reminders' as int), 0) + 1))
+  from due, runs r, agents g
+ where a.id = due.id and r.id = a.run_id and g.id = r.agent_id
+returning a.id::text as id, a.run_id::text as run_id, a.org_id::text as org_id, a.impact,
+          extract(epoch from now() - a.created_at)::float8 as waited_s, g.name as agent_name
+"""
+
+
+def _waited(seconds: float) -> str:
+    hours = int(seconds // 3600)
+    if hours < 48:
+        return f"{hours} hour{'s' if hours != 1 else ''}"
+    return f"{hours // 24} days"
+
+
+async def remind_due(deps: Deps, limit: int = PER_PASS) -> list[str]:
+    """One pass: reminds the approvers of every check due a reminder, through the workspace's
+    approval-waiting notifications (its own choice of channels, or none). The checks reminded."""
+    reminded: list[str] = []
+    for c in await write_as_python(deps, CLAIM_DUE, n=limit):
+        check = check_of(c["impact"])
+        label = text(check.get("label")) or "the action"
+        n = int(check.get("reminders") or 1)
+        try:
+            async with deps.session() as s:
+                await notify(
+                    s,
+                    deps.secret,
+                    c["org_id"],
+                    event="approval_waiting",
+                    http=deps.http,
+                    entity_id=c["run_id"],
+                    to=await approver_emails(s, c["org_id"]),
+                    subject=f'Reminder: {c["agent_name"]} is still waiting — did "{label}" happen?',
+                    body=(
+                        f"{c['agent_name']} stopped mid-action {_waited(c['waited_s'])} ago and is still waiting "
+                        f'for someone to confirm whether "{label}" happened. Nothing more happens until it is '
+                        "answered.\n\nAnswer it under Approvals, or cancel the run from its page."
+                    ),
+                )
+            await deps.audit(
+                c["org_id"],
+                {"name": "agent"},
+                "Outcome check reminder sent",
+                "approval",
+                c["id"],
+                {"runId": c["run_id"], "reminder": n},
+            )
+        except Exception as e:  # noqa: BLE001 - one check's reminder never stops the others
+            log.error("outcome_check.remind_failed", check=c["id"], error=str(e) or type(e).__name__)
+            continue
+        reminded.append(c["id"])
+    return reminded
+
+
+async def run_reminders(deps: Deps, every: float) -> None:
+    """The worker: a pass now, then one every `every` seconds, until cancelled."""
+    while True:
+        try:
+            sent = await remind_due(deps)
+            if sent:
+                log.info("outcome_check.reminders", sent=len(sent))
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 - the worker outlives a bad pass
+            log.error("outcome_check.reminders_failed", error=str(e) or type(e).__name__)
+        await asyncio.sleep(every)
+
+
+@contextlib.asynccontextmanager
+async def reminders_running(deps: Deps):  # type: ignore[no-untyped-def]
+    """Runs the reminder worker for the life of the app while OUTCOME_CHECKS_ENABLED is on."""
+    s = deps.settings
+    task = (
+        asyncio.create_task(run_reminders(deps, s.outcome_check_reminder_interval_seconds))
+        if s.outcome_checks_enabled
+        else None
+    )
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task

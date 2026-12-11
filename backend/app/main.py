@@ -45,6 +45,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
 from app.engine.context import Deps
+from app.engine.outcome_checks import reminders_running
 from app.engine.recovery import recovery_running
 from app.engine.scheduler import scheduler_running
 from app.observability.langfuse import Tracing
@@ -91,10 +92,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log.info("app.started", env=settings.env, build=app.state.build)
         try:
             # Scheduled agents, fired from here when SCHEDULER_ENABLED is set; interrupted runs
-            # carried on from here when RECOVERY_ENABLED (and ACTION_LOG_ENABLED) are set.
+            # carried on from here when RECOVERY_ENABLED (and ACTION_LOG_ENABLED) are set; unanswered
+            # outcome checks reminded from here when OUTCOME_CHECKS_ENABLED is set.
             async with (
                 scheduler_running(Deps.of(app), settings.scheduler_enabled, settings.scheduler_interval_seconds),
                 recovery_running(Deps.of(app)),
+                reminders_running(Deps.of(app)),
             ):
                 yield
         finally:
