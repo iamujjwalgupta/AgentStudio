@@ -36,10 +36,18 @@ from app.tools.call_class import READS, http_retries
 from app.tools.registry import action
 
 SMTP_TIMEOUT = 30
+# What encodeURIComponent leaves as it is.
+JS_URI_SAFE = "-_.!~*'()"
 # How far either clock may be off when telling whether a list reaches back to an attempt.
 SKEW = timedelta(minutes=5)
 # How many of the newest issues a repeated create looks through for its own.
 LOOK_BACK = 100
+# Jira's search (/rest/api/3/search/jql) is eventually consistent: an issue made moments ago may
+# not be listed yet, and asking for it by id (reconcileIssues) needs the id a lost answer never
+# gave. Not finding an attempt younger than this is no proof it made nothing.
+JIRA_INDEX_LAG = timedelta(minutes=2)
+# Pages a repeated Jira create follows (the search may give fewer issues a page than asked).
+JIRA_PAGES = 10
 
 
 def marker(key: str) -> str:
@@ -381,30 +389,52 @@ async def _jira_find(
 ) -> dict[str, Any] | None:
     """The issue an earlier attempt of this call made, if it made one: the project's issues
     created since the attempt (and a margin), their descriptions searched for the marker.
-    CannotTell when they cannot all be looked through."""
+    CannotTell when they cannot all be looked through, when the search cannot be read, or when
+    the attempt is too recent for the search to be sure to list what it made."""
     started = _when(since)
     if started is None:
         raise CannotTell("the earlier attempt's time is not known")
-    minutes = math.ceil((datetime.now(UTC) - started + SKEW).total_seconds() / 60)
+    age = datetime.now(UTC) - started
+    minutes = math.ceil((age + SKEW).total_seconds() / 60)
     jql = f'project = "{project}" AND created >= "-{max(minutes, 1)}m" ORDER BY created DESC'
-    res = await _request(
-        ctx,
-        "GET",
-        f"{host}/rest/api/3/search?jql={quote(jql, safe='')}&maxResults={LOOK_BACK}&fields=summary,description",
-        {"authorization": auth, "accept": "application/json"},
-    )
-    data = _json_or_empty(res)
-    if not res.is_success or not isinstance(data, dict):
-        raise CannotTell(f"Jira's search answered HTTP {res.status_code}")
-    issues = data.get("issues") or []
     mark = marker(key)
-    for i in issues:
-        if mark in stringify((i.get("fields") or {}).get("description")):
-            k = text(i.get("key"))
-            return {"id": i.get("id"), "key": k, "url": f"{host}/browse/{k}"}
-    total = data.get("total")
-    if isinstance(total, int | float) and total > len(issues):
-        raise CannotTell(f"{int(total)} issues were created in {project} since, too many to look through")
+    seen = 0
+    token: str | None = None
+    tokens: set[str] = set()
+    for _page in range(JIRA_PAGES):
+        url = (
+            f"{host}/rest/api/3/search/jql?jql={quote(jql, safe='')}"
+            f"&maxResults={LOOK_BACK - seen}&fields=summary,description"
+            + (f"&nextPageToken={quote(token, safe='')}" if token else "")
+        )
+        try:
+            res = await _request(ctx, "GET", url, {"authorization": auth, "accept": "application/json"})
+        except RuntimeError as e:  # the search itself was lost: no answer either way
+            raise CannotTell(f"Jira's search could not be read ({e})") from None
+        data = _json_or_empty(res)
+        if not res.is_success or not isinstance(data, dict):
+            raise CannotTell(f"Jira's search answered HTTP {res.status_code}")
+        issues = data.get("issues") or []
+        for i in issues:
+            if mark in stringify((i.get("fields") or {}).get("description")):
+                k = text(i.get("key"))
+                return {"id": i.get("id"), "key": k, "url": f"{host}/browse/{k}"}
+        seen += len(issues)
+        if data.get("isLast") is True:
+            break
+        token = data.get("nextPageToken") if isinstance(data.get("nextPageToken"), str) else None
+        if not token or token in tokens or not issues:
+            raise CannotTell("Jira's search did not say whether it listed every issue")
+        tokens.add(token)
+        if seen >= LOOK_BACK:
+            raise CannotTell(f"more than {LOOK_BACK} issues were created in {project} since, too many to look through")
+    else:
+        raise CannotTell(f"Jira's search gave more pages than {JIRA_PAGES}")
+    if age < JIRA_INDEX_LAG:
+        raise CannotTell(
+            f"the earlier attempt was {max(int(age.total_seconds()), 0)} seconds ago, too recent for "
+            "Jira's search to be sure to list an issue it made"
+        )
     return None
 
 
@@ -415,20 +445,13 @@ async def jira_search_issues(input: dict[str, Any], ctx: ToolContext) -> Any:
     host = _jira_host(cfg)
     limit = input.get("limit")
     most = min(limit if truthy(limit) and isinstance(limit, (int, float)) else 20, 50)
-    jql = quote(text(input.get("jql")), safe="-_.!~*'()")
+    jql = text(input.get("jql"))
     url = (
-        f"{host}/rest/api/3/search?jql={jql}&maxResults={most}"
+        f"{host}/rest/api/3/search/jql?jql={quote(jql, safe=JS_URI_SAFE)}&maxResults={most}"
         "&fields=summary,status,assignee,created,priority,issuetype"
     )
-    res = await _request(
-        ctx,
-        "GET",
-        url,
-        {
-            "authorization": f"Basic {_basic(text(cfg.get('email') or ''), secret_of(ctx, c))}",
-            "accept": "application/json",
-        },
-    )
+    auth = f"Basic {_basic(text(cfg.get('email') or ''), secret_of(ctx, c))}"
+    res = await _request(ctx, "GET", url, {"authorization": auth, "accept": "application/json"})
     data = _json_or_empty(res)
     if not res.is_success:
         messages = data.get("errorMessages") if isinstance(data, dict) else None
@@ -454,7 +477,26 @@ async def jira_search_issues(input: dict[str, Any], ctx: ToolContext) -> Any:
         }
         for i in data.get("issues") or []
     ]
-    return {"total": data.get("total"), "count": len(issues), "issues": issues}
+    # The search no longer counts what matched: every match when this was the last page,
+    # else Jira's approximate count (none if that cannot be had).
+    total = len(issues) if data.get("isLast") is True else await _jira_count(ctx, host, auth, jql)
+    return {"total": total, "count": len(issues), "issues": issues}
+
+
+async def _jira_count(ctx: ToolContext, host: str, auth: str, jql: str) -> int | None:
+    try:
+        res = await _request(
+            ctx,
+            "POST",
+            f"{host}/rest/api/3/search/approximate-count",
+            {"authorization": auth, "content-type": "application/json", "accept": "application/json"},
+            {"jql": jql},
+        )
+    except RuntimeError:
+        return None
+    data = _json_or_empty(res)
+    count = data.get("count") if res.is_success and isinstance(data, dict) else None
+    return int(count) if isinstance(count, int | float) and not isinstance(count, bool) else None
 
 
 def _github_headers(token: str) -> dict[str, str]:

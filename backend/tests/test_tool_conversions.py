@@ -174,21 +174,57 @@ async def test_a_github_create_that_cannot_look_far_enough_back_cannot_tell():
 
 
 class FakeJira:
-    def __init__(self, extra_total: int = 0) -> None:
+    """Jira Cloud's enhanced search (/rest/api/3/search/jql: pages by token, no total, the
+    newest first) and issue creation. The retired /rest/api/3/search answers 410, as it does."""
+
+    def __init__(self, busy: int = 0, page: int = 100, last_flag: bool = True) -> None:
         self.issues: list[dict[str, Any]] = []
         self.posts = 0
         self.searches: list[str] = []
-        self.extra_total = extra_total
+        self.paths: list[str] = []
+        self.counted: list[str] = []
+        self.page = page
+        self.last_flag = last_flag  # False: a page that never says it is the last (a known Jira fault)
+        self.fail_search: Exception | int | None = None
+        self.fail_post: Exception | None = None
+        for _ in range(busy):
+            self._add("Busy", "nothing to see")
+
+    def _add(self, summary: str, description: Any) -> dict[str, Any]:
+        n = len(self.issues) + 1
+        issue = {"id": str(n), "key": f"OPS-{n}", "fields": {"summary": summary, "description": description}}
+        self.issues.append(issue)
+        return issue
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
+        self.paths.append(req.url.path)
+        if req.url.path == "/rest/api/3/search":
+            return httpx.Response(410, json={"errorMessages": ["The requested API has been removed."]})
+        if req.url.path == "/rest/api/3/search/approximate-count":
+            self.counted.append(json.loads(req.content)["jql"])
+            return httpx.Response(200, json={"count": len(self.issues)})
         if req.method == "POST":
+            if self.fail_post is not None:
+                raise self.fail_post
             self.posts += 1
-            n = len(self.issues) + 1
-            self.issues.append({"id": str(n), "key": f"OPS-{n}", "fields": json.loads(req.content)["fields"]})
-            return httpx.Response(201, json={"id": str(n), "key": f"OPS-{n}"})
+            fields = json.loads(req.content)["fields"]
+            issue = self._add(fields["summary"], fields["description"])
+            return httpx.Response(201, json={"id": issue["id"], "key": issue["key"]})
+        assert req.url.path == "/rest/api/3/search/jql", req.url.path
+        if isinstance(self.fail_search, Exception):
+            raise self.fail_search
+        if isinstance(self.fail_search, int):
+            return httpx.Response(self.fail_search, json={"errorMessages": ["broken"]})
         self.searches.append(req.url.params["jql"])
-        found = list(reversed(self.issues))
-        return httpx.Response(200, json={"issues": found, "total": len(found) + self.extra_total})
+        newest = list(reversed(self.issues))
+        at = int(req.url.params.get("nextPageToken") or 0)
+        size = min(self.page, int(req.url.params["maxResults"]))
+        chunk = newest[at : at + size]
+        more = at + size < len(newest)
+        body: dict[str, Any] = {"issues": chunk, "isLast": not more if self.last_flag else False}
+        if more:
+            body["nextPageToken"] = str(at + size)
+        return httpx.Response(200, json=body)
 
 
 def jira_ctx(jira: FakeJira) -> Any:
@@ -208,34 +244,133 @@ def jira_ctx(jira: FakeJira) -> Any:
 TICKET = {"summary": "Check the payment run", "description": "Two runs on the 3rd."}
 
 
+async def create_again(jira: FakeJira, ago: timedelta = timedelta(minutes=10)) -> Any:
+    """jira_create_issue repeated, its first attempt `ago`."""
+    token = retrying((datetime.now(UTC) - ago).isoformat())
+    try:
+        return await run("jira_create_issue", TICKET, jira_ctx(jira))
+    finally:
+        actions._RETRY_SINCE.reset(token)
+
+
 async def test_a_repeated_jira_create_finds_its_issue_by_the_marker_in_its_description():
     jira = FakeJira()
     first = await run("jira_create_issue", TICKET, jira_ctx(jira))
     assert first["key"] == "OPS-1"
     assert marker(KEY) in json.dumps(jira.issues[0]["fields"]["description"])
 
-    token = retrying((datetime.now(UTC) - timedelta(minutes=10)).isoformat())
-    try:
-        again = await run("jira_create_issue", TICKET, jira_ctx(jira))
-    finally:
-        actions._RETRY_SINCE.reset(token)
+    again = await create_again(jira)
     assert (again["key"], again["alreadyCreated"], jira.posts) == ("OPS-1", True, 1)
-    # Searched back to the attempt, with a margin for clocks.
+    # Searched back to the attempt, with a margin for clocks, on the enhanced search.
     assert (
         jira.searches[0].startswith('project = "OPS" AND created >= "-1')
         and "ORDER BY created DESC" in jira.searches[0]
     )
+    assert "/rest/api/3/search" not in jira.paths and "/rest/api/3/search/jql" in jira.paths
+
+
+async def test_a_repeated_jira_create_follows_the_pages_to_its_issue():
+    jira = FakeJira(page=30)
+    await run("jira_create_issue", TICKET, jira_ctx(jira))
+    for _ in range(70):  # 70 newer issues: the attempt's is on the third page of 30
+        jira._add("Busy", "")
+    again = await create_again(jira)
+    assert (again["key"], again["alreadyCreated"], jira.posts) == ("OPS-1", True, 1)
+    assert len(jira.searches) == 3
+
+
+async def test_a_repeated_jira_create_that_finds_nothing_makes_the_issue_once():
+    jira = FakeJira(busy=3, page=2)
+    out = await create_again(jira)
+    assert jira.posts == 1 and "alreadyCreated" not in out and out["key"] == "OPS-4"
 
 
 async def test_a_jira_create_with_more_candidates_than_it_can_read_cannot_tell():
-    jira = FakeJira(extra_total=500)
-    token = retrying((datetime.now(UTC) - timedelta(minutes=10)).isoformat())
-    try:
-        with pytest.raises(actions.CannotTell, match="too many"):
-            await run("jira_create_issue", TICKET, jira_ctx(jira))
-    finally:
-        actions._RETRY_SINCE.reset(token)
+    jira = FakeJira(busy=500)
+    with pytest.raises(actions.CannotTell, match="too many"):
+        await create_again(jira)
     assert jira.posts == 0
+
+
+@pytest.mark.parametrize(
+    ("fault", "says"),
+    [
+        (httpx.ConnectError("refused"), "could not be read"),
+        (httpx.ReadTimeout("timed out"), "could not be read"),
+        (500, "answered HTTP 500"),
+        (410, "answered HTTP 410"),
+    ],
+)
+async def test_a_jira_create_whose_search_fails_cannot_tell(fault, says):
+    jira = FakeJira()
+    jira.fail_search = fault
+    with pytest.raises(actions.CannotTell, match=says):
+        await create_again(jira)
+    assert jira.posts == 0, "never made blind"
+
+
+async def test_a_search_that_never_says_it_listed_everything_cannot_tell():
+    jira = FakeJira(busy=3, last_flag=False)
+    with pytest.raises(actions.CannotTell, match="did not say whether it listed every issue"):
+        await create_again(jira)
+    assert jira.posts == 0
+
+
+async def test_a_moments_old_attempt_not_found_cannot_tell_as_the_search_may_lag():
+    """An issue made seconds ago may not be listed yet: not finding it proves nothing."""
+    jira = FakeJira(busy=2)
+    with pytest.raises(actions.CannotTell, match="too recent"):
+        await create_again(jira, ago=timedelta(seconds=20))
+    assert jira.posts == 0
+    # Found, it is found however recent.
+    await run("jira_create_issue", TICKET, jira_ctx(jira))
+    again = await create_again(jira, ago=timedelta(seconds=20))
+    assert again["alreadyCreated"] and jira.posts == 1
+
+
+async def test_a_jira_create_whose_answer_is_lost_is_not_made_again_at_once():
+    """Item 4 with Item 5: the create's answer is lost (OutcomeUnknown); the action log carries
+    it out once more at once, and the search, too soon to be sure, cannot tell -> asked about."""
+    jira = FakeJira()
+    jira.fail_post = httpx.ReadTimeout("timed out")
+    with pytest.raises(actions.OutcomeUnknown):
+        await run("jira_create_issue", TICKET, jira_ctx(jira))
+    jira.fail_post = None
+    with pytest.raises(actions.CannotTell, match="too recent"):
+        await create_again(jira, ago=timedelta(seconds=1))
+    assert jira.posts == 0
+
+
+async def test_jira_search_uses_the_enhanced_search_and_still_says_how_many_matched():
+    jira = FakeJira(busy=3)
+    jql = 'project = OPS AND status = "To Do"'
+    out = await run("jira_search_issues", {"jql": jql, "limit": 10}, jira_ctx(jira))
+    assert (out["total"], out["count"]) == (3, 3) and jira.counted == []
+    assert jira.paths == ["/rest/api/3/search/jql"] and jira.searches == [jql]
+    assert out["issues"][0]["key"] == "OPS-3"
+
+    # More than a page: the count is Jira's approximate one.
+    jira = FakeJira(busy=30)
+    out = await run("jira_search_issues", {"jql": jql, "limit": 5}, jira_ctx(jira))
+    assert (out["total"], out["count"]) == (30, 5) and jira.counted == [jql]
+
+
+async def test_jira_search_without_a_count_says_none_rather_than_a_wrong_number():
+    class NoCount(FakeJira):
+        def __call__(self, req: httpx.Request) -> httpx.Response:
+            if req.url.path.endswith("/approximate-count"):
+                return httpx.Response(403, json={"errorMessages": ["no"]})
+            return super().__call__(req)
+
+    out = await run("jira_search_issues", {"jql": "project = OPS", "limit": 5}, jira_ctx(NoCount(busy=30)))
+    assert (out["total"], out["count"]) == (None, 5)
+
+
+async def test_jira_search_failures_read_as_before():
+    jira = FakeJira()
+    jira.fail_search = 400
+    with pytest.raises(RuntimeError, match="^Jira search failed: broken$"):
+        await run("jira_search_issues", {"jql": "nonsense ="}, jira_ctx(jira))
 
 
 # --- HTTP ---------------------------------------------------------------------------------------
