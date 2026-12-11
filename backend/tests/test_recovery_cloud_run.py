@@ -104,8 +104,15 @@ async def test_a_worker_that_lost_its_run_while_stalled_never_acts_on_the_reply(
 async def test_a_stalled_worker_is_stopped_by_its_heartbeat_as_soon_as_its_run_is_taken(ws, monkeypatch):
     monkeypatch.setattr(orchestrator, "HEARTBEAT_SECONDS", 0.05)
     a, task, run_id = await stalled_after_writing(ws)
-    await stale(ws, run_id)
-    assert await recover(ws, Model(say("Wrote the note."), say("Wrote the note."))) == {run_id: "resumed"}
+    # Its heartbeat renews the lease every 50 ms, rightly: a renewal can land between making the
+    # lease stale and the takeover, and then recovery rightly leaves the run to it. Try again
+    # until the takeover lands between two beats.
+    for _ in range(50):
+        await stale(ws, run_id)
+        taken = await recover(ws, Model(say("Wrote the note."), say("Wrote the note.")))
+        if taken:
+            break
+    assert taken == {run_id: "resumed"}
 
     # Still waiting for its model (never answered): its heartbeat finds the run is not its own.
     assert await asyncio.wait_for(task, 5) == run_id
