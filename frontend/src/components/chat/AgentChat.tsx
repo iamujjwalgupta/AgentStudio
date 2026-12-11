@@ -11,6 +11,9 @@ import { AlertIcon, ChatIcon, CheckIcon, CopyIcon, CrossIcon, DocIcon, ShieldIco
 import type { SpecInput } from "@/lib/builder/types";
 import type { Deliverable } from "@/lib/deliverable";
 
+// The states in which a conversation waits for its last turn before taking another message.
+const BUSY = new Set(["running", "awaiting_approval", "awaiting_outcome_check"]);
+
 /** One turn of a conversation, as GET /api/chats/{id} gives it (src/lib/chat.ts). */
 export type ChatTurn = {
   runId: string;
@@ -134,7 +137,8 @@ export default function AgentChat({
   const taRef = useRef<HTMLTextAreaElement>(null);
 
   const last = turns[turns.length - 1];
-  const busy = Boolean(last && !last.stuck && (last.status === "running" || last.status === "awaiting_approval"));
+  // One turn at a time: while the last works, or waits for a person (an approval, or "Did this happen?").
+  const busy = Boolean(last && !last.stuck && BUSY.has(last.status));
 
   /* ── loading ─────────────────────────────────────────────── */
 
@@ -180,13 +184,13 @@ export default function AgentChat({
   }, [activeId, loadTurns]);
 
   // Live while the agent works; slower while it waits on someone else's decision.
-  const pollEvery = !last || last.stuck ? 0 : last.status === "running" ? 2500 : last.status === "awaiting_approval" ? 8000 : 0;
+  const pollEvery = !last || last.stuck ? 0 : last.status === "running" ? 2500 : BUSY.has(last.status) ? 8000 : 0;
   useEffect(() => {
     if (!activeId || !pollEvery) return;
     const t = setInterval(() => {
       loadTurns(activeId).then((next) => {
         const end = next?.[next.length - 1];
-        if (end && end.status !== "running" && end.status !== "awaiting_approval") loadChats();
+        if (end && !BUSY.has(end.status)) loadChats();
       });
     }, pollEvery);
     return () => clearInterval(t);
@@ -532,7 +536,9 @@ export default function AgentChat({
                     : busy
                       ? last?.status === "awaiting_approval"
                         ? "Decide the action above, then carry on…"
-                        : `${agent.name} is working…`
+                        : last?.status === "awaiting_outcome_check"
+                          ? "Answer the check in Approvals (did the action happen?), then carry on…"
+                          : `${agent.name} is working…`
                       : turns.length
                         ? "Ask a follow-up — drill into a finding, change a threshold, ask for another view…"
                         : `Tell ${agent.name} what you need${fileInputs.length ? ", and attach the file" : ""}…`

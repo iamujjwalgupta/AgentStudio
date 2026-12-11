@@ -84,6 +84,14 @@ async def _start(request: Request, user: Any, **kw: Any) -> tuple[str, dict[str,
     return r
 
 
+BUSY = {
+    "running": "The agent is still working on your last message. Wait for it to finish, then ask again.",
+    "awaiting_approval": "The last turn is waiting for an approval. Decide it first, then carry on.",
+    "awaiting_outcome_check": "The last turn is waiting for someone to confirm whether an action happened. Answer "
+    "it under Approvals first, then carry on.",
+}
+
+
 @router.get("/agents/{agent_id}/chat", operation_id="chatPage", response_model=None)
 async def chat_page(agent_id: str, user: CurrentUser, session: Session) -> dict | JSONResponse:
     """What the chat page needs: the agent as the chat runs it, and what it asks for."""
@@ -218,15 +226,10 @@ async def follow_up(chat_id: str, request: Request, user: CurrentUser, session: 
 
     turns = await c.chat_turns(session, user, chat_id, keys)
     last = turns[-1] if turns else None
-    if last and not last["stuck"] and last["status"] in ("running", "awaiting_approval"):
-        return JSONResponse(
-            {
-                "error": "The agent is still working on your last message. Wait for it to finish, then ask again."
-                if last["status"] == "running"
-                else "The last turn is waiting for an approval. Decide it first, then carry on."
-            },
-            status_code=409,
-        )
+    # One turn at a time: while the last is working, or waiting for a person (an approval, or an
+    # answer to "Did this happen?"), a new message would start a second line of work beside it.
+    if last and not last["stuck"] and last["status"] in BUSY:
+        return JSONResponse({"error": BUSY[last["status"]]}, status_code=409)
 
     # What was given before carries forward — the same file, the same period —
     # unless this message brings something new for it.

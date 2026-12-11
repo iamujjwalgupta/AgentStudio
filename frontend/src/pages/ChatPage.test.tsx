@@ -249,3 +249,19 @@ test("a finished turn shows its files first and a short summary; the dashboard w
   fireEvent.click(screen.getByRole("button", { name: "Full answer" }));
   expect(screen.getByText("Done: 14 lines removed and 10 invoices held.")).toBeTruthy();
 });
+
+test("a turn waiting for someone to confirm whether an action happened holds the conversation", async () => {
+  const checking = { ...TURN, status: "awaiting_outcome_check", approvals: [] };
+  fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: [{ ...CHATS[0], last_status: "awaiting_outcome_check" }] } }),
+      "GET /api/chats/c1": () => ({ body: { chat: { id: "c1" }, turns: [checking] } }),
+    },
+  });
+  renderApp("/agents/a1/chat?c=c1");
+  const box = (await screen.findByPlaceholderText(/Answer the check in Approvals/)) as HTMLTextAreaElement;
+  fireEvent.change(box, { target: { value: "and now?" } });
+  const send = screen.getByRole("button", { name: /Send/ }) as HTMLButtonElement;
+  expect(send.disabled).toBe(true);
+});

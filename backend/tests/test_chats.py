@@ -116,6 +116,33 @@ async def test_a_builder_cannot_decide_from_the_chat(ws, seed):
     assert turn["approvals"][0]["blocked"].startswith("Only the workspace owner")
 
 
+@pytest.mark.parametrize(
+    ("status", "said"),
+    [
+        ("running", "still working on your last message"),
+        ("awaiting_approval", "waiting for an approval"),
+        ("awaiting_outcome_check", "waiting for someone to confirm whether an action happened"),
+    ],
+)
+async def test_a_follow_up_waits_while_the_last_turn_is_working_or_waiting_for_a_person(ws, seed, status, said):
+    c = await ws["chat"](ws["ann"], "Pay the run")
+    await ws["turn"](c, ws["ann"], status, "Pay them", {}, 1)
+    async with ws["as"](ws["ann"]) as client:
+        r = await client.post(f"/api/chats/{c}", json={"message": "and?"})
+    assert r.status_code == 409 and said in r.json()["error"]
+    [(n,)] = await seed.sql("select count(*) from runs where chat_id = cast(:c as uuid)", c=c)
+    assert n == 1, "no second turn was started beside it"
+
+
+@pytest.mark.parametrize("status", ["cancelled", "completed", "failed"])
+async def test_a_follow_up_goes_ahead_once_the_last_turn_has_ended(ws, status):
+    c = await ws["chat"](ws["ann"], "Pay the run")
+    await ws["turn"](c, ws["ann"], status, "Pay them", {}, 1)
+    async with ws["as"](ws["ann"]) as client:
+        r = await client.post(f"/api/chats/{c}", json={"message": "and now?"})
+    assert r.status_code != 409, r.text
+
+
 async def test_a_conversation_that_cannot_start_leaves_nothing(ws, seed):
     async with ws["as"](ws["ann"]) as client:
         r = await client.post("/api/chats", json={"agentId": ws["empty"], "message": "Go"})
