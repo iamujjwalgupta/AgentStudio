@@ -12,7 +12,8 @@
 #
 # Settings (environment): STAGING_SERVICE (default <SERVICE>-staging), STAGING_DB (default
 # <DB_NAME>_staging), IMAGE_TAG=<tag> to reuse an image 4-deploy-stack.sh built,
-# DRILL_N (runs of each kind per stage, default 2), DRILL_LOAD (extra crashed runs, default 12).
+# DRILL_N (runs of each kind per stage, default 2), DRILL_LOAD (extra crashed runs, default 12),
+# DRILL_REDEPLOY_DELAY (model delay of the runs the redeploy catches, default 90 s).
 # Cost: a staging instance (1 CPU, CPU always on) while the drill runs, about 40-60 minutes;
 # scaled to zero afterwards. No model spend: the model is scripted.
 source "$(dirname "$0")/lib.sh"
@@ -80,6 +81,7 @@ deploy_staging() {
   write_env_yaml "${TMP_DIR}/service.yaml" \
     "DATABASE_URL=${STAGING_DATABASE_URL}" "AUTH_SECRET=${STAGING_AUTH_SECRET}" "ENV=staging" \
     "STORAGE_DIR=/data/storage" "SCHEDULER_ENABLED=false" "GEMINI_API_KEY=drill" \
+    "APP_URL=https://${STAGING_SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app" \
     "STAGING_DRILLS_ENABLED=true" "STAGING_DRILL_DELAY_SECONDS=2" \
     "ACTION_LOG_ENABLED=false" "OUTCOME_CHECKS_ENABLED=false" "RECOVERY_ENABLED=false" "ADK_RUNTIME_ENABLED=false"
 
@@ -88,6 +90,9 @@ deploy_staging() {
     --service-account="${RUNTIME_SA}" --set-cloudsql-instances="${CONN}" --env-vars-file="${TMP_DIR}/job.yaml" \
     --command=python --args="-m,app.db.migrate" --max-retries=0 --task-timeout=600
   gcloud run jobs execute "${STAGING_JOB}" --region="${REGION}" --wait || die "The staging schema job stopped; nothing deployed."
+
+  # The bucket folder the staging service mounts (only-dir); an empty marker makes it exist.
+  printf '' | gcloud storage cp - "gs://${BUCKET}/${STAGING_DIR}/.keep" >/dev/null
 
   step "Deploying ${STAGING_SERVICE} (staging only; drills on; all Phase 1b flags off)"
   gcloud run deploy "${STAGING_SERVICE}" --image="${STACK_IMAGE}:${TAG}" --region="${REGION}" \
@@ -122,7 +127,7 @@ run_drill() {
     DRILL_AUTH_SECRET="${STAGING_AUTH_SECRET}" \
     uv run --frozen python -u -m drills.run --target cloudrun --url "${url}" --service "${STAGING_SERVICE}" \
       --region "${REGION}" --bucket-dir "gs://${BUCKET}/${STAGING_DIR}" \
-      --n "${DRILL_N:-2}" --load "${DRILL_LOAD:-12}" --report "${report}" )
+      --n "${DRILL_N:-2}" --load "${DRILL_LOAD:-12}" --redeploy-delay "${DRILL_REDEPLOY_DELAY:-90}"       --report "${report}" )
   info "Report: ${report}"
 
   step "Scaling ${STAGING_SERVICE} to zero (drills stay on; flags as the drill left them)"

@@ -338,6 +338,7 @@ class Run:
 class Drill:
     def __init__(self, platform: Any, engine: AsyncEngine, secret: str, n: int, load: int) -> None:
         self.p, self.db, self.secret, self.n, self.load = platform, engine, secret, n, load
+        self.redeploy_delay = 40.0  # the redeploy runs' model delay: long enough to outlast the deploy
         self.org = ""
         self.user = ""
         self.approver = ""  # a second person: nobody approves their own run
@@ -635,7 +636,7 @@ class Drill:
             self.report["crash_backlog"] = len(crashed)
             await self.settle(runs + crashed + leftovers, 1200)
             # A redeploy while runs are mid-flight (slow model): they are handed back and carried on.
-            batch = [await self.start(name, "writer", "normal", delay=40) for _ in range(2 * self.n)]
+            batch = [await self.start(name, "writer", "normal", delay=self.redeploy_delay) for _ in range(2 * self.n)]
             await asyncio.sleep(5)
             t_re = time.time()
             await self.p.redeploy()
@@ -766,6 +767,8 @@ class Drill:
             else None,
             crash_to_completed_s=dist(recovery_s),
             redeploy_to_completed_s=dist(redeploy_s),
+            # Redeploy runs carried on by a new instance (handed back mid-run), not finished before the stop.
+            redeploy_taken_over=sum(1 for i in redeploy.get("runs", []) if len(self.runs[i].owners) > 1),
             normal_run_s=dist(normal),
             instance_restarts=len(self.p.crashes) if isinstance(self.p, Local) else None,
             recovery_attempts=dict(Counter(attempts.values())),
@@ -811,6 +814,7 @@ async def main() -> None:
     ap.add_argument("--n", type=int, default=2, help="runs of each kind per stage")
     ap.add_argument("--load", type=int, default=12, help="extra crashed runs in stage 3")
     ap.add_argument("--delay", type=float, default=2.0, help="local: the scripted model's delay")
+    ap.add_argument("--redeploy-delay", type=float, default=40.0, help="model delay of the runs a redeploy catches")
     ap.add_argument("--report", default="drill-report.json")
     ap.add_argument("--keep", action="store_true", help="leave the drill workspace in the database")
     ap.add_argument("--cleanup-only", action="store_true", help="remove drill workspaces left by a stopped drill")
@@ -820,18 +824,19 @@ async def main() -> None:
     name = _db_name(db_url)
     if not (name == "agent_studio_v2" or name.endswith("_staging")):
         sys.exit(f"Refusing: the drill database must be agent_studio_v2 or end in _staging, not {name!r}.")
+    engine = create_async_engine(db_url, pool_size=3)
+    if a.cleanup_only:  # needs only the database
+        await Drill(None, engine, secret, 0, 0).cleanup_all()
+        await engine.dispose()
+        return
     if a.target == "local":
         platform: Any = Local(db_url, secret, Path(os.environ["DRILL_STORAGE"]), a.delay)
     else:
         if not (a.url and a.service and a.region and a.bucket_dir):
             sys.exit("--target cloudrun needs --url, --service, --region and --bucket-dir")
         platform = CloudRun(a.url, a.service, a.region, a.bucket_dir)
-    engine = create_async_engine(db_url, pool_size=3)
     drill = Drill(platform, engine, secret, a.n, a.load)
-    if a.cleanup_only:
-        await drill.cleanup_all()
-        await engine.dispose()
-        return
+    drill.redeploy_delay = a.redeploy_delay
     [(open_runs,)] = await drill.sql(f"select count(*) from runs where resumable and status in {OPEN}")
     if open_runs:
         sys.exit(
