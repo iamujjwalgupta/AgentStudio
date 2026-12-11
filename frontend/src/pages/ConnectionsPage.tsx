@@ -381,6 +381,7 @@ export function ConnectionsPage() {
         <ConnectionForm
           type={form.type}
           conn={form.conn}
+          canManage={me.can_manage_members}
           onClose={() => setForm(null)}
           onSaved={(saved, andTest) => {
             setForm(null);
@@ -532,7 +533,11 @@ function ConnectionDrawer({
   }, [onClose]);
 
   const settings = (t?.fields ?? [])
-    .map((f) => ({ label: f.label, value: f.kind === "checkbox" ? (conn.config?.[f.key] ? "Yes" : "No") : String(conn.config?.[f.key] ?? "") }))
+    .map((f) => {
+      const v = conn.config?.[f.key];
+      if (f.kind === "checkbox") return { label: f.label, value: v ? "Yes" : "No" };
+      return { label: f.label, value: f.options?.find((o) => o.value === v)?.label ?? String(v ?? "") };
+    })
     .filter((s) => s.value);
   const aq = agentQuery.trim().toLowerCase();
   const agents = conn.used_by.filter((a) => !aq || a.name.toLowerCase().includes(aq));
@@ -764,11 +769,13 @@ function CatalogDialog({
 function ConnectionForm({
   type,
   conn,
+  canManage,
   onClose,
   onSaved,
 }: {
   type: ConnectionType;
   conn: Connection | null;
+  canManage: boolean;
   onClose: () => void;
   onSaved: (c: { id: string }, andTest: boolean) => void;
 }) {
@@ -789,11 +796,21 @@ function ConnectionForm({
   }, [busy, onClose]);
 
   function submit(andTest: boolean) {
+    // A field's value as saved: a checkbox is on or off, an empty field is no value (null).
+    const valueOf = (f: (typeof type.fields)[number], v: unknown) =>
+      f.kind === "checkbox" ? !!v : String(v ?? "").trim() ? (f.kind === "number" ? Number(v) : String(v).trim()) : null;
     const cleaned: Record<string, unknown> = {};
     for (const f of type.fields) {
-      const v = config[f.key];
-      if (f.kind === "checkbox") cleaned[f.key] = !!v;
-      else if (String(v ?? "").trim()) cleaned[f.key] = f.kind === "number" ? Number(v) : String(v).trim();
+      // Settings only an admin may change are not sent by anyone else: they stay as they are.
+      if (f.admin && !canManage) continue;
+      const now = valueOf(f, config[f.key]);
+      if (!conn) {
+        if (now !== null && now !== false) cleaned[f.key] = now;
+      } else if (now !== valueOf(f, conn.config?.[f.key])) {
+        // An edit sends only what changed, so a save from a form opened earlier cannot put back
+        // what someone else changed meanwhile. Emptied is null: removed, not kept.
+        cleaned[f.key] = now;
+      }
     }
     save.mutate(
       { id: conn?.id, name, kind: type.kind, config: cleaned, secret },
@@ -821,34 +838,47 @@ function ConnectionForm({
             <span className="cx-label">Name</span>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="How it is listed, e.g. SAP ERP ledger" />
           </label>
-          {type.fields.map((f) =>
-            f.kind === "select" ? (
+          {type.fields.map((f) => {
+            const locked = !!f.admin && !canManage;
+            const lockNote = locked && <small className="cx-check-hint">Set by a workspace owner or admin.</small>;
+            // A preset picker (its choices fill other fields) also names the connection after the choice.
+            const preset = !!f.options?.some((x) => x.fill);
+            return f.kind === "select" ? (
               <label key={f.key} className="field">
                 <span className="cx-label">{f.label}</span>
                 <select
                   className="input"
                   value={config[f.key] ?? ""}
+                  disabled={locked}
                   onChange={(e) => {
                     const o = f.options?.find((x) => x.value === e.target.value);
                     setConfig({ ...config, ...(o?.fill ?? {}), [f.key]: e.target.value });
-                    if (o && (!name.trim() || name === type.label || f.options!.some((x) => x.label === name)))
+                    if (preset && o && (!name.trim() || name === type.label || f.options!.some((x) => x.label === name)))
                       setName(o.value === "custom" ? type.label : o.label);
                   }}
                 >
-                  <option value="">Choose…</option>
+                  <option value="">{preset || !f.optional ? "Choose…" : "Not set"}</option>
                   {f.options?.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>
                   ))}
                 </select>
+                {f.hint && <small className="cx-check-hint">{f.hint}</small>}
+                {lockNote}
               </label>
             ) : f.kind === "checkbox" ? (
               <label key={f.key} className="cx-check">
-                <input type="checkbox" checked={!!config[f.key]} onChange={(e) => setConfig({ ...config, [f.key]: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  checked={!!config[f.key]}
+                  disabled={locked}
+                  onChange={(e) => setConfig({ ...config, [f.key]: e.target.checked })}
+                />
                 <span>
                   {f.label}
                   {f.hint && <small className="cx-check-hint">{f.hint}</small>}
+                  {lockNote}
                 </span>
               </label>
             ) : (
@@ -862,11 +892,13 @@ function ConnectionForm({
                   type={f.kind === "number" ? "number" : "text"}
                   value={config[f.key] ?? ""}
                   placeholder={f.hint}
+                  disabled={locked}
                   onChange={(e) => setConfig({ ...config, [f.key]: e.target.value })}
                 />
+                {lockNote}
               </label>
-            ),
-          )}
+            );
+          })}
           <label className="field">
             <span className="cx-label">
               {type.secret.label}

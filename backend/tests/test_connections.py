@@ -199,3 +199,258 @@ async def test_history_and_other_workspaces(ws, seed):
     assert [a["action"] for a in activity] == ["Edited connection", "Added connection"]
     assert activity[0]["actor_name"] == "Ann" and activity[0]["at"].endswith("Z")
     assert theirs_list == [] and theirs.status_code == 404 and edit.status_code == 404 and remove.status_code == 404
+
+
+# --- whether calls are safe to repeat (Phase 1b item 6) -------------------------------------------
+
+
+async def test_the_repeat_settings_are_offered_and_marked_for_admins(ws):
+    async with ws["as"](ws["bob"]) as client:
+        types = {t["kind"]: t for t in (await client.get("/api/connections/types")).json()["types"]}
+    http = {f["key"]: f for f in types["http"]["fields"]}
+    assert [o["value"] for o in http["retries"]["options"]] == ["none", "http", "idempotency-key"]
+    assert http["retries"]["admin"] and http["idempotencyHeader"]["admin"] and http["baseUrl"].get("admin") is None
+    marks = {f["key"]: f for f in types["postgres"]["fields"]}["markChanges"]
+    assert (marks["kind"], marks["admin"], marks["optional"]) == ("checkbox", True, True)
+
+
+async def portal(client, **config):
+    r = await client.post(
+        "/api/connections",
+        json={"name": "Payments API", "kind": "http", "config": {"baseUrl": "https://pay.example", **config}},
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["connection"]
+
+
+async def test_an_admin_says_an_api_honours_idempotency_keys(ws, seed):
+    from app.tools.call_class import HTTP_KEYED, HTTP_REPEATABLE, http_class
+
+    async with ws["as"](ws["ann"]) as client:
+        made = await portal(client, retries=" Idempotency-Key ", idempotencyHeader=" X-Request-Id ")
+        cid = made["id"]
+        assert made["config"] == {
+            "baseUrl": "https://pay.example", "retries": "idempotency-key", "idempotencyHeader": "X-Request-Id"
+        }  # fmt: skip
+        assert http_class("POST", made["config"]) == HTTP_KEYED
+        # Back to PUT and DELETE only, and the header removed (null removes a setting).
+        r = await client.patch(
+            f"/api/connections/{cid}", json={"config": {"retries": "http", "idempotencyHeader": None}}
+        )
+    edited = r.json()["connection"]
+    assert edited["config"] == {"baseUrl": "https://pay.example", "retries": "http"}
+    assert http_class("PUT", edited["config"]) == HTTP_REPEATABLE
+    (added,) = await audit(seed, ws["ann"]["org"], "Added connection")
+    assert added.detail["repeat"] == {"idempotencyHeader": "X-Request-Id", "retries": "idempotency-key"}
+    (entry,) = await audit(seed, ws["ann"]["org"], "Edited connection")
+    assert entry.detail["changed"] == ["idempotencyHeader", "retries"]
+    assert entry.detail["repeat"] == {"idempotencyHeader": None, "retries": "http"}
+
+
+async def test_a_builder_cannot_say_calls_are_safe_to_repeat(ws, seed):
+    async with ws["as"](ws["bob"]) as client:
+        add = await client.post(
+            "/api/connections",
+            json={"name": "P", "kind": "http", "config": {"baseUrl": "https://p.example", "retries": "http"}},
+        )
+        marked = await client.post(
+            "/api/connections",
+            json={"name": "L", "kind": "postgres", "config": {"markChanges": True}, "secret": "postgresql://h/db"},
+        )
+        # "Never" is no statement that anything is safe: a builder may leave it there.
+        plain = await portal(client, retries="none")
+    async with ws["as"](ws["ann"]) as client:
+        keyed = await portal(client, retries="idempotency-key")
+    async with ws["as"](ws["bob"]) as client:
+        change = await client.patch(f"/api/connections/{keyed['id']}", json={"config": {"retries": "none"}})
+        mark = await client.patch(f"/api/connections/{plain['id']}", json={"config": {"retries": "http"}})
+        # Everything else stays theirs to edit, the repeat settings sent back as they were.
+        url = await client.patch(
+            f"/api/connections/{keyed['id']}",
+            json={"config": {"baseUrl": "https://q.example", "retries": "idempotency-key", "idempotencyHeader": None}},
+        )
+    for r in (add, marked, change, mark):
+        assert r.status_code == 403
+        assert r.json()["detail"] == (
+            "Only a workspace owner or admin can change whether calls on this connection are safe to repeat."
+        )
+    assert url.status_code == 200, url.text
+    assert url.json()["connection"]["config"] == {"baseUrl": "https://q.example", "retries": "idempotency-key"}
+
+
+@pytest.mark.parametrize(
+    ("kind", "config", "detail"),
+    [
+        ("http", {"retries": "always"}, "Repeated calls must be never, PUT and DELETE, or an idempotency key."),
+        ("http", {"retries": 1}, "Repeated calls must be never, PUT and DELETE, or an idempotency key."),
+        (
+            "http",
+            {"idempotencyHeader": "Idempotency Key"},
+            "The idempotency key header must be a header name, such as Idempotency-Key.",
+        ),
+        (
+            "http",
+            {"idempotencyHeader": ["X"]},
+            "The idempotency key header must be a header name, such as Idempotency-Key.",
+        ),
+        (
+            "http",
+            {"idempotencyHeader": "authorization"},
+            "authorization is set by Agent Studio itself; choose another header for the idempotency key.",
+        ),
+        ("postgres", {"markChanges": "yes"}, "Make approved writes safe to repeat is either on or off."),
+    ],
+)
+async def test_repeat_settings_that_make_no_sense_are_refused(ws, kind, config, detail):
+    base = {"baseUrl": "https://p.example"} if kind == "http" else {}
+    async with ws["as"](ws["ann"]) as client:
+        add = await client.post(
+            "/api/connections",
+            json={"name": "X", "kind": kind, "config": {**base, **config}, "secret": "postgresql://h/db"},
+        )
+        made = (
+            await client.post(
+                "/api/connections", json={"name": "Y", "kind": kind, "config": base, "secret": "postgresql://h/db"}
+            )
+        ).json()["connection"]
+        edit = await client.patch(f"/api/connections/{made['id']}", json={"config": config})
+    for r in (add, edit):
+        assert (r.status_code, r.json()["detail"]) == (400, detail)
+
+
+async def test_an_edit_does_not_lose_a_test_result_recorded_meanwhile(ws, seed, monkeypatch):
+    """The edit merges into what is stored in one statement: a result written between the
+    edit's read and its write survives (a read-modify-write would have dropped it)."""
+    import app.api.connections as api_connections
+
+    read = api_connections.get_owned
+
+    async def stale_read(session, org_id, connection_id):
+        conn = await read(session, org_id, connection_id)
+        await seed.sql(
+            """update connections set config = config || '{"lastTest": {"ok": true, "by": "Cat"}}'
+                where id = cast(:i as uuid)""",
+            i=connection_id,
+        )
+        return conn
+
+    async with ws["as"](ws["ann"]) as client:
+        made = await portal(client)
+        monkeypatch.setattr(api_connections, "get_owned", stale_read)
+        r = await client.patch(
+            f"/api/connections/{made['id']}",
+            # A form cannot write the platform's own keys.
+            json={"config": {"baseUrl": "https://new.example", "lastTest": {"ok": True, "by": "Forged"}}},
+        )
+    assert r.status_code == 200, r.text
+    assert r.json()["connection"]["config"] == {"baseUrl": "https://new.example", "lastTest": {"ok": True, "by": "Cat"}}
+
+
+async def test_connections_from_before_keep_working_unchanged(ws, seed):
+    """Settings stored before these checks (a "yes", an odd value) are kept as they are,
+    still read as before, and do not stop anyone editing something else."""
+    from app.tools.call_class import SQL_MARKED, marks_changes
+
+    org = ws["ann"]["org"]
+    [(ledger,)] = await seed.sql(
+        """insert into connections (org_id, name, kind, config, secret_enc) values
+             (cast(:o as uuid), 'Old ledger', 'postgres', '{"allowWrites": true, "markChanges": "yes"}', 'stored')
+           returning id::text""",
+        o=org,
+    )
+    [(api,)] = await seed.sql(
+        """insert into connections (org_id, name, kind, config) values
+             (cast(:o as uuid), 'Old API', 'http', '{"baseUrl": "https://o.example", "retries": "always"}')
+           returning id::text""",
+        o=org,
+    )
+    async with ws["as"](ws["bob"]) as client:
+        b = await client.patch(f"/api/connections/{ledger}", json={"config": {"allowWrites": False}})
+    async with ws["as"](ws["ann"]) as client:
+        # The admin's form sends the odd value back as it was: kept, not refused.
+        a = await client.patch(
+            f"/api/connections/{api}", json={"config": {"baseUrl": "https://n.example", "retries": "always"}}
+        )
+    assert b.status_code == 200 and a.status_code == 200, (b.text, a.text)
+    assert b.json()["connection"]["config"] == {"allowWrites": False, "markChanges": "yes"}
+    assert marks_changes(b.json()["connection"]["config"]) and SQL_MARKED.idempotency == "lookup"
+    assert a.json()["connection"]["config"] == {"baseUrl": "https://n.example", "retries": "always"}
+
+
+async def test_no_api_call_lets_a_builder_change_the_repeat_settings(ws, seed):
+    async with ws["as"](ws["ann"]) as client:
+        keyed = await portal(client, retries="idempotency-key", idempotencyHeader="X-Request-Id")
+        ledger = (
+            await client.post(
+                "/api/connections",
+                json={"name": "L", "kind": "postgres", "config": {"markChanges": True}, "secret": "postgresql://h/db"},
+            )
+        ).json()["connection"]
+    async with ws["as"](ws["bob"]) as client:
+        attempts = [
+            # removing them (null), one by one or all at once
+            await client.patch(f"/api/connections/{keyed['id']}", json={"config": {"retries": None}}),
+            await client.patch(f"/api/connections/{keyed['id']}", json={"config": {"idempotencyHeader": None}}),
+            await client.patch(f"/api/connections/{ledger['id']}", json={"config": {"markChanges": False}}),
+            # a header alone, on a new connection
+            await client.post(
+                "/api/connections",
+                json={
+                    "name": "H",
+                    "kind": "http",
+                    "config": {"baseUrl": "https://h.example", "idempotencyHeader": "X-Id"},
+                },
+            ),
+            # a setting of another kind's, set where it is not read
+            await client.patch(f"/api/connections/{ledger['id']}", json={"config": {"retries": "http"}}),
+        ]
+        odd = await client.post(
+            "/api/connections",
+            json={"name": "H2", "kind": "http", "config": {"baseUrl": "https://h.example", "markChanges": "yes"}},
+        )
+    assert [r.status_code for r in attempts] == [403] * 5
+    assert odd.status_code == 400  # not a yes/no: refused before anything is stored
+    [(cfg,)] = await seed.sql("select config from connections where id = cast(:i as uuid)", i=keyed["id"])
+    assert (cfg["retries"], cfg["idempotencyHeader"]) == ("idempotency-key", "X-Request-Id")
+    [(cfg,)] = await seed.sql("select config from connections where id = cast(:i as uuid)", i=ledger["id"])
+    assert cfg == {"markChanges": True}
+
+
+async def test_clearing_a_setting_that_is_not_there_changes_nothing(ws, seed):
+    async with ws["as"](ws["ann"]) as client:
+        made = await portal(client)
+        r = await client.patch(f"/api/connections/{made['id']}", json={"config": {"idempotencyHeader": None}})
+    async with ws["as"](ws["bob"]) as client:
+        # Nothing there to clear: no change, so a builder may send it.
+        b = await client.patch(f"/api/connections/{made['id']}", json={"config": {"retries": None}})
+    assert r.json()["connection"]["config"] == {"baseUrl": "https://pay.example"}
+    assert b.status_code == 200
+    entries = await audit(seed, ws["ann"]["org"], "Edited connection")
+    assert [e.detail["changed"] for e in entries] == [[], []] and all("repeat" not in e.detail for e in entries)
+
+
+async def test_a_builders_save_does_not_undo_an_admins_change_made_meanwhile(ws, seed, monkeypatch):
+    """Bob opens the form, Ann makes the API keyed, Bob saves a new URL: Ann's setting stays."""
+    import app.api.connections as api_connections
+
+    async with ws["as"](ws["ann"]) as client:
+        made = await portal(client)
+    read = api_connections.get_owned
+
+    done: list[bool] = []
+
+    async def ann_meanwhile(session, org_id, connection_id):
+        conn = await read(session, org_id, connection_id)
+        if done:  # Ann's own edit, below, reads as usual
+            return conn
+        done.append(True)
+        async with ws["as"](ws["ann"]) as client:
+            r = await client.patch(f"/api/connections/{connection_id}", json={"config": {"retries": "idempotency-key"}})
+            assert r.status_code == 200
+        return conn
+
+    async with ws["as"](ws["bob"]) as client:
+        monkeypatch.setattr(api_connections, "get_owned", ann_meanwhile)
+        r = await client.patch(f"/api/connections/{made['id']}", json={"config": {"baseUrl": "https://v2.example"}})
+    assert r.status_code == 200, r.text
+    assert r.json()["connection"]["config"] == {"baseUrl": "https://v2.example", "retries": "idempotency-key"}

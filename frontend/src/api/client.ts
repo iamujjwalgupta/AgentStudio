@@ -504,6 +504,8 @@ export type FieldDef = {
   optional?: boolean;
   kind?: "text" | "number" | "checkbox" | "select";
   options?: { value: string; label: string; fill?: Record<string, string> }[];
+  /** Whether calls on the connection are safe to repeat: set by owners and admins only. */
+  admin?: boolean;
 };
 
 export type ConnectionType = {

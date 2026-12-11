@@ -100,6 +100,7 @@ async def post_connection(body: AddIn, request: Request, user: CurrentUser, sess
             kind=body.kind,
             config=body.config,
             secret=body.secret,
+            can_manage=user.can_manage_members,
         )
     except ConnectionRefused as e:
         raise _refused(e) from None
@@ -135,6 +136,7 @@ async def patch_connection(
             name=body.name,
             config=body.config,
             secret=body.secret,
+            can_manage=user.can_manage_members,
         )
     except ConnectionRefused as e:
         raise _refused(e) from None

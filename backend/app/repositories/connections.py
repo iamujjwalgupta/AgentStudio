@@ -8,6 +8,10 @@ Deliberate differences from the Next.js app:
   nothing recorded; Next.js answered ok and wrote an audit entry about nothing.
 - A name, secret or config of the wrong JSON type is refused or ignored instead of
   failing with a server error.
+- An edit merges the settings it changes into the stored ones in the database, in one
+  statement, so a test result recorded at the same moment is not overwritten; a setting sent
+  as null is removed. The settings that say whether a call is safe to repeat (REPEAT_SETTINGS)
+  are checked, and only owners and admins change them.
 """
 
 import json
@@ -17,7 +21,14 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.connection_types import SINGLE_KINDS, USABLE_KINDS, kind_label, missing_for
+from app.domain.connection_types import (
+    REPEAT_SETTINGS,
+    SINGLE_KINDS,
+    USABLE_KINDS,
+    bad_setting,
+    kind_label,
+    missing_for,
+)
 from app.domain.schedule import to_iso_string
 from app.export.js import slice16, trim
 from app.export.js import text as js_text
@@ -28,6 +39,27 @@ IN_USE = "This connection is in use by the workspace. Ask a workspace admin to c
 IS_WORKSPACE_KEY = (
     "This is the workspace AI key. Choose another key under Workspace AI key first, then remove this one."
 )
+ADMINS_ONLY = "Only a workspace owner or admin can change whether calls on this connection are safe to repeat."
+# Kept by the platform, never taken from a form.
+SERVER_KEYS = frozenset({"health", "lastTest"})
+
+
+def _settings(kind: str, given: dict[str, Any]) -> dict[str, Any]:
+    """The settings as stored: the repeat settings trimmed (retries in lower case)."""
+    out = dict(given)
+    for k in ("retries", "idempotencyHeader"):
+        if isinstance(out.get(k), str):
+            out[k] = out[k].strip().lower() if k == "retries" else out[k].strip()
+    return out
+
+
+def _states_repeat(cfg: dict[str, Any]) -> bool:
+    """Whether a new connection's settings say any call on it is safe to repeat."""
+    return (
+        cfg.get("markChanges") is True
+        or (isinstance(cfg.get("retries"), str) and cfg["retries"] not in ("", "none"))
+        or bool(cfg.get("idempotencyHeader"))
+    )
 
 
 class ConnectionRefused(Exception):
@@ -88,17 +120,21 @@ async def add_connection(
     kind: Any,
     config: Any,
     secret: Any,
+    can_manage: bool = False,
 ) -> dict[str, Any]:
     label = trim(name) if isinstance(name, str) else ""
     if not label or not kind:
         raise ConnectionRefused(400, "Give the connection a name and a type.")
     if not isinstance(kind, str) or kind not in USABLE_KINDS:
         raise ConnectionRefused(400, f"“{js_text(kind)}” is not a kind of connection agents can use.")
-    cfg = config if isinstance(config, dict) else {}
+    given = config if isinstance(config, dict) else {}
+    cfg = _settings(kind, {k: v for k, v in given.items() if v is not None and k not in SERVER_KEYS})
     plain = trim(secret) if isinstance(secret, str) else ""
-    missing = missing_for(kind, cfg, bool(plain))
+    missing = missing_for(kind, cfg, bool(plain)) or bad_setting(kind, cfg)
     if missing:
         raise ConnectionRefused(400, missing)
+    if _states_repeat(cfg) and not can_manage:
+        raise ConnectionRefused(403, ADMINS_ONLY)
     if kind in SINGLE_KINDS:
         existing = await _one(
             session,
@@ -125,8 +161,10 @@ async def add_connection(
     )
     assert row is not None
     await write_audit(
-        session, org_id, user_id, user_name, "Added connection", "connection", row["id"], {"name": label, "kind": kind}
-    )
+        session, org_id, user_id, user_name, "Added connection", "connection", row["id"],
+        {"name": label, "kind": kind, **({"repeat": {k: cfg[k] for k in sorted(REPEAT_SETTINGS & cfg.keys())}}
+                                         if REPEAT_SETTINGS & cfg.keys() else {})},
+    )  # fmt: skip
     return _row_out(row)
 
 
@@ -154,32 +192,50 @@ async def edit_connection(
     name: Any,
     config: Any,
     secret: Any,
+    can_manage: bool = False,
 ) -> dict[str, Any]:
     """In place, so a wrong URL or an expired token is fixed without breaking the
-    agents attached. Settings not on the form are kept; only the old health cache
-    goes. An empty secret keeps the stored one."""
-    merged = {**(conn["config"] or {}), **(config if isinstance(config, dict) else {})}
-    merged.pop("health", None)
+    agents attached. Settings not sent are kept, a setting sent as null is removed, and
+    only the old health cache goes. The change is merged into what is stored in one
+    statement, so nothing written meanwhile (a test result) is lost. An empty secret keeps
+    the stored one."""
+    given = config if isinstance(config, dict) else {}
+    kind = conn["kind"]
+    put = _settings(kind, {k: v for k, v in given.items() if v is not None and k not in SERVER_KEYS})
+    drop = sorted(k for k, v in given.items() if v is None and k not in SERVER_KEYS)
+    before = conn["config"] or {}
+    merged = {k: v for k, v in {**before, **put}.items() if k not in drop and k != "health"}
     new_secret = trim(secret) if isinstance(secret, str) and trim(secret) else None
-    missing = missing_for(conn["kind"], merged, bool(new_secret) or bool(conn["secret_enc"]))
+    changed = sorted(k for k in {*put, *drop} if before.get(k) != merged.get(k))
+    # Only what changes is checked: a value stored before these checks, sent back as it was,
+    # is kept rather than refused.
+    missing = missing_for(kind, merged, bool(new_secret) or bool(conn["secret_enc"])) or bad_setting(
+        kind, {k: put[k] for k in changed if k in put}
+    )
     if missing:
         raise ConnectionRefused(400, missing)
+    if REPEAT_SETTINGS.intersection(changed) and not can_manage:
+        raise ConnectionRefused(403, ADMINS_ONLY)
     row = await _one(
         session,
-        """update connections set name = coalesce(nullif(:n, ''), name), config = cast(:c as jsonb),
+        """update connections set name = coalesce(nullif(:n, ''), name),
+                  config = (coalesce(config, '{}'::jsonb) || cast(:c as jsonb)) - cast(:d as text[]) - 'health',
                   secret_enc = coalesce(:s, secret_enc)
             where id = cast(:i as uuid) and org_id = cast(:o as uuid)
             returning id::text, name, kind, config, created_at""",
         i=conn["id"],
         o=org_id,
         n=trim(js_text(name if name is not None else "")),
-        c=json.dumps(merged),
+        c=json.dumps(put),
+        d=drop,
         s=encrypt(new_secret, secret_key) if new_secret else None,
     )
     assert row is not None
+    repeat = {k: merged.get(k) for k in changed if k in REPEAT_SETTINGS}
     await write_audit(
         session, org_id, user_id, user_name, "Edited connection", "connection", conn["id"],
-        {"name": row["name"], "kind": row["kind"], "secretReplaced": bool(new_secret)},
+        {"name": row["name"], "kind": row["kind"], "secretReplaced": bool(new_secret), "changed": changed,
+         **({"repeat": repeat} if repeat else {})},
     )  # fmt: skip
     return _row_out(row)
 

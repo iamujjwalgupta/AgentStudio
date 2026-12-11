@@ -17,10 +17,17 @@ const TYPES: ConnectionTypes = {
   ],
   types: [
     { kind: "postgres", label: "PostgreSQL database", group: "data", description: "A Postgres database.",
-      fields: [{ key: "allowWrites", label: "Allow write statements", hint: "Writes wait for approval.", kind: "checkbox", optional: true }],
+      fields: [{ key: "allowWrites", label: "Allow write statements", hint: "Writes wait for approval.", kind: "checkbox", optional: true },
+               { key: "markChanges", label: "Make approved writes safe to repeat", hint: "A marker row per write.", kind: "checkbox", optional: true, admin: true }],
       secret: { label: "Connection string", hint: "postgresql://…" }, test: "Test connection" },
     { kind: "http", label: "REST API", group: "data", description: "An HTTP service.",
-      fields: [{ key: "baseUrl", label: "Base URL", hint: "https://api.example.com/v1" }],
+      fields: [
+        { key: "baseUrl", label: "Base URL", hint: "https://api.example.com/v1" },
+        { key: "retries", label: "Repeated calls", hint: "What this API does when the same call reaches it twice.", kind: "select", optional: true, admin: true,
+          options: [{ value: "none", label: "Never repeat changes (safest)" }, { value: "http", label: "PUT and DELETE are safe to repeat" },
+                    { value: "idempotency-key", label: "It honours an idempotency key (POST and PATCH too)" }] },
+        { key: "idempotencyHeader", label: "Idempotency key header", hint: "Idempotency-Key", optional: true, admin: true },
+      ],
       secret: { label: "Bearer token", hint: "Sent as Authorization", optional: true }, test: "Test connection" },
     { kind: "redis", label: "Key–value store (Redis)", group: "data", description: "Redis.",
       fields: [{ key: "host", label: "Host", hint: "redis.internal" }, { key: "port", label: "Port", hint: "6379", kind: "number" }],
@@ -85,7 +92,9 @@ function connectionsApi(opts: { conns?: Connection[]; key?: WorkspaceKeyState; k
       return { body: { ok: true } };
     }
     const body = JSON.parse(String(init?.body));
-    conns = conns.map((c) => (c.id === id ? { ...c, name: body.name.trim() || c.name, config: { ...c.config, ...body.config } } : c));
+    const merged: Record<string, any> = { ...conns.find((c) => c.id === id)!.config, ...body.config };
+    for (const k of Object.keys(merged)) if (merged[k] === null) delete merged[k];
+    conns = conns.map((c) => (c.id === id ? { ...c, name: body.name.trim() || c.name, config: merged } : c));
     return { body: { connection: conns.find((c) => c.id === id) } };
   };
   const handlers: Record<string, (init: RequestInit | undefined, url: URL) => { status?: number; body: unknown }> = {
@@ -254,7 +263,8 @@ test("editing keeps the stored secret unless a new one is typed; removing says w
   expect((within(form).getByPlaceholderText("Stored. Leave empty to keep it.") as HTMLInputElement).value).toBe("");
   fireEvent.click(within(form).getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(api.sent.at(-1)).toMatchObject({ method: "PATCH", path: "/api/connections/c-db" }));
-  expect(api.sent.at(-1)!.body).toEqual({ name: "Ledger DB", kind: "postgres", config: { allowWrites: true }, secret: "" });
+  // Nothing changed: no settings sent, so none can overwrite a change made meanwhile.
+  expect(api.sent.at(-1)!.body).toEqual({ name: "Ledger DB", kind: "postgres", config: {}, secret: "" });
 
   fireEvent.click(within(await screen.findByRole("dialog", { name: "Ledger DB" })).getByRole("button", { name: /Remove/ }));
   const confirm = screen.getByRole("dialog", { name: "Remove “Ledger DB”?" });
@@ -262,6 +272,55 @@ test("editing keeps the stored secret unless a new one is typed; removing says w
   fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
   await waitFor(() => expect(screen.queryByText("Ledger DB")).toBeNull());
   expect(api.sent.at(-1)).toMatchObject({ method: "DELETE", path: "/api/connections/c-db" });
+});
+
+test("an admin says whether an API's calls are safe to repeat, and can clear it again", async () => {
+  const api = connectionsApi();
+  fakeApi({ extra: api.handlers });
+  renderApp("/connections");
+  fireEvent.click(await screen.findByText("Bank portal"));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Edit settings/ }));
+  let form = screen.getByRole("dialog", { name: "REST API" });
+  const retries = within(form).getByRole("combobox") as HTMLSelectElement;
+  expect(retries.disabled).toBe(false);
+  expect(within(form).getByRole("option", { name: "Not set" })).toBeTruthy();
+  expect(form.textContent).toContain("What this API does when the same call reaches it twice.");
+  fireEvent.change(retries, { target: { value: "idempotency-key" } });
+  fireEvent.change(within(form).getByPlaceholderText("Idempotency-Key"), { target: { value: " X-Request-Id " } });
+  // Not a preset picker: choosing does not rename the connection.
+  expect((within(form).getByPlaceholderText("How it is listed, e.g. SAP ERP ledger") as HTMLInputElement).value).toBe("Bank portal");
+  fireEvent.click(within(form).getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(api.sent.at(-1)).toMatchObject({ method: "PATCH", path: "/api/connections/c-api" }));
+  expect(api.sent.at(-1)!.body.config).toEqual({ retries: "idempotency-key", idempotencyHeader: "X-Request-Id" });
+
+  // The drawer says it in words.
+  const drawer = await screen.findByRole("dialog", { name: "Bank portal" });
+  expect(drawer.textContent).toContain("It honours an idempotency key (POST and PATCH too)");
+  fireEvent.click(within(drawer).getByRole("button", { name: /Edit settings/ }));
+  form = screen.getByRole("dialog", { name: "REST API" });
+  fireEvent.change(within(form).getByPlaceholderText("Idempotency-Key"), { target: { value: "" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Save changes" }));
+  // Emptied: sent as null, so it is removed rather than kept.
+  await waitFor(() => expect(api.sent.at(-1)!.body.config).toEqual({ idempotencyHeader: null }));
+});
+
+test("a builder sees the repeat settings but cannot change them, and does not send them", async () => {
+  const bob: Me = { ...ANN, is_owner: false, role: "builder", permissions: [], can_manage_members: false, can_publish: false };
+  const keyed = conn({ id: "c-api", name: "Bank portal", kind: "http", has_secret: false,
+                       config: { baseUrl: "https://bank.example/v1", retries: "idempotency-key" } });
+  const api = connectionsApi({ conns: [keyed, CONNS[3]!] });
+  fakeApi({ me: bob, extra: api.handlers });
+  renderApp("/connections");
+  fireEvent.click(await screen.findByText("Bank portal"));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Edit settings/ }));
+  const form = screen.getByRole("dialog", { name: "REST API" });
+  expect((within(form).getByRole("combobox") as HTMLSelectElement).disabled).toBe(true);
+  expect((within(form).getByPlaceholderText("Idempotency-Key") as HTMLInputElement).disabled).toBe(true);
+  expect(within(form).getAllByText("Set by a workspace owner or admin.")).toHaveLength(2);
+  fireEvent.change(within(form).getByPlaceholderText("https://api.example.com/v1"), { target: { value: "https://bank.example/v2" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(api.sent.at(-1)).toMatchObject({ method: "PATCH", path: "/api/connections/c-api" }));
+  expect(api.sent.at(-1)!.body.config).toEqual({ baseUrl: "https://bank.example/v2" });
 });
 
 test("the workspace AI key cannot be removed, and the refusal says why", async () => {
