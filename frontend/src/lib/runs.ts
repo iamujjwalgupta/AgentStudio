@@ -13,6 +13,11 @@ export const RUN_STATUS: Record<string, { label: string; cls: string; dot: strin
   // Completed, but what it produced disagrees with what it did: check before relying on it.
   needs_review: { label: "Completed – needs review", cls: "amber", dot: "wait" },
 };
+/** Asked before a run (or a conversation's turn) is cancelled. */
+export const CANCEL_CONFIRM =
+  "Cancel this run? It stops before its next step and any approvals it is waiting for are withdrawn. " +
+  "Anything it has already carried out (messages sent, records changed) is not undone.";
+
 export const statusOf = (status: string, stuck?: boolean, review?: string | null) =>
   RUN_STATUS[stuck ? "stuck" : status === "completed" && review === "needs_review" ? "needs_review" : status] ?? {
     label: status,

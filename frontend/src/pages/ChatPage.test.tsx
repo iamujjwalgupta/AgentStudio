@@ -265,3 +265,63 @@ test("a turn waiting for someone to confirm whether an action happened holds the
   const send = screen.getByRole("button", { name: /Send/ }) as HTMLButtonElement;
   expect(send.disabled).toBe(true);
 });
+
+test("a turn waiting for a decision can be cancelled from the conversation", async () => {
+  let turn: any = TURN;
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const api = fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: CHATS } }),
+      "GET /api/chats/c1": () => ({ body: { chat: { id: "c1" }, turns: [turn] } }),
+      "POST /api/runs/r1/cancel": () => {
+        turn = { ...TURN, status: "cancelled", endedAt: "2026-12-02T14:38:00.000Z", approvals: [{ ...TURN.approvals[0], status: "rejected", comment: "cancelled" }] };
+        return { body: { status: "cancelled" } };
+      },
+    },
+  });
+  renderApp("/agents/a1/chat?c=c1");
+  fireEvent.click(await screen.findByRole("button", { name: /^Cancel$/ }));
+  expect(confirm).toHaveBeenCalled();
+  expect(await screen.findByText("Cancelled", { selector: ".ch-state" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Cancel$/ })).toBeNull();
+  expect(writes(api.calls)).toEqual(["POST /api/runs/r1/cancel"]);
+  confirm.mockRestore();
+});
+
+test("a working turn asked to cancel says it is stopping until its next step", async () => {
+  const working = { ...TURN, status: "running", output: null, approvals: [] };
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: [{ ...CHATS[0], last_status: "running" }] } }),
+      "GET /api/chats/c1": () => ({ body: { chat: { id: "c1" }, turns: [working] } }),
+      "POST /api/runs/r1/cancel": () => ({ body: { status: "running" } }),
+    },
+  });
+  renderApp("/agents/a1/chat?c=c1");
+  fireEvent.click(await screen.findByRole("button", { name: /^Cancel$/ }));
+  const stopping = (await screen.findByRole("button", { name: /Stopping/ })) as HTMLButtonElement;
+  expect(stopping.disabled).toBe(true);
+  confirm.mockRestore();
+});
+
+test("cancelling asks first, and a finished turn has nothing to cancel", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const done = { ...TURN, runId: "r0", status: "completed", endedAt: "2026-12-02T14:36:00.000Z", approvals: [] };
+  const api = fakeApi({
+    extra: {
+      "GET /api/agents/a1/chat": () => ({ body: PAGE }),
+      "GET /api/chats": () => ({ body: { chats: CHATS } }),
+      "GET /api/chats/c1": () => ({ body: { chat: { id: "c1" }, turns: [done, TURN] } }),
+    },
+  });
+  renderApp("/agents/a1/chat?c=c1");
+  const buttons = await screen.findAllByRole("button", { name: /^Cancel$/ });
+  expect(buttons).toHaveLength(1); // only the turn still waiting
+  fireEvent.click(buttons[0]);
+  expect(confirm).toHaveBeenCalled();
+  expect(writes(api.calls)).toEqual([]);
+  confirm.mockRestore();
+});

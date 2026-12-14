@@ -224,6 +224,9 @@
 }
 .ch-agent-foot button:hover, .ch-agent-foot a:hover { color: var(--ink); }
 .ch-agent-foot a { color: var(--muted); }
+.ch-agent-foot button.ch-cancel { color: #a3243f; }
+.ch-agent-foot button.ch-cancel:hover { color: #7d1830; }
+.ch-agent-foot button.ch-cancel:disabled { opacity: 0.6; cursor: default; }
 .ch-steps { list-style: none; margin: 0; padding: 8px 10px; display: grid; gap: 2px; border-radius: 10px; background: #f6f8fc; border: 1px solid var(--line-soft); }
 .ch-steps li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted-2); padding: 3px 2px; }
 .ch-steps li.err { color: #b02a49; }

@@ -25,7 +25,7 @@ import {
 import SkillFromCorrectionModal, { type CorrectionModalContext } from "@/components/SkillFromCorrectionModal";
 import { SkillMarkdown } from "@/components/SkillMarkdown";
 import { normalizeDeliverable } from "@/lib/deliverable";
-import { duration, money, statusOf, tokensText, TRIGGER, triggerKind } from "@/lib/runs";
+import { CANCEL_CONFIRM, duration, money, statusOf, tokensText, TRIGGER, triggerKind } from "@/lib/runs";
 
 /**
  * One run: what it was asked, each step as it happens, the actions it holds for a
@@ -36,9 +36,6 @@ import { duration, money, statusOf, tokensText, TRIGGER, triggerKind } from "@/l
 
 // A run that has not ended, so can still be cancelled.
 const OPEN = new Set(["running", "awaiting_approval", "awaiting_outcome_check"]);
-const CANCEL_CONFIRM =
-  "Cancel this run? It stops before its next step and any approvals it is waiting for are withdrawn. " +
-  "Anything it has already carried out (messages sent, records changed) is not undone.";
 
 const RISK: Record<string, string> = { high: "High risk", medium: "Medium risk", low: "Low risk" };
 const when = (iso?: string | null) =>
@@ -340,8 +337,8 @@ export function RunPage() {
       {run.stuck && (
         <div className="rv-banner bad">
           <AlertIcon size={14} /> This run started {duration(run.started_at)} ago and never finished. It most likely
-          stopped when the server restarted or hit an error; it will not resume on its own. Run the agent again if you
-          still need the result.
+          stopped when the server restarted or hit an error; it will not resume on its own. Cancel it, then run the
+          agent again if you still need the result.
         </div>
       )}
       {run.dry_run && (

@@ -7,6 +7,7 @@ import { DeliverableView } from "@/components/deliverable/DeliverableView";
 import { ResultSummary } from "@/components/ResultSummary";
 import { RunFiles, type RunOutput } from "@/components/RunFiles";
 import { declaredExt, type Contract } from "@/lib/builder/output";
+import { CANCEL_CONFIRM } from "@/lib/runs";
 import { AlertIcon, ChatIcon, CheckIcon, CopyIcon, CrossIcon, DocIcon, ShieldIcon, SparkIcon, TrashIcon, WrenchIcon } from "@/components/builder/agent-ui";
 import type { SpecInput } from "@/lib/builder/types";
 import type { Deliverable } from "@/lib/deliverable";
@@ -131,6 +132,9 @@ export default function AgentChat({
   const [error, setError] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [deciding, setDeciding] = useState<string | null>(null);
+  // The turn whose cancel is being sent, and the working turns asked to stop (they end at their next step).
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [stopping, setStopping] = useState<Record<string, boolean>>({});
   const [dragging, setDragging] = useState(false);
   const [, tick] = useState(0);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -311,6 +315,29 @@ export default function AgentChat({
     }
   }
 
+  async function cancelTurn(t: ChatTurn) {
+    if (!window.confirm(CANCEL_CONFIRM)) return;
+    setCancelling(t.runId);
+    setError("");
+    try {
+      const res = await fetch(`/api/runs/${t.runId}/cancel`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      const j = await res.json().catch(() => ({}));
+      // 409: it ended meanwhile; reading the turn again shows how.
+      if (!res.ok && res.status !== 409) throw new Error(j.error || "The turn could not be cancelled.");
+      if (res.ok && j.status === "running") setStopping((s) => ({ ...s, [t.runId]: true }));
+      if (activeId) await loadTurns(activeId);
+      loadChats();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setCancelling(null);
+    }
+  }
+
   async function removeChat(c: ChatRow) {
     if (!confirm(`Delete “${c.title}”? The runs stay in the run history.`)) return;
     const res = await fetch(`/api/chats/${c.id}`, { method: "DELETE" });
@@ -433,6 +460,9 @@ export default function AgentChat({
                   setNote={(id, v) => setNotes((n) => ({ ...n, [id]: v }))}
                   deciding={deciding}
                   decide={decide}
+                  cancelling={cancelling === t.runId}
+                  stopping={Boolean(stopping[t.runId])}
+                  cancel={() => cancelTurn(t)}
                 />
               ))
             )}
@@ -601,6 +631,9 @@ function Turn({
   setNote,
   deciding,
   decide,
+  cancelling,
+  stopping,
+  cancel,
 }: {
   t: ChatTurn;
   agentName: string;
@@ -609,6 +642,9 @@ function Turn({
   setNote: (id: string, v: string) => void;
   deciding: string | null;
   decide: (a: ChatTurn["approvals"][number], d: "approved" | "rejected") => void;
+  cancelling: boolean;
+  stopping: boolean;
+  cancel: () => void;
 }) {
   const [showSteps, setShowSteps] = useState(false);
   // The result is shown as a summary card unless it is a dashboard (or one from before).
@@ -637,6 +673,18 @@ function Turn({
     } else grouped.push({ step: x, n: 1 });
   }
   const recent = grouped.slice(-5);
+  // A turn that has not ended (working, waiting for a person, or stopped responding) can be cancelled here.
+  const cancelButton = BUSY.has(t.status) ? (
+    <button
+      type="button"
+      className="ch-cancel"
+      onClick={cancel}
+      disabled={cancelling || stopping}
+      title="Stop this turn. What it has already done is not undone."
+    >
+      <CrossIcon size={9} /> {stopping ? "Stopping…" : cancelling ? "Cancelling…" : "Cancel"}
+    </button>
+  ) : null;
 
   return (
     <div className="ch-turn">
@@ -665,6 +713,8 @@ function Turn({
               </ol>
             </div>
           )}
+
+          {working && cancelButton && <div className="ch-agent-foot">{cancelButton}</div>}
 
           {t.stuck && (
             <div className="ch-banner bad"><AlertIcon size={14} /> This turn never finished — most likely the server restarted. Ask again to retry.</div>
@@ -787,6 +837,7 @@ function Turn({
                 </button>
               )}
               <Link to={`/runs/${t.runId}`}>Run details ↗</Link>
+              {cancelButton}
               {latest && t.status === "completed" && !t.deliverable && !t.output && <span className="dim">No answer was written.</span>}
             </div>
           )}
