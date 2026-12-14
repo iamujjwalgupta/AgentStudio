@@ -10,7 +10,8 @@
 # their own pace, and the Next.js service keeps running until you retire it.
 #
 # Re-run it whenever the code changes; each run builds and ships a new revision.
-# IMAGE_TAG=<tag> reuses an image already built. MIGRATE=check|skip: see the schema step.
+# IMAGE_TAG=<tag> reuses an image already built. MIGRATE=check|skip: see the schema step
+# (MIGRATE=check builds, reports what the schema job would do, and stops: nothing deployed).
 source "$(dirname "$0")/lib.sh"
 
 # Settings for the new stack, which deploy/config.sh may set (it is yours and not in
@@ -18,8 +19,17 @@ source "$(dirname "$0")/lib.sh"
 #   STACK_SERVICE    its own Cloud Run service, beside the Next.js one
 #   STACK_SCHEDULER  "true" to fire scheduled agents from it (safe alongside the
 #                    Next.js scheduler: a due agent is claimed once); "true" at cutover
+#   STACK_ACTION_LOG, STACK_RECOVERY, STACK_OUTCOME_CHECKS
+#                    the switches ACTION_LOG_ENABLED, RECOVERY_ENABLED and
+#                    OUTCOME_CHECKS_ENABLED. "true" or "false" sets it on every deploy;
+#                    left out, the service keeps what it has now (off on a first deploy).
+#                    Recovery needs the action log. Turn them on only after cutover.
 STACK_SERVICE="${STACK_SERVICE:-${SERVICE}-v2}"
 STACK_SCHEDULER="${STACK_SCHEDULER:-false}"
+STACK_ACTION_LOG="${STACK_ACTION_LOG:-}"
+STACK_RECOVERY="${STACK_RECOVERY:-}"
+STACK_OUTCOME_CHECKS="${STACK_OUTCOME_CHECKS:-}"
+FLAG_SETTINGS=(STACK_ACTION_LOG:ACTION_LOG_ENABLED STACK_RECOVERY:RECOVERY_ENABLED STACK_OUTCOME_CHECKS:OUTCOME_CHECKS_ENABLED)
 STACK_IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/stack"
 
 require_project
@@ -33,6 +43,21 @@ esac
 case "${STACK_SCHEDULER}" in
   true|false) ;;
   *) die "STACK_SCHEDULER must be 'true' or 'false', not '${STACK_SCHEDULER}'." ;;
+esac
+for pair in "${FLAG_SETTINGS[@]}"; do
+  setting="${pair%%:*}"
+  case "${!setting}" in
+    true|false|"") ;;
+    *) die "${setting} must be 'true', 'false' or left out, not '${!setting}'." ;;
+  esac
+done
+if [ "${STACK_RECOVERY}" = "true" ] && [ "${STACK_ACTION_LOG}" = "false" ]; then
+  die "STACK_RECOVERY=\"true\" needs STACK_ACTION_LOG=\"true\": recovery carries runs on from the action log."
+fi
+MIGRATE="${MIGRATE:-run}"
+case "${MIGRATE}" in
+  run|check|skip) ;;
+  *) die "MIGRATE must be 'run', 'check' or 'skip', not '${MIGRATE}'." ;;
 esac
 
 CONN="$(sql_connection_name)" || die "Cloud SQL instance not found. Run deploy/1-setup-infra.sh first."
@@ -63,43 +88,57 @@ PLAIN=(
   "ENV=production" "STORAGE_DIR=/data/storage" "APP_URL=${APP_URL}"
   "SCHEDULER_ENABLED=${STACK_SCHEDULER}"
 )
+# The switches config.sh sets are written here; the others are left to keep_live_env below,
+# which carries over what the service has now. A first deploy takes none from Next.js.
+OWNED=()
+for pair in "${FLAG_SETTINGS[@]}"; do
+  setting="${pair%%:*}"; var="${pair#*:}"
+  if [ -n "${!setting}" ]; then
+    PLAIN+=("${var}=${!setting}"); OWNED+=("${var}")
+  elif [ "${SERVICE_EXISTS}" = "0" ]; then
+    OWNED+=("${var}")
+  fi
+done
 if [ "${SECRETS_MODE}" = "env" ]; then
   step "Runtime values as environment variables (SECRETS_MODE=env)"
   load_plain_secrets
   write_env_yaml "${TMP_DIR}/service.yaml" \
     "DATABASE_URL=${DATABASE_URL}" "AUTH_SECRET=${AUTH_SECRET}" "CRON_SECRET=${CRON_SECRET}" "${PLAIN[@]}"
-  # Settings added by hand (a server Gemini key, tracing keys …): kept from this service,
-  # or on its first deploy taken from the Next.js one. Never its Node-only settings.
-  SERVICE="${STACK_SERVICE}"; [ "${SERVICE_EXISTS}" = "1" ] || SERVICE="${LEGACY_SERVICE}"
-  keep_live_env "${TMP_DIR}/service.yaml" \
-    DATABASE_URL AUTH_SECRET CRON_SECRET ENV STORAGE_DIR APP_URL SCHEDULER_ENABLED FRONTEND_DIST \
-    NODE_ENV PORT NEXT_PHASE SCHEDULER_INTERVAL_MS "${RETIRED_SETTINGS[@]}"
-  SERVICE="${LEGACY_SERVICE}"
   SERVICE_VALUE_ARGS=(--env-vars-file="${TMP_DIR}/service.yaml")
   write_env_yaml "${TMP_DIR}/job.yaml" "DATABASE_URL=${DATABASE_URL}" "AUTH_SECRET=${AUTH_SECRET}" "ENV=production"
   JOB_VALUE_ARGS=(--env-vars-file="${TMP_DIR}/job.yaml")
 else
+  # The three values stay in Secret Manager; every other setting goes in the same
+  # --env-vars-file as in env mode, so settings added by hand survive a redeploy.
+  write_env_yaml "${TMP_DIR}/service.yaml" "${PLAIN[@]}"
   SERVICE_VALUE_ARGS=(
     --set-secrets=DATABASE_URL=DATABASE_URL:latest,AUTH_SECRET=AUTH_SECRET:latest,CRON_SECRET=CRON_SECRET:latest
-    --set-env-vars="$(IFS=,; echo "${PLAIN[*]}")"
+    --env-vars-file="${TMP_DIR}/service.yaml"
   )
   JOB_VALUE_ARGS=(
     --set-secrets=DATABASE_URL=DATABASE_URL:latest,AUTH_SECRET=AUTH_SECRET:latest
     --set-env-vars=ENV=production
   )
 fi
+# Settings added by hand (a server Gemini key, tracing keys, a switch config.sh leaves
+# out …): kept from this service, or on its first deploy taken from the Next.js one.
+# Never its Node-only settings; secrets are never copied (only plain values are).
+SERVICE="${STACK_SERVICE}"; [ "${SERVICE_EXISTS}" = "1" ] || SERVICE="${LEGACY_SERVICE}"
+keep_live_env "${TMP_DIR}/service.yaml" \
+  DATABASE_URL AUTH_SECRET CRON_SECRET ENV STORAGE_DIR APP_URL SCHEDULER_ENABLED FRONTEND_DIST \
+  NODE_ENV PORT NEXT_PHASE SCHEDULER_INTERVAL_MS "${RETIRED_SETTINGS[@]}" ${OWNED[@]+"${OWNED[@]}"}
+SERVICE="${LEGACY_SERVICE}"
 
 # The schema, by Alembic (backend/app/db/migrate.py). On the database the Next.js app
 # built, the first run records the baseline as already there (alembic stamp 0001) once
 # the live tables and columns are checked against it, and never runs the baseline SQL;
 # every run then applies newer migrations. It stops, changing nothing, when the
-# database lacks part of the baseline. MIGRATE=check only reports; MIGRATE=skip skips.
-MIGRATE="${MIGRATE:-run}"
+# database lacks part of the baseline. MIGRATE=check only reports, read-only, and then
+# stops the script before the service is deployed; MIGRATE=skip skips.
 case "${MIGRATE}" in
   run)   MIGRATE_ARGS="-m,app.db.migrate" ;;
   check) MIGRATE_ARGS="-m,app.db.migrate,--check" ;;
   skip)  MIGRATE_ARGS="" ;;
-  *)     die "MIGRATE must be 'run', 'check' or 'skip', not '${MIGRATE}'." ;;
 esac
 if [ -n "${MIGRATE_ARGS}" ]; then
   step "Database schema with Alembic (MIGRATE=${MIGRATE})"
@@ -114,6 +153,13 @@ if [ -n "${MIGRATE_ARGS}" ]; then
     info "gcloud logging read 'resource.labels.job_name=${STACK_MIGRATE_JOB}' --limit=30 --format='value(textPayload)'"
     die "Nothing was deployed."
   fi
+fi
+if [ "${MIGRATE}" = "check" ]; then
+  step "Checked only (MIGRATE=check): the schema and the service '${STACK_SERVICE}' were left as they were"
+  info "The job's report (its 'plan:' line says what a real run would do; logs can take a minute to appear):"
+  info "gcloud logging read 'resource.labels.job_name=${STACK_MIGRATE_JOB}' --limit=30 --freshness=1h --format='value(textPayload)'"
+  info "To apply it and deploy this same image: IMAGE_TAG=${TAG} bash deploy/4-deploy-stack.sh"
+  exit 0
 fi
 
 step "Deploying the Cloud Run service '${STACK_SERVICE}'"
@@ -196,3 +242,9 @@ fi
 step "Deployed"
 info "Open: ${APP_URL}"
 info "Scheduled agents fired from here: ${STACK_SCHEDULER} (STACK_SCHEDULER in deploy/config.sh)."
+for pair in "${FLAG_SETTINGS[@]}"; do
+  setting="${pair%%:*}"; var="${pair#*:}"
+  value="$(sed -n "s/^${var}: \"\(.*\)\"\$/\1/p" "${TMP_DIR}/service.yaml" | tail -n 1)"
+  if [ -n "${!setting}" ]; then src=" (${setting} in deploy/config.sh)"; elif [ -n "${value}" ]; then src=" (kept from the service)"; else src=""; fi
+  info "${var}: ${value:-off (not set)}${src}"
+done
