@@ -3,7 +3,9 @@ port of src/lib/run-list.ts (listRuns, runSummary, filtersFrom).
 
 A run still "running" after STUCK_MINUTES is flagged as stuck: the orchestrator
 works in short bursts, so a run that long without finishing has usually stopped
-(a restart, a crash) rather than still working.
+(a restart, a crash) rather than still working. Not so for a run the recovery worker
+looks after (RECOVERY_ENABLED with ACTION_LOG_ENABLED, and the run resumable): it is
+carried on, or ended after too many interruptions, so it is never left stuck.
 """
 
 import math
@@ -18,6 +20,18 @@ from app.domain.schedule import to_iso_string
 from app.export.js import num_str, number
 
 STUCK_MINUTES = 30
+
+
+def recovers(settings: Any) -> bool:
+    """Whether this app's recovery worker carries interrupted runs on (app/engine/recovery.py)."""
+    return bool(settings.recovery_enabled and settings.action_log_enabled)
+
+
+def stuck_sql(recovering: bool, r: str = "r.") -> str:
+    """The SQL test for a stuck run (`r` is the runs alias with its dot, or "")."""
+    old = f"{r}status = 'running' and {r}started_at < now() - interval '{STUCK_MINUTES} minutes'"
+    return f"({old} and not coalesce({r}resumable, false))" if recovering else f"({old})"
+
 
 # Which plain-language group a stored trigger belongs to.
 TRIGGER_KIND = """case
@@ -58,7 +72,9 @@ class RunFilters:
         )
 
 
-def _where(org_id: str, f: RunFilters, with_status: bool = True) -> tuple[str, dict[str, Any]]:
+def _where(
+    org_id: str, f: RunFilters, with_status: bool = True, recovering: bool = False
+) -> tuple[str, dict[str, Any]]:
     params: dict[str, Any] = {"org": org_id}
     cond = ["r.org_id = cast(:org as uuid)"]
     if f.days and f.days > 0:
@@ -75,9 +91,9 @@ def _where(org_id: str, f: RunFilters, with_status: bool = True) -> tuple[str, d
         params["q"] = "%" + re.sub(r"[%_\\]", lambda m: "\\" + m.group(0), f.q.strip()) + "%"
     if with_status and f.status:
         if f.status == "stuck":
-            cond.append(f"r.status = 'running' and r.started_at < now() - interval '{STUCK_MINUTES} minutes'")
+            cond.append(stuck_sql(recovering))
         elif f.status == "running":
-            cond.append(f"r.status = 'running' and r.started_at >= now() - interval '{STUCK_MINUTES} minutes'")
+            cond.append(f"r.status = 'running' and not {stuck_sql(recovering)}")
         elif f.status == "needs_review":
             cond.append("r.status = 'completed' and r.review->>'status' = 'needs_review'")
         elif f.status == "completed":
@@ -89,8 +105,8 @@ def _where(org_id: str, f: RunFilters, with_status: bool = True) -> tuple[str, d
     return " and ".join(cond), params
 
 
-async def list_runs(session: AsyncSession, org_id: str, f: RunFilters) -> dict[str, Any]:
-    cond, params = _where(org_id, f)
+async def list_runs(session: AsyncSession, org_id: str, f: RunFilters, recovering: bool = False) -> dict[str, Any]:
+    cond, params = _where(org_id, f, recovering=recovering)
     base = f"from runs r join agents a on a.id = r.agent_id where {cond}"
     rows = (
         (
@@ -108,8 +124,7 @@ async def list_runs(session: AsyncSession, org_id: str, f: RunFilters) -> dict[s
                                (select count(*)::int from run_steps s where s.run_id = r.id) as steps,
                                (select count(*)::int from approvals ap
                                  where ap.run_id = r.id and ap.status = 'pending') as waiting,
-                               (r.status = 'running'
-                                and r.started_at < now() - interval '{STUCK_MINUTES} minutes') as stuck
+                               {stuck_sql(recovering)} as stuck
                           {base}
                          order by r.started_at desc
                          limit {f.page_size} offset {(f.page - 1) * f.page_size}"""
@@ -131,19 +146,18 @@ async def list_runs(session: AsyncSession, org_id: str, f: RunFilters) -> dict[s
     return {"runs": runs, "total": total, "page": f.page, "pageSize": f.page_size}
 
 
-async def run_summary(session: AsyncSession, org_id: str, f: RunFilters) -> dict[str, Any]:
+async def run_summary(session: AsyncSession, org_id: str, f: RunFilters, recovering: bool = False) -> dict[str, Any]:
     """Counts for the period (and agent, trigger, search), whatever the status filter;
     and every agent that has run, for the agent filter."""
-    cond, params = _where(org_id, f, with_status=False)
+    cond, params = _where(org_id, f, with_status=False, recovering=recovering)
     s = (
         (
             await session.execute(
                 text(
                     f"""select count(*)::int as total,
                           count(*) filter (where r.status = 'running'
-                            and r.started_at >= now() - interval '{STUCK_MINUTES} minutes')::int as running,
-                          count(*) filter (where r.status = 'running'
-                            and r.started_at < now() - interval '{STUCK_MINUTES} minutes')::int as stuck,
+                            and not {stuck_sql(recovering)})::int as running,
+                          count(*) filter (where {stuck_sql(recovering)})::int as stuck,
                           count(*) filter (where r.status = 'awaiting_approval')::int as waiting,
                           count(*) filter (where r.status = 'failed')::int as failed,
                           count(*) filter (where r.status = 'rejected')::int as rejected,

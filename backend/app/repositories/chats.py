@@ -20,7 +20,7 @@ from app.export.js import trim as js_trim
 from app.export.prompt import normalise_inputs
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, other_approver_count
 from app.repositories.run_outputs import run_outputs
-from app.repositories.runs import STUCK_MINUTES
+from app.repositories.runs import stuck_sql
 from app.tools.catalog import TOOLS
 
 # JavaScript's \s, for `.replace(/\s+/g, " ")`.
@@ -93,13 +93,15 @@ def chat_title(message: str, files: list[str]) -> str:
     return "New conversation"
 
 
-async def chat_turns(session: AsyncSession, user: Any, chat_id: str, file_keys: list[str]) -> list[dict[str, Any]]:
+async def chat_turns(
+    session: AsyncSession, user: Any, chat_id: str, file_keys: list[str], recovering: bool = False
+) -> list[dict[str, Any]]:
     """The conversation turn by turn, with each turn's steps, result and held actions."""
     runs = await _rows(
         session,
         f"""select id::text as id, message, inputs, spec, status, dry_run, output, error, review, started_at, ended_at,
                    started_by::text as started_by,
-                   (status = 'running' and started_at < now() - interval '{STUCK_MINUTES} minutes') as stuck
+                   {stuck_sql(recovering, "")} as stuck
               from runs where chat_id = cast(:c as uuid) and org_id = cast(:o as uuid) order by started_at asc""",
         c=chat_id,
         o=user.org_id,

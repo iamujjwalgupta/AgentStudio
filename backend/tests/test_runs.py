@@ -1,6 +1,8 @@
 """The Runs list on a real database: filters, paging, the stuck flag and the summary,
 as the Next.js app's src/lib/run-list.ts."""
 
+import contextlib
+
 import pytest
 
 from tests.conftest import PASSWORD, needs_db
@@ -30,10 +32,10 @@ async def ws(api, seed):
         )  # fmt: skip
         return rows[0][0]
 
-    def as_ann():
+    def as_ann(**settings):
         class _C:
             async def __aenter__(self):
-                self.ctx = api()
+                self.ctx = api(**settings)
                 client = await self.ctx.__aenter__()
                 assert (
                     await client.post("/api/auth/login", json={"email": ann["email"], "password": PASSWORD})
@@ -88,6 +90,42 @@ async def test_stuck_runs_are_told_apart_from_running_ones(ws):
     assert [r["id"] for r in live] == [running] and live[0]["stuck"] is False
     assert [r["id"] for r in dead] == [stuck] and dead[0]["stuck"] is True
     assert (summary["running"], summary["stuck"]) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    ("settings", "worker_looks_after_it"),
+    [
+        ({"recovery_enabled": True, "action_log_enabled": True}, True),
+        ({"recovery_enabled": True, "action_log_enabled": False}, False),  # the worker never starts
+        ({"recovery_enabled": False, "action_log_enabled": True}, False),
+    ],
+)
+async def test_a_run_the_recovery_worker_looks_after_is_never_called_stuck(
+    ws, seed, monkeypatch, settings, worker_looks_after_it
+):
+    # The worker itself stays off here: it would take these runs over. Only what the app says is checked.
+    monkeypatch.setattr("app.main.recovery_running", lambda deps: contextlib.nullcontext())
+    fresh = await ws["run"](ws["matcher"], status="running", minutes_ago=5)
+    resumable = await ws["run"](ws["matcher"], status="running", minutes_ago=50)
+    plain = await ws["run"](ws["matcher"], status="running", minutes_ago=45)  # started with the log off
+    await seed.sql("update runs set resumable = true where id = cast(:r as uuid)", r=resumable)
+    async with ws["as"](**settings) as client:
+        live = [r["id"] for r in (await client.get("/api/runs/list?status=running")).json()["runs"]]
+        dead = [r["id"] for r in (await client.get("/api/runs/list?status=stuck")).json()["runs"]]
+        listed = {r["id"]: r["stuck"] for r in (await client.get("/api/runs/list")).json()["runs"]}
+        summary = (await client.get("/api/runs/list?summary=1")).json()["summary"]
+        one = {rid: (await client.get(f"/api/runs/{rid}")).json()["run"]["stuck"] for rid in (resumable, plain)}
+    if worker_looks_after_it:
+        # Carried on (or ended after too many interruptions) by the worker: never "will not resume".
+        assert (live, dead) == ([fresh, resumable], [plain])
+        assert listed == {fresh: False, resumable: False, plain: True}
+        assert (summary["running"], summary["stuck"]) == (2, 1)
+        assert one == {resumable: False, plain: True}
+    else:
+        assert (live, dead) == ([fresh], [plain, resumable])  # newest first
+        assert listed == {fresh: False, resumable: True, plain: True}
+        assert (summary["running"], summary["stuck"]) == (1, 2)
+        assert one == {resumable: True, plain: True}
 
 
 async def test_how_a_run_was_started(ws):

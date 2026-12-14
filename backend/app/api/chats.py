@@ -19,6 +19,7 @@ from app.export.js import text as js_text
 from app.export.js import trim
 from app.export.prompt import normalise_inputs
 from app.repositories import chats as c
+from app.repositories.runs import recovers
 
 router = APIRouter(tags=["chats"])
 
@@ -193,7 +194,7 @@ async def start_chat(request: Request, user: CurrentUser, session: Session) -> J
 
 
 @router.get("/chats/{chat_id}", operation_id="getChat", response_model=None)
-async def get_chat(chat_id: str, user: CurrentUser, session: Session) -> dict | JSONResponse:
+async def get_chat(chat_id: str, request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
     """The conversation, turn by turn."""
     chat = await _own_chat(session, user, chat_id)
     if not chat:
@@ -201,7 +202,9 @@ async def get_chat(chat_id: str, user: CurrentUser, session: Session) -> dict | 
     agent = await c.chat_agent(session, user.org_id, chat["agent_id"])
     if not agent:
         return JSONResponse(AGENT_GONE, status_code=404)
-    turns = await c.chat_turns(session, user, chat_id, c.file_input_keys(agent["spec"]))
+    turns = await c.chat_turns(
+        session, user, chat_id, c.file_input_keys(agent["spec"]), recovers(request.app.state.settings)
+    )
     return _plain({"chat": chat, "turns": turns})
 
 
@@ -224,7 +227,7 @@ async def follow_up(chat_id: str, request: Request, user: CurrentUser, session: 
     if not msg and not any(supplied.get(k) for k in keys):
         return JSONResponse({"error": "Write a message or attach a file."}, status_code=400)
 
-    turns = await c.chat_turns(session, user, chat_id, keys)
+    turns = await c.chat_turns(session, user, chat_id, keys, recovers(request.app.state.settings))
     last = turns[-1] if turns else None
     # One turn at a time: while the last is working, or waiting for a person (an approval, or an
     # answer to "Did this happen?"), a new message would start a second line of work beside it.

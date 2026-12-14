@@ -24,7 +24,7 @@ from app.export.js import stringify
 from app.export.prompt import normalise_inputs
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, other_approver_count, own_run_reason
 from app.repositories.run_outputs import run_outputs
-from app.repositories.runs import STUCK_MINUTES, RunFilters, list_runs, run_summary
+from app.repositories.runs import RunFilters, list_runs, recovers, run_summary, stuck_sql
 from app.tools.catalog import TOOLS
 
 router = APIRouter(tags=["runs"])
@@ -67,8 +67,9 @@ async def get_runs(request: Request, user: CurrentUser, session: Session) -> dic
     page and pageSize. With summary=1, also the counts and the agents that have run."""
     params = dict(request.query_params)
     f = RunFilters.from_params(params)
-    page = await list_runs(session, user.org_id, f)
-    summary = await run_summary(session, user.org_id, f) if params.get("summary") == "1" else None
+    recovering = recovers(request.app.state.settings)
+    page = await list_runs(session, user.org_id, f, recovering)
+    summary = await run_summary(session, user.org_id, f, recovering) if params.get("summary") == "1" else None
     return {**page, "summary": summary, "timezone": user.timezone or "UTC"}
 
 
@@ -125,14 +126,14 @@ async def _approvals(session: Any, run_id: str) -> list[dict[str, Any]]:
 
 
 @router.get("/runs/{run_id}", operation_id="getRun", response_model=None)
-async def get_run(run_id: str, user: CurrentUser, session: Session) -> dict | JSONResponse:
+async def get_run(run_id: str, request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
     """A run with its steps, its held actions (and whether this person may decide them),
     the run that started it and the runs it started, and its presented result."""
     run = (
         await _one(
             session,
             f"""select r.*, a.name as agent_name, us.name as started_by_name,
-                       (r.status = 'running' and r.started_at < now() - interval '{STUCK_MINUTES} minutes') as stuck
+                       {stuck_sql(recovers(request.app.state.settings))} as stuck
                   from runs r join agents a on a.id = r.agent_id left join users us on us.id = r.started_by
                  where r.id = cast(:r as uuid) and r.org_id = cast(:o as uuid)""",
             r=run_id,

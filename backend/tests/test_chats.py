@@ -3,6 +3,7 @@ conversation read turn by turn, when a follow-up is refused, and a conversation 
 never started leaving nothing behind. Answers are compared with the Next.js routes
 by the parity runs; these check the pieces fit."""
 
+import contextlib
 import json
 
 import pytest
@@ -63,10 +64,10 @@ async def ws(api, seed):
         )
         return rid
 
-    def as_(person):
+    def as_(person, **settings):
         class _C:
             async def __aenter__(self):
-                self.ctx = api()
+                self.ctx = api(**settings)
                 client = await self.ctx.__aenter__()
                 await client.post("/api/auth/login", json={"email": person["email"], "password": PASSWORD})
                 return client
@@ -141,6 +142,26 @@ async def test_a_follow_up_goes_ahead_once_the_last_turn_has_ended(ws, status):
     async with ws["as"](ws["ann"]) as client:
         r = await client.post(f"/api/chats/{c}", json={"message": "and now?"})
     assert r.status_code != 409, r.text
+
+
+@pytest.mark.parametrize("recovery", [True, False])
+async def test_a_turn_the_recovery_worker_will_carry_on_still_holds_the_conversation(ws, seed, monkeypatch, recovery):
+    # Long past the stuck mark, but resumable: with recovery on it is carried on, so a new message would
+    # start a second line of work beside it. With recovery off it never comes back, and the person may go on.
+    monkeypatch.setattr("app.main.recovery_running", lambda deps: contextlib.nullcontext())
+    c = await ws["chat"](ws["ann"], "Pay the run")
+    run = await ws["turn"](c, ws["ann"], "running", "Pay them", {}, 50)
+    await seed.sql("update runs set resumable = true where id = cast(:r as uuid)", r=run)
+    settings = {"recovery_enabled": recovery, "action_log_enabled": True}
+    async with ws["as"](ws["ann"], **settings) as client:
+        [turn] = (await client.get(f"/api/chats/{c}")).json()["turns"]
+        r = await client.post(f"/api/chats/{c}", json={"message": "and?"})
+    if recovery:
+        assert turn["stuck"] is False
+        assert r.status_code == 409 and "still working on your last message" in r.json()["error"]
+    else:
+        assert turn["stuck"] is True
+        assert r.status_code != 409, r.text
 
 
 async def test_a_conversation_that_cannot_start_leaves_nothing(ws, seed):
