@@ -7,10 +7,12 @@ changes to how a check is read (`evals/grade.py`) by engineering, with Finance.
 Frozen from version 3 of agent `aba79876-fb4e-412e-9c3d-85670116ce18` (`agent.json`).
 Model: gemini-2.5-flash; tools: read_document, sql_query, sql_execute, write_file; skill: ap-duplicate-invoice-review.
 
-**Status:** Not yet replayable: the cases work on a ledger database (`ap_demo_test`), which the replay harness does not make yet, and their gated `sql_execute` runs through the action log on ADK (Phase 1b). Graded today by the Phase 0 tooling on the lighthouse workspace.
+**Status:** Replayed in the gate on the classic runtime (not crossed onto ADK). Each case was recorded from its Phase 0 run on Gemini 2.5 Pro (40 steps), with no model spend: `evals/cassettes/ap_duplicate/<case>/recorded-with.json` names the run, the agent version it ran (B01, B02 and B04–B08 ran the steps and skill from before commit `a3dabfd`; B03 and B09 the current ones), and the grade Phase 0 gave it, which the recording reproduces check by check. B07's Phase 0 run earned 16/19, and so does its recording: the gate checks the platform reproduces a run, not that the model is right.
+
+**Ledger:** `ledger.sql` is `ap_demo_test` at its baseline (no holds; `ledger-baseline.json`'s checksums), made by `python -m evals.ledger --export`. The harness creates `ap_demo_test` from it where the server has none (CI), and before each case removes every hold, checks the checksums and applies the case's `ledger` state (`ledger-states.json`).
 
 **Files:** `cases.json` (the cases), `agent.json` (the frozen agent, its skill), `keys/` (one
-answer key per case), and the data the cases upload. The data is synthetic, made by
+answer key per case), `ledger.sql` (the ledger), and the data the cases upload. The data is synthetic, made by
 `backend/phase0/make_data.py`.
 
 | Case | Name | Category | Files | Checks |

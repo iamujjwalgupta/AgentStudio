@@ -36,12 +36,18 @@ evals/
   grade.py          the rule grader (ADR-003): gathers a run's record and grades it against
                     its case's checks. `python -m evals.grade --run <id> --case <id>`
   harness.py        a fresh workspace per case (owner, dummy key, the agent and its ADK twin,
-                    its skills and uploaded files), the app in-process, a run driven to its end
+                    its skills and uploaded files, and for a ledger case the ledger and a
+                    connection to it), the app in-process, a run driven to its end
+  ledger.py         the AP ledger (ap_demo_test) for the ap_duplicate suite: made from
+                    suites/ap_duplicate/ledger.sql where the server has none (CI), reset to
+                    the baseline and the case's starting state before each case
   offline.py        the name-resolution guard
   snapshot.py       what a run left behind, normalised, and the differences between two
   record.py         records a case's cassettes
   cassettes/<suite>/<case>/<runtime>.json            the recording (ADR-004 format)
   cassettes/<suite>/<case>/<runtime>.expected.json   what that run left behind, and its grade
+  cassettes/<suite>/<case>/recorded-with.json        for a case recorded from a Phase 0 run: the
+                                                     agent version it ran and the grade it earned
 ```
 
 **The suites:**
@@ -49,7 +55,7 @@ evals/
 | Suite | Agent | Cases | Replayable now |
 |---|---|---|---|
 | `trial_balance` | Agent A, ungated | A01–A10 | Yes. A01 is recorded on both runtimes. |
-| `ap_duplicate` | Agent B, gated, with a ledger | B01–B09 | Not yet: the ledger database fixture and the ADK action log are Phase 1b (`docs/adr/evidence/action-log-plan.md` §6) |
+| `ap_duplicate` | Agent B, gated, with a ledger | B01–B09 | Yes, on classic: all nine recorded from Phase 0's runs (no model spend). Not crossed onto ADK. |
 | `bank_rec` | Agent C, scheduled | C01–C08 | Yes, once recorded (R6). Replayed as a manual run. |
 
 ## Cassette policy
@@ -66,6 +72,12 @@ evals/
   `uv run python -m evals.record --case trial_balance/A01 --runtime classic --from <file>`
   replays the recorded replies through the harness, then writes the cassette, its expected
   snapshot and its grade. A01 was made this way from Phase 0's recordings.
+- **Unrecorded runs** kept in the test database (Phase 0's AP-duplicate runs were graded, not
+  recorded) become cassettes with `--from-run <run id>`: the run's saved conversation (its
+  replies as the provider sent them, thought signatures included) and its final answer are
+  the script, run on the agent version that run used (`--fixture` gives its skills when its
+  steps are not the suite's). `recorded-with.json` keeps that version and the grade Phase 0
+  gave the run; the gate checks the recording earned the same grade.
 - **One recording per case and runtime.** A model's answers vary between runs (A01 graded
   6/13 to 13/13 on Gemini Flash in Phase 0). The gate checks that the platform reproduces a
   recording exactly, not that the model is good; the equivalence run (R6) measures quality.

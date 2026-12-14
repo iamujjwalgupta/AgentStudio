@@ -3,7 +3,9 @@
 The workspace is made fresh for each case in the test database: one owner, a **dummy**
 Gemini key (replays never call a provider; record mode on a scripted case answers from the
 script), the case's skills and files (a suite case), and the case's agent twice, as classic
-and as its ADK twin. It is removed after, with the files.
+and as its ADK twin. It is removed after, with the files. A case on the AP ledger also gets
+the ledger at its starting state (evals/ledger.py) and a Postgres connection to it, which
+the agent's source points at.
 
 The app runs in-process (ASGI) with every outbound request answered by `outside`. On a
 replay, `refuse_outside` fails any request loudly, so a run that would reach a provider,
@@ -24,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import Settings
 from app.main import create_app
 from app.security.crypto import encrypt
+from evals import ledger
 from evals.cases import REPO, Case
 from tests.conftest import PASSWORD, Seed
 
@@ -35,22 +38,26 @@ MIMES = {
 }
 
 
-class NeedsLedger(Exception):
-    """The case works on a ledger database, which the harness does not make yet (the
-    AP-duplicate suite: its replays wait for the ledger fixture and, on ADK, the action log)."""
-
-
 @dataclass
 class Workspace:
     org: str
     owner: dict[str, Any]
     agents: dict[str, str]  # runtime -> agent id
+    ledger_dsn: str | None = None  # a ledger case's ledger, for grading
 
 
 @asynccontextmanager
 async def workspace(engine: AsyncEngine, settings: Settings, case: Case) -> AsyncIterator[Workspace]:
-    if case.ledger:
-        raise NeedsLedger(f"{case.key} works on a ledger database, which the harness does not make yet.")
+    if case.ledger is None:
+        async with _workspace(engine, settings, case, None) as ws:
+            yield ws
+        return
+    async with ledger.ledger(engine.url, case.ledger) as dsn, _workspace(engine, settings, case, dsn) as ws:
+        yield ws
+
+
+@asynccontextmanager
+async def _workspace(engine: AsyncEngine, settings: Settings, case: Case, dsn: str | None) -> AsyncIterator[Workspace]:
     seed = Seed(engine)
     org: str | None = None
     try:
@@ -79,11 +86,23 @@ async def workspace(engine: AsyncEngine, settings: Settings, case: Case) -> Asyn
         ]
         await _upload(seed, settings, owner, case.files)
         spec = {**case.spec, "skills": skill_ids} if case.skills else case.spec
+        if dsn:
+            [[conn_id]] = await seed.sql(
+                """insert into connections (org_id, name, kind, config, secret_enc, created_by)
+                   values (cast(:o as uuid), :n, 'postgres', cast(:c as jsonb), :s, cast(:u as uuid))
+                   returning id::text""",
+                o=org,
+                n=ledger.CONNECTION_NAME,
+                c=json.dumps({"allowWrites": case.ledger_writes}),
+                s=encrypt(dsn, settings.auth_secret.get_secret_value()),
+                u=owner["id"],
+            )
+            spec = {**spec, "sources": [{**s, "connectionId": conn_id} for s in spec.get("sources") or []]}
         agents = {
             "classic": await seed.agent(org, case.key, spec=spec),
             "adk": await seed.agent(org, f"{case.key} (ADK)", spec={**spec, "runtime": "adk"}),
         }
-        yield Workspace(org, owner, agents)
+        yield Workspace(org, owner, agents, dsn)
     finally:
         await seed.cleanup()
         if org:

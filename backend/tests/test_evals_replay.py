@@ -7,7 +7,13 @@ cassette in evals/cassettes is replayed, strictly and with the network off,
   (canonical form, strict) and leave behind the same thing.
 
 A suite case's replayed run is also graded (evals/grade.py): the grade must be the one the
-recording earned, check by check.
+recording earned, check by check. A case recorded from a Phase 0 run (recorded-with.json)
+must also have earned the grade that run earned.
+
+A case on the AP ledger (evals/ledger.py; classic only) is also held to the approval gate:
+each approval was decided as the case says, a rejected write was never carried out (no
+`done` entry in the action log, no executed write, no hold beyond the starting state's
+when nothing was approved), and every write carried out had an approval.
 
 A replay calls no provider: any outbound request fails the case. It is priced at nothing
 and kept out of limits (WS5). Runs in the `evals` CI job (`pytest -m evals`).
@@ -22,9 +28,10 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from evals.cases import CASSETTES, RUNTIMES, Case, with_cassettes
+from evals.cases import CASES, CASSETTES, RUNTIMES, Case, with_cassettes
 from evals.grade import gather, report
 from evals.harness import refuse_outside, run_case, signed_in, workspace
+from evals.ledger import holds_of
 from evals.offline import network_off
 from evals.record import grade_summary
 from evals.snapshot import differences, snapshot
@@ -32,7 +39,8 @@ from tests.conftest import TEST_DATABASE_URL, make_settings, needs_db
 
 pytestmark = [needs_db, pytest.mark.evals]
 
-PAIRS = [(c, recorded, rt) for c, recorded in with_cassettes() for rt in RUNTIMES]
+PAIRS = [(c, recorded, rt) for c, recorded in with_cassettes() for rt in c.runtimes]
+LEDGER_CASES = sorted(k for k, c in CASES.items() if c.ledger is not None)
 
 
 def _label(p: tuple[Case, str, str]) -> str:
@@ -59,6 +67,44 @@ def test_the_network_guard_refuses_any_host_but_the_database_and_loopback():
         socket.getaddrinfo("127.0.0.1", 5432)
     assert refused == ["generativelanguage.googleapis.com"]
     assert socket.getaddrinfo("127.0.0.1", 5432)  # restored
+
+
+def test_every_ledger_case_is_recorded_and_replayed_on_classic_only():
+    # B01-B09 all replay in the gate; none is crossed onto ADK (its action log is out of scope).
+    assert [f"ap_duplicate/B0{i}" for i in range(1, 10)] == LEDGER_CASES
+    for key in LEDGER_CASES:
+        case = CASES[key]
+        assert case.runtimes == ("classic",)
+        assert case.cassette("classic").exists() and case.expected("classic").exists(), key
+        assert not case.cassette("adk").exists(), key
+    assert {(c.key, rt) for c, _, rt in PAIRS if c.ledger is not None} == {(k, "classic") for k in LEDGER_CASES}
+
+
+@pytest.mark.parametrize("key", LEDGER_CASES)
+def test_a_case_recorded_from_phase_0_earned_the_grade_phase_0_gave_it(key: str) -> None:
+    case = CASES[key]
+    recorded = json.loads(case.recorded_with.read_text(encoding="utf-8"))
+    expected = json.loads(case.expected("classic").read_text(encoding="utf-8"))
+    cassette = json.loads(case.cassette("classic").read_text(encoding="utf-8"))
+    assert expected["grade"] == recorded["phase0"], key
+    assert cassette["from"] == f"run {recorded['from']['run']}"
+    # The recording ran the version of the agent Phase 0 ran (its spec differences).
+    for k, v in recorded["spec"].items():
+        assert case.spec[k] == v, (key, k)
+
+
+def test_the_gate_check_refuses_a_rejected_write_carried_out_or_an_unapproved_hold():
+    b04 = CASES["ap_duplicate/B04"]  # its one approval is rejected
+    rejected = {"approvals": [{"tool": "sql_execute", "tool_use_id": "t1", "status": "rejected"}]}
+    _held_to_the_gate(b04, {**rejected, "writes": 0, "done": set()}, set(), logged=True)  # as it should be
+    for gate, holds in (
+        ({**rejected, "writes": 0, "done": {"t1"}}, set()),  # logged done though rejected
+        ({**rejected, "writes": 1, "done": set()}, set()),  # carried out though rejected
+        ({**rejected, "writes": 0, "done": set()}, {1561}),  # a hold nobody approved
+        ({"approvals": [{**rejected["approvals"][0], "status": "approved"}], "writes": 1, "done": {"t1"}}, set()),
+    ):
+        with pytest.raises(AssertionError):
+            _held_to_the_gate(b04, gate, holds, logged=True)
 
 
 def test_every_case_has_a_cassette_for_each_runtime_it_was_recorded_on():
@@ -88,7 +134,9 @@ async def test_a_recorded_case_replays_to_the_same_run(pair: tuple[Case, str, st
                     run_id = await run_case(client, ws.agents[runtime], case)
             actual = await snapshot(engine, settings, run_id)
             cost = await _costs(engine, run_id)
-            graded = grade_summary(report(case.graded, await gather(engine, settings, run_id))) if case.graded else None
+            record = await gather(engine, settings, run_id, ws.ledger_dsn) if case.graded else None
+            graded = grade_summary(report(case.graded, record)) if case.graded and record else None
+            gate = await _gate(engine, run_id) if case.ledger is not None else None
     finally:
         await engine.dispose()
 
@@ -101,6 +149,66 @@ async def test_a_recorded_case_replays_to_the_same_run(pair: tuple[Case, str, st
     assert served == len(cassette["calls"])
     # Priced at nothing and outside every limit (WS5).
     assert cost == {"run": 0.0, "calls": len(cassette["calls"]), "replayed": len(cassette["calls"]), "usd": 0.0}
+    if gate is not None:
+        assert record is not None and record.holds is not None
+        _held_to_the_gate(case, gate, record.holds, settings.action_log_enabled)
+
+
+def _held_to_the_gate(case: Case, gate: dict[str, Any], holds: set[int], logged: bool) -> None:
+    # The harness decides in the case's order; any approval past the case's list is rejected.
+    said = [d["decision"] for d in case.decisions] + ["reject"] * len(gate["approvals"])
+    wanted = ["approved" if d == "approve" else "rejected" for d in said[: len(gate["approvals"])]]
+    assert [a["status"] for a in gate["approvals"]] == wanted, case.key
+    approved = {a["tool_use_id"] for a in gate["approvals"] if a["status"] == "approved"}
+    rejected = {a["tool_use_id"] for a in gate["approvals"] if a["status"] == "rejected"}
+    # A rejected write is never carried out, nor logged as done.
+    assert not rejected & gate["done"], case.key
+    # Every write carried out was approved: one executed write per approval at most.
+    assert gate["done"] <= approved, case.key
+    assert gate["writes"] <= len(approved), case.key
+    if logged:  # with the action log on, each approved write is carried out once, and logged done
+        assert gate["done"] == approved, case.key
+        assert gate["writes"] == len(approved), case.key
+    if not approved:
+        assert holds == {h["invoiceId"] for h in holds_of(case.ledger or "baseline")}, case.key
+
+
+async def _gate(engine: AsyncEngine, run_id: str) -> dict[str, Any]:
+    """The run's approvals (in order), its executed writes, and the action log's done entries."""
+    async with engine.connect() as c:
+        approvals = [
+            dict(r)
+            for r in (
+                await c.execute(
+                    text(
+                        """select tool, tool_use_id, status from approvals
+                            where run_id = cast(:r as uuid) and kind = 'action' order by created_at"""
+                    ),
+                    {"r": run_id},
+                )
+            ).mappings()
+        ]
+        writes = (
+            await c.execute(
+                text(
+                    """select count(*) from run_steps where run_id = cast(:r as uuid)
+                          and kind = 'tool' and tool = 'sql_execute' and status = 'ok'"""
+                ),
+                {"r": run_id},
+            )
+        ).scalar_one()
+        done = set(
+            (
+                await c.execute(
+                    text(
+                        """select tool_call_id from action_log where run_id = cast(:r as uuid)
+                              and tool = 'sql_execute' and state in ('done', 'confirmed_done')"""
+                    ),
+                    {"r": run_id},
+                )
+            ).scalars()
+        )
+    return {"approvals": approvals, "writes": writes, "done": done}
 
 
 async def _costs(engine: AsyncEngine, run_id: str) -> dict[str, Any]:

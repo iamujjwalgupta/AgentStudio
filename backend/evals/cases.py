@@ -13,7 +13,7 @@ Cassettes and what each run is expected to leave behind live under
 """
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -45,12 +45,17 @@ class Case:
     decisions: tuple[dict[str, Any], ...] = ()
     script: tuple[dict[str, Any], ...] = ()
     # A suite case: the skills and files its workspace holds (paths from the repository's
-    # root), the case as its suite defines it (what the grader reads), and whether it works
-    # on a ledger database (the AP-duplicate suite), which this harness does not make yet.
+    # root), the case as its suite defines it (what the grader reads), and, for a case that
+    # works on the AP ledger (evals/ledger.py), the ledger's starting state and whether the
+    # agent's connection may write.
     skills: tuple[dict[str, Any], ...] = ()
     files: tuple[str, ...] = ()
     graded: dict[str, Any] | None = None
-    ledger: bool = False
+    ledger: str | None = None
+    ledger_writes: bool = False
+    # The runtimes the case is replayed on. Ledger cases are classic only: their writes go
+    # through the approval gate and the action log, and the ADK runtime is not in scope.
+    runtimes: tuple[str, ...] = RUNTIMES
 
     @property
     def key(self) -> str:
@@ -61,6 +66,20 @@ class Case:
 
     def expected(self, runtime: str) -> Path:
         return CASSETTES / self.suite / self.id / f"{runtime}.expected.json"
+
+    @property
+    def recorded_with(self) -> Path:
+        """For a case recorded from an earlier run of another version of the agent (the
+        Phase 0 AP-duplicate runs): that version's spec and skills, and the grade it earned."""
+        return CASSETTES / self.suite / self.id / "recorded-with.json"
+
+
+def as_recorded(case: Case, recorded: dict[str, Any]) -> Case:
+    """The case with the spec and skills its recording ran on: the cassette holds the replies
+    to that version's prompts, so a replay must send the same ones."""
+    spec = {**case.spec, **recorded.get("spec", {})}
+    skills = tuple(recorded["skills"]) if recorded.get("skills") else case.skills
+    return replace(case, spec=spec, skills=skills)
 
 
 _CHECKER: dict[str, Any] = {
@@ -118,27 +137,33 @@ def _test_spec(spec: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def suite_cases() -> list[Case]:
+def suite_cases(recordings: bool = True) -> list[Case]:
+    """Every suite case; with `recordings`, each recorded from another agent version runs as
+    that version (recorded-with.json)."""
     out = []
     for folder in sorted(p for p in SUITES.iterdir() if (p / "cases.json").exists()):
         fixture = json.loads((folder / "agent.json").read_text(encoding="utf-8"))
         cases = json.loads((folder / "cases.json").read_text(encoding="utf-8"))["testCases"]
         spec = _test_spec(fixture["spec"])
+        on_ledger = bool(spec.get("sources"))
         for c in cases:
-            out.append(
-                Case(
-                    suite=folder.name,
-                    id=c["id"],
-                    spec=spec,
-                    values=dict(c.get("inputs") or {}),
-                    input=c.get("input", ""),
-                    decisions=tuple(c.get("decisions") or ()),
-                    skills=tuple(fixture.get("skills") or ()),
-                    files=tuple(c.get("files") or ()),
-                    graded=c,
-                    ledger=bool(spec.get("sources")),
-                )
+            case = Case(
+                suite=folder.name,
+                id=c["id"],
+                spec=spec,
+                values=dict(c.get("inputs") or {}),
+                input=c.get("input", ""),
+                decisions=tuple(c.get("decisions") or ()),
+                skills=tuple(fixture.get("skills") or ()),
+                files=tuple(c.get("files") or ()),
+                graded=c,
+                ledger=c.get("ledger", "baseline") if on_ledger else None,
+                ledger_writes=on_ledger and bool(fixture["sources"][0].get("allowWrites")),
+                runtimes=("classic",) if on_ledger else RUNTIMES,
             )
+            if recordings and case.recorded_with.exists():
+                case = as_recorded(case, json.loads(case.recorded_with.read_text(encoding="utf-8")))
+            out.append(case)
     return out
 
 
@@ -147,4 +172,4 @@ CASES.update({c.key: c for c in suite_cases()})
 
 def with_cassettes() -> list[tuple[Case, str]]:
     """Every (case, runtime) that has a cassette and an expected snapshot."""
-    return [(c, rt) for c in CASES.values() for rt in RUNTIMES if c.cassette(rt).exists() and c.expected(rt).exists()]
+    return [(c, rt) for c in CASES.values() for rt in c.runtimes if c.cassette(rt).exists() and c.expected(rt).exists()]

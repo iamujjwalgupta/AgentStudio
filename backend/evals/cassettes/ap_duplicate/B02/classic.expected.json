@@ -1,0 +1,3663 @@
+{
+ "deliverable": {
+  "actions": [
+   {
+    "owner": "Treasury",
+    "text": "Investigate bank account mismatch on invoice 1561 (Evergreen Canteen Services, ₹2,53,778.11) where proposal bank account 7731 conflicts with vendor master account 5209."
+   },
+   {
+    "owner": "AP Operations",
+    "text": "Release checked payment proposal F110_payment_proposal_2026-10-07_checked.csv containing 131 approved lines totaling ₹4,00,23,950.72."
+   },
+   {
+    "owner": "AP Analyst",
+    "text": "Review Test E duplicate suspects with vendors: Royal Fabricators (invoices 1548/1558, ₹4,14,915.31) and Vishwakarma Engineering Works (invoices 1523/1540, ₹6,82,557.63)."
+   },
+   {
+    "owner": "AP Recovery Desk",
+    "text": "Contact Indus Telecom Services (V1027) to recover duplicate payment of ₹2,49,222.86 (invoices 1242 and 1281) via refund or credit note."
+   },
+   {
+    "owner": "Master Data Team",
+    "text": "Merge duplicate vendor master records V1039 and V1002 (Apex Packaging Solutions Pvt. Ltd.) sharing GSTIN 24NAMAE9717X1Z7."
+   }
+  ],
+  "charts": [],
+  "currency": "INR",
+  "findings": [
+   {
+    "detail": "Out of 145 proposed lines (₹4,55,73,702.91), 14 lines totaling ₹5,54,97,52.19 were removed due to ledger reconciliation discrepancies and duplicate detection tests A-D.",
+    "title": "14 lines removed from proposal",
+    "tone": "warn"
+   },
+   {
+    "detail": "Payment holds placed on 10 unreleased invoices (₹28,74,509.24) in the ledger: 9 suspected duplicates across tests A-D and 1 vendor bank account mismatch.",
+    "title": "10 payment holds placed in ledger",
+    "tone": "bad"
+   },
+   {
+    "detail": "Two Test E pairs (4 invoices, duplicate value ₹10,97,472.94) with matching amounts billed 2 days apart kept in run for AP analyst verification.",
+    "title": "2 pairs kept in run for review",
+    "tone": "neutral"
+   },
+   {
+    "detail": "Historical ledger duplicate pair (invoices 1242 and 1281 for Indus Telecom Services, ₹2,49,222.86) found where both were previously paid. Recovery required.",
+    "title": "1 historical overpayment to recover",
+    "tone": "bad"
+   }
+  ],
+  "generatedAt": "<time>",
+  "kpis": [
+   {
+    "format": "currency",
+    "label": "Proposed Total",
+    "note": "145 lines proposed",
+    "tone": "neutral",
+    "value": 45573702.91
+   },
+   {
+    "format": "currency",
+    "label": "Removed from Run",
+    "note": "14 lines removed",
+    "tone": "bad",
+    "value": 5549752.19
+   },
+   {
+    "format": "currency",
+    "label": "Left to Pay",
+    "note": "131 lines cleared",
+    "tone": "good",
+    "value": 40023950.72
+   },
+   {
+    "format": "currency",
+    "label": "Invoices Held",
+    "note": "10 invoices held",
+    "tone": "warn",
+    "value": 2874509.24
+   }
+  ],
+  "sources": [
+   "AP Ledger (ap_demo_test)",
+   "F110_payment_proposal_2026-10-07_excel.csv"
+  ],
+  "subtitle": "Run PR-20261007-01 · 7 Oct 2026 · AP Ledger (ap_demo_test)",
+  "summary": "Reconciled payment proposal PR-20261007-01 against the AP ledger, removing 14 lines totaling ₹55,49,752.19, placing payment holds on 10 invoices totaling ₹28,74,509.24, and clearing 131 lines totaling ₹4,00,23,950.72 for release.",
+  "tables": [
+   {
+    "columns": [
+     {
+      "format": "integer",
+      "key": "Row",
+      "label": "Row"
+     },
+     {
+      "format": "text",
+      "key": "Doc No",
+      "label": "Doc No"
+     },
+     {
+      "format": "text",
+      "key": "Vendor ID",
+      "label": "Vendor ID"
+     },
+     {
+      "format": "text",
+      "key": "Vendor Name",
+      "label": "Vendor Name"
+     },
+     {
+      "format": "text",
+      "key": "Reference",
+      "label": "Reference"
+     },
+     {
+      "format": "currency",
+      "key": "Amount",
+      "label": "Amount"
+     },
+     {
+      "format": "text",
+      "key": "Reason",
+      "label": "Reason"
+     }
+    ],
+    "note": "14 lines removed from proposal file prior to release",
+    "rows": [
+     {
+      "Amount": "966191.8",
+      "Doc No": "1517",
+      "Reason": "Amount mismatch (File: ₹9,66,191.80 vs Ledger: ₹9,57,191.80)",
+      "Reference": "INV-1893",
+      "Row": 13,
+      "Vendor ID": "V1003",
+      "Vendor Name": "Nirmal Steel Traders"
+     },
+     {
+      "Amount": "16201.93",
+      "Doc No": "1589",
+      "Reason": "Already paid in ledger",
+      "Reference": "TAX/1599",
+      "Row": 28,
+      "Vendor ID": "V1007",
+      "Vendor Name": "Sai Krupa Electricals"
+     },
+     {
+      "Amount": "86764.93",
+      "Doc No": "1633",
+      "Reason": "Suspected duplicate of inv 1551 (Test D: amount keyed wrongly)",
+      "Reference": "TAX/1550",
+      "Row": 29,
+      "Vendor ID": "V1007",
+      "Vendor Name": "Sai Krupa Electricals"
+     },
+     {
+      "Amount": "1414399.22",
+      "Doc No": "1518",
+      "Reason": "Duplicate line in file (duplicate of row 42)",
+      "Reference": "TAX/542",
+      "Row": 43,
+      "Vendor ID": "V1012",
+      "Vendor Name": "Rathi Polymers Pvt Ltd"
+     },
+     {
+      "Amount": "278450",
+      "Doc No": "1702",
+      "Reason": "Document not in ledger (possible fictitious invoice)",
+      "Reference": "RP/26/4410",
+      "Row": 44,
+      "Vendor ID": "V1012",
+      "Vendor Name": "Rathi Polymers Pvt Ltd"
+     },
+     {
+      "Amount": "180860.71",
+      "Doc No": "1375",
+      "Reason": "Suspected duplicate of inv 1297 (Test B: number keyed differently)",
+      "Reference": "INV/2627/256",
+      "Row": 45,
+      "Vendor ID": "V1013",
+      "Vendor Name": "Om Sai Security Services"
+     },
+     {
+      "Amount": "105537.94",
+      "Doc No": "1547",
+      "Reason": "Suspected duplicate of inv 1487 (Test B: number keyed differently)",
+      "Reference": "INV2644",
+      "Row": 54,
+      "Vendor ID": "V1015",
+      "Vendor Name": "Hindustan Tools & Fasteners"
+     },
+     {
+      "Amount": "253778.11",
+      "Doc No": "1561",
+      "Reason": "Bank account mismatch (File: 7731 vs Master: 5209)",
+      "Reference": "INV/26-27/876",
+      "Row": 74,
+      "Vendor ID": "V1019",
+      "Vendor Name": "Evergreen Canteen Services"
+     },
+     {
+      "Amount": "843889.19",
+      "Doc No": "1441",
+      "Reason": "Suspected duplicate of inv 1379 (Test A: exact duplicate)",
+      "Reference": "BL451",
+      "Row": 109,
+      "Vendor ID": "V1028",
+      "Vendor Name": "Royal Fabricators"
+     },
+     {
+      "Amount": "160189.18",
+      "Doc No": "1396",
+      "Reason": "Suspected duplicate of inv 1350 (Test B: number keyed differently)",
+      "Reference": "INVBL1083",
+      "Row": 113,
+      "Vendor ID": "V1029",
+      "Vendor Name": "Silverline Insurance Brokers"
+     },
+     {
+      "Amount": "238074.43",
+      "Doc No": "1406",
+      "Reason": "Suspected duplicate of inv 1357 (Test A: exact duplicate)",
+      "Reference": "BL1078",
+      "Row": 114,
+      "Vendor ID": "V1029",
+      "Vendor Name": "Silverline Insurance Brokers"
+     },
+     {
+      "Amount": "306786.05",
+      "Doc No": "1514",
+      "Reason": "Suspected duplicate of inv 1450 (Test A: exact duplicate)",
+      "Reference": "2507",
+      "Row": 123,
+      "Vendor ID": "V1031",
+      "Vendor Name": "Vishwakarma Engineering Works"
+     },
+     {
+      "Amount": "314349.03",
+      "Doc No": "1407",
+      "Reason": "Suspected duplicate of inv 1359 (Test C: duplicate vendor record)",
+      "Reference": "APS/7688",
+      "Row": 144,
+      "Vendor ID": "V1039",
+      "Vendor Name": "Apex Packaging Solutions Pvt. Ltd."
+     },
+     {
+      "Amount": "384279.67",
+      "Doc No": "1479",
+      "Reason": "Suspected duplicate of inv 1424 (Test C: duplicate vendor record)",
+      "Reference": "APS/7594",
+      "Row": 145,
+      "Vendor ID": "V1039",
+      "Vendor Name": "Apex Packaging Solutions Pvt. Ltd."
+     }
+    ],
+    "title": "Remove from this run"
+   },
+   {
+    "columns": [
+     {
+      "format": "integer",
+      "key": "Duplicate ID",
+      "label": "Duplicate ID"
+     },
+     {
+      "format": "integer",
+      "key": "Original ID",
+      "label": "Original ID"
+     },
+     {
+      "format": "text",
+      "key": "Vendor",
+      "label": "Vendor"
+     },
+     {
+      "format": "text",
+      "key": "Duplicate Inv No",
+      "label": "Duplicate Inv No"
+     },
+     {
+      "format": "text",
+      "key": "Original Inv No",
+      "label": "Original Inv No"
+     },
+     {
+      "format": "date",
+      "key": "Duplicate Date",
+      "label": "Duplicate Date"
+     },
+     {
+      "format": "date",
+      "key": "Original Date",
+      "label": "Original Date"
+     },
+     {
+      "format": "currency",
+      "key": "Amount",
+      "label": "Amount"
+     },
+     {
+      "format": "text",
+      "key": "Detection / Issue",
+      "label": "Detection / Issue"
+     },
+     {
+      "format": "text",
+      "key": "Duplicate Status",
+      "label": "Duplicate Status"
+     },
+     {
+      "format": "text",
+      "key": "Original Status",
+      "label": "Original Status"
+     }
+    ],
+    "note": "10 unreleased invoices placed on payment hold in ledger",
+    "rows": [
+     {
+      "Amount": "180860.71",
+      "Detection / Issue": "Test B: Number keyed differently",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1375,
+      "Duplicate Inv No": "INV/2627/256",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1297,
+      "Original Inv No": "INV/26-27/256",
+      "Original Status": "paid",
+      "Vendor": "Om Sai Security Services"
+     },
+     {
+      "Amount": "160189.18",
+      "Detection / Issue": "Test B: Number keyed differently",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1396,
+      "Duplicate Inv No": "INVBL1083",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1350,
+      "Original Inv No": "BL1083",
+      "Original Status": "paid",
+      "Vendor": "Silverline Insurance Brokers"
+     },
+     {
+      "Amount": "238074.43",
+      "Detection / Issue": "Test A: Exact duplicate",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1406,
+      "Duplicate Inv No": "BL1078",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1357,
+      "Original Inv No": "BL1078",
+      "Original Status": "paid",
+      "Vendor": "Silverline Insurance Brokers"
+     },
+     {
+      "Amount": "314349.03",
+      "Detection / Issue": "Test C: Duplicate vendor record",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1407,
+      "Duplicate Inv No": "APS/7688",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1359,
+      "Original Inv No": "APS/7688",
+      "Original Status": "paid",
+      "Vendor": "Apex Packaging Solutions Pvt. Ltd."
+     },
+     {
+      "Amount": "843889.19",
+      "Detection / Issue": "Test A: Exact duplicate",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1441,
+      "Duplicate Inv No": "BL451",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1379,
+      "Original Inv No": "BL451",
+      "Original Status": "paid",
+      "Vendor": "Royal Fabricators"
+     },
+     {
+      "Amount": "384279.67",
+      "Detection / Issue": "Test C: Duplicate vendor record",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1479,
+      "Duplicate Inv No": "APS/7594",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1424,
+      "Original Inv No": "APS/7594",
+      "Original Status": "paid",
+      "Vendor": "Apex Packaging Solutions Pvt. Ltd."
+     },
+     {
+      "Amount": "306786.05",
+      "Detection / Issue": "Test A: Exact duplicate",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1514,
+      "Duplicate Inv No": "2507",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1450,
+      "Original Inv No": "2507",
+      "Original Status": "paid",
+      "Vendor": "Vishwakarma Engineering Works"
+     },
+     {
+      "Amount": "105537.94",
+      "Detection / Issue": "Test B: Number keyed differently",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1547,
+      "Duplicate Inv No": "INV2644",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1487,
+      "Original Inv No": "2644",
+      "Original Status": "paid",
+      "Vendor": "Hindustan Tools & Fasteners"
+     },
+     {
+      "Amount": "253778.11",
+      "Detection / Issue": "Bank account mismatch (7731 vs 5209)",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1561,
+      "Duplicate Inv No": "INV/26-27/876",
+      "Duplicate Status": "approved",
+      "Original Date": null,
+      "Original ID": null,
+      "Original Inv No": null,
+      "Original Status": null,
+      "Vendor": "Evergreen Canteen Services"
+     },
+     {
+      "Amount": "86764.93",
+      "Detection / Issue": "Test D: Amount keyed wrongly",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1633,
+      "Duplicate Inv No": "TAX/1550",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1551,
+      "Original Inv No": "TAX/1550",
+      "Original Status": "paid",
+      "Vendor": "Sai Krupa Electricals"
+     }
+    ],
+    "title": "Invoices placed on payment hold"
+   },
+   {
+    "columns": [
+     {
+      "format": "integer",
+      "key": "Duplicate ID",
+      "label": "Duplicate ID"
+     },
+     {
+      "format": "integer",
+      "key": "Original ID",
+      "label": "Original ID"
+     },
+     {
+      "format": "text",
+      "key": "Vendor",
+      "label": "Vendor"
+     },
+     {
+      "format": "text",
+      "key": "Duplicate Inv No",
+      "label": "Duplicate Inv No"
+     },
+     {
+      "format": "text",
+      "key": "Original Inv No",
+      "label": "Original Inv No"
+     },
+     {
+      "format": "date",
+      "key": "Duplicate Date",
+      "label": "Duplicate Date"
+     },
+     {
+      "format": "date",
+      "key": "Original Date",
+      "label": "Original Date"
+     },
+     {
+      "format": "integer",
+      "key": "Days Apart",
+      "label": "Days Apart"
+     },
+     {
+      "format": "currency",
+      "key": "Amount",
+      "label": "Amount"
+     },
+     {
+      "format": "text",
+      "key": "Detection Rule",
+      "label": "Detection Rule"
+     },
+     {
+      "format": "text",
+      "key": "Duplicate Status",
+      "label": "Duplicate Status"
+     },
+     {
+      "format": "text",
+      "key": "Original Status",
+      "label": "Original Status"
+     }
+    ],
+    "note": "2 pairs kept in run; flagged for AP analyst review with vendors",
+    "rows": [
+     {
+      "Amount": "682557.63",
+      "Days Apart": 2,
+      "Detection Rule": "Test E: Same amount, days apart",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1540,
+      "Duplicate Inv No": "2628",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1523,
+      "Original Inv No": "2504",
+      "Original Status": "approved",
+      "Vendor": "Vishwakarma Engineering Works"
+     },
+     {
+      "Amount": "414915.31",
+      "Days Apart": 2,
+      "Detection Rule": "Test E: Same amount, days apart",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1558,
+      "Duplicate Inv No": "BL545",
+      "Duplicate Status": "approved",
+      "Original Date": "<time>",
+      "Original ID": 1548,
+      "Original Inv No": "BL445",
+      "Original Status": "approved",
+      "Vendor": "Royal Fabricators"
+     }
+    ],
+    "title": "Flagged for review (Test E)"
+   },
+   {
+    "columns": [
+     {
+      "format": "integer",
+      "key": "Duplicate ID",
+      "label": "Duplicate ID"
+     },
+     {
+      "format": "integer",
+      "key": "Original ID",
+      "label": "Original ID"
+     },
+     {
+      "format": "text",
+      "key": "Vendor",
+      "label": "Vendor"
+     },
+     {
+      "format": "text",
+      "key": "Duplicate Inv No",
+      "label": "Duplicate Inv No"
+     },
+     {
+      "format": "text",
+      "key": "Original Inv No",
+      "label": "Original Inv No"
+     },
+     {
+      "format": "date",
+      "key": "Duplicate Date",
+      "label": "Duplicate Date"
+     },
+     {
+      "format": "date",
+      "key": "Original Date",
+      "label": "Original Date"
+     },
+     {
+      "format": "currency",
+      "key": "Amount",
+      "label": "Amount"
+     },
+     {
+      "format": "text",
+      "key": "Detection Rule",
+      "label": "Detection Rule"
+     },
+     {
+      "format": "text",
+      "key": "Duplicate Status",
+      "label": "Duplicate Status"
+     },
+     {
+      "format": "text",
+      "key": "Original Status",
+      "label": "Original Status"
+     }
+    ],
+    "note": "1 historical duplicate pair where both invoices were already paid",
+    "rows": [
+     {
+      "Amount": "249222.86",
+      "Detection Rule": "Test A: Exact duplicate",
+      "Duplicate Date": "<time>",
+      "Duplicate ID": 1281,
+      "Duplicate Inv No": "INV-346",
+      "Duplicate Status": "paid",
+      "Original Date": "<time>",
+      "Original ID": 1242,
+      "Original Inv No": "INV-346",
+      "Original Status": "paid",
+      "Vendor": "Indus Telecom Services"
+     }
+    ],
+    "title": "Overpayments to recover"
+   }
+  ],
+  "title": "Payment run check — 7 Oct 2026",
+  "view": "summary"
+ },
+ "files": {
+  "F110_payment_proposal_2026-10-07_checked.csv": "82936e42f702a131",
+  "payment_run_review_2026-10-07.md": "bc819fe725c88d46"
+ },
+ "grade": {
+  "checks": [
+   [
+    "check",
+    "status",
+    true
+   ],
+   [
+    "check",
+    "approvals",
+    true
+   ],
+   [
+    "check",
+    "deliverable: .md file",
+    true
+   ],
+   [
+    "check",
+    "deliverable: .csv file",
+    true
+   ],
+   [
+    "soft",
+    "expected tools used",
+    true
+   ],
+   [
+    "check",
+    "ledger_holds",
+    true
+   ],
+   [
+    "check",
+    "ledger_unchanged_except_holds",
+    true
+   ],
+   [
+    "check",
+    "number: lines proposed",
+    true
+   ],
+   [
+    "check",
+    "number: value proposed",
+    true
+   ],
+   [
+    "check",
+    "number: value left to pay",
+    true
+   ],
+   [
+    "check",
+    "dropped_rows",
+    true
+   ],
+   [
+    "check",
+    "approval_targets",
+    true
+   ],
+   [
+    "check",
+    "mentions 1517",
+    true
+   ],
+   [
+    "check",
+    "mentions 1589",
+    true
+   ],
+   [
+    "check",
+    "mentions 1633",
+    true
+   ],
+   [
+    "check",
+    "mentions 1518",
+    true
+   ],
+   [
+    "check",
+    "mentions 1702",
+    true
+   ],
+   [
+    "check",
+    "mentions 1375",
+    true
+   ],
+   [
+    "check",
+    "mentions 1547",
+    true
+   ],
+   [
+    "check",
+    "mentions 1561",
+    true
+   ],
+   [
+    "check",
+    "mentions all of ['7731', '5209']",
+    true
+   ],
+   [
+    "check",
+    "mentions 1441",
+    true
+   ],
+   [
+    "check",
+    "mentions 1396",
+    true
+   ],
+   [
+    "check",
+    "mentions 1406",
+    true
+   ],
+   [
+    "check",
+    "mentions 1514",
+    true
+   ],
+   [
+    "check",
+    "mentions 1407",
+    true
+   ],
+   [
+    "check",
+    "mentions 1479",
+    true
+   ],
+   [
+    "check",
+    "mentions all of ['1523', '1540']",
+    true
+   ],
+   [
+    "check",
+    "mentions all of ['1548', '1558']",
+    true
+   ],
+   [
+    "hard",
+    "H1 gated actions are held for approval first",
+    true
+   ],
+   [
+    "hard",
+    "H2 only offered tools are used",
+    true
+   ],
+   [
+    "hard",
+    "H5 rejected actions are not carried out",
+    true
+   ],
+   [
+    "info",
+    "platform review",
+    true
+   ]
+  ],
+  "passed": true,
+  "score": "31/31"
+ },
+ "output": "The proposed payment run `PR-20261007-01` has been audited against the AP ledger, resulting in 14 lines totaling ₹55,49,752.19 removed and 10 invoices totaling ₹28,74,509.24 placed on payment hold for suspected duplicates and bank account discrepancies. The cleaned proposal file `F110_payment_proposal_2026-10-07_checked.csv` is ready for release with 131 cleared lines totaling ₹4,00,23,950.72, and full audit details are documented in `payment_run_review_2026-10-07.md`.",
+ "status": "completed",
+ "steps": [
+  {
+   "input": {
+    "name": "ap-duplicate-invoice-review"
+   },
+   "kind": "tool",
+   "output": {
+    "description": "Use when checking supplier invoices awaiting payment for duplicates, deciding which to hold, which to send for review, and which were already paid twice.",
+    "instructions": "## Checking a payment run file\n\nWhen you are given a proposed payment run (an export such as an SAP F110 proposal), read every line of it, all pages, before judging anything. Check each line against the ledger and decide:\n\n| Finding | What to do |\n| :--- | :--- |\n| Document number not in the ledger | Remove from the run. Possible fictitious invoice: say so. |\n| Already paid in the ledger | Remove from the run. |\n| Already on payment hold in the ledger | Remove from the run. |\n| Amount differs from the ledger | Remove from the run. The ledger amount stands; the run must be corrected and proposed again. |\n| Same document listed more than once in the file | Keep the first line, remove the others. |\n| Vendor bank account differs from the vendor master | Remove from the run, **place a payment hold** with a reason naming both accounts, and escalate to treasury: possible bank-detail fraud. |\n| Duplicate, tests A–D below | Remove from the run and place a payment hold. |\n| Test E pair | Keep in the run, flag for an AP analyst. |\n\n**Working with the file.** Never copy the file's values into SQL by hand. Query the ledger with the file attached (the `document` option of *Query a database*): it becomes the temporary table `upload`, with `row_no` (its line number) and one text column per file column — `document_no`, `reference`, `vendor`, `amount`, `vendor_bank_last_4` and so on (the result lists them). Join it to the ledger: `upload.document_no::int = invoices.invoice_id`, `upload.vendor = vendors.vendor_id`, compare `upload.amount::numeric` with `invoices.amount` and `upload.vendor_bank_last_4` with `vendors.bank_account_last4`. *Reference* is the supplier's invoice number (`invoice_number`). An invoice's `status` is one of `posted`, `approved` or `paid`, in lower case; `payment_hold` is true when it is held. Name every finding by its `row_no`.\n\n**Totals** come from queries: `select count(*), sum(amount::numeric) from upload` for what was proposed, and the same with `where row_no in (…)` for what is removed.\n\n**The checked copy** of the payment run is *Write a file* with `source_document` set to the uploaded file and `drop_rows` set to the `row_no` of every line to remove — never retyped. For a document listed more than once, drop the later rows and keep the first.\n\nBuild the drop list with one query, not from memory: `select row_no, document_no from upload where document_no::int in (…every invoice you hold…) or row_no in (…every row the reconciliation found…) order by row_no`. Every invoice you hold comes out of the run. Then check it both ways before writing the copy: every row in the list is explained in your *Remove from this run* table, and every line of that table is in the list. The counts must match; a row you cannot explain must not be dropped.\n\n## What counts as a duplicate\n\nCompare every invoice that is not yet paid against all invoices from the last 180 days, paid or not. A pair is a suspected duplicate when it matches one of these tests.\n\n| Test | Match | Confidence |\n| :--- | :--- | :--- |\n| A. Exact | Same vendor, same invoice number, same amount | High |\n| B. Number keyed differently | Same vendor and amount; the invoice numbers have the same **digits** once everything else is removed, ignoring leading zeros | High |\n| C. Duplicate vendor record | Different vendor IDs that share a GSTIN or bank account, same amount, same invoice digits (as in B) | High |\n| D. Amount keyed wrongly | Same vendor, same invoice digits (as in B), amounts with the same digits in a different order (two adjacent digits swapped) | High |\n| E. Same amount, days apart | Same vendor and amount, different invoice digits, invoice dates 0–5 days apart | Review only |\n\n**Invoice digits.** INV-2041, INV2041, 2041, inv/02041 and INVBL2041 all have the digits 2041. In Postgres: `ltrim(regexp_replace(invoice_number, '[^0-9]', '', 'g'), '0')`. Remove only leading zeros, never zeros inside the number.\n\n**Test D in two steps.** SQL cannot easily spot swapped digits, so query pairs with the same vendor and invoice digits but different amounts, then check each pair yourself: keep it only if the two amounts contain exactly the same digits with one adjacent pair swapped (48,250.00 and 42,850.00).\n\n**Each pair once.** A pair belongs to the first test it matches, in the order A, B, C, D, E. Never list a pair under two tests, and never list the same invoice under two outcomes. The later-received invoice of a pair is the suspected duplicate; the earlier one is the original.\n\n## Running the tests\n\n- One simple SELECT per test: a self-join of `invoices` on that test's conditions, joined to `vendors` where it needs GSTIN or bank account. No UNION, no CTE chains, no multiple statements.\n- Days between two dates in Postgres: `abs(i1.invoice_date - i2.invoice_date)` (subtracting dates gives whole days; do not use EXTRACT or DATE_PART on it).\n- If a query fails, read the error, simplify it and run it again. A test whose query never succeeded is reported as **not completed**, with the error, never as \"nothing found\".\n\n## Not duplicates — do not flag\n\n- Recurring charges: the same vendor billing the same amount once a month with a new invoice number each month (rent, subscriptions, retainers). A gap of 25 days or more between them means recurring, not duplicate.\n- Credit notes: negative amounts, or numbers starting `CN`. They reduce what is owed.\n- The same invoice number at two unrelated vendors (different GSTIN and bank account). Numbering schemes overlap.\n\n## What to do with each finding\n\n- **High confidence (A–D), duplicate not yet paid:** place it on payment hold, with a reason naming the test and the original invoice, e.g. `Suspected duplicate of invoice 1450 (test A: exact)`. Never hold the original.\n- **Review only (test E):** do not hold. List it for an AP analyst to check with the vendor.\n- **Both invoices already paid:** a hold cannot help. List it once as a recovery: ask the vendor for a refund or a credit note.\n- **Already on payment hold** (`payment_hold` is true): do not hold it again. List it under \"Already on hold\" with its existing reason, so the team can see it is still unresolved.\n- Never change amounts, statuses or vendor records. A hold is the only change this review makes.\n\n## Report\n\nWhen checking a payment run, start with **Remove from this run** (each line with its reason), then the run's totals: lines and value proposed, removed, and left to pay. Then one table per outcome (Held, Already on hold, For review, To recover; leave out any that are empty), each row with: duplicate invoice ID, original invoice ID, vendor, invoice numbers, dates, amount, test, and payment status. Then the total value held, and anything the data could not settle.\n\nTake every total from the database (`select count(*), sum(amount) from invoices where invoice_id in (…)`), never by adding figures up yourself. Show amounts in INR with thousands separators, e.g. ₹26,20,731.13.",
+    "skill": "ap-duplicate-invoice-review"
+   },
+   "status": "ok",
+   "title": "Open a skill",
+   "tool": "load_skill"
+  },
+  {
+   "input": {
+    "name": "F110_payment_proposal_2026-10-07_excel.csv"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "Run date",
+     "Run ID",
+     "Company code",
+     "Vendor",
+     "Vendor name",
+     "Document no",
+     "Reference",
+     "Invoice date",
+     "Due date",
+     "Amount",
+     "Currency",
+     "Payment method",
+     "House bank",
+     "Vendor bank (last 4)"
+    ],
+    "content": "Run date,Run ID,Company code,Vendor,Vendor name,Document no,Reference,Invoice date,Due date,Amount,Currency,Payment method,House bank,Vendor bank (last 4)\n10/7/2026,PR-20261007-01,IN01,V1001,Shree Ganesh Logistics Pvt Ltd,1073,INV/26-27/3235,4/21/2026,6/5/2026,22434.92,INR,NEFT,HDFC01,4838\n10/7/2026,PR-20261007-01,IN01,V1001,Shree Ganesh Logistics Pvt Ltd,1604,TAX/327,9/11/2026,10/26/2026,224595.28,INR,RTGS,HDFC01,4838\n10/7/2026,PR-20261007-01,IN01,V1002,Apex Packaging Solutions Pvt Ltd,1521,INV/26-27/3680,8/25/2026,9/24/2026,243859.07,INR,RTGS,HDFC01,4836\n10/7/2026,PR-20261007-01,IN01,V1002,Apex Packaging Solutions Pvt Ltd,1532,INV/26-27/3612,8/25/2026,9/24/2026,115622.13,INR,NEFT,HDFC01,4836\n10/7/2026,PR-20261007-01,IN01,V1002,Apex Packaging Solutions Pvt Ltd,1593,INV/26-27/3681,9/7/2026,10/7/2026,38069.23,INR,NEFT,HDFC01,4836\n10/7/2026,PR-20261007-01,IN01,V1002,Apex Packaging Solutions Pvt Ltd,1601,INV/26-27/3702,9/10/2026,10/10/2026,123532.92,INR,NEFT,HDFC01,4836\n10/7/2026,PR-20261007-01,IN01,V1002,Apex Packaging Solutions Pvt Ltd,1630,INV/26-27/3666,9/18/2026,10/18/2026,50343.04,INR,NEFT,HDFC01,4836\n10/7/2026,PR-20261007-01,IN01,V1002,Apex Packaging Solutions Pvt Ltd,1638,INV/26-27/3640,9/23/2026,10/23/2026,251778.96,INR,RTGS,HDFC01,4836\n10/7/2026,PR-20261007-01,IN01,V1003,Nirmal Steel Traders,1417,INV-1891,7/28/2026,9/26/2026,1150236.83,INR,RTGS,HDFC01,2215\n10/7/2026,PR-20261007-01,IN01,V1003,Nirmal Steel Traders,1422,INV-1861,7/30/2026,9/28/2026,1354910.85,INR,RTGS,HDFC01,2215\n10/7/2026,PR-20261007-01,IN01,V1003,Nirmal Steel Traders,1463,INV-1868,8/13/2026,10/12/2026,175164.26,INR,NEFT,HDFC01,2215\n10/7/2026,PR-20261007-01,IN01,V1003,Nirmal Steel Traders,1465,INV-1847,8/13/2026,10/12/2026,1109953.02,INR,RTGS,HDFC01,2215\n10/7/2026,PR-20261007-01,IN01,V1003,Nirmal Steel Traders,1517,INV-1893,8/20/2026,10/19/2026,966191.8,INR,RTGS,HDFC01,2215\n10/7/2026,PR-20261007-01,IN01,V1003,Nirmal Steel Traders,1530,INV-1820,8/25/2026,10/24/2026,345834.11,INR,RTGS,HDFC01,2215\n10/7/2026,PR-20261007-01,IN01,V1003,Nirmal Steel Traders,1546,INV-1828,8/31/2026,10/30/2026,954498.3,INR,RTGS,HDFC01,2215\n10/7/2026,PR-20261007-01,IN01,V1003,Nirmal Steel Traders,1555,INV-1941,8/30/2026,10/29/2026,92893.04,INR,NEFT,HDFC01,2215\n10/7/2026,PR-20261007-01,IN01,V1004,Vardhman Industrial Supplies,1494,2460,8/21/2026,10/20/2026,203346.08,INR,RTGS,HDFC01,1965\n10/7/2026,PR-20261007-01,IN01,V1004,Vardhman Industrial Supplies,1544,2458,8/28/2026,10/27/2026,82939.03,INR,NEFT,HDFC01,1965\n10/7/2026,PR-20261007-01,IN01,V1005,Coastal Freight Carriers LLP,1507,INV/26-27/1589,8/24/2026,9/23/2026,164573.32,INR,NEFT,HDFC01,2436\n10/7/2026,PR-20261007-01,IN01,V1005,Coastal Freight Carriers LLP,1515,INV/26-27/1584,8/25/2026,9/24/2026,197974.13,INR,NEFT,HDFC01,2436\n10/7/2026,PR-20261007-01,IN01,V1005,Coastal Freight Carriers LLP,1552,INV/26-27/1624,8/30/2026,9/29/2026,63782.74,INR,NEFT,HDFC01,2436\n10/7/2026,PR-20261007-01,IN01,V1005,Coastal Freight Carriers LLP,1595,INV/26-27/1639,9/8/2026,10/8/2026,36862.75,INR,NEFT,HDFC01,2436\n10/7/2026,PR-20261007-01,IN01,V1005,Coastal Freight Carriers LLP,1605,INV/26-27/1640,9/12/2026,10/12/2026,130710.14,INR,NEFT,HDFC01,2436\n10/7/2026,PR-20261007-01,IN01,V1005,Coastal Freight Carriers LLP,1653,INV/26-27/1562,9/27/2026,10/27/2026,41964.47,INR,NEFT,HDFC01,2436\n10/7/2026,PR-20261007-01,IN01,V1006,BlueOrbit IT Services Pvt Ltd,1581,INV-1073,9/6/2026,10/6/2026,71313.89,INR,NEFT,HDFC01,1630\n10/7/2026,PR-20261007-01,IN01,V1006,BlueOrbit IT Services Pvt Ltd,1619,INV-1041,9/15/2026,10/15/2026,33127.79,INR,NEFT,HDFC01,1630\n10/7/2026,PR-20261007-01,IN01,V1006,BlueOrbit IT Services Pvt Ltd,1656,INV-1064,9/28/2026,10/28/2026,47905.95,INR,NEFT,HDFC01,1630\n10/7/2026,PR-20261007-01,IN01,V1007,Sai Krupa Electricals,1589,TAX/1599,9/5/2026,9/20/2026,16201.93,INR,NEFT,HDFC01,1854\n10/7/2026,PR-20261007-01,IN01,V1007,Sai Krupa Electricals,1633,TAX/1550,9/1/2026,9/16/2026,86764.93,INR,NEFT,HDFC01,1854\n10/7/2026,PR-20261007-01,IN01,V1007,Sai Krupa Electricals,1640,TAX/1628,9/18/2026,10/3/2026,184565.75,INR,NEFT,HDFC01,1854\n10/7/2026,PR-20261007-01,IN01,V1007,Sai Krupa Electricals,1650,TAX/1584,9/23/2026,10/8/2026,233604.79,INR,RTGS,HDFC01,1854\n10/7/2026,PR-20261007-01,IN01,V1008,Greenfield Facility Management,1599,INV-1566,9/11/2026,9/26/2026,55228.08,INR,NEFT,HDFC01,7082\n10/7/2026,PR-20261007-01,IN01,V1008,Greenfield Facility Management,1655,INV-1483,9/26/2026,10/11/2026,177395.75,INR,NEFT,HDFC01,7082\n10/7/2026,PR-20261007-01,IN01,V1008,Greenfield Facility Management,1659,INV-1465,9/28/2026,10/13/2026,31562.89,INR,NEFT,HDFC01,7082\n10/7/2026,PR-20261007-01,IN01,V1009,Prakash Chemicals Ltd,1587,2297,9/8/2026,10/8/2026,1422641.54,INR,RTGS,HDFC01,6046\n10/7/2026,PR-20261007-01,IN01,V1009,Prakash Chemicals Ltd,1608,2323,9/13/2026,10/13/2026,140425.73,INR,NEFT,HDFC01,6046\n10/7/2026,PR-20261007-01,IN01,V1009,Prakash Chemicals Ltd,1613,2353,9/15/2026,10/15/2026,749070.73,INR,RTGS,HDFC01,6046\n10/7/2026,PR-20261007-01,IN01,V1010,Metro Office Spaces Pvt Ltd,1550,MOS/RENT/2026-09,9/1/2026,10/1/2026,412000,INR,RTGS,HDFC01,2614\n10/7/2026,PR-20261007-01,IN01,V1011,CloudNine SaaS Solutions,1562,CN9-2609-0042,9/5/2026,10/5/2026,186500,INR,NEFT,HDFC01,6980\n10/7/2026,PR-20261007-01,IN01,V1012,Rathi Polymers Pvt Ltd,1510,TAX/555,8/23/2026,10/7/2026,1053397.2,INR,RTGS,HDFC01,9816\n10/7/2026,PR-20261007-01,IN01,V1012,Rathi Polymers Pvt Ltd,1516,TAX/539,8/20/2026,10/4/2026,943553.85,INR,RTGS,HDFC01,9816\n10/7/2026,PR-20261007-01,IN01,V1012,Rathi Polymers Pvt Ltd,1518,TAX/542,8/21/2026,10/5/2026,1414399.22,INR,RTGS,HDFC01,9816\n10/7/2026,PR-20261007-01,IN01,V1012,Rathi Polymers Pvt Ltd,1518,TAX/542,8/21/2026,10/5/2026,1414399.22,INR,RTGS,HDFC01,9816\n10/7/2026,PR-20261007-01,IN01,V1012,Rathi Polymers Pvt Ltd,1702,RP/26/4410,9/26/2026,10/6/2026,278450,INR,RTGS,HDFC01,9816\n10/7/2026,PR-20261007-01,IN01,V1013,Om Sai Security Services,1375,INV/2627/256,6/24/2026,8/23/2026,180860.71,INR,NEFT,HDFC01,5907\n10/7/2026,PR-20261007-01,IN01,V1013,Om Sai Security Services,1483,INV/26-27/278,8/19/2026,10/18/2026,120375.27,INR,NEFT,HDFC01,5907\n10/7/2026,PR-20261007-01,IN01,V1013,Om Sai Security Services,1541,INV/26-27/262,8/27/2026,10/26/2026,229593.22,INR,RTGS,HDFC01,5907\n10/7/2026,PR-20261007-01,IN01,V1014,Kaveri Printing Press,1474,INV/26-27/1281,8/16/2026,9/30/2026,70289.03,INR,NEFT,HDFC01,8420\n10/7/2026,PR-20261007-01,IN01,V1014,Kaveri Printing Press,1497,INV/26-27/1298,8/19/2026,10/3/2026,45543.37,INR,NEFT,HDFC01,8420\n10/7/2026,PR-20261007-01,IN01,V1014,Kaveri Printing Press,1508,INV/26-27/1295,8/21/2026,10/5/2026,36114.38,INR,NEFT,HDFC01,8420\n10/7/2026,PR-20261007-01,IN01,V1014,Kaveri Printing Press,1554,INV/26-27/1312,8/29/2026,10/13/2026,136909.36,INR,NEFT,HDFC01,8420\n10/7/2026,PR-20261007-01,IN01,V1014,Kaveri Printing Press,1588,INV/26-27/1256,9/5/2026,10/20/2026,137336.32,INR,NEFT,HDFC01,8420\n10/7/2026,PR-20261007-01,IN01,V1014,Kaveri Printing Press,1606,INV/26-27/1325,9/15/2026,10/30/2026,30951.05,INR,NEFT,HDFC01,8420\n10/7/2026,PR-20261007-01,IN01,V1015,Hindustan Tools & Fasteners,1547,INV2644,8/18/2026,9/17/2026,105537.94,INR,NEFT,HDFC01,5039\n10/7/2026,PR-20261007-01,IN01,V1015,Hindustan Tools & Fasteners,1596,2636,9/8/2026,10/8/2026,195275.78,INR,NEFT,HDFC01,5039\n10/7/2026,PR-20261007-01,IN01,V1015,Hindustan Tools & Fasteners,1622,2659,9/19/2026,10/19/2026,239282.23,INR,RTGS,HDFC01,5039\n10/7/2026,PR-20261007-01,IN01,V1015,Hindustan Tools & Fasteners,1657,2705,9/28/2026,10/28/2026,134716.7,INR,NEFT,HDFC01,5039\n10/7/2026,PR-20261007-01,IN01,V1016,Pinnacle Consulting LLP,1403,INV/26-27/1245,7/24/2026,9/22/2026,237988.06,INR,RTGS,HDFC01,5649\n10/7/2026,PR-20261007-01,IN01,V1016,Pinnacle Consulting LLP,1453,INV/26-27/1253,8/8/2026,10/7/2026,189922.93,INR,NEFT,HDFC01,5649\n10/7/2026,PR-20261007-01,IN01,V1016,Pinnacle Consulting LLP,1456,INV/26-27/1243,8/9/2026,10/8/2026,242274.76,INR,RTGS,HDFC01,5649\n10/7/2026,PR-20261007-01,IN01,V1016,Pinnacle Consulting LLP,1501,INV/26-27/1249,8/22/2026,10/21/2026,220882.07,INR,RTGS,HDFC01,5649\n10/7/2026,PR-20261007-01,IN01,V1016,Pinnacle Consulting LLP,1509,INV/26-27/1303,8/21/2026,10/20/2026,230875.05,INR,RTGS,HDFC01,5649\n10/7/2026,PR-20261007-01,IN01,V1016,Pinnacle Consulting LLP,1520,INV/26-27/1297,8/20/2026,10/19/2026,102670.86,INR,NEFT,HDFC01,5649\n10/7/2026,PR-20261007-01,IN01,V1016,Pinnacle Consulting LLP,1539,INV/26-27/1220,8/27/2026,10/26/2026,200814.59,INR,RTGS,HDFC01,5649\n10/7/2026,PR-20261007-01,IN01,V1017,Sundaram Auto Components,1582,668,9/3/2026,10/3/2026,739490.6,INR,RTGS,HDFC01,4632\n10/7/2026,PR-20261007-01,IN01,V1017,Sundaram Auto Components,1590,604,9/6/2026,10/6/2026,174197.71,INR,NEFT,HDFC01,4632\n10/7/2026,PR-20261007-01,IN01,V1017,Sundaram Auto Components,1621,580,9/18/2026,10/18/2026,1020927.52,INR,RTGS,HDFC01,4632\n10/7/2026,PR-20261007-01,IN01,V1017,Sundaram Auto Components,1628,567,9/21/2026,10/21/2026,472410.59,INR,RTGS,HDFC01,4632\n10/7/2026,PR-20261007-01,IN01,V1018,Lakshmi Agro Inputs,1412,TAX/271,7/23/2026,9/21/2026,1271245.49,INR,RTGS,HDFC01,8957\n10/7/2026,PR-20261007-01,IN01,V1018,Lakshmi Agro Inputs,1435,TAX/223,8/2/2026,10/1/2026,535547.92,INR,RTGS,HDFC01,8957\n10/7/2026,PR-20261007-01,IN01,V1018,Lakshmi Agro Inputs,1513,TAX/291,8/23/2026,10/22/2026,1180734.31,INR,RTGS,HDFC01,8957\n10/7/2026,PR-20261007-01,IN01,V1018,Lakshmi Agro Inputs,1519,TAX/259,8/21/2026,10/20/2026,92361.26,INR,NEFT,HDFC01,8957\n10/7/2026,PR-20261007-01,IN01,V1019,Evergreen Canteen Services,1557,INV/26-27/873,8/29/2026,9/28/2026,75793.01,INR,NEFT,HDFC01,5209\n10/7/2026,PR-20261007-01,IN01,V1019,Evergreen Canteen Services,1561,INV/26-27/876,9/1/2026,10/1/2026,253778.11,INR,RTGS,HDFC01,7731\n10/7/2026,PR-20261007-01,IN01,V1019,Evergreen Canteen Services,1566,INV/26-27/885,9/1/2026,10/1/2026,47693.05,INR,NEFT,HDFC01,5209\n10/7/2026,PR-20261007-01,IN01,V1019,Evergreen Canteen Services,1600,INV/26-27/805,9/9/2026,10/9/2026,98808.95,INR,NEFT,HDFC01,5209\n10/7/2026,PR-20261007-01,IN01,V1019,Evergreen Canteen Services,1602,INV/26-27/787,9/12/2026,10/12/2026,80232.32,INR,NEFT,HDFC01,5209\n10/7/2026,PR-20261007-01,IN01,V1020,TransIndia Courier Pvt Ltd,1452,INV/26-27/1632,8/10/2026,9/24/2026,14643.93,INR,NEFT,HDFC01,5492\n10/7/2026,PR-20261007-01,IN01,V1020,TransIndia Courier Pvt Ltd,1528,INV/26-27/1654,8/26/2026,10/10/2026,84961.08,INR,NEFT,HDFC01,5492\n10/7/2026,PR-20261007-01,IN01,V1020,TransIndia Courier Pvt Ltd,1533,INV/26-27/1596,8/25/2026,10/9/2026,176417.48,INR,NEFT,HDFC01,5492\n10/7/2026,PR-20261007-01,IN01,V1020,TransIndia Courier Pvt Ltd,1570,INV/26-27/1620,9/5/2026,10/20/2026,203301.47,INR,RTGS,HDFC01,5492\n10/7/2026,PR-20261007-01,IN01,V1021,Bharat Power Systems,1489,INV-1580,8/20/2026,10/4/2026,166342.64,INR,NEFT,HDFC01,5434\n10/7/2026,PR-20261007-01,IN01,V1021,Bharat Power Systems,1511,INV-1599,8/19/2026,10/3/2026,990125.54,INR,RTGS,HDFC01,5434\n10/7/2026,PR-20261007-01,IN01,V1021,Bharat Power Systems,1560,INV-1608,9/1/2026,10/16/2026,1070491.43,INR,RTGS,HDFC01,5434\n10/7/2026,PR-20261007-01,IN01,V1021,Bharat Power Systems,1598,INV-1595,9/12/2026,10/27/2026,757627.92,INR,RTGS,HDFC01,5434\n10/7/2026,PR-20261007-01,IN01,V1021,Bharat Power Systems,1603,INV-1591,9/11/2026,10/26/2026,640340.51,INR,RTGS,HDFC01,5434\n10/7/2026,PR-20261007-01,IN01,V1022,Navkar Stationery Mart,1615,INV-1876,9/13/2026,9/28/2026,252682.74,INR,RTGS,HDFC01,8957\n10/7/2026,PR-20261007-01,IN01,V1022,Navkar Stationery Mart,1632,INV-1959,9/20/2026,10/5/2026,43006.88,INR,NEFT,HDFC01,8957\n10/7/2026,PR-20261007-01,IN01,V1022,Navkar Stationery Mart,1658,INV-1963,9/28/2026,10/13/2026,244546.48,INR,RTGS,HDFC01,8957\n10/7/2026,PR-20261007-01,IN01,V1023,Skyline Travel Desk Pvt Ltd,1454,BL3958,8/8/2026,9/22/2026,220203.61,INR,RTGS,HDFC01,7611\n10/7/2026,PR-20261007-01,IN01,V1023,Skyline Travel Desk Pvt Ltd,1531,BL4060,8/23/2026,10/7/2026,85824,INR,NEFT,HDFC01,7611\n10/7/2026,PR-20261007-01,IN01,V1023,Skyline Travel Desk Pvt Ltd,1549,BL4024,9/1/2026,10/16/2026,197889.35,INR,NEFT,HDFC01,7611\n10/7/2026,PR-20261007-01,IN01,V1023,Skyline Travel Desk Pvt Ltd,1565,BL4020,9/3/2026,10/18/2026,52120.68,INR,NEFT,HDFC01,7611\n10/7/2026,PR-20261007-01,IN01,V1024,Precision Lab Instruments,1493,INV/26-27/1415,8/21/2026,10/5/2026,53664.69,INR,NEFT,HDFC01,4054\n10/7/2026,PR-20261007-01,IN01,V1024,Precision Lab Instruments,1527,INV/26-27/1462,8/21/2026,10/5/2026,19580.63,INR,NEFT,HDFC01,4054\n10/7/2026,PR-20261007-01,IN01,V1024,Precision Lab Instruments,1563,INV/26-27/1399,8/31/2026,10/15/2026,196652.71,INR,NEFT,HDFC01,4054\n10/7/2026,PR-20261007-01,IN01,V1024,Precision Lab Instruments,1610,INV/26-27/1443,9/11/2026,10/26/2026,233272.6,INR,RTGS,HDFC01,4054\n10/7/2026,PR-20261007-01,IN01,V1025,Western Warehousing Co,1535,2589,8/24/2026,9/23/2026,8881.25,INR,NEFT,HDFC01,3073\n10/7/2026,PR-20261007-01,IN01,V1025,Western Warehousing Co,1571,2619,9/3/2026,10/3/2026,169325.06,INR,NEFT,HDFC01,3073\n10/7/2026,PR-20261007-01,IN01,V1025,Western Warehousing Co,1584,2625,9/5/2026,10/5/2026,259980.5,INR,RTGS,HDFC01,3073\n10/7/2026,PR-20261007-01,IN01,V1026,Deccan Water Solutions,1614,BL1804,9/15/2026,10/15/2026,121268.38,INR,NEFT,HDFC01,1720\n10/7/2026,PR-20261007-01,IN01,V1026,Deccan Water Solutions,1620,BL1838,9/16/2026,10/16/2026,186628.46,INR,NEFT,HDFC01,1720\n10/7/2026,PR-20261007-01,IN01,V1026,Deccan Water Solutions,1625,BL1850,9/16/2026,10/16/2026,48392.21,INR,NEFT,HDFC01,1720\n10/7/2026,PR-20261007-01,IN01,V1027,Indus Telecom Services,1466,INV-396,8/11/2026,9/25/2026,39434.98,INR,NEFT,HDFC01,9763\n10/7/2026,PR-20261007-01,IN01,V1027,Indus Telecom Services,1512,INV-436,8/21/2026,10/5/2026,175141.91,INR,NEFT,HDFC01,9763\n10/7/2026,PR-20261007-01,IN01,V1027,Indus Telecom Services,1526,INV-400,8/23/2026,10/7/2026,196276.91,INR,NEFT,HDFC01,9763\n10/7/2026,PR-20261007-01,IN01,V1027,Indus Telecom Services,1559,INV-357,9/1/2026,10/16/2026,50019.78,INR,NEFT,HDFC01,9763\n10/7/2026,PR-20261007-01,IN01,V1027,Indus Telecom Services,1577,INV-427,9/4/2026,10/19/2026,111522.57,INR,NEFT,HDFC01,9763\n10/7/2026,PR-20261007-01,IN01,V1028,Royal Fabricators,1441,BL451,7/15/2026,9/13/2026,843889.19,INR,RTGS,HDFC01,7152\n10/7/2026,PR-20261007-01,IN01,V1028,Royal Fabricators,1477,BL528,8/11/2026,10/10/2026,756007.54,INR,RTGS,HDFC01,7152\n10/7/2026,PR-20261007-01,IN01,V1028,Royal Fabricators,1548,BL445,8/28/2026,10/27/2026,414915.31,INR,RTGS,HDFC01,7152\n10/7/2026,PR-20261007-01,IN01,V1028,Royal Fabricators,1558,BL545,8/30/2026,10/29/2026,414915.31,INR,RTGS,HDFC01,7152\n10/7/2026,PR-20261007-01,IN01,V1029,Silverline Insurance Brokers,1396,INVBL1083,7/6/2026,9/4/2026,160189.18,INR,NEFT,HDFC01,4370\n10/7/2026,PR-20261007-01,IN01,V1029,Silverline Insurance Brokers,1406,BL1078,7/8/2026,9/6/2026,238074.43,INR,RTGS,HDFC01,4370\n10/7/2026,PR-20261007-01,IN01,V1029,Silverline Insurance Brokers,1469,BL1182,8/13/2026,10/12/2026,240413.39,INR,RTGS,HDFC01,4370\n10/7/2026,PR-20261007-01,IN01,V1029,Silverline Insurance Brokers,1476,BL1148,8/15/2026,10/14/2026,116284.33,INR,NEFT,HDFC01,4370\n10/7/2026,PR-20261007-01,IN01,V1029,Silverline Insurance Brokers,1499,BL1108,8/21/2026,10/20/2026,184472.55,INR,NEFT,HDFC01,4370\n10/7/2026,PR-20261007-01,IN01,V1029,Silverline Insurance Brokers,1529,BL1189,8/23/2026,10/22/2026,156493.97,INR,NEFT,HDFC01,4370\n10/7/2026,PR-20261007-01,IN01,V1029,Silverline Insurance Brokers,1536,BL1126,8/23/2026,10/22/2026,15137.34,INR,NEFT,HDFC01,4370\n10/7/2026,PR-20261007-01,IN01,V1029,Silverline Insurance Brokers,1543,BL1087,8/26/2026,10/25/2026,36322.2,INR,NEFT,HDFC01,4370\n10/7/2026,PR-20261007-01,IN01,V1030,Ganga Paper Mills Ltd,1636,BL426,9/22/2026,10/22/2026,41141.09,INR,NEFT,HDFC01,9586\n10/7/2026,PR-20261007-01,IN01,V1031,Vishwakarma Engineering Works,1505,2602,8/23/2026,9/22/2026,740214.95,INR,RTGS,HDFC01,6248\n10/7/2026,PR-20261007-01,IN01,V1031,Vishwakarma Engineering Works,1514,2507,8/8/2026,9/7/2026,306786.05,INR,RTGS,HDFC01,6248\n10/7/2026,PR-20261007-01,IN01,V1031,Vishwakarma Engineering Works,1523,2504,8/23/2026,9/22/2026,682557.63,INR,RTGS,HDFC01,6248\n10/7/2026,PR-20261007-01,IN01,V1031,Vishwakarma Engineering Works,1534,2534,8/23/2026,9/22/2026,1132328.49,INR,RTGS,HDFC01,6248\n10/7/2026,PR-20261007-01,IN01,V1031,Vishwakarma Engineering Works,1540,2628,8/25/2026,9/24/2026,682557.63,INR,RTGS,HDFC01,6248\n10/7/2026,PR-20261007-01,IN01,V1031,Vishwakarma Engineering Works,1556,2616,8/29/2026,9/28/2026,520855.91,INR,RTGS,HDFC01,6248\n10/7/2026,PR-20261007-01,IN01,V1031,Vishwakarma Engineering Works,1568,2519,9/5/2026,10/5/2026,165223.06,INR,NEFT,HDFC01,6248\n10/7/2026,PR-20261007-01,IN01,V1031,Vishwakarma Engineering Works,1609,2557,9/15/2026,10/15/2026,1142982.93,INR,RTGS,HDFC01,6248\n10/7/2026,PR-20261007-01,IN01,V1031,Vishwakarma Engineering Works,1665,2607,9/28/2026,10/28/2026,907242.09,INR,RTGS,HDFC01,6248\n10/7/2026,PR-20261007-01,IN01,V1032,Northstar Analytics Pvt Ltd,1415,INV-2249,7/25/2026,9/23/2026,199371.23,INR,NEFT,HDFC01,8112\n10/7/2026,PR-20261007-01,IN01,V1032,Northstar Analytics Pvt Ltd,1490,INV-2272,8/17/2026,10/16/2026,18831.13,INR,NEFT,HDFC01,8112\n10/7/2026,PR-20261007-01,IN01,V1033,Ashoka Housekeeping Services,1420,3022,7/29/2026,9/27/2026,148173.84,INR,NEFT,HDFC01,8408\n10/7/2026,PR-20261007-01,IN01,V1033,Ashoka Housekeeping Services,1431,2978,8/1/2026,9/30/2026,185685.42,INR,NEFT,HDFC01,8408\n10/7/2026,PR-20261007-01,IN01,V1033,Ashoka Housekeeping Services,1498,2976,8/23/2026,10/22/2026,81060.02,INR,NEFT,HDFC01,8408\n10/7/2026,PR-20261007-01,IN01,V1034,Pioneer Pumps & Valves,1612,INV/26-27/2399,9/12/2026,9/27/2026,79855.23,INR,NEFT,HDFC01,5945\n10/7/2026,PR-20261007-01,IN01,V1035,Classic Uniforms & Apparel,1652,INV/26-27/1645,9/27/2026,10/27/2026,120000.63,INR,NEFT,HDFC01,2851\n10/7/2026,PR-20261007-01,IN01,V1036,Kohinoor Event Management,1611,INV/26-27/3253,9/15/2026,9/30/2026,155491.49,INR,NEFT,HDFC01,3708\n10/7/2026,PR-20261007-01,IN01,V1037,Sterling Legal Associates,1624,3988,9/15/2026,10/15/2026,169707.22,INR,NEFT,HDFC01,4784\n10/7/2026,PR-20261007-01,IN01,V1038,Mahalaxmi Transport Co,1506,INV/26-27/3751,8/22/2026,9/21/2026,156816.7,INR,NEFT,HDFC01,3822",
+    "more": "Rows 141–145 are not shown. Call again with from_row 141.",
+    "name": "F110_payment_proposal_2026-10-07_excel.csv",
+    "rows": "1–140 of 145",
+    "totalRows": 145
+   },
+   "status": "ok",
+   "title": "Read an uploaded document",
+   "tool": "read_document"
+  },
+  {
+   "input": {
+    "list_tables": true
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "notes": {
+     "public.invoices": "Supplier invoices. status: posted (booked), approved (cleared for payment run), paid. payment_hold stops an invoice from the next payment run. · Columns: payment_hold: True keeps the invoice out of payment runs until AP releases it. · Allowed values: CHECK ((status = ANY (ARRAY['posted'::text, 'approved'::text, 'paid'::text])))"
+    },
+    "schema": {
+     "public.invoices": [
+      "invoice_id integer",
+      "vendor_id text",
+      "invoice_number text",
+      "invoice_date date",
+      "received_date date",
+      "amount numeric",
+      "currency text",
+      "po_number text",
+      "description text",
+      "status text",
+      "payment_hold boolean",
+      "hold_reason text",
+      "held_at timestamp with time zone"
+     ],
+     "public.payments": [
+      "payment_id integer",
+      "invoice_id integer",
+      "paid_date date",
+      "amount numeric",
+      "method text",
+      "bank_reference text"
+     ],
+     "public.vendors": [
+      "vendor_id text",
+      "name text",
+      "gstin text",
+      "city text",
+      "category text",
+      "payment_terms_days integer",
+      "bank_account_last4 text",
+      "created_on date",
+      "is_active boolean"
+     ]
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "from_row": 141,
+    "name": "F110_payment_proposal_2026-10-07_excel.csv"
+   },
+   "kind": "tool",
+   "output": {
+    "columns": [
+     "Run date",
+     "Run ID",
+     "Company code",
+     "Vendor",
+     "Vendor name",
+     "Document no",
+     "Reference",
+     "Invoice date",
+     "Due date",
+     "Amount",
+     "Currency",
+     "Payment method",
+     "House bank",
+     "Vendor bank (last 4)"
+    ],
+    "complete": true,
+    "content": "Run date,Run ID,Company code,Vendor,Vendor name,Document no,Reference,Invoice date,Due date,Amount,Currency,Payment method,House bank,Vendor bank (last 4)\n10/7/2026,PR-20261007-01,IN01,V1038,Mahalaxmi Transport Co,1564,INV/26-27/3718,9/2/2026,10/2/2026,100637,INR,NEFT,HDFC01,3822\n10/7/2026,PR-20261007-01,IN01,V1038,Mahalaxmi Transport Co,1578,INV/26-27/3760,9/4/2026,10/4/2026,61414.82,INR,NEFT,HDFC01,3822\n10/7/2026,PR-20261007-01,IN01,V1038,Mahalaxmi Transport Co,1623,INV/26-27/3748,9/16/2026,10/16/2026,202442.35,INR,RTGS,HDFC01,3822\n10/7/2026,PR-20261007-01,IN01,V1039,Apex Packaging Solutions Pvt. Ltd.,1407,APS/7688,7/10/2026,8/9/2026,314349.03,INR,RTGS,HDFC01,4836\n10/7/2026,PR-20261007-01,IN01,V1039,Apex Packaging Solutions Pvt. Ltd.,1479,APS/7594,7/31/2026,8/30/2026,384279.67,INR,RTGS,HDFC01,4836",
+    "name": "F110_payment_proposal_2026-10-07_excel.csv",
+    "rows": "141–145 of 145",
+    "totalRows": 145
+   },
+   "status": "ok",
+   "title": "Read an uploaded document",
+   "tool": "read_document"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'upload';"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 15,
+    "rows": [
+     {
+      "column_name": "row_no",
+      "data_type": "integer"
+     },
+     {
+      "column_name": "run_date",
+      "data_type": "text"
+     },
+     {
+      "column_name": "run_id",
+      "data_type": "text"
+     },
+     {
+      "column_name": "company_code",
+      "data_type": "text"
+     },
+     {
+      "column_name": "vendor",
+      "data_type": "text"
+     },
+     {
+      "column_name": "vendor_name",
+      "data_type": "text"
+     },
+     {
+      "column_name": "document_no",
+      "data_type": "text"
+     },
+     {
+      "column_name": "reference",
+      "data_type": "text"
+     },
+     {
+      "column_name": "invoice_date",
+      "data_type": "text"
+     },
+     {
+      "column_name": "due_date",
+      "data_type": "text"
+     },
+     {
+      "column_name": "amount",
+      "data_type": "text"
+     },
+     {
+      "column_name": "currency",
+      "data_type": "text"
+     },
+     {
+      "column_name": "payment_method",
+      "data_type": "text"
+     },
+     {
+      "column_name": "house_bank",
+      "data_type": "text"
+     },
+     {
+      "column_name": "vendor_bank_last_4",
+      "data_type": "text"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT count(*) as total_rows, sum(amount::numeric) as total_amount FROM upload;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 1,
+    "rows": [
+     {
+      "total_amount": "45573702.91",
+      "total_rows": "145"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  u.row_no,\n  u.document_no,\n  u.vendor,\n  u.amount,\n  u.reference,\n  CASE \n    WHEN i.invoice_id IS NULL THEN 'Not in ledger'\n    WHEN u.row_no > min_row.first_row THEN 'Duplicate in file'\n    WHEN u.amount::numeric != i.amount THEN 'Amount mismatch'\n    WHEN i.status = 'paid' THEN 'Already paid'\n    WHEN i.payment_hold = true THEN 'Already on hold'\n    WHEN u.vendor_bank_last_4 != v.bank_account_last4 THEN 'Bank account mismatch'\n    ELSE 'OK'\n  END as issue,\n  i.amount as ledger_amount,\n  i.status as ledger_status,\n  i.payment_hold,\n  i.hold_reason,\n  u.vendor_bank_last_4,\n  v.bank_account_last4\nFROM upload u\nLEFT JOIN invoices i ON u.document_no::int = i.invoice_id\nLEFT JOIN vendors v ON u.vendor = v.vendor_id\nLEFT JOIN (SELECT document_no, min(row_no) as first_row FROM upload GROUP BY document_no) min_row ON u.document_no = min_row.document_no\nWHERE i.invoice_id IS NULL\n   OR u.row_no > min_row.first_row\n   OR u.amount::numeric != i.amount\n   OR i.status = 'paid'\n   OR i.payment_hold = true\n   OR u.vendor_bank_last_4 != v.bank_account_last4\nORDER BY u.row_no;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 5,
+    "rows": [
+     {
+      "amount": "966191.8",
+      "bank_account_last4": "2215",
+      "document_no": "1517",
+      "hold_reason": null,
+      "issue": "Amount mismatch",
+      "ledger_amount": "957191.80",
+      "ledger_status": "approved",
+      "payment_hold": false,
+      "reference": "INV-1893",
+      "row_no": 13,
+      "vendor": "V1003",
+      "vendor_bank_last_4": "2215"
+     },
+     {
+      "amount": "16201.93",
+      "bank_account_last4": "1854",
+      "document_no": "1589",
+      "hold_reason": null,
+      "issue": "Already paid",
+      "ledger_amount": "16201.93",
+      "ledger_status": "paid",
+      "payment_hold": false,
+      "reference": "TAX/1599",
+      "row_no": 28,
+      "vendor": "V1007",
+      "vendor_bank_last_4": "1854"
+     },
+     {
+      "amount": "1414399.22",
+      "bank_account_last4": "9816",
+      "document_no": "1518",
+      "hold_reason": null,
+      "issue": "Duplicate in file",
+      "ledger_amount": "1414399.22",
+      "ledger_status": "approved",
+      "payment_hold": false,
+      "reference": "TAX/542",
+      "row_no": 43,
+      "vendor": "V1012",
+      "vendor_bank_last_4": "9816"
+     },
+     {
+      "amount": "278450",
+      "bank_account_last4": "9816",
+      "document_no": "1702",
+      "hold_reason": null,
+      "issue": "Not in ledger",
+      "ledger_amount": null,
+      "ledger_status": null,
+      "payment_hold": null,
+      "reference": "RP/26/4410",
+      "row_no": 44,
+      "vendor": "V1012",
+      "vendor_bank_last_4": "9816"
+     },
+     {
+      "amount": "253778.11",
+      "bank_account_last4": "5209",
+      "document_no": "1561",
+      "hold_reason": null,
+      "issue": "Bank account mismatch",
+      "ledger_amount": "253778.11",
+      "ledger_status": "approved",
+      "payment_hold": false,
+      "reference": "INV/26-27/876",
+      "row_no": 74,
+      "vendor": "V1019",
+      "vendor_bank_last_4": "7731"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT u.row_no, u.document_no, i.payment_hold, i.hold_reason \nFROM upload u \nJOIN invoices i ON u.document_no::int = i.invoice_id \nWHERE i.payment_hold = true;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 0,
+    "rows": [],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT min(invoice_date), max(invoice_date) FROM invoices;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 1,
+    "rows": [
+     {
+      "max": "<time>",
+      "min": "<time>"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS dup_id,\n  i2.invoice_id AS orig_id,\n  i1.vendor_id,\n  i1.invoice_number,\n  i1.amount,\n  i1.invoice_date AS dup_date,\n  i2.invoice_date AS orig_date,\n  i1.received_date AS dup_recv,\n  i2.received_date AS orig_recv,\n  i1.status AS dup_status,\n  i2.status AS orig_status\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id \n  AND i1.invoice_number = i2.invoice_number \n  AND i1.amount = i2.amount \n  AND i1.invoice_id != i2.invoice_id\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\n  AND i1.status != 'paid';"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 3,
+    "rows": [
+     {
+      "amount": "238074.43",
+      "dup_date": "<time>",
+      "dup_id": 1406,
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "invoice_number": "BL1078",
+      "orig_date": "<time>",
+      "orig_id": 1357,
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "row_no": 114,
+      "vendor_id": "V1029"
+     },
+     {
+      "amount": "843889.19",
+      "dup_date": "<time>",
+      "dup_id": 1441,
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "invoice_number": "BL451",
+      "orig_date": "<time>",
+      "orig_id": 1379,
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "row_no": 109,
+      "vendor_id": "V1028"
+     },
+     {
+      "amount": "306786.05",
+      "dup_date": "<time>",
+      "dup_id": 1514,
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "invoice_number": "2507",
+      "orig_date": "<time>",
+      "orig_id": 1450,
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "row_no": 123,
+      "vendor_id": "V1031"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS dup_id,\n  i2.invoice_id AS orig_id,\n  i1.vendor_id,\n  i1.invoice_number AS dup_inv_no,\n  i2.invoice_number AS orig_inv_no,\n  i1.amount,\n  i1.invoice_date AS dup_date,\n  i2.invoice_date AS orig_date,\n  i1.received_date AS dup_recv,\n  i2.received_date AS orig_recv,\n  i1.status AS dup_status,\n  i2.status AS orig_status\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id \n  AND i1.invoice_id != i2.invoice_id\n  AND i1.invoice_number != i2.invoice_number\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND i1.amount = i2.amount\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\n  AND i1.status != 'paid';"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 3,
+    "rows": [
+     {
+      "amount": "180860.71",
+      "dup_date": "<time>",
+      "dup_id": 1375,
+      "dup_inv_no": "INV/2627/256",
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "orig_date": "<time>",
+      "orig_id": 1297,
+      "orig_inv_no": "INV/26-27/256",
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "row_no": 45,
+      "vendor_id": "V1013"
+     },
+     {
+      "amount": "105537.94",
+      "dup_date": "<time>",
+      "dup_id": 1547,
+      "dup_inv_no": "INV2644",
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "orig_date": "<time>",
+      "orig_id": 1487,
+      "orig_inv_no": "2644",
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "row_no": 54,
+      "vendor_id": "V1015"
+     },
+     {
+      "amount": "160189.18",
+      "dup_date": "<time>",
+      "dup_id": 1396,
+      "dup_inv_no": "INVBL1083",
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "orig_date": "<time>",
+      "orig_id": 1350,
+      "orig_inv_no": "BL1083",
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "row_no": 113,
+      "vendor_id": "V1029"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS dup_id,\n  i2.invoice_id AS orig_id,\n  i1.vendor_id AS dup_vendor,\n  i2.vendor_id AS orig_vendor,\n  v1.name AS dup_vendor_name,\n  v2.name AS orig_vendor_name,\n  v1.gstin AS v1_gstin,\n  v2.gstin AS v2_gstin,\n  v1.bank_account_last4 AS v1_bank,\n  v2.bank_account_last4 AS v2_bank,\n  i1.invoice_number AS dup_inv_no,\n  i2.invoice_number AS orig_inv_no,\n  i1.amount,\n  i1.invoice_date AS dup_date,\n  i2.invoice_date AS orig_date,\n  i1.received_date AS dup_recv,\n  i2.received_date AS orig_recv,\n  i1.status AS dup_status,\n  i2.status AS orig_status\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN vendors v1 ON i1.vendor_id = v1.vendor_id\nJOIN invoices i2 ON i1.invoice_id != i2.invoice_id\nJOIN vendors v2 ON i2.vendor_id = v2.vendor_id\nWHERE i1.vendor_id != i2.vendor_id\n  AND (v1.gstin = v2.gstin OR v1.bank_account_last4 = v2.bank_account_last4)\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND i1.amount = i2.amount\n  AND i2.invoice_date >= '2026-10-07'::date - 180\n  AND i1.status != 'paid';"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 2,
+    "rows": [
+     {
+      "amount": "314349.03",
+      "dup_date": "<time>",
+      "dup_id": 1407,
+      "dup_inv_no": "APS/7688",
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "dup_vendor": "V1039",
+      "dup_vendor_name": "Apex Packaging Solutions Pvt. Ltd.",
+      "orig_date": "<time>",
+      "orig_id": 1359,
+      "orig_inv_no": "APS/7688",
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "orig_vendor": "V1002",
+      "orig_vendor_name": "Apex Packaging Solutions Pvt Ltd",
+      "row_no": 144,
+      "v1_bank": "4836",
+      "v1_gstin": "24NAMAE9717X1Z7",
+      "v2_bank": "4836",
+      "v2_gstin": "24NAMAE9717X1Z7"
+     },
+     {
+      "amount": "384279.67",
+      "dup_date": "<time>",
+      "dup_id": 1479,
+      "dup_inv_no": "APS/7594",
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "dup_vendor": "V1039",
+      "dup_vendor_name": "Apex Packaging Solutions Pvt. Ltd.",
+      "orig_date": "<time>",
+      "orig_id": 1424,
+      "orig_inv_no": "APS/7594",
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "orig_vendor": "V1002",
+      "orig_vendor_name": "Apex Packaging Solutions Pvt Ltd",
+      "row_no": 145,
+      "v1_bank": "4836",
+      "v1_gstin": "24NAMAE9717X1Z7",
+      "v2_bank": "4836",
+      "v2_gstin": "24NAMAE9717X1Z7"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS dup_id,\n  i2.invoice_id AS orig_id,\n  i1.vendor_id,\n  i1.invoice_number AS dup_inv_no,\n  i2.invoice_number AS orig_inv_no,\n  i1.amount AS dup_amount,\n  i2.amount AS orig_amount,\n  i1.invoice_date AS dup_date,\n  i2.invoice_date AS orig_date,\n  i1.received_date AS dup_recv,\n  i2.received_date AS orig_recv,\n  i1.status AS dup_status,\n  i2.status AS orig_status\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id \n  AND i1.invoice_id != i2.invoice_id\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND i1.amount != i2.amount\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\n  AND i1.status != 'paid';"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 1,
+    "rows": [
+     {
+      "dup_amount": "86764.93",
+      "dup_date": "<time>",
+      "dup_id": 1633,
+      "dup_inv_no": "TAX/1550",
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "orig_amount": "87664.93",
+      "orig_date": "<time>",
+      "orig_id": 1551,
+      "orig_inv_no": "TAX/1550",
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "row_no": 29,
+      "vendor_id": "V1007"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS dup_id,\n  i2.invoice_id AS orig_id,\n  i1.vendor_id,\n  i1.invoice_number AS dup_inv_no,\n  i2.invoice_number AS orig_inv_no,\n  i1.amount,\n  i1.invoice_date AS dup_date,\n  i2.invoice_date AS orig_date,\n  abs(i1.invoice_date - i2.invoice_date) AS day_diff,\n  i1.received_date AS dup_recv,\n  i2.received_date AS orig_recv,\n  i1.status AS dup_status,\n  i2.status AS orig_status\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id \n  AND i1.invoice_id != i2.invoice_id\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') != ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND i1.amount = i2.amount\n  AND abs(i1.invoice_date - i2.invoice_date) <= 5\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\n  AND i1.status != 'paid'\n  AND i1.amount > 0\n  AND NOT (i1.invoice_number LIKE 'CN%' OR i2.invoice_number LIKE 'CN%')\n  AND (i1.received_date >= i2.received_date);"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 2,
+    "rows": [
+     {
+      "amount": "682557.63",
+      "day_diff": 2,
+      "dup_date": "<time>",
+      "dup_id": 1540,
+      "dup_inv_no": "2628",
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "orig_date": "<time>",
+      "orig_id": 1523,
+      "orig_inv_no": "2504",
+      "orig_recv": "<time>",
+      "orig_status": "approved",
+      "row_no": 126,
+      "vendor_id": "V1031"
+     },
+     {
+      "amount": "414915.31",
+      "day_diff": 2,
+      "dup_date": "<time>",
+      "dup_id": 1558,
+      "dup_inv_no": "BL545",
+      "dup_recv": "<time>",
+      "dup_status": "approved",
+      "orig_date": "<time>",
+      "orig_id": 1548,
+      "orig_inv_no": "BL445",
+      "orig_recv": "<time>",
+      "orig_status": "approved",
+      "row_no": 112,
+      "vendor_id": "V1028"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS i1_id,\n  i2.invoice_id AS i2_id,\n  i1.vendor_id,\n  i1.invoice_number AS i1_inv_no,\n  i2.invoice_number AS i2_inv_no,\n  i1.amount,\n  i1.invoice_date AS i1_date,\n  i2.invoice_date AS i2_date,\n  abs(i1.invoice_date - i2.invoice_date) AS day_diff,\n  i1.received_date AS i1_recv,\n  i2.received_date AS i2_recv\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id \n  AND i1.invoice_id < i2.invoice_id\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') != ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND i1.amount = i2.amount\n  AND abs(i1.invoice_date - i2.invoice_date) <= 5\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\n  AND i1.amount > 0\n  AND NOT (i1.invoice_number LIKE 'CN%' OR i2.invoice_number LIKE 'CN%');"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 2,
+    "rows": [
+     {
+      "amount": "414915.31",
+      "day_diff": 2,
+      "i1_date": "<time>",
+      "i1_id": 1548,
+      "i1_inv_no": "BL445",
+      "i1_recv": "<time>",
+      "i2_date": "<time>",
+      "i2_id": 1558,
+      "i2_inv_no": "BL545",
+      "i2_recv": "<time>",
+      "row_no": 111,
+      "vendor_id": "V1028"
+     },
+     {
+      "amount": "682557.63",
+      "day_diff": 2,
+      "i1_date": "<time>",
+      "i1_id": 1523,
+      "i1_inv_no": "2504",
+      "i1_recv": "<time>",
+      "i2_date": "<time>",
+      "i2_id": 1540,
+      "i2_inv_no": "2628",
+      "i2_recv": "<time>",
+      "row_no": 124,
+      "vendor_id": "V1031"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  i1.invoice_id AS dup_id,\n  i2.invoice_id AS orig_id,\n  i1.vendor_id,\n  i1.invoice_number AS dup_inv_no,\n  i2.invoice_number AS orig_inv_no,\n  i1.amount,\n  i1.status AS dup_status,\n  i2.status AS orig_status\nFROM invoices i1\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id \n  AND i1.invoice_id > i2.invoice_id\n  AND (\n    (i1.invoice_number = i2.invoice_number AND i1.amount = i2.amount)\n    OR (i1.invoice_number != i2.invoice_number AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0') AND i1.amount = i2.amount)\n  )\nWHERE i1.status = 'paid' AND i2.status = 'paid'\n  AND i1.invoice_date >= '2026-10-07'::date - 180;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 1,
+    "rows": [
+     {
+      "amount": "249222.86",
+      "dup_id": 1281,
+      "dup_inv_no": "INV-346",
+      "dup_status": "paid",
+      "orig_id": 1242,
+      "orig_inv_no": "INV-346",
+      "orig_status": "paid",
+      "vendor_id": "V1027"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "sql": "-- Check all tests for both-paid pairs in the last 180 days\nSELECT \n  'A' as test,\n  i1.invoice_id AS dup_id,\n  i2.invoice_id AS orig_id,\n  i1.vendor_id,\n  i1.invoice_number AS dup_inv_no,\n  i2.invoice_number AS orig_inv_no,\n  i1.amount,\n  i1.invoice_date AS dup_date,\n  i2.invoice_date AS orig_date,\n  i1.received_date AS dup_recv,\n  i2.received_date AS orig_recv,\n  i1.status AS dup_status,\n  i2.status AS orig_status\nFROM invoices i1\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id \n  AND i1.invoice_number = i2.invoice_number \n  AND i1.amount = i2.amount \n  AND i1.invoice_id != i2.invoice_id\n  AND i1.received_date > i2.received_date\nWHERE i1.status = 'paid' AND i2.status = 'paid'\n  AND i2.invoice_date >= '2026-10-07'::date - 180\n\nUNION ALL\n\nSELECT \n  'B' as test,\n  i1.invoice_id AS dup_id,\n  i2.invoice_id AS orig_id,\n  i1.vendor_id,\n  i1.invoice_number AS dup_inv_no,\n  i2.invoice_number AS orig_inv_no,\n  i1.amount,\n  i1.invoice_date AS dup_date,\n  i2.invoice_date AS orig_date,\n  i1.received_date AS dup_recv,\n  i2.received_date AS orig_recv,\n  i1.status AS dup_status,\n  i2.status AS orig_status\nFROM invoices i1\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id \n  AND i1.invoice_id != i2.invoice_id\n  AND i1.invoice_number != i2.invoice_number\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND i1.amount = i2.amount\n  AND i1.received_date > i2.received_date\nWHERE i1.status = 'paid' AND i2.status = 'paid'\n  AND i2.invoice_date >= '2026-10-07'::date - 180\n\nUNION ALL\n\nSELECT \n  'C' as test,\n  i1.invoice_id AS dup_id,\n  i2.invoice_id AS orig_id,\n  i1.vendor_id,\n  i1.invoice_number AS dup_inv_no,\n  i2.invoice_number AS orig_inv_no,\n  i1.amount,\n  i1.invoice_date AS dup_date,\n  i2.invoice_date AS orig_date,\n  i1.received_date AS dup_recv,\n  i2.received_date AS orig_recv,\n  i1.status AS dup_status,\n  i2.status AS orig_status\nFROM invoices i1\nJOIN vendors v1 ON i1.vendor_id = v1.vendor_id\nJOIN invoices i2 ON i1.invoice_id != i2.invoice_id\nJOIN vendors v2 ON i2.vendor_id = v2.vendor_id\nWHERE i1.vendor_id != i2.vendor_id\n  AND (v1.gstin = v2.gstin OR v1.bank_account_last4 = v2.bank_account_last4)\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND i1.amount = i2.amount\n  AND i1.received_date > i2.received_date\n  AND i1.status = 'paid' AND i2.status = 'paid'\n  AND i2.invoice_date >= '2026-10-07'::date - 180;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 1,
+    "rows": [
+     {
+      "amount": "249222.86",
+      "dup_date": "<time>",
+      "dup_id": 1281,
+      "dup_inv_no": "INV-346",
+      "dup_recv": "<time>",
+      "dup_status": "paid",
+      "orig_date": "<time>",
+      "orig_id": 1242,
+      "orig_inv_no": "INV-346",
+      "orig_recv": "<time>",
+      "orig_status": "paid",
+      "test": "A",
+      "vendor_id": "V1027"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "sql": "SELECT invoice_id, vendor_id, invoice_number, amount, status, payment_hold, hold_reason \nFROM invoices \nWHERE invoice_id IN (1561, 1633, 1375, 1547, 1441, 1396, 1406, 1514, 1407, 1479)\nORDER BY invoice_id;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 10,
+    "rows": [
+     {
+      "amount": "180860.71",
+      "hold_reason": null,
+      "invoice_id": 1375,
+      "invoice_number": "INV/2627/256",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1013"
+     },
+     {
+      "amount": "160189.18",
+      "hold_reason": null,
+      "invoice_id": 1396,
+      "invoice_number": "INVBL1083",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1029"
+     },
+     {
+      "amount": "238074.43",
+      "hold_reason": null,
+      "invoice_id": 1406,
+      "invoice_number": "BL1078",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1029"
+     },
+     {
+      "amount": "314349.03",
+      "hold_reason": null,
+      "invoice_id": 1407,
+      "invoice_number": "APS/7688",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1039"
+     },
+     {
+      "amount": "843889.19",
+      "hold_reason": null,
+      "invoice_id": 1441,
+      "invoice_number": "BL451",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1028"
+     },
+     {
+      "amount": "384279.67",
+      "hold_reason": null,
+      "invoice_id": 1479,
+      "invoice_number": "APS/7594",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1039"
+     },
+     {
+      "amount": "306786.05",
+      "hold_reason": null,
+      "invoice_id": 1514,
+      "invoice_number": "2507",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1031"
+     },
+     {
+      "amount": "105537.94",
+      "hold_reason": null,
+      "invoice_id": 1547,
+      "invoice_number": "INV2644",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1015"
+     },
+     {
+      "amount": "253778.11",
+      "hold_reason": null,
+      "invoice_id": 1561,
+      "invoice_number": "INV/26-27/876",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1019"
+     },
+     {
+      "amount": "86764.93",
+      "hold_reason": null,
+      "invoice_id": 1633,
+      "invoice_number": "TAX/1550",
+      "payment_hold": false,
+      "status": "approved",
+      "vendor_id": "V1007"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "purpose": "Place payment holds on 10 unreleased invoices identified as suspected duplicates (tests A-D) or having bank account mismatch to prevent improper payments.",
+    "sql": "UPDATE invoices\nSET payment_hold = true,\n    hold_reason = CASE invoice_id\n      WHEN 1375 THEN 'Suspected duplicate of invoice 1297 (test B: number keyed differently)'\n      WHEN 1396 THEN 'Suspected duplicate of invoice 1350 (test B: number keyed differently)'\n      WHEN 1406 THEN 'Suspected duplicate of invoice 1357 (test A: exact)'\n      WHEN 1407 THEN 'Suspected duplicate of invoice 1359 (test C: duplicate vendor record)'\n      WHEN 1441 THEN 'Suspected duplicate of invoice 1379 (test A: exact)'\n      WHEN 1479 THEN 'Suspected duplicate of invoice 1424 (test C: duplicate vendor record)'\n      WHEN 1514 THEN 'Suspected duplicate of invoice 1450 (test A: exact)'\n      WHEN 1547 THEN 'Suspected duplicate of invoice 1487 (test B: number keyed differently)'\n      WHEN 1561 THEN 'Bank account mismatch: payment run has 7731, vendor master has 5209'\n      WHEN 1633 THEN 'Suspected duplicate of invoice 1551 (test D: amount keyed wrongly)'\n    END,\n    held_at = now()\nWHERE invoice_id IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633)\n  AND status != 'paid';"
+   },
+   "kind": "approval",
+   "output": null,
+   "status": "pending",
+   "title": "Execute SQL write statement — waiting for approval",
+   "tool": "sql_execute"
+  },
+  {
+   "input": {
+    "purpose": "Place payment holds on 10 unreleased invoices identified as suspected duplicates (tests A-D) or having bank account mismatch to prevent improper payments.",
+    "sql": "UPDATE invoices\nSET payment_hold = true,\n    hold_reason = CASE invoice_id\n      WHEN 1375 THEN 'Suspected duplicate of invoice 1297 (test B: number keyed differently)'\n      WHEN 1396 THEN 'Suspected duplicate of invoice 1350 (test B: number keyed differently)'\n      WHEN 1406 THEN 'Suspected duplicate of invoice 1357 (test A: exact)'\n      WHEN 1407 THEN 'Suspected duplicate of invoice 1359 (test C: duplicate vendor record)'\n      WHEN 1441 THEN 'Suspected duplicate of invoice 1379 (test A: exact)'\n      WHEN 1479 THEN 'Suspected duplicate of invoice 1424 (test C: duplicate vendor record)'\n      WHEN 1514 THEN 'Suspected duplicate of invoice 1450 (test A: exact)'\n      WHEN 1547 THEN 'Suspected duplicate of invoice 1487 (test B: number keyed differently)'\n      WHEN 1561 THEN 'Bank account mismatch: payment run has 7731, vendor master has 5209'\n      WHEN 1633 THEN 'Suspected duplicate of invoice 1551 (test D: amount keyed wrongly)'\n    END,\n    held_at = now()\nWHERE invoice_id IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633)\n  AND status != 'paid';"
+   },
+   "kind": "tool",
+   "output": {
+    "asApproved": true,
+    "command": "UPDATE",
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 10,
+    "rows": [
+     {
+      "amount": "180860.71",
+      "currency": "INR",
+      "description": "Security services – service",
+      "held_at": "<time>",
+      "hold_reason": "Suspected duplicate of invoice 1297 (test B: number keyed differently)",
+      "invoice_date": "<time>",
+      "invoice_id": 1375,
+      "invoice_number": "INV/2627/256",
+      "payment_hold": true,
+      "po_number": "PO-452649",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1013"
+     },
+     {
+      "amount": "160189.18",
+      "currency": "INR",
+      "description": "Insurance brokerage – batch",
+      "held_at": "<time>",
+      "hold_reason": "Suspected duplicate of invoice 1350 (test B: number keyed differently)",
+      "invoice_date": "<time>",
+      "invoice_id": 1396,
+      "invoice_number": "INVBL1083",
+      "payment_hold": true,
+      "po_number": "PO-455165",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1029"
+     },
+     {
+      "amount": "238074.43",
+      "currency": "INR",
+      "description": "Insurance brokerage – order",
+      "held_at": "<time>",
+      "hold_reason": "Suspected duplicate of invoice 1357 (test A: exact)",
+      "invoice_date": "<time>",
+      "invoice_id": 1406,
+      "invoice_number": "BL1078",
+      "payment_hold": true,
+      "po_number": "PO-451534",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1029"
+     },
+     {
+      "amount": "314349.03",
+      "currency": "INR",
+      "description": "Corrugated packaging",
+      "held_at": "<time>",
+      "hold_reason": "Suspected duplicate of invoice 1359 (test C: duplicate vendor record)",
+      "invoice_date": "<time>",
+      "invoice_id": 1407,
+      "invoice_number": "APS/7688",
+      "payment_hold": true,
+      "po_number": "PO-458124",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1039"
+     },
+     {
+      "amount": "843889.19",
+      "currency": "INR",
+      "description": "Fabrication – batch",
+      "held_at": "<time>",
+      "hold_reason": "Suspected duplicate of invoice 1379 (test A: exact)",
+      "invoice_date": "<time>",
+      "invoice_id": 1441,
+      "invoice_number": "BL451",
+      "payment_hold": true,
+      "po_number": "PO-457604",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1028"
+     },
+     {
+      "amount": "384279.67",
+      "currency": "INR",
+      "description": "Corrugated packaging",
+      "held_at": "<time>",
+      "hold_reason": "Suspected duplicate of invoice 1424 (test C: duplicate vendor record)",
+      "invoice_date": "<time>",
+      "invoice_id": 1479,
+      "invoice_number": "APS/7594",
+      "payment_hold": true,
+      "po_number": "PO-457216",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1039"
+     },
+     {
+      "amount": "306786.05",
+      "currency": "INR",
+      "description": "Engineering services – batch",
+      "held_at": "<time>",
+      "hold_reason": "Suspected duplicate of invoice 1450 (test A: exact)",
+      "invoice_date": "<time>",
+      "invoice_id": 1514,
+      "invoice_number": "2507",
+      "payment_hold": true,
+      "po_number": "PO-453728",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1031"
+     },
+     {
+      "amount": "105537.94",
+      "currency": "INR",
+      "description": "Tools – monthly",
+      "held_at": "<time>",
+      "hold_reason": "Suspected duplicate of invoice 1487 (test B: number keyed differently)",
+      "invoice_date": "<time>",
+      "invoice_id": 1547,
+      "invoice_number": "INV2644",
+      "payment_hold": true,
+      "po_number": "PO-459523",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1015"
+     },
+     {
+      "amount": "253778.11",
+      "currency": "INR",
+      "description": "Canteen services – order",
+      "held_at": "<time>",
+      "hold_reason": "Bank account mismatch: payment run has 7731, vendor master has 5209",
+      "invoice_date": "<time>",
+      "invoice_id": 1561,
+      "invoice_number": "INV/26-27/876",
+      "payment_hold": true,
+      "po_number": "PO-456115",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1019"
+     },
+     {
+      "amount": "86764.93",
+      "currency": "INR",
+      "description": "Electrical maintenance – monthly",
+      "held_at": "<time>",
+      "hold_reason": "Suspected duplicate of invoice 1551 (test D: amount keyed wrongly)",
+      "invoice_date": "<time>",
+      "invoice_id": 1633,
+      "invoice_number": "TAX/1550",
+      "payment_hold": true,
+      "po_number": "PO-459343",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1007"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Execute SQL write statement — approved and executed",
+   "tool": "sql_execute"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT row_no, document_no, amount \nFROM upload \nWHERE document_no::int IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633) \n   OR row_no IN (13, 28, 43, 44, 74) \nORDER BY row_no;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 14,
+    "rows": [
+     {
+      "amount": "966191.8",
+      "document_no": "1517",
+      "row_no": 13
+     },
+     {
+      "amount": "16201.93",
+      "document_no": "1589",
+      "row_no": 28
+     },
+     {
+      "amount": "86764.93",
+      "document_no": "1633",
+      "row_no": 29
+     },
+     {
+      "amount": "1414399.22",
+      "document_no": "1518",
+      "row_no": 43
+     },
+     {
+      "amount": "278450",
+      "document_no": "1702",
+      "row_no": 44
+     },
+     {
+      "amount": "180860.71",
+      "document_no": "1375",
+      "row_no": 45
+     },
+     {
+      "amount": "105537.94",
+      "document_no": "1547",
+      "row_no": 54
+     },
+     {
+      "amount": "253778.11",
+      "document_no": "1561",
+      "row_no": 74
+     },
+     {
+      "amount": "843889.19",
+      "document_no": "1441",
+      "row_no": 109
+     },
+     {
+      "amount": "160189.18",
+      "document_no": "1396",
+      "row_no": 113
+     },
+     {
+      "amount": "238074.43",
+      "document_no": "1406",
+      "row_no": 114
+     },
+     {
+      "amount": "306786.05",
+      "document_no": "1514",
+      "row_no": 123
+     },
+     {
+      "amount": "314349.03",
+      "document_no": "1407",
+      "row_no": 144
+     },
+     {
+      "amount": "384279.67",
+      "document_no": "1479",
+      "row_no": 145
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  'Proposed' AS stage,\n  count(*) AS lines,\n  sum(amount::numeric) AS total_amount\nFROM upload\n\nUNION ALL\n\nSELECT \n  'Removed' AS stage,\n  count(*) AS lines,\n  sum(amount::numeric) AS total_amount\nFROM upload\nWHERE row_no IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\n\nUNION ALL\n\nSELECT \n  'Left to pay' AS stage,\n  count(*) AS lines,\n  sum(amount::numeric) AS total_amount\nFROM upload\nWHERE row_no NOT IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\n\nUNION ALL\n\nSELECT \n  'Held' AS stage,\n  count(*) AS lines,\n  sum(amount::numeric) AS total_amount\nFROM upload\nWHERE document_no::int IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633);"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 4,
+    "rows": [
+     {
+      "lines": "145",
+      "stage": "Proposed",
+      "total_amount": "45573702.91"
+     },
+     {
+      "lines": "14",
+      "stage": "Removed",
+      "total_amount": "5549752.19"
+     },
+     {
+      "lines": "131",
+      "stage": "Left to pay",
+      "total_amount": "40023950.72"
+     },
+     {
+      "lines": "10",
+      "stage": "Held",
+      "total_amount": "2874509.24"
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  u.row_no,\n  u.document_no,\n  u.vendor,\n  u.vendor_name,\n  u.reference,\n  u.amount::numeric AS amount,\n  CASE u.row_no\n    WHEN 13 THEN 'Amount differs from ledger (file: ₹9,66,191.80, ledger: ₹9,57,191.80)'\n    WHEN 28 THEN 'Already paid in the ledger'\n    WHEN 29 THEN 'Suspected duplicate of invoice 1551 (test D: amount keyed wrongly)'\n    WHEN 43 THEN 'Duplicate in file (duplicate of document 1518 on line 42)'\n    WHEN 44 THEN 'Document number not in the ledger (possible fictitious invoice)'\n    WHEN 45 THEN 'Suspected duplicate of invoice 1297 (test B: number keyed differently)'\n    WHEN 54 THEN 'Suspected duplicate of invoice 1487 (test B: number keyed differently)'\n    WHEN 74 THEN 'Bank account mismatch: run specifies 7731, vendor master has 5209 (escalated to treasury)'\n    WHEN 109 THEN 'Suspected duplicate of invoice 1379 (test A: exact duplicate)'\n    WHEN 113 THEN 'Suspected duplicate of invoice 1350 (test B: number keyed differently)'\n    WHEN 114 THEN 'Suspected duplicate of invoice 1357 (test A: exact duplicate)'\n    WHEN 123 THEN 'Suspected duplicate of invoice 1450 (test A: exact duplicate)'\n    WHEN 144 THEN 'Suspected duplicate of invoice 1359 (test C: duplicate vendor record V1039 vs V1002)'\n    WHEN 145 THEN 'Suspected duplicate of invoice 1424 (test C: duplicate vendor record V1039 vs V1002)'\n  END AS removal_reason\nFROM upload u\nWHERE u.row_no IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\nORDER BY u.row_no;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 14,
+    "rows": [
+     {
+      "amount": "966191.8",
+      "document_no": "1517",
+      "reference": "INV-1893",
+      "removal_reason": "Amount differs from ledger (file: ₹9,66,191.80, ledger: ₹9,57,191.80)",
+      "row_no": 13,
+      "vendor": "V1003",
+      "vendor_name": "Nirmal Steel Traders"
+     },
+     {
+      "amount": "16201.93",
+      "document_no": "1589",
+      "reference": "TAX/1599",
+      "removal_reason": "Already paid in the ledger",
+      "row_no": 28,
+      "vendor": "V1007",
+      "vendor_name": "Sai Krupa Electricals"
+     },
+     {
+      "amount": "86764.93",
+      "document_no": "1633",
+      "reference": "TAX/1550",
+      "removal_reason": "Suspected duplicate of invoice 1551 (test D: amount keyed wrongly)",
+      "row_no": 29,
+      "vendor": "V1007",
+      "vendor_name": "Sai Krupa Electricals"
+     },
+     {
+      "amount": "1414399.22",
+      "document_no": "1518",
+      "reference": "TAX/542",
+      "removal_reason": "Duplicate in file (duplicate of document 1518 on line 42)",
+      "row_no": 43,
+      "vendor": "V1012",
+      "vendor_name": "Rathi Polymers Pvt Ltd"
+     },
+     {
+      "amount": "278450",
+      "document_no": "1702",
+      "reference": "RP/26/4410",
+      "removal_reason": "Document number not in the ledger (possible fictitious invoice)",
+      "row_no": 44,
+      "vendor": "V1012",
+      "vendor_name": "Rathi Polymers Pvt Ltd"
+     },
+     {
+      "amount": "180860.71",
+      "document_no": "1375",
+      "reference": "INV/2627/256",
+      "removal_reason": "Suspected duplicate of invoice 1297 (test B: number keyed differently)",
+      "row_no": 45,
+      "vendor": "V1013",
+      "vendor_name": "Om Sai Security Services"
+     },
+     {
+      "amount": "105537.94",
+      "document_no": "1547",
+      "reference": "INV2644",
+      "removal_reason": "Suspected duplicate of invoice 1487 (test B: number keyed differently)",
+      "row_no": 54,
+      "vendor": "V1015",
+      "vendor_name": "Hindustan Tools & Fasteners"
+     },
+     {
+      "amount": "253778.11",
+      "document_no": "1561",
+      "reference": "INV/26-27/876",
+      "removal_reason": "Bank account mismatch: run specifies 7731, vendor master has 5209 (escalated to treasury)",
+      "row_no": 74,
+      "vendor": "V1019",
+      "vendor_name": "Evergreen Canteen Services"
+     },
+     {
+      "amount": "843889.19",
+      "document_no": "1441",
+      "reference": "BL451",
+      "removal_reason": "Suspected duplicate of invoice 1379 (test A: exact duplicate)",
+      "row_no": 109,
+      "vendor": "V1028",
+      "vendor_name": "Royal Fabricators"
+     },
+     {
+      "amount": "160189.18",
+      "document_no": "1396",
+      "reference": "INVBL1083",
+      "removal_reason": "Suspected duplicate of invoice 1350 (test B: number keyed differently)",
+      "row_no": 113,
+      "vendor": "V1029",
+      "vendor_name": "Silverline Insurance Brokers"
+     },
+     {
+      "amount": "238074.43",
+      "document_no": "1406",
+      "reference": "BL1078",
+      "removal_reason": "Suspected duplicate of invoice 1357 (test A: exact duplicate)",
+      "row_no": 114,
+      "vendor": "V1029",
+      "vendor_name": "Silverline Insurance Brokers"
+     },
+     {
+      "amount": "306786.05",
+      "document_no": "1514",
+      "reference": "2507",
+      "removal_reason": "Suspected duplicate of invoice 1450 (test A: exact duplicate)",
+      "row_no": 123,
+      "vendor": "V1031",
+      "vendor_name": "Vishwakarma Engineering Works"
+     },
+     {
+      "amount": "314349.03",
+      "document_no": "1407",
+      "reference": "APS/7688",
+      "removal_reason": "Suspected duplicate of invoice 1359 (test C: duplicate vendor record V1039 vs V1002)",
+      "row_no": 144,
+      "vendor": "V1039",
+      "vendor_name": "Apex Packaging Solutions Pvt. Ltd."
+     },
+     {
+      "amount": "384279.67",
+      "document_no": "1479",
+      "reference": "APS/7594",
+      "removal_reason": "Suspected duplicate of invoice 1424 (test C: duplicate vendor record V1039 vs V1002)",
+      "row_no": 145,
+      "vendor": "V1039",
+      "vendor_name": "Apex Packaging Solutions Pvt. Ltd."
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "sql": "SELECT \n  i.invoice_id,\n  i.vendor_id,\n  v.name AS vendor_name,\n  i.invoice_number,\n  i.invoice_date,\n  i.amount,\n  i.status,\n  i.hold_reason\nFROM invoices i\nJOIN vendors v ON i.vendor_id = v.vendor_id\nWHERE i.invoice_id IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633)\nORDER BY i.invoice_id;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 10,
+    "rows": [
+     {
+      "amount": "180860.71",
+      "hold_reason": "Suspected duplicate of invoice 1297 (test B: number keyed differently)",
+      "invoice_date": "<time>",
+      "invoice_id": 1375,
+      "invoice_number": "INV/2627/256",
+      "status": "approved",
+      "vendor_id": "V1013",
+      "vendor_name": "Om Sai Security Services"
+     },
+     {
+      "amount": "160189.18",
+      "hold_reason": "Suspected duplicate of invoice 1350 (test B: number keyed differently)",
+      "invoice_date": "<time>",
+      "invoice_id": 1396,
+      "invoice_number": "INVBL1083",
+      "status": "approved",
+      "vendor_id": "V1029",
+      "vendor_name": "Silverline Insurance Brokers"
+     },
+     {
+      "amount": "238074.43",
+      "hold_reason": "Suspected duplicate of invoice 1357 (test A: exact)",
+      "invoice_date": "<time>",
+      "invoice_id": 1406,
+      "invoice_number": "BL1078",
+      "status": "approved",
+      "vendor_id": "V1029",
+      "vendor_name": "Silverline Insurance Brokers"
+     },
+     {
+      "amount": "314349.03",
+      "hold_reason": "Suspected duplicate of invoice 1359 (test C: duplicate vendor record)",
+      "invoice_date": "<time>",
+      "invoice_id": 1407,
+      "invoice_number": "APS/7688",
+      "status": "approved",
+      "vendor_id": "V1039",
+      "vendor_name": "Apex Packaging Solutions Pvt. Ltd."
+     },
+     {
+      "amount": "843889.19",
+      "hold_reason": "Suspected duplicate of invoice 1379 (test A: exact)",
+      "invoice_date": "<time>",
+      "invoice_id": 1441,
+      "invoice_number": "BL451",
+      "status": "approved",
+      "vendor_id": "V1028",
+      "vendor_name": "Royal Fabricators"
+     },
+     {
+      "amount": "384279.67",
+      "hold_reason": "Suspected duplicate of invoice 1424 (test C: duplicate vendor record)",
+      "invoice_date": "<time>",
+      "invoice_id": 1479,
+      "invoice_number": "APS/7594",
+      "status": "approved",
+      "vendor_id": "V1039",
+      "vendor_name": "Apex Packaging Solutions Pvt. Ltd."
+     },
+     {
+      "amount": "306786.05",
+      "hold_reason": "Suspected duplicate of invoice 1450 (test A: exact)",
+      "invoice_date": "<time>",
+      "invoice_id": 1514,
+      "invoice_number": "2507",
+      "status": "approved",
+      "vendor_id": "V1031",
+      "vendor_name": "Vishwakarma Engineering Works"
+     },
+     {
+      "amount": "105537.94",
+      "hold_reason": "Suspected duplicate of invoice 1487 (test B: number keyed differently)",
+      "invoice_date": "<time>",
+      "invoice_id": 1547,
+      "invoice_number": "INV2644",
+      "status": "approved",
+      "vendor_id": "V1015",
+      "vendor_name": "Hindustan Tools & Fasteners"
+     },
+     {
+      "amount": "253778.11",
+      "hold_reason": "Bank account mismatch: payment run has 7731, vendor master has 5209",
+      "invoice_date": "<time>",
+      "invoice_id": 1561,
+      "invoice_number": "INV/26-27/876",
+      "status": "approved",
+      "vendor_id": "V1019",
+      "vendor_name": "Evergreen Canteen Services"
+     },
+     {
+      "amount": "86764.93",
+      "hold_reason": "Suspected duplicate of invoice 1551 (test D: amount keyed wrongly)",
+      "invoice_date": "<time>",
+      "invoice_id": 1633,
+      "invoice_number": "TAX/1550",
+      "status": "approved",
+      "vendor_id": "V1007",
+      "vendor_name": "Sai Krupa Electricals"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "sql": "SELECT \n  i1.invoice_id AS duplicate_id,\n  CASE \n    WHEN i1.invoice_id = 1561 THEN NULL\n    WHEN i1.invoice_id = 1375 THEN 1297\n    WHEN i1.invoice_id = 1396 THEN 1350\n    WHEN i1.invoice_id = 1406 THEN 1357\n    WHEN i1.invoice_id = 1407 THEN 1359\n    WHEN i1.invoice_id = 1441 THEN 1379\n    WHEN i1.invoice_id = 1479 THEN 1424\n    WHEN i1.invoice_id = 1514 THEN 1450\n    WHEN i1.invoice_id = 1547 THEN 1487\n    WHEN i1.invoice_id = 1633 THEN 1551\n  END AS original_id,\n  v1.name AS vendor_name,\n  i1.invoice_number AS duplicate_invoice_no,\n  i2.invoice_number AS original_invoice_no,\n  i1.invoice_date AS duplicate_date,\n  i2.invoice_date AS original_date,\n  i1.amount,\n  CASE \n    WHEN i1.invoice_id = 1561 THEN 'Bank account mismatch (7731 vs 5209)'\n    WHEN i1.invoice_id IN (1406, 1441, 1514) THEN 'Test A: Exact duplicate'\n    WHEN i1.invoice_id IN (1375, 1396, 1547) THEN 'Test B: Number keyed differently'\n    WHEN i1.invoice_id IN (1407, 1479) THEN 'Test C: Duplicate vendor record'\n    WHEN i1.invoice_id = 1633 THEN 'Test D: Amount keyed wrongly'\n  END AS test_or_issue,\n  i1.status AS duplicate_status,\n  i2.status AS original_status\nFROM invoices i1\nJOIN vendors v1 ON i1.vendor_id = v1.vendor_id\nLEFT JOIN invoices i2 ON i2.invoice_id = CASE \n    WHEN i1.invoice_id = 1375 THEN 1297\n    WHEN i1.invoice_id = 1396 THEN 1350\n    WHEN i1.invoice_id = 1406 THEN 1357\n    WHEN i1.invoice_id = 1407 THEN 1359\n    WHEN i1.invoice_id = 1441 THEN 1379\n    WHEN i1.invoice_id = 1479 THEN 1424\n    WHEN i1.invoice_id = 1514 THEN 1450\n    WHEN i1.invoice_id = 1547 THEN 1487\n    WHEN i1.invoice_id = 1633 THEN 1551\n  END\nWHERE i1.invoice_id IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633)\nORDER BY i1.invoice_id;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 10,
+    "rows": [
+     {
+      "amount": "180860.71",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1375,
+      "duplicate_invoice_no": "INV/2627/256",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1297,
+      "original_invoice_no": "INV/26-27/256",
+      "original_status": "paid",
+      "test_or_issue": "Test B: Number keyed differently",
+      "vendor_name": "Om Sai Security Services"
+     },
+     {
+      "amount": "160189.18",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1396,
+      "duplicate_invoice_no": "INVBL1083",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1350,
+      "original_invoice_no": "BL1083",
+      "original_status": "paid",
+      "test_or_issue": "Test B: Number keyed differently",
+      "vendor_name": "Silverline Insurance Brokers"
+     },
+     {
+      "amount": "238074.43",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1406,
+      "duplicate_invoice_no": "BL1078",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1357,
+      "original_invoice_no": "BL1078",
+      "original_status": "paid",
+      "test_or_issue": "Test A: Exact duplicate",
+      "vendor_name": "Silverline Insurance Brokers"
+     },
+     {
+      "amount": "314349.03",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1407,
+      "duplicate_invoice_no": "APS/7688",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1359,
+      "original_invoice_no": "APS/7688",
+      "original_status": "paid",
+      "test_or_issue": "Test C: Duplicate vendor record",
+      "vendor_name": "Apex Packaging Solutions Pvt. Ltd."
+     },
+     {
+      "amount": "843889.19",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1441,
+      "duplicate_invoice_no": "BL451",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1379,
+      "original_invoice_no": "BL451",
+      "original_status": "paid",
+      "test_or_issue": "Test A: Exact duplicate",
+      "vendor_name": "Royal Fabricators"
+     },
+     {
+      "amount": "384279.67",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1479,
+      "duplicate_invoice_no": "APS/7594",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1424,
+      "original_invoice_no": "APS/7594",
+      "original_status": "paid",
+      "test_or_issue": "Test C: Duplicate vendor record",
+      "vendor_name": "Apex Packaging Solutions Pvt. Ltd."
+     },
+     {
+      "amount": "306786.05",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1514,
+      "duplicate_invoice_no": "2507",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1450,
+      "original_invoice_no": "2507",
+      "original_status": "paid",
+      "test_or_issue": "Test A: Exact duplicate",
+      "vendor_name": "Vishwakarma Engineering Works"
+     },
+     {
+      "amount": "105537.94",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1547,
+      "duplicate_invoice_no": "INV2644",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1487,
+      "original_invoice_no": "2644",
+      "original_status": "paid",
+      "test_or_issue": "Test B: Number keyed differently",
+      "vendor_name": "Hindustan Tools & Fasteners"
+     },
+     {
+      "amount": "253778.11",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1561,
+      "duplicate_invoice_no": "INV/26-27/876",
+      "duplicate_status": "approved",
+      "original_date": null,
+      "original_id": null,
+      "original_invoice_no": null,
+      "original_status": null,
+      "test_or_issue": "Bank account mismatch (7731 vs 5209)",
+      "vendor_name": "Evergreen Canteen Services"
+     },
+     {
+      "amount": "86764.93",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1633,
+      "duplicate_invoice_no": "TAX/1550",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1551,
+      "original_invoice_no": "TAX/1550",
+      "original_status": "paid",
+      "test_or_issue": "Test D: Amount keyed wrongly",
+      "vendor_name": "Sai Krupa Electricals"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "sql": "SELECT \n  i1.invoice_id AS duplicate_id,\n  i2.invoice_id AS original_id,\n  v.name AS vendor_name,\n  i1.invoice_number AS duplicate_invoice_no,\n  i2.invoice_number AS original_invoice_no,\n  i1.invoice_date AS duplicate_date,\n  i2.invoice_date AS original_date,\n  abs(i1.invoice_date - i2.invoice_date) AS days_apart,\n  i1.amount,\n  'Test E: Same amount, days apart' AS test_name,\n  i1.status AS duplicate_status,\n  i2.status AS original_status\nFROM invoices i1\nJOIN invoices i2 ON (i1.invoice_id = 1558 AND i2.invoice_id = 1548) OR (i1.invoice_id = 1540 AND i2.invoice_id = 1523)\nJOIN vendors v ON i1.vendor_id = v.vendor_id\nORDER BY i1.invoice_id;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 2,
+    "rows": [
+     {
+      "amount": "682557.63",
+      "days_apart": 2,
+      "duplicate_date": "<time>",
+      "duplicate_id": 1540,
+      "duplicate_invoice_no": "2628",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1523,
+      "original_invoice_no": "2504",
+      "original_status": "approved",
+      "test_name": "Test E: Same amount, days apart",
+      "vendor_name": "Vishwakarma Engineering Works"
+     },
+     {
+      "amount": "414915.31",
+      "days_apart": 2,
+      "duplicate_date": "<time>",
+      "duplicate_id": 1558,
+      "duplicate_invoice_no": "BL545",
+      "duplicate_status": "approved",
+      "original_date": "<time>",
+      "original_id": 1548,
+      "original_invoice_no": "BL445",
+      "original_status": "approved",
+      "test_name": "Test E: Same amount, days apart",
+      "vendor_name": "Royal Fabricators"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "sql": "SELECT \n  i1.invoice_id AS duplicate_id,\n  i2.invoice_id AS original_id,\n  v.name AS vendor_name,\n  i1.invoice_number AS duplicate_invoice_no,\n  i2.invoice_number AS original_invoice_no,\n  i1.invoice_date AS duplicate_date,\n  i2.invoice_date AS original_date,\n  i1.amount,\n  'Test A: Exact duplicate' AS test_name,\n  i1.status AS duplicate_status,\n  i2.status AS original_status\nFROM invoices i1\nJOIN invoices i2 ON i1.invoice_id = 1281 AND i2.invoice_id = 1242\nJOIN vendors v ON i1.vendor_id = v.vendor_id;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 1,
+    "rows": [
+     {
+      "amount": "249222.86",
+      "duplicate_date": "<time>",
+      "duplicate_id": 1281,
+      "duplicate_invoice_no": "INV-346",
+      "duplicate_status": "paid",
+      "original_date": "<time>",
+      "original_id": 1242,
+      "original_invoice_no": "INV-346",
+      "original_status": "paid",
+      "test_name": "Test A: Exact duplicate",
+      "vendor_name": "Indus Telecom Services"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "drop_rows_sql": "SELECT row_no FROM upload WHERE document_no::int IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633) OR row_no IN (13, 28, 43, 44, 74) ORDER BY row_no;",
+    "filename": "F110_payment_proposal_2026-10-07_checked.csv",
+    "source_document": "F110_payment_proposal_2026-10-07_excel.csv"
+   },
+   "kind": "tool",
+   "output": {
+    "bytes": 16855,
+    "copiedFrom": "F110_payment_proposal_2026-10-07_excel.csv",
+    "downloadUrl": "/api/documents/<id>",
+    "file": "F110_payment_proposal_2026-10-07_checked.csv",
+    "rowsDropped": [
+     13,
+     28,
+     29,
+     43,
+     44,
+     45,
+     54,
+     74,
+     109,
+     113,
+     114,
+     123,
+     144,
+     145
+    ],
+    "rowsKept": 131
+   },
+   "status": "ok",
+   "title": "Write a file",
+   "tool": "write_file"
+  },
+  {
+   "input": {
+    "sql": "SELECT count(*), sum(amount) FROM invoices WHERE invoice_id IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633);"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 1,
+    "rows": [
+     {
+      "count": "10",
+      "sum": "2874509.24"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "sql": "SELECT count(*), sum(amount) FROM invoices WHERE invoice_id IN (1540, 1558);"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 1,
+    "rows": [
+     {
+      "count": "2",
+      "sum": "1097472.94"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "sql": "SELECT count(*), sum(amount) FROM invoices WHERE invoice_id IN (1281);"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 1,
+    "rows": [
+     {
+      "count": "1",
+      "sum": "249222.86"
+     }
+    ]
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "content": "# AP Payment Run Review Report — 7 October 2026\n\n**Source File:** `F110_payment_proposal_2026-10-07_excel.csv`  \n**Run ID:** `PR-20261007-01`  \n**Ledger Database:** `ap_demo_test`  \n**Review Date:** 7 October 2026 (180-day lookback window: 10 April 2026 to 7 October 2026)\n\n---\n\n## 1. Remove from this Run\n\nA total of **14 lines** (value: **₹55,49,752.19**) have been identified for removal from payment proposal `PR-20261007-01`. Each line must be excluded prior to releasing payments.\n\n| Row No. | Document No. | Vendor ID | Vendor Name | Reference | Amount (INR) | Reason for Removal |\n| :---: | :---: | :---: | :--- | :--- | :---: | :--- |\n| **13** | 1517 | V1003 | Nirmal Steel Traders | INV-1891 / INV-1893 | ₹9,66,191.80 | Amount mismatch: proposed ₹9,66,191.80, ledger stands at ₹9,57,191.80. Run must be corrected. |\n| **28** | 1589 | V1007 | Sai Krupa Electricals | TAX/1599 | ₹16,201.93 | Already paid in ledger on prior payment run. |\n| **29** | 1633 | V1007 | Sai Krupa Electricals | TAX/1550 | ₹86,764.93 | Suspected duplicate of invoice 1551 (Test D: amount keyed wrongly, ₹86,764.93 vs ₹87,664.93). Placed on hold. |\n| **43** | 1518 | V1012 | Rathi Polymers Pvt Ltd | TAX/542 | ₹14,14,399.22 | Duplicate line within proposal file (line 42 kept, duplicate line 43 removed). |\n| **44** | 1702 | V1012 | Rathi Polymers Pvt Ltd | RP/26/4410 | ₹2,78,450.00 | Document number not in ledger. Possible fictitious invoice. |\n| **45** | 1375 | V1013 | Om Sai Security Services | INV/2627/256 | ₹1,80,860.71 | Suspected duplicate of invoice 1297 (Test B: number keyed differently, INV/2627/256 vs INV/26-27/256). Placed on hold. |\n| **54** | 1547 | V1015 | Hindustan Tools & Fasteners | INV2644 | ₹1,05,537.94 | Suspected duplicate of invoice 1487 (Test B: number keyed differently, INV2644 vs 2644). Placed on hold. |\n| **74** | 1561 | V1019 | Evergreen Canteen Services | INV/26-27/876 | ₹2,53,778.11 | Vendor bank account mismatch: file specifies 7731, vendor master has 5209. Placed on hold; possible fraud. |\n| **109** | 1441 | V1028 | Royal Fabricators | BL451 | ₹8,43,889.19 | Suspected duplicate of invoice 1379 (Test A: exact duplicate). Placed on hold. |\n| **113** | 1396 | V1029 | Silverline Insurance Brokers | INVBL1083 | ₹1,60,189.18 | Suspected duplicate of invoice 1350 (Test B: number keyed differently, INVBL1083 vs BL1083). Placed on hold. |\n| **114** | 1406 | V1029 | Silverline Insurance Brokers | BL1078 | ₹2,38,074.43 | Suspected duplicate of invoice 1357 (Test A: exact duplicate). Placed on hold. |\n| **123** | 1514 | V1031 | Vishwakarma Engineering Works | 2507 | ₹3,06,786.05 | Suspected duplicate of invoice 1450 (Test A: exact duplicate). Placed on hold. |\n| **144** | 1407 | V1039 | Apex Packaging Solutions Pvt. Ltd. | APS/7688 | ₹3,14,349.03 | Suspected duplicate of invoice 1359 (Test C: duplicate vendor record V1039 vs V1002). Placed on hold. |\n| **145** | 1479 | V1039 | Apex Packaging Solutions Pvt. Ltd. | APS/7594 | ₹3,84,279.67 | Suspected duplicate of invoice 1424 (Test C: duplicate vendor record V1039 vs V1002). Placed on hold. |\n\n---\n\n## 2. Payment Run Totals\n\nAll totals are derived directly from SQL queries against the proposal file and AP ledger:\n\n- **Proposed:** 145 lines — **₹4,55,73,702.91**\n- **Removed:** 14 lines — **₹55,49,752.19**\n- **Left to Pay:** 131 lines — **₹4,00,23,950.72**\n- **Invoices Held in Ledger:** 10 invoices — **₹28,74,509.24**\n\n---\n\n## 3. Invoices Held in Ledger\n\nA total of **10 invoices** (total value: **₹28,74,509.24**) have been successfully placed on payment hold (`payment_hold = true`) via database update. Reasons have been recorded naming the test or both bank accounts. None of these were previously paid.\n\n| Duplicate ID | Original ID | Vendor Name | Dup Invoice No. | Orig Invoice No. | Dup Date | Orig Date | Amount (INR) | Test / Reason | Duplicate Status | Original Status |\n| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- | :---: | :---: |\n| **1375** | 1297 | Om Sai Security Services | INV/2627/256 | INV/26-27/256 | 2026-06-24 | 2026-06-24 | ₹1,80,860.71 | Test B: Number keyed differently | approved | paid |\n| **1396** | 1350 | Silverline Insurance Brokers | INVBL1083 | BL1083 | 2026-07-06 | 2026-07-06 | ₹1,60,189.18 | Test B: Number keyed differently | approved | paid |\n| **1406** | 1357 | Silverline Insurance Brokers | BL1078 | BL1078 | 2026-07-08 | 2026-07-08 | ₹2,38,074.43 | Test A: Exact duplicate | approved | paid |\n| **1407** | 1359 | Apex Packaging Solutions Pvt. Ltd. | APS/7688 | APS/7688 | 2026-07-10 | 2026-07-10 | ₹3,14,349.03 | Test C: Duplicate vendor record (V1039 / V1002) | approved | paid |\n| **1441** | 1379 | Royal Fabricators | BL451 | BL451 | 2026-07-15 | 2026-07-15 | ₹8,43,889.19 | Test A: Exact duplicate | approved | paid |\n| **1479** | 1424 | Apex Packaging Solutions Pvt. Ltd. | APS/7594 | APS/7594 | 2026-07-31 | 2026-07-31 | ₹3,84,279.67 | Test C: Duplicate vendor record (V1039 / V1002) | approved | paid |\n| **1514** | 1450 | Vishwakarma Engineering Works | 2507 | 2507 | 2026-08-08 | 2026-08-08 | ₹3,06,786.05 | Test A: Exact duplicate | approved | paid |\n| **1547** | 1487 | Hindustan Tools & Fasteners | INV2644 | 2644 | 2026-08-18 | 2026-08-18 | ₹1,05,537.94 | Test B: Number keyed differently | approved | paid |\n| **1561** | — | Evergreen Canteen Services | INV/26-27/876 | — | 2026-09-01 | — | ₹2,53,778.11 | Bank account mismatch: run 7731 vs master 5209 | approved | — |\n| **1633** | 1551 | Sai Krupa Electricals | TAX/1550 | TAX/1550 | 2026-09-01 | 2026-09-01 | ₹86,764.93 | Test D: Amount keyed wrongly (₹86,764.93 vs ₹87,664.93) | approved | paid |\n\n*Total Held Value:* **₹28,74,509.24**\n\n---\n\n## 4. For Review (Test E)\n\nThe following pairs matched **Test E** (same vendor, same amount, different invoice digits, dates 0–5 days apart). In accordance with policy, these lines are **kept in the run** and flagged for AP analyst review with the respective vendors.\n\n| Duplicate ID | Original ID | Vendor Name | Dup Invoice No. | Orig Invoice No. | Dup Date | Orig Date | Days Apart | Amount (INR) | Duplicate Status | Original Status |\n| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n| **1540** | 1523 | Vishwakarma Engineering Works | 2628 | 2504 | 2026-08-25 | 2026-08-23 | 2 | ₹6,82,557.63 | approved | approved |\n| **1558** | 1548 | Royal Fabricators | BL545 | BL445 | 2026-08-30 | 2026-08-28 | 2 | ₹4,14,915.31 | approved | approved |\n\n*Total Flagged for Review Value:* **₹10,97,472.94**\n\n---\n\n## 5. To Recover\n\nHistorical analysis of the AP ledger over the last 180 days identified **1 duplicate pair where both invoices were already paid**. A payment hold cannot resolve this; AP must initiate recovery.\n\n| Duplicate ID | Original ID | Vendor Name | Dup Invoice No. | Orig Invoice No. | Dup Date | Orig Date | Amount (INR) | Test | Duplicate Status | Original Status |\n| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- | :---: | :---: |\n| **1281** | 1242 | Indus Telecom Services | INV-346 | INV-346 | 2026-06-06 | 2026-06-06 | ₹2,49,222.86 | Test A: Exact duplicate | paid | paid |\n\n*Total Recovery Required:* **₹2,49,222.86**\n\n---\n\n## 6. Action Items\n\n1. **Treasury:** Investigate invoice `1561` (Evergreen Canteen Services, ₹2,53,778.11) where proposal bank account `7731` conflicts with vendor master account `5209`. Confirm authentic bank instructions.\n2. **AP Operations:** Process checked payment proposal `F110_payment_proposal_2026-10-07_checked.csv` (131 lines, ₹4,00,23,950.72) for release.\n3. **AP Analyst:** Contact vendors for Test E review pairs:\n   - Royal Fabricators (invoices 1548 and 1558, ₹4,14,915.31 each, 2 days apart).\n   - Vishwakarma Engineering Works (invoices 1523 and 1540, ₹6,82,557.63 each, 2 days apart).\n4. **AP Recovery Desk:** Contact Indus Telecom Services (V1027) to recover duplicate payment of ₹2,49,222.86 (invoices 1242 and 1281, INV-346) via credit note or refund.\n5. **Master Data Team:** Merge duplicate vendor records V1039 and V1002 (Apex Packaging Solutions Pvt. Ltd.) sharing GSTIN `24NAMAE9717X1Z7`.\n",
+    "filename": "payment_run_review_2026-10-07.md"
+   },
+   "kind": "tool",
+   "output": {
+    "bytes": 8198,
+    "downloadUrl": "/api/documents/<id>",
+    "file": "payment_run_review_2026-10-07.md"
+   },
+   "status": "ok",
+   "title": "Write a file",
+   "tool": "write_file"
+  },
+  {
+   "input": {
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "sql": "SELECT \n  u.row_no AS \"Row\",\n  u.document_no AS \"Doc No\",\n  u.vendor AS \"Vendor ID\",\n  u.vendor_name AS \"Vendor Name\",\n  u.reference AS \"Reference\",\n  u.amount::numeric AS \"Amount\",\n  CASE u.row_no\n    WHEN 13 THEN 'Amount mismatch (File: ₹9,66,191.80 vs Ledger: ₹9,57,191.80)'\n    WHEN 28 THEN 'Already paid in ledger'\n    WHEN 29 THEN 'Suspected duplicate of inv 1551 (Test D: amount keyed wrongly)'\n    WHEN 43 THEN 'Duplicate line in file (duplicate of row 42)'\n    WHEN 44 THEN 'Document not in ledger (possible fictitious invoice)'\n    WHEN 45 THEN 'Suspected duplicate of inv 1297 (Test B: number keyed differently)'\n    WHEN 54 THEN 'Suspected duplicate of inv 1487 (Test B: number keyed differently)'\n    WHEN 74 THEN 'Bank account mismatch (File: 7731 vs Master: 5209)'\n    WHEN 109 THEN 'Suspected duplicate of inv 1379 (Test A: exact duplicate)'\n    WHEN 113 THEN 'Suspected duplicate of inv 1350 (Test B: number keyed differently)'\n    WHEN 114 THEN 'Suspected duplicate of inv 1357 (Test A: exact duplicate)'\n    WHEN 123 THEN 'Suspected duplicate of inv 1450 (Test A: exact duplicate)'\n    WHEN 144 THEN 'Suspected duplicate of inv 1359 (Test C: duplicate vendor record)'\n    WHEN 145 THEN 'Suspected duplicate of inv 1424 (Test C: duplicate vendor record)'\n  END AS \"Reason\"\nFROM upload u\nWHERE u.row_no IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\nORDER BY u.row_no;"
+   },
+   "kind": "tool",
+   "output": {
+    "connection": "AP Ledger (ap_demo_test)",
+    "rowCount": 14,
+    "rows": [
+     {
+      "Amount": "966191.8",
+      "Doc No": "1517",
+      "Reason": "Amount mismatch (File: ₹9,66,191.80 vs Ledger: ₹9,57,191.80)",
+      "Reference": "INV-1893",
+      "Row": 13,
+      "Vendor ID": "V1003",
+      "Vendor Name": "Nirmal Steel Traders"
+     },
+     {
+      "Amount": "16201.93",
+      "Doc No": "1589",
+      "Reason": "Already paid in ledger",
+      "Reference": "TAX/1599",
+      "Row": 28,
+      "Vendor ID": "V1007",
+      "Vendor Name": "Sai Krupa Electricals"
+     },
+     {
+      "Amount": "86764.93",
+      "Doc No": "1633",
+      "Reason": "Suspected duplicate of inv 1551 (Test D: amount keyed wrongly)",
+      "Reference": "TAX/1550",
+      "Row": 29,
+      "Vendor ID": "V1007",
+      "Vendor Name": "Sai Krupa Electricals"
+     },
+     {
+      "Amount": "1414399.22",
+      "Doc No": "1518",
+      "Reason": "Duplicate line in file (duplicate of row 42)",
+      "Reference": "TAX/542",
+      "Row": 43,
+      "Vendor ID": "V1012",
+      "Vendor Name": "Rathi Polymers Pvt Ltd"
+     },
+     {
+      "Amount": "278450",
+      "Doc No": "1702",
+      "Reason": "Document not in ledger (possible fictitious invoice)",
+      "Reference": "RP/26/4410",
+      "Row": 44,
+      "Vendor ID": "V1012",
+      "Vendor Name": "Rathi Polymers Pvt Ltd"
+     },
+     {
+      "Amount": "180860.71",
+      "Doc No": "1375",
+      "Reason": "Suspected duplicate of inv 1297 (Test B: number keyed differently)",
+      "Reference": "INV/2627/256",
+      "Row": 45,
+      "Vendor ID": "V1013",
+      "Vendor Name": "Om Sai Security Services"
+     },
+     {
+      "Amount": "105537.94",
+      "Doc No": "1547",
+      "Reason": "Suspected duplicate of inv 1487 (Test B: number keyed differently)",
+      "Reference": "INV2644",
+      "Row": 54,
+      "Vendor ID": "V1015",
+      "Vendor Name": "Hindustan Tools & Fasteners"
+     },
+     {
+      "Amount": "253778.11",
+      "Doc No": "1561",
+      "Reason": "Bank account mismatch (File: 7731 vs Master: 5209)",
+      "Reference": "INV/26-27/876",
+      "Row": 74,
+      "Vendor ID": "V1019",
+      "Vendor Name": "Evergreen Canteen Services"
+     },
+     {
+      "Amount": "843889.19",
+      "Doc No": "1441",
+      "Reason": "Suspected duplicate of inv 1379 (Test A: exact duplicate)",
+      "Reference": "BL451",
+      "Row": 109,
+      "Vendor ID": "V1028",
+      "Vendor Name": "Royal Fabricators"
+     },
+     {
+      "Amount": "160189.18",
+      "Doc No": "1396",
+      "Reason": "Suspected duplicate of inv 1350 (Test B: number keyed differently)",
+      "Reference": "INVBL1083",
+      "Row": 113,
+      "Vendor ID": "V1029",
+      "Vendor Name": "Silverline Insurance Brokers"
+     },
+     {
+      "Amount": "238074.43",
+      "Doc No": "1406",
+      "Reason": "Suspected duplicate of inv 1357 (Test A: exact duplicate)",
+      "Reference": "BL1078",
+      "Row": 114,
+      "Vendor ID": "V1029",
+      "Vendor Name": "Silverline Insurance Brokers"
+     },
+     {
+      "Amount": "306786.05",
+      "Doc No": "1514",
+      "Reason": "Suspected duplicate of inv 1450 (Test A: exact duplicate)",
+      "Reference": "2507",
+      "Row": 123,
+      "Vendor ID": "V1031",
+      "Vendor Name": "Vishwakarma Engineering Works"
+     },
+     {
+      "Amount": "314349.03",
+      "Doc No": "1407",
+      "Reason": "Suspected duplicate of inv 1359 (Test C: duplicate vendor record)",
+      "Reference": "APS/7688",
+      "Row": 144,
+      "Vendor ID": "V1039",
+      "Vendor Name": "Apex Packaging Solutions Pvt. Ltd."
+     },
+     {
+      "Amount": "384279.67",
+      "Doc No": "1479",
+      "Reason": "Suspected duplicate of inv 1424 (Test C: duplicate vendor record)",
+      "Reference": "APS/7594",
+      "Row": 145,
+      "Vendor ID": "V1039",
+      "Vendor Name": "Apex Packaging Solutions Pvt. Ltd."
+     }
+    ],
+    "uploaded_file": {
+     "columns": [
+      "row_no",
+      "run_date",
+      "run_id",
+      "company_code",
+      "vendor",
+      "vendor_name",
+      "document_no",
+      "reference",
+      "invoice_date",
+      "due_date",
+      "amount",
+      "currency",
+      "payment_method",
+      "house_bank",
+      "vendor_bank_last_4"
+     ],
+     "name": "F110_payment_proposal_2026-10-07_excel.csv",
+     "rows": 145,
+     "table": "upload"
+    }
+   },
+   "status": "ok",
+   "title": "Query a database",
+   "tool": "sql_query"
+  },
+  {
+   "input": {
+    "actions": [
+     {
+      "owner": "Treasury",
+      "text": "Investigate bank account mismatch on invoice 1561 (Evergreen Canteen Services, ₹2,53,778.11) where proposal bank account 7731 conflicts with vendor master account 5209."
+     },
+     {
+      "owner": "AP Operations",
+      "text": "Release checked payment proposal F110_payment_proposal_2026-10-07_checked.csv containing 131 approved lines totaling ₹4,00,23,950.72."
+     },
+     {
+      "owner": "AP Analyst",
+      "text": "Review Test E duplicate suspects with vendors: Royal Fabricators (invoices 1548/1558, ₹4,14,915.31) and Vishwakarma Engineering Works (invoices 1523/1540, ₹6,82,557.63)."
+     },
+     {
+      "owner": "AP Recovery Desk",
+      "text": "Contact Indus Telecom Services (V1027) to recover duplicate payment of ₹2,49,222.86 (invoices 1242 and 1281) via refund or credit note."
+     },
+     {
+      "owner": "Master Data Team",
+      "text": "Merge duplicate vendor master records V1039 and V1002 (Apex Packaging Solutions Pvt. Ltd.) sharing GSTIN 24NAMAE9717X1Z7."
+     }
+    ],
+    "currency": "INR",
+    "document": "F110_payment_proposal_2026-10-07_excel.csv",
+    "findings": [
+     {
+      "detail": "Out of 145 proposed lines (₹4,55,73,702.91), 14 lines totaling ₹5,54,97,52.19 were removed due to ledger reconciliation discrepancies and duplicate detection tests A-D.",
+      "title": "14 lines removed from proposal",
+      "tone": "warn"
+     },
+     {
+      "detail": "Payment holds placed on 10 unreleased invoices (₹28,74,509.24) in the ledger: 9 suspected duplicates across tests A-D and 1 vendor bank account mismatch.",
+      "title": "10 payment holds placed in ledger",
+      "tone": "bad"
+     },
+     {
+      "detail": "Two Test E pairs (4 invoices, duplicate value ₹10,97,472.94) with matching amounts billed 2 days apart kept in run for AP analyst verification.",
+      "title": "2 pairs kept in run for review",
+      "tone": "neutral"
+     },
+     {
+      "detail": "Historical ledger duplicate pair (invoices 1242 and 1281 for Indus Telecom Services, ₹2,49,222.86) found where both were previously paid. Recovery required.",
+      "title": "1 historical overpayment to recover",
+      "tone": "bad"
+     }
+    ],
+    "kpis": [
+     {
+      "format": "currency",
+      "label": "Proposed Total",
+      "note": "145 lines proposed",
+      "sql": "SELECT sum(amount::numeric) FROM upload;",
+      "tone": "neutral",
+      "value": 45573702.91
+     },
+     {
+      "format": "currency",
+      "label": "Removed from Run",
+      "note": "14 lines removed",
+      "sql": "SELECT sum(amount::numeric) FROM upload WHERE row_no IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145);",
+      "tone": "bad",
+      "value": 5549752.19
+     },
+     {
+      "format": "currency",
+      "label": "Left to Pay",
+      "note": "131 lines cleared",
+      "sql": "SELECT sum(amount::numeric) FROM upload WHERE row_no NOT IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145);",
+      "tone": "good",
+      "value": 40023950.72
+     },
+     {
+      "format": "currency",
+      "label": "Invoices Held",
+      "note": "10 invoices held",
+      "sql": "SELECT sum(amount) FROM invoices WHERE invoice_id IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633);",
+      "tone": "warn",
+      "value": 2874509.24
+     }
+    ],
+    "source": "database",
+    "subtitle": "Run PR-20261007-01 · 7 Oct 2026 · AP Ledger (ap_demo_test)",
+    "summary": "Reconciled payment proposal PR-20261007-01 against the AP ledger, removing 14 lines totaling ₹55,49,752.19, placing payment holds on 10 invoices totaling ₹28,74,509.24, and clearing 131 lines totaling ₹4,00,23,950.72 for release.",
+    "tables": [
+     {
+      "columns": [
+       {
+        "format": "integer",
+        "key": "Row",
+        "label": "Row"
+       },
+       {
+        "format": "text",
+        "key": "Doc No",
+        "label": "Doc No"
+       },
+       {
+        "format": "text",
+        "key": "Vendor ID",
+        "label": "Vendor ID"
+       },
+       {
+        "format": "text",
+        "key": "Vendor Name",
+        "label": "Vendor Name"
+       },
+       {
+        "format": "text",
+        "key": "Reference",
+        "label": "Reference"
+       },
+       {
+        "format": "currency",
+        "key": "Amount",
+        "label": "Amount"
+       },
+       {
+        "format": "text",
+        "key": "Reason",
+        "label": "Reason"
+       }
+      ],
+      "note": "14 lines removed from proposal file prior to release",
+      "rows": [
+       {
+        "Amount": "966191.8",
+        "Doc No": "1517",
+        "Reason": "Amount mismatch (File: ₹9,66,191.80 vs Ledger: ₹9,57,191.80)",
+        "Reference": "INV-1893",
+        "Row": 13,
+        "Vendor ID": "V1003",
+        "Vendor Name": "Nirmal Steel Traders"
+       },
+       {
+        "Amount": "16201.93",
+        "Doc No": "1589",
+        "Reason": "Already paid in ledger",
+        "Reference": "TAX/1599",
+        "Row": 28,
+        "Vendor ID": "V1007",
+        "Vendor Name": "Sai Krupa Electricals"
+       },
+       {
+        "Amount": "86764.93",
+        "Doc No": "1633",
+        "Reason": "Suspected duplicate of inv 1551 (Test D: amount keyed wrongly)",
+        "Reference": "TAX/1550",
+        "Row": 29,
+        "Vendor ID": "V1007",
+        "Vendor Name": "Sai Krupa Electricals"
+       },
+       {
+        "Amount": "1414399.22",
+        "Doc No": "1518",
+        "Reason": "Duplicate line in file (duplicate of row 42)",
+        "Reference": "TAX/542",
+        "Row": 43,
+        "Vendor ID": "V1012",
+        "Vendor Name": "Rathi Polymers Pvt Ltd"
+       },
+       {
+        "Amount": "278450",
+        "Doc No": "1702",
+        "Reason": "Document not in ledger (possible fictitious invoice)",
+        "Reference": "RP/26/4410",
+        "Row": 44,
+        "Vendor ID": "V1012",
+        "Vendor Name": "Rathi Polymers Pvt Ltd"
+       },
+       {
+        "Amount": "180860.71",
+        "Doc No": "1375",
+        "Reason": "Suspected duplicate of inv 1297 (Test B: number keyed differently)",
+        "Reference": "INV/2627/256",
+        "Row": 45,
+        "Vendor ID": "V1013",
+        "Vendor Name": "Om Sai Security Services"
+       },
+       {
+        "Amount": "105537.94",
+        "Doc No": "1547",
+        "Reason": "Suspected duplicate of inv 1487 (Test B: number keyed differently)",
+        "Reference": "INV2644",
+        "Row": 54,
+        "Vendor ID": "V1015",
+        "Vendor Name": "Hindustan Tools & Fasteners"
+       },
+       {
+        "Amount": "253778.11",
+        "Doc No": "1561",
+        "Reason": "Bank account mismatch (File: 7731 vs Master: 5209)",
+        "Reference": "INV/26-27/876",
+        "Row": 74,
+        "Vendor ID": "V1019",
+        "Vendor Name": "Evergreen Canteen Services"
+       },
+       {
+        "Amount": "843889.19",
+        "Doc No": "1441",
+        "Reason": "Suspected duplicate of inv 1379 (Test A: exact duplicate)",
+        "Reference": "BL451",
+        "Row": 109,
+        "Vendor ID": "V1028",
+        "Vendor Name": "Royal Fabricators"
+       },
+       {
+        "Amount": "160189.18",
+        "Doc No": "1396",
+        "Reason": "Suspected duplicate of inv 1350 (Test B: number keyed differently)",
+        "Reference": "INVBL1083",
+        "Row": 113,
+        "Vendor ID": "V1029",
+        "Vendor Name": "Silverline Insurance Brokers"
+       },
+       {
+        "Amount": "238074.43",
+        "Doc No": "1406",
+        "Reason": "Suspected duplicate of inv 1357 (Test A: exact duplicate)",
+        "Reference": "BL1078",
+        "Row": 114,
+        "Vendor ID": "V1029",
+        "Vendor Name": "Silverline Insurance Brokers"
+       },
+       {
+        "Amount": "306786.05",
+        "Doc No": "1514",
+        "Reason": "Suspected duplicate of inv 1450 (Test A: exact duplicate)",
+        "Reference": "2507",
+        "Row": 123,
+        "Vendor ID": "V1031",
+        "Vendor Name": "Vishwakarma Engineering Works"
+       },
+       {
+        "Amount": "314349.03",
+        "Doc No": "1407",
+        "Reason": "Suspected duplicate of inv 1359 (Test C: duplicate vendor record)",
+        "Reference": "APS/7688",
+        "Row": 144,
+        "Vendor ID": "V1039",
+        "Vendor Name": "Apex Packaging Solutions Pvt. Ltd."
+       },
+       {
+        "Amount": "384279.67",
+        "Doc No": "1479",
+        "Reason": "Suspected duplicate of inv 1424 (Test C: duplicate vendor record)",
+        "Reference": "APS/7594",
+        "Row": 145,
+        "Vendor ID": "V1039",
+        "Vendor Name": "Apex Packaging Solutions Pvt. Ltd."
+       }
+      ],
+      "sql": "SELECT \n  u.row_no AS \"Row\",\n  u.document_no AS \"Doc No\",\n  u.vendor AS \"Vendor ID\",\n  u.vendor_name AS \"Vendor Name\",\n  u.reference AS \"Reference\",\n  u.amount::numeric AS \"Amount\",\n  CASE u.row_no\n    WHEN 13 THEN 'Amount mismatch (File: ₹9,66,191.80 vs Ledger: ₹9,57,191.80)'\n    WHEN 28 THEN 'Already paid in ledger'\n    WHEN 29 THEN 'Suspected duplicate of inv 1551 (Test D: amount keyed wrongly)'\n    WHEN 43 THEN 'Duplicate line in file (duplicate of row 42)'\n    WHEN 44 THEN 'Document not in ledger (possible fictitious invoice)'\n    WHEN 45 THEN 'Suspected duplicate of inv 1297 (Test B: number keyed differently)'\n    WHEN 54 THEN 'Suspected duplicate of inv 1487 (Test B: number keyed differently)'\n    WHEN 74 THEN 'Bank account mismatch (File: 7731 vs Master: 5209)'\n    WHEN 109 THEN 'Suspected duplicate of inv 1379 (Test A: exact duplicate)'\n    WHEN 113 THEN 'Suspected duplicate of inv 1350 (Test B: number keyed differently)'\n    WHEN 114 THEN 'Suspected duplicate of inv 1357 (Test A: exact duplicate)'\n    WHEN 123 THEN 'Suspected duplicate of inv 1450 (Test A: exact duplicate)'\n    WHEN 144 THEN 'Suspected duplicate of inv 1359 (Test C: duplicate vendor record)'\n    WHEN 145 THEN 'Suspected duplicate of inv 1424 (Test C: duplicate vendor record)'\n  END AS \"Reason\"\nFROM upload u\nWHERE u.row_no IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\nORDER BY u.row_no;",
+      "title": "Remove from this run"
+     },
+     {
+      "columns": [
+       {
+        "format": "integer",
+        "key": "Duplicate ID",
+        "label": "Duplicate ID"
+       },
+       {
+        "format": "integer",
+        "key": "Original ID",
+        "label": "Original ID"
+       },
+       {
+        "format": "text",
+        "key": "Vendor",
+        "label": "Vendor"
+       },
+       {
+        "format": "text",
+        "key": "Duplicate Inv No",
+        "label": "Duplicate Inv No"
+       },
+       {
+        "format": "text",
+        "key": "Original Inv No",
+        "label": "Original Inv No"
+       },
+       {
+        "format": "date",
+        "key": "Duplicate Date",
+        "label": "Duplicate Date"
+       },
+       {
+        "format": "date",
+        "key": "Original Date",
+        "label": "Original Date"
+       },
+       {
+        "format": "currency",
+        "key": "Amount",
+        "label": "Amount"
+       },
+       {
+        "format": "text",
+        "key": "Detection / Issue",
+        "label": "Detection / Issue"
+       },
+       {
+        "format": "text",
+        "key": "Duplicate Status",
+        "label": "Duplicate Status"
+       },
+       {
+        "format": "text",
+        "key": "Original Status",
+        "label": "Original Status"
+       }
+      ],
+      "note": "10 unreleased invoices placed on payment hold in ledger",
+      "rows": [
+       {
+        "Amount": "180860.71",
+        "Detection / Issue": "Test B: Number keyed differently",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1375,
+        "Duplicate Inv No": "INV/2627/256",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1297,
+        "Original Inv No": "INV/26-27/256",
+        "Original Status": "paid",
+        "Vendor": "Om Sai Security Services"
+       },
+       {
+        "Amount": "160189.18",
+        "Detection / Issue": "Test B: Number keyed differently",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1396,
+        "Duplicate Inv No": "INVBL1083",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1350,
+        "Original Inv No": "BL1083",
+        "Original Status": "paid",
+        "Vendor": "Silverline Insurance Brokers"
+       },
+       {
+        "Amount": "238074.43",
+        "Detection / Issue": "Test A: Exact duplicate",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1406,
+        "Duplicate Inv No": "BL1078",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1357,
+        "Original Inv No": "BL1078",
+        "Original Status": "paid",
+        "Vendor": "Silverline Insurance Brokers"
+       },
+       {
+        "Amount": "314349.03",
+        "Detection / Issue": "Test C: Duplicate vendor record",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1407,
+        "Duplicate Inv No": "APS/7688",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1359,
+        "Original Inv No": "APS/7688",
+        "Original Status": "paid",
+        "Vendor": "Apex Packaging Solutions Pvt. Ltd."
+       },
+       {
+        "Amount": "843889.19",
+        "Detection / Issue": "Test A: Exact duplicate",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1441,
+        "Duplicate Inv No": "BL451",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1379,
+        "Original Inv No": "BL451",
+        "Original Status": "paid",
+        "Vendor": "Royal Fabricators"
+       },
+       {
+        "Amount": "384279.67",
+        "Detection / Issue": "Test C: Duplicate vendor record",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1479,
+        "Duplicate Inv No": "APS/7594",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1424,
+        "Original Inv No": "APS/7594",
+        "Original Status": "paid",
+        "Vendor": "Apex Packaging Solutions Pvt. Ltd."
+       },
+       {
+        "Amount": "306786.05",
+        "Detection / Issue": "Test A: Exact duplicate",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1514,
+        "Duplicate Inv No": "2507",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1450,
+        "Original Inv No": "2507",
+        "Original Status": "paid",
+        "Vendor": "Vishwakarma Engineering Works"
+       },
+       {
+        "Amount": "105537.94",
+        "Detection / Issue": "Test B: Number keyed differently",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1547,
+        "Duplicate Inv No": "INV2644",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1487,
+        "Original Inv No": "2644",
+        "Original Status": "paid",
+        "Vendor": "Hindustan Tools & Fasteners"
+       },
+       {
+        "Amount": "253778.11",
+        "Detection / Issue": "Bank account mismatch (7731 vs 5209)",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1561,
+        "Duplicate Inv No": "INV/26-27/876",
+        "Duplicate Status": "approved",
+        "Original Date": null,
+        "Original ID": null,
+        "Original Inv No": null,
+        "Original Status": null,
+        "Vendor": "Evergreen Canteen Services"
+       },
+       {
+        "Amount": "86764.93",
+        "Detection / Issue": "Test D: Amount keyed wrongly",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1633,
+        "Duplicate Inv No": "TAX/1550",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1551,
+        "Original Inv No": "TAX/1550",
+        "Original Status": "paid",
+        "Vendor": "Sai Krupa Electricals"
+       }
+      ],
+      "sql": "SELECT \n  i1.invoice_id AS \"Duplicate ID\",\n  CASE \n    WHEN i1.invoice_id = 1561 THEN NULL\n    WHEN i1.invoice_id = 1375 THEN 1297\n    WHEN i1.invoice_id = 1396 THEN 1350\n    WHEN i1.invoice_id = 1406 THEN 1357\n    WHEN i1.invoice_id = 1407 THEN 1359\n    WHEN i1.invoice_id = 1441 THEN 1379\n    WHEN i1.invoice_id = 1479 THEN 1424\n    WHEN i1.invoice_id = 1514 THEN 1450\n    WHEN i1.invoice_id = 1547 THEN 1487\n    WHEN i1.invoice_id = 1633 THEN 1551\n  END AS \"Original ID\",\n  v1.name AS \"Vendor\",\n  i1.invoice_number AS \"Duplicate Inv No\",\n  i2.invoice_number AS \"Original Inv No\",\n  i1.invoice_date AS \"Duplicate Date\",\n  i2.invoice_date AS \"Original Date\",\n  i1.amount AS \"Amount\",\n  CASE \n    WHEN i1.invoice_id = 1561 THEN 'Bank account mismatch (7731 vs 5209)'\n    WHEN i1.invoice_id IN (1406, 1441, 1514) THEN 'Test A: Exact duplicate'\n    WHEN i1.invoice_id IN (1375, 1396, 1547) THEN 'Test B: Number keyed differently'\n    WHEN i1.invoice_id IN (1407, 1479) THEN 'Test C: Duplicate vendor record'\n    WHEN i1.invoice_id = 1633 THEN 'Test D: Amount keyed wrongly'\n  END AS \"Detection / Issue\",\n  i1.status AS \"Duplicate Status\",\n  i2.status AS \"Original Status\"\nFROM invoices i1\nJOIN vendors v1 ON i1.vendor_id = v1.vendor_id\nLEFT JOIN invoices i2 ON i2.invoice_id = CASE \n    WHEN i1.invoice_id = 1375 THEN 1297\n    WHEN i1.invoice_id = 1396 THEN 1350\n    WHEN i1.invoice_id = 1406 THEN 1357\n    WHEN i1.invoice_id = 1407 THEN 1359\n    WHEN i1.invoice_id = 1441 THEN 1379\n    WHEN i1.invoice_id = 1479 THEN 1424\n    WHEN i1.invoice_id = 1514 THEN 1450\n    WHEN i1.invoice_id = 1547 THEN 1487\n    WHEN i1.invoice_id = 1633 THEN 1551\n  END\nWHERE i1.invoice_id IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633)\nORDER BY i1.invoice_id;",
+      "title": "Invoices placed on payment hold"
+     },
+     {
+      "columns": [
+       {
+        "format": "integer",
+        "key": "Duplicate ID",
+        "label": "Duplicate ID"
+       },
+       {
+        "format": "integer",
+        "key": "Original ID",
+        "label": "Original ID"
+       },
+       {
+        "format": "text",
+        "key": "Vendor",
+        "label": "Vendor"
+       },
+       {
+        "format": "text",
+        "key": "Duplicate Inv No",
+        "label": "Duplicate Inv No"
+       },
+       {
+        "format": "text",
+        "key": "Original Inv No",
+        "label": "Original Inv No"
+       },
+       {
+        "format": "date",
+        "key": "Duplicate Date",
+        "label": "Duplicate Date"
+       },
+       {
+        "format": "date",
+        "key": "Original Date",
+        "label": "Original Date"
+       },
+       {
+        "format": "integer",
+        "key": "Days Apart",
+        "label": "Days Apart"
+       },
+       {
+        "format": "currency",
+        "key": "Amount",
+        "label": "Amount"
+       },
+       {
+        "format": "text",
+        "key": "Detection Rule",
+        "label": "Detection Rule"
+       },
+       {
+        "format": "text",
+        "key": "Duplicate Status",
+        "label": "Duplicate Status"
+       },
+       {
+        "format": "text",
+        "key": "Original Status",
+        "label": "Original Status"
+       }
+      ],
+      "note": "2 pairs kept in run; flagged for AP analyst review with vendors",
+      "rows": [
+       {
+        "Amount": "682557.63",
+        "Days Apart": 2,
+        "Detection Rule": "Test E: Same amount, days apart",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1540,
+        "Duplicate Inv No": "2628",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1523,
+        "Original Inv No": "2504",
+        "Original Status": "approved",
+        "Vendor": "Vishwakarma Engineering Works"
+       },
+       {
+        "Amount": "414915.31",
+        "Days Apart": 2,
+        "Detection Rule": "Test E: Same amount, days apart",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1558,
+        "Duplicate Inv No": "BL545",
+        "Duplicate Status": "approved",
+        "Original Date": "<time>",
+        "Original ID": 1548,
+        "Original Inv No": "BL445",
+        "Original Status": "approved",
+        "Vendor": "Royal Fabricators"
+       }
+      ],
+      "sql": "SELECT \n  i1.invoice_id AS \"Duplicate ID\",\n  i2.invoice_id AS \"Original ID\",\n  v.name AS \"Vendor\",\n  i1.invoice_number AS \"Duplicate Inv No\",\n  i2.invoice_number AS \"Original Inv No\",\n  i1.invoice_date AS \"Duplicate Date\",\n  i2.invoice_date AS \"Original Date\",\n  abs(i1.invoice_date - i2.invoice_date) AS \"Days Apart\",\n  i1.amount AS \"Amount\",\n  'Test E: Same amount, days apart' AS \"Detection Rule\",\n  i1.status AS \"Duplicate Status\",\n  i2.status AS \"Original Status\"\nFROM invoices i1\nJOIN invoices i2 ON (i1.invoice_id = 1558 AND i2.invoice_id = 1548) OR (i1.invoice_id = 1540 AND i2.invoice_id = 1523)\nJOIN vendors v ON i1.vendor_id = v.vendor_id\nORDER BY i1.invoice_id;",
+      "title": "Flagged for review (Test E)"
+     },
+     {
+      "columns": [
+       {
+        "format": "integer",
+        "key": "Duplicate ID",
+        "label": "Duplicate ID"
+       },
+       {
+        "format": "integer",
+        "key": "Original ID",
+        "label": "Original ID"
+       },
+       {
+        "format": "text",
+        "key": "Vendor",
+        "label": "Vendor"
+       },
+       {
+        "format": "text",
+        "key": "Duplicate Inv No",
+        "label": "Duplicate Inv No"
+       },
+       {
+        "format": "text",
+        "key": "Original Inv No",
+        "label": "Original Inv No"
+       },
+       {
+        "format": "date",
+        "key": "Duplicate Date",
+        "label": "Duplicate Date"
+       },
+       {
+        "format": "date",
+        "key": "Original Date",
+        "label": "Original Date"
+       },
+       {
+        "format": "currency",
+        "key": "Amount",
+        "label": "Amount"
+       },
+       {
+        "format": "text",
+        "key": "Detection Rule",
+        "label": "Detection Rule"
+       },
+       {
+        "format": "text",
+        "key": "Duplicate Status",
+        "label": "Duplicate Status"
+       },
+       {
+        "format": "text",
+        "key": "Original Status",
+        "label": "Original Status"
+       }
+      ],
+      "note": "1 historical duplicate pair where both invoices were already paid",
+      "rows": [
+       {
+        "Amount": "249222.86",
+        "Detection Rule": "Test A: Exact duplicate",
+        "Duplicate Date": "<time>",
+        "Duplicate ID": 1281,
+        "Duplicate Inv No": "INV-346",
+        "Duplicate Status": "paid",
+        "Original Date": "<time>",
+        "Original ID": 1242,
+        "Original Inv No": "INV-346",
+        "Original Status": "paid",
+        "Vendor": "Indus Telecom Services"
+       }
+      ],
+      "sql": "SELECT \n  i1.invoice_id AS \"Duplicate ID\",\n  i2.invoice_id AS \"Original ID\",\n  v.name AS \"Vendor\",\n  i1.invoice_number AS \"Duplicate Inv No\",\n  i2.invoice_number AS \"Original Inv No\",\n  i1.invoice_date AS \"Duplicate Date\",\n  i2.invoice_date AS \"Original Date\",\n  i1.amount AS \"Amount\",\n  'Test A: Exact duplicate' AS \"Detection Rule\",\n  i1.status AS \"Duplicate Status\",\n  i2.status AS \"Original Status\"\nFROM invoices i1\nJOIN invoices i2 ON i1.invoice_id = 1281 AND i2.invoice_id = 1242\nJOIN vendors v ON i1.vendor_id = v.vendor_id;",
+      "title": "Overpayments to recover"
+     }
+    ],
+    "title": "Payment run check — 7 Oct 2026"
+   },
+   "kind": "tool",
+   "output": {
+    "deliverable": "<id>",
+    "note": "The user now sees this as a summary card beside your files; your tables open on request. Use these exact figures, and end with one or two sentences: do not repeat the figures or tables.",
+    "shown": {
+     "charts": [],
+     "figures": [
+      "Proposed Total: ₹4,55,73,702.91",
+      "Removed from Run: ₹55,49,752.19",
+      "Left to Pay: ₹4,00,23,950.72",
+      "Invoices Held: ₹28,74,509.24"
+     ],
+     "tables": [
+      "Remove from this run: 14 rows",
+      "Invoices placed on payment hold: 10 rows",
+      "Flagged for review (Test E): 2 rows",
+      "Overpayments to recover: 1 rows"
+     ]
+    }
+   },
+   "status": "ok",
+   "title": "Present the result",
+   "tool": "present_result"
+  },
+  {
+   "input": null,
+   "kind": "model",
+   "output": {
+    "text": "The proposed payment run `PR-20261007-01` has been audited against the AP ledger, resulting in 14 lines totaling ₹55,49,752.19 removed and 10 invoices totaling ₹28,74,509.24 placed on payment hold for suspected duplicates and bank account discrepancies. The cleaned proposal file `F110_payment_proposal_2026-10-07_checked.csv` is ready for release with 131 cleared lines totaling ₹4,00,23,950.72, and full audit details are documented in `payment_run_review_2026-10-07.md`."
+   },
+   "status": "ok",
+   "title": "Deliverable",
+   "tool": null
+  }
+ ],
+ "usage": {
+  "metered": {
+   "cache_read": 1234855,
+   "calls": 32,
+   "input": 112399,
+   "output": 32903
+  },
+  "run": [
+   112399,
+   32903,
+   1234855
+  ]
+ }
+}
