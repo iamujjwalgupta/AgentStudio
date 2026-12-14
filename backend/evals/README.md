@@ -38,9 +38,10 @@ evals/
   harness.py        a fresh workspace per case (owner, dummy key, the agent and its ADK twin,
                     its skills and uploaded files, and for a ledger case the ledger and a
                     connection to it), the app in-process, a run driven to its end
-  ledger.py         the AP ledger (ap_demo_test) for the ap_duplicate suite: made from
-                    suites/ap_duplicate/ledger.sql where the server has none (CI), reset to
-                    the baseline and the case's starting state before each case
+  ledger.py         the AP ledger (ap_demo_test) for the ap_duplicate suite: its tables made
+                    again from suites/ap_duplicate/ledger.sql before and after each case
+                    (the database created where the server has none, as in CI), then given
+                    the case's starting state
   offline.py        the name-resolution guard
   snapshot.py       what a run left behind, normalised, and the differences between two
   record.py         records a case's cassettes

@@ -1036,18 +1036,6 @@
       "vendor_master_bank": "2215"
      },
      {
-      "document_no": "1589",
-      "hold_reason": null,
-      "ledger_amount": "16201.93",
-      "payment_hold": false,
-      "row_no": 28,
-      "status": "paid",
-      "upload_amount": "16201.93",
-      "vendor": "V1007",
-      "vendor_bank_last_4": "1854",
-      "vendor_master_bank": "1854"
-     },
-     {
       "document_no": "1561",
       "hold_reason": null,
       "ledger_amount": "253778.11",
@@ -1058,6 +1046,18 @@
       "vendor": "V1019",
       "vendor_bank_last_4": "7731",
       "vendor_master_bank": "5209"
+     },
+     {
+      "document_no": "1589",
+      "hold_reason": null,
+      "ledger_amount": "16201.93",
+      "payment_hold": false,
+      "row_no": 28,
+      "status": "paid",
+      "upload_amount": "16201.93",
+      "vendor": "V1007",
+      "vendor_bank_last_4": "1854",
+      "vendor_master_bank": "1854"
      }
     ],
     "uploaded_file": {

@@ -5,11 +5,21 @@ fixture so the suite replays anywhere (CI included) with no copy of the real `ap
     uv run python -m evals.ledger --export     # rewrite ledger.sql from the local ap_demo_test
 
 The ledger is `ap_demo_test` on the test database's server, the disposable copy Phase 0
-used (phase0/setup_lighthouse.py). Where it does not exist (a fresh CI database) it is
-created from `suites/ap_duplicate/ledger.sql`; where it does, it is used as it is. Either
-way, before each case every payment hold is removed, the data is checked against
-`ledger-baseline.json` (the same checksums Phase 0 recorded), and the case's starting state
-(`ledger-states.json`) is applied. Nothing else on the server is touched.
+used (phase0/setup_lighthouse.py); it is created where the server has none (a fresh CI
+database). Before each case its three tables are made again from `suites/ap_duplicate/
+ledger.sql`, checked against `ledger-baseline.json` (the same checksums Phase 0 recorded),
+and given the case's starting state (`ledger-states.json`); after it, they are made again,
+so a local copy is left at its baseline. Nothing else on the server is touched.
+
+**Made again, not just cleared of holds, then analysed:** a query without ORDER BY returns
+rows in the order its plan reads them, and that order depends on where rows lie on disk
+(every hold set or removed moves one) and on the tables' statistics (which pick the plan).
+A ledger loaded fresh lies the same way on every server; ANALYZE right after reads every
+row of tables this small, so the statistics are exact; and autovacuum is off for the three
+tables, so nothing re-analyses them during a case. The database is created with the C
+collation, so text sorts the same on Windows and Linux. Such a query then answers the same
+in every replay, and in CI as on the machine that recorded it, given the same Postgres
+major version (the recordings were made on 18, and the CI evals job runs 18).
 
 **The ledger's clock is pinned for the agent's connection.** A hold sets `held_at` to the
 time (`now()`, `current_timestamp`), and the write's result (that row) goes back to the
@@ -132,19 +142,39 @@ def holds_of(state: str) -> list[dict[str, Any]]:
 
 
 async def _ensure(url: str | URL) -> None:
-    """Creates the ledger from the fixture where the server has none."""
+    """Creates the ledger database where the server has none (its tables come from _rebuild),
+    with the C collation; refuses one with any other."""
     u = make_url(url) if isinstance(url, str) else url
     admin = await asyncpg.connect(u.set(drivername="postgresql").render_as_string(hide_password=False))
     try:
-        if await admin.fetchval("select 1 from pg_database where datname = $1", LEDGER_DB):
-            return
-        await admin.execute(f'create database "{LEDGER_DB}"')
+        collate = await admin.fetchval("select datcollate from pg_database where datname = $1", LEDGER_DB)
+        if collate is None:
+            await admin.execute(
+                f"""create database "{LEDGER_DB}" template template0 encoding 'UTF8' lc_collate 'C' lc_ctype 'C'"""
+            )
+        elif collate != "C":
+            raise RuntimeError(
+                f"{LEDGER_DB} sorts text by {collate!r}, not 'C', so its answers would differ between "
+                f"machines. Drop it (it is a disposable copy) and the harness makes it again."
+            )
     finally:
         await admin.close()
-    conn = await asyncpg.connect(ledger_dsn(u))
+
+
+async def _rebuild(dsn: str) -> None:
+    """The ledger's tables made again from the fixture, and checked against the baseline."""
+    conn = await asyncpg.connect(dsn)
     try:
         async with conn.transaction():
+            await conn.execute(f"drop schema if exists {_CLOCK_SCHEMA} cascade")
+            await conn.execute("drop table if exists payments, invoices, vendors cascade")
             await conn.execute(FIXTURE.read_text(encoding="utf-8"))
+            for table, _ in _TABLES:
+                await conn.execute(f"alter table {table} set (autovacuum_enabled = false)")
+                await conn.execute(f"analyze {table}")
+            sums = await checksums(conn)
+            if sums != json.loads(BASELINE.read_text(encoding="utf-8"))["checksums"]:
+                raise RuntimeError(f"ledger.sql does not load to ledger-baseline.json's checksums: {sums}")
     finally:
         await conn.close()
 
@@ -152,14 +182,14 @@ async def _ensure(url: str | URL) -> None:
 @asynccontextmanager
 async def ledger(url: str | URL, state: str) -> AsyncIterator[str]:
     """The ledger at a case's starting state, held for the case; yields the DSN the agent's
-    connection uses (clock pinned). Its holds are removed again after, and the clock schema
-    dropped, so a local ap_demo_test is left at its baseline."""
+    connection uses (clock pinned). Made again after, without the clock, so a local
+    ap_demo_test is left at its baseline."""
     await _ensure(url)
     dsn = ledger_dsn(url)
     lock = await asyncpg.connect(dsn)
     try:
         await lock.execute("select pg_advisory_lock($1)", _LOCK)
-        await _reset(dsn)
+        await _rebuild(dsn)
         conn = await asyncpg.connect(dsn)
         try:
             await conn.execute(_CLOCK_SQL)
@@ -177,27 +207,9 @@ async def ledger(url: str | URL, state: str) -> AsyncIterator[str]:
         yield ledger_dsn(url, clock=True)
     finally:
         try:
-            await lock.execute(f"drop schema if exists {_CLOCK_SCHEMA} cascade")  # its trigger with it
-            await _reset(dsn, check=False)
+            await _rebuild(dsn)  # drops the clock schema and its trigger too
         finally:
             await lock.close()  # releases the advisory lock
-
-
-async def _reset(dsn: str, check: bool = True) -> None:
-    conn = await asyncpg.connect(dsn)
-    try:
-        await conn.execute(
-            """update invoices set payment_hold = false, hold_reason = null, held_at = null
-                where payment_hold or hold_reason is not null or held_at is not null"""
-        )
-        sums = await checksums(conn)
-    finally:
-        await conn.close()
-    if check and sums != json.loads(BASELINE.read_text(encoding="utf-8"))["checksums"]:
-        raise RuntimeError(
-            f"{LEDGER_DB} differs from ledger-baseline.json beyond payment holds: drop it and the "
-            "harness makes it again from ledger.sql (or recreate it: phase0.setup_lighthouse --recreate-ledger)."
-        )
 
 
 async def export(url: str | URL) -> dict[str, Any]:

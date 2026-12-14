@@ -991,6 +991,21 @@
       "vendor_id": "V1002"
      },
      {
+      "amount": "314349.03",
+      "currency": "INR",
+      "description": "Corrugated packaging",
+      "held_at": null,
+      "hold_reason": null,
+      "invoice_date": "<time>",
+      "invoice_id": 1407,
+      "invoice_number": "APS/7688",
+      "payment_hold": false,
+      "po_number": "PO-458124",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1039"
+     },
+     {
       "amount": "384279.67",
       "currency": "INR",
       "description": "Corrugated packaging",
@@ -1019,6 +1034,21 @@
       "received_date": "<time>",
       "status": "paid",
       "vendor_id": "V1002"
+     },
+     {
+      "amount": "384279.67",
+      "currency": "INR",
+      "description": "Corrugated packaging",
+      "held_at": null,
+      "hold_reason": null,
+      "invoice_date": "<time>",
+      "invoice_id": 1479,
+      "invoice_number": "APS/7594",
+      "payment_hold": false,
+      "po_number": "PO-457216",
+      "received_date": "<time>",
+      "status": "approved",
+      "vendor_id": "V1039"
      },
      {
       "amount": "249058.86",
@@ -1169,36 +1199,6 @@
       "received_date": "<time>",
       "status": "posted",
       "vendor_id": "V1002"
-     },
-     {
-      "amount": "314349.03",
-      "currency": "INR",
-      "description": "Corrugated packaging",
-      "held_at": null,
-      "hold_reason": null,
-      "invoice_date": "<time>",
-      "invoice_id": 1407,
-      "invoice_number": "APS/7688",
-      "payment_hold": false,
-      "po_number": "PO-458124",
-      "received_date": "<time>",
-      "status": "approved",
-      "vendor_id": "V1039"
-     },
-     {
-      "amount": "384279.67",
-      "currency": "INR",
-      "description": "Corrugated packaging",
-      "held_at": null,
-      "hold_reason": null,
-      "invoice_date": "<time>",
-      "invoice_id": 1479,
-      "invoice_number": "APS/7594",
-      "payment_hold": false,
-      "po_number": "PO-457216",
-      "received_date": "<time>",
-      "status": "approved",
-      "vendor_id": "V1039"
      }
     ]
    },
@@ -1306,6 +1306,21 @@
       "vendor_id": "V1031"
      },
      {
+      "amount": "682557.63",
+      "days_apart": 2,
+      "ledger_inv_date": "<time>",
+      "ledger_inv_id": 1540,
+      "ledger_inv_num": "2628",
+      "ledger_rec_date": "<time>",
+      "ledger_status": "approved",
+      "row_no": 116,
+      "upload_inv_date": "<time>",
+      "upload_inv_id": 1523,
+      "upload_inv_num": "2504",
+      "upload_rec_date": "<time>",
+      "vendor_id": "V1031"
+     },
+     {
       "amount": "414915.31",
       "days_apart": 2,
       "ledger_inv_date": "<time>",
@@ -1334,21 +1349,6 @@
       "upload_inv_num": "BL445",
       "upload_rec_date": "<time>",
       "vendor_id": "V1028"
-     },
-     {
-      "amount": "682557.63",
-      "days_apart": 2,
-      "ledger_inv_date": "<time>",
-      "ledger_inv_id": 1540,
-      "ledger_inv_num": "2628",
-      "ledger_rec_date": "<time>",
-      "ledger_status": "approved",
-      "row_no": 116,
-      "upload_inv_date": "<time>",
-      "upload_inv_id": 1523,
-      "upload_inv_num": "2504",
-      "upload_rec_date": "<time>",
-      "vendor_id": "V1031"
      }
     ],
     "uploaded_file": {
@@ -2221,6 +2221,20 @@
       "vendor": "V1031"
      },
      {
+      "amount": "682557.63",
+      "diff_days": 2,
+      "document_no": "1523",
+      "i_date": "<time>",
+      "i_rec": "<time>",
+      "invoice_id": 1540,
+      "invoice_number": "2628",
+      "reference": "2504",
+      "row_no": 116,
+      "status": "approved",
+      "u_date": "2026-08-23",
+      "vendor": "V1031"
+     },
+     {
       "amount": "414915.31",
       "diff_days": 2,
       "document_no": "1558",
@@ -2247,20 +2261,6 @@
       "status": "approved",
       "u_date": "2026-08-28",
       "vendor": "V1028"
-     },
-     {
-      "amount": "682557.63",
-      "diff_days": 2,
-      "document_no": "1523",
-      "i_date": "<time>",
-      "i_rec": "<time>",
-      "invoice_id": 1540,
-      "invoice_number": "2628",
-      "reference": "2504",
-      "row_no": 116,
-      "status": "approved",
-      "u_date": "2026-08-23",
-      "vendor": "V1031"
      }
     ],
     "uploaded_file": {
@@ -2652,6 +2652,19 @@
       "vendor_id": "V1031"
      },
      {
+      "amount": "682557.63",
+      "document_no": "1523",
+      "invoice_id": 1540,
+      "invoice_number": "2628",
+      "ledger_amount": "682557.63",
+      "payment_hold": false,
+      "reference": "2504",
+      "row_no": 116,
+      "status": "approved",
+      "vendor": "V1031",
+      "vendor_id": "V1031"
+     },
+     {
       "amount": "414915.31",
       "document_no": "1558",
       "invoice_id": 1548,
@@ -2676,19 +2689,6 @@
       "status": "approved",
       "vendor": "V1028",
       "vendor_id": "V1028"
-     },
-     {
-      "amount": "682557.63",
-      "document_no": "1523",
-      "invoice_id": 1540,
-      "invoice_number": "2628",
-      "ledger_amount": "682557.63",
-      "payment_hold": false,
-      "reference": "2504",
-      "row_no": 116,
-      "status": "approved",
-      "vendor": "V1031",
-      "vendor_id": "V1031"
      }
     ],
     "uploaded_file": {

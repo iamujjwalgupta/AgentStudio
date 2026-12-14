@@ -1179,6 +1179,22 @@
       "vendor_id": "V1031"
      },
      {
+      "amount": "682557.63",
+      "days_apart": 2,
+      "file_inv_date": "<time>",
+      "file_inv_num": "2504",
+      "file_invoice_id": 1523,
+      "file_rec_date": "<time>",
+      "ledger_hold": false,
+      "ledger_inv_date": "<time>",
+      "ledger_inv_num": "2628",
+      "ledger_invoice_id": 1540,
+      "ledger_rec_date": "<time>",
+      "ledger_status": "approved",
+      "row_no": 113,
+      "vendor_id": "V1031"
+     },
+     {
       "amount": "414915.31",
       "days_apart": 2,
       "file_inv_date": "<time>",
@@ -1209,22 +1225,6 @@
       "ledger_status": "approved",
       "row_no": 103,
       "vendor_id": "V1028"
-     },
-     {
-      "amount": "682557.63",
-      "days_apart": 2,
-      "file_inv_date": "<time>",
-      "file_inv_num": "2504",
-      "file_invoice_id": 1523,
-      "file_rec_date": "<time>",
-      "ledger_hold": false,
-      "ledger_inv_date": "<time>",
-      "ledger_inv_num": "2628",
-      "ledger_invoice_id": 1540,
-      "ledger_rec_date": "<time>",
-      "ledger_status": "approved",
-      "row_no": 113,
-      "vendor_id": "V1031"
      }
     ],
     "uploaded_file": {

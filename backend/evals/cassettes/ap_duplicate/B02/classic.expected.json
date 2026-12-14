@@ -1637,20 +1637,6 @@
     "rowCount": 2,
     "rows": [
      {
-      "amount": "414915.31",
-      "day_diff": 2,
-      "i1_date": "<time>",
-      "i1_id": 1548,
-      "i1_inv_no": "BL445",
-      "i1_recv": "<time>",
-      "i2_date": "<time>",
-      "i2_id": 1558,
-      "i2_inv_no": "BL545",
-      "i2_recv": "<time>",
-      "row_no": 111,
-      "vendor_id": "V1028"
-     },
-     {
       "amount": "682557.63",
       "day_diff": 2,
       "i1_date": "<time>",
@@ -1663,6 +1649,20 @@
       "i2_recv": "<time>",
       "row_no": 124,
       "vendor_id": "V1031"
+     },
+     {
+      "amount": "414915.31",
+      "day_diff": 2,
+      "i1_date": "<time>",
+      "i1_id": 1548,
+      "i1_inv_no": "BL445",
+      "i1_recv": "<time>",
+      "i2_date": "<time>",
+      "i2_id": 1558,
+      "i2_inv_no": "BL545",
+      "i2_recv": "<time>",
+      "row_no": 111,
+      "vendor_id": "V1028"
      }
     ],
     "uploaded_file": {

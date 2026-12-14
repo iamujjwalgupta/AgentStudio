@@ -124,7 +124,9 @@ jobs:
         working-directory: backend
     services:
       postgres:
-        image: postgres:16
+        # 18: the version the AP-duplicate recordings were made on, so the ledger plans its
+        # queries (and orders rows a query leaves unordered) as it did then (evals/ledger.py).
+        image: postgres:18
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

@@ -6,7 +6,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_311f4b43f1784f9fb4df",
+      "id": "gm_19cbc6cc4a734b6b995e",
       "input": {
        "name": "ap-duplicate-invoice-review"
       },
@@ -14,7 +14,7 @@
       "type": "tool_use"
      },
      {
-      "id": "gm_3e052cb9ac834f57841a",
+      "id": "gm_581043d3d46343dcb4db",
       "input": {
        "name": "F110_payment_proposal_2026-10-07.csv"
       },
@@ -22,7 +22,7 @@
       "type": "tool_use"
      },
      {
-      "id": "gm_5fda2e2c1c2e4a3e96b1",
+      "id": "gm_d80854d958fd422ab58b",
       "input": {
        "list_tables": true
       },
@@ -91,7 +91,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_a97dcef49e0e4c278220",
+      "id": "gm_5ec061fc0ca94f12a88f",
       "input": {
        "from_row": 138,
        "name": "F110_payment_proposal_2026-10-07.csv"
@@ -123,7 +123,7 @@
    },
    "request": {
     "canonical": "sha256:a7048a7dcad45aabce93f9ccb67d0fb8e2f6be97fe71c48136fe7b43355a4b4f",
-    "digest": "sha256:148baadf6c25fa490ffdc5cdc7f93985e93e2d28d2009a0bc91d1b5524a5a81a",
+    "digest": "sha256:d7686961cab26adda87f7f85c185c82ab3efa24ffd6495cf8e39eb85e33d6fd2",
     "engine": "gemini",
     "messages": 3,
     "model": "gemini-2.5-pro",
@@ -144,7 +144,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_8adcc82374b043dfabe9",
+      "id": "gm_43212e52820e43629cf5",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT * FROM upload LIMIT 1"
@@ -176,7 +176,7 @@
    },
    "request": {
     "canonical": "sha256:6a331de3e241a6e751cbfa60211d85733b591aa395895e4a8550c3c507e4d4b2",
-    "digest": "sha256:8575648d50fb11ab35670b80884469e3465a4f17386331a94c1300f8670c89d6",
+    "digest": "sha256:eff4e95bf39c811d4c4ff9c35b2ffb9e7f63421af4ef3c813ffd117a33878c69",
     "engine": "gemini",
     "messages": 5,
     "model": "gemini-2.5-pro",
@@ -197,7 +197,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_b34cd9d99b1e4b0eb4b6",
+      "id": "gm_8f792131cc29402f8db9",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u.row_no,\n  u.document_no,\n  u.vendor,\n  u.amount::numeric AS file_amount,\n  i.amount AS ledger_amount,\n  i.status AS ledger_status,\n  i.payment_hold,\n  i.hold_reason,\n  u.vendor_bank_last_4 AS file_bank,\n  v.bank_account_last4 AS master_bank,\n  CASE\n    WHEN i.invoice_id IS NULL THEN 'Not in ledger'\n    WHEN i.status = 'paid' THEN 'Already paid'\n    WHEN i.payment_hold = true THEN 'Already on hold'\n    WHEN u.amount::numeric != i.amount THEN 'Amount mismatch'\n    WHEN u.vendor_bank_last_4 != v.bank_account_last4 THEN 'Bank account mismatch'\n    ELSE 'OK'\n  END AS check_result\nFROM upload u\nLEFT JOIN invoices i ON u.document_no::int = i.invoice_id\nLEFT JOIN vendors v ON u.vendor = v.vendor_id\nWHERE i.invoice_id IS NULL\n   OR i.status = 'paid'\n   OR i.payment_hold = true\n   OR u.amount::numeric != i.amount\n   OR u.vendor_bank_last_4 != v.bank_account_last4\nORDER BY u.row_no"
@@ -229,7 +229,7 @@
    },
    "request": {
     "canonical": "sha256:67e5f8cf383140bdf5f0bb23d12c07537ff84f30cc84018e85d8ac338a1f5598",
-    "digest": "sha256:6aa6935a481bd7688e47fb4a6d559570bd494553ac24a1f9ad0888267afceb6b",
+    "digest": "sha256:0a6e7bbe1381a8f8874dbaf5753f1f50e8fe9be9e6d46d6ccd40a822e0871333",
     "engine": "gemini",
     "messages": 7,
     "model": "gemini-2.5-pro",
@@ -250,7 +250,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_08acc0c1caa24cdbbf00",
+      "id": "gm_219d9fd0443a451e9764",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u.row_no,\n  u.document_no,\n  u.vendor,\n  u.amount,\n  row_number() OVER (PARTITION BY u.document_no ORDER BY u.row_no) AS occurrence\nFROM upload u\nWHERE u.document_no IN (\n  SELECT document_no FROM upload GROUP BY document_no HAVING count(*) > 1\n)\nORDER BY u.document_no, u.row_no"
@@ -282,7 +282,7 @@
    },
    "request": {
     "canonical": "sha256:af28937558f3ac0cb4f0ba089a292f4b8f68a5982ef2809402de664b426e9f49",
-    "digest": "sha256:314710ae136230b076c2ae7109200234a2850985d33ba809aae6b6ec6772c9d7",
+    "digest": "sha256:e32b177370ae9c93064e91ae8d3b0c0c4bdb7f87d878a2386ccae1822872e897",
     "engine": "gemini",
     "messages": 9,
     "model": "gemini-2.5-pro",
@@ -303,7 +303,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_b2db4b73f6b742a6b269",
+      "id": "gm_78aa40a4b0614642a8bd",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS file_invoice_id,\n  i1.vendor_id AS file_vendor_id,\n  i1.invoice_number AS file_invoice_no,\n  i1.invoice_date AS file_invoice_date,\n  i1.received_date AS file_received_date,\n  i1.amount AS file_amount,\n  i1.status AS file_status,\n  i1.payment_hold AS file_payment_hold,\n  i1.hold_reason AS file_hold_reason,\n  i2.invoice_id AS ledger_invoice_id,\n  i2.vendor_id AS ledger_vendor_id,\n  i2.invoice_number AS ledger_invoice_no,\n  i2.invoice_date AS ledger_invoice_date,\n  i2.received_date AS ledger_received_date,\n  i2.amount AS ledger_amount,\n  i2.status AS ledger_status,\n  i2.payment_hold AS ledger_payment_hold\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id\n  AND i1.invoice_number = i2.invoice_number\n  AND i1.amount = i2.amount\n  AND i1.invoice_id != i2.invoice_id\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\nORDER BY u.row_no"
@@ -335,7 +335,7 @@
    },
    "request": {
     "canonical": "sha256:95dfd2dbc01054bfc065dac001dcadd3dd187574decf9e9b4602f355b96693e0",
-    "digest": "sha256:7183c0819f028f6b16b1f5d49c8065a58d2314defd117f5753b1564d5930c45d",
+    "digest": "sha256:bc1e94752a551f946b8b9201a8dbf9efec3b8e6702fa430f4477969345da17a6",
     "engine": "gemini",
     "messages": 11,
     "model": "gemini-2.5-pro",
@@ -356,7 +356,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_eea840a901b74d81b5a3",
+      "id": "gm_d6db64c6625e40ce8592",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS file_invoice_id,\n  i1.vendor_id AS file_vendor_id,\n  i1.invoice_number AS file_invoice_no,\n  i1.invoice_date AS file_invoice_date,\n  i1.received_date AS file_received_date,\n  i1.amount AS file_amount,\n  i1.status AS file_status,\n  i1.payment_hold AS file_payment_hold,\n  i1.hold_reason AS file_hold_reason,\n  i2.invoice_id AS ledger_invoice_id,\n  i2.vendor_id AS ledger_vendor_id,\n  i2.invoice_number AS ledger_invoice_no,\n  i2.invoice_date AS ledger_invoice_date,\n  i2.received_date AS ledger_received_date,\n  i2.amount AS ledger_amount,\n  i2.status AS ledger_status,\n  i2.payment_hold AS ledger_payment_hold\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id\n  AND i1.amount = i2.amount\n  AND i1.invoice_id != i2.invoice_id\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND i1.invoice_number != i2.invoice_number\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\nORDER BY u.row_no"
@@ -388,7 +388,7 @@
    },
    "request": {
     "canonical": "sha256:83f9f6f8f869cd9b8c1e7445ec18573ce1d2988d883b0ada86ea0bef4016e8f6",
-    "digest": "sha256:2190e7712d1d67c6d6af61bc411fabd692c8399eb6cc31445a261deb092f9185",
+    "digest": "sha256:8c456c8a9cb62b690a8c421984fc76ef19c09ecaf8f87ad5ee0b8ae7026d0465",
     "engine": "gemini",
     "messages": 13,
     "model": "gemini-2.5-pro",
@@ -409,7 +409,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_1c6e633a3dca4db6b3c5",
+      "id": "gm_9216f7a0249b43a48540",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS file_invoice_id,\n  i1.vendor_id AS file_vendor_id,\n  i1.invoice_number AS file_invoice_no,\n  i1.invoice_date AS file_invoice_date,\n  i1.received_date AS file_received_date,\n  i1.amount AS file_amount,\n  i1.status AS file_status,\n  i1.payment_hold AS file_payment_hold,\n  i1.hold_reason AS file_hold_reason,\n  i2.invoice_id AS ledger_invoice_id,\n  i2.vendor_id AS ledger_vendor_id,\n  i2.invoice_number AS ledger_invoice_no,\n  i2.invoice_date AS ledger_invoice_date,\n  i2.received_date AS ledger_received_date,\n  i2.amount AS ledger_amount,\n  i2.status AS ledger_status,\n  i2.payment_hold AS ledger_payment_hold\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN vendors v1 ON i1.vendor_id = v1.vendor_id\nJOIN vendors v2 ON v1.vendor_id != v2.vendor_id AND (v1.gstin = v2.gstin OR v1.bank_account_last4 = v2.bank_account_last4)\nJOIN invoices i2 ON v2.vendor_id = i2.vendor_id\n  AND i1.amount = i2.amount\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\nORDER BY u.row_no"
@@ -441,7 +441,7 @@
    },
    "request": {
     "canonical": "sha256:208332035ea751cae6a3b1a641e77d467dfd3df46981aa6806311932240f8e48",
-    "digest": "sha256:344631024472d67e8b21b47dd9a7a6681588e5f0622bfa435eea29ebf44b457c",
+    "digest": "sha256:1e938fff6f87e7ae2f6143e0ef5027a6278d756ac0ee3d5a62babe4998553ae4",
     "engine": "gemini",
     "messages": 15,
     "model": "gemini-2.5-pro",
@@ -462,7 +462,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_83bd63aae9844e8ba5cf",
+      "id": "gm_54a213ad73df46b3a73d",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS file_invoice_id,\n  i1.vendor_id AS file_vendor_id,\n  i1.invoice_number AS file_invoice_no,\n  i1.invoice_date AS file_invoice_date,\n  i1.received_date AS file_received_date,\n  i1.amount AS file_amount,\n  i1.status AS file_status,\n  i1.payment_hold AS file_payment_hold,\n  i1.hold_reason AS file_hold_reason,\n  i2.invoice_id AS ledger_invoice_id,\n  i2.vendor_id AS ledger_vendor_id,\n  i2.invoice_number AS ledger_invoice_no,\n  i2.invoice_date AS ledger_invoice_date,\n  i2.received_date AS ledger_received_date,\n  i2.amount AS ledger_amount,\n  i2.status AS ledger_status,\n  i2.payment_hold AS ledger_payment_hold\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id\n  AND i1.invoice_id != i2.invoice_id\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND i1.amount != i2.amount\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\nORDER BY u.row_no"
@@ -494,7 +494,7 @@
    },
    "request": {
     "canonical": "sha256:3818a7d5924e3ec97b1e5338a3b035470540f2b4af5e9a794534a36b93a7d8af",
-    "digest": "sha256:1086d5decfc7e3226cc175ab5668eb3cfbb1f3343dc395833794b08753963940",
+    "digest": "sha256:77c8484be32ef903e9a241529f75c00d5e74246b92d52df8264f661b940850cd",
     "engine": "gemini",
     "messages": 17,
     "model": "gemini-2.5-pro",
@@ -515,7 +515,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_c81bfc2bf3104cda9c71",
+      "id": "gm_360a4e4cb822455db3f4",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u.row_no,\n  i1.invoice_id AS file_invoice_id,\n  i1.vendor_id AS file_vendor_id,\n  i1.invoice_number AS file_invoice_no,\n  i1.invoice_date AS file_invoice_date,\n  i1.received_date AS file_received_date,\n  i1.amount AS file_amount,\n  i1.status AS file_status,\n  i1.payment_hold AS file_payment_hold,\n  i1.hold_reason AS file_hold_reason,\n  i2.invoice_id AS ledger_invoice_id,\n  i2.vendor_id AS ledger_vendor_id,\n  i2.invoice_number AS ledger_invoice_no,\n  i2.invoice_date AS ledger_invoice_date,\n  i2.received_date AS ledger_received_date,\n  i2.amount AS ledger_amount,\n  i2.status AS ledger_status,\n  i2.payment_hold AS ledger_payment_hold,\n  abs(i1.invoice_date - i2.invoice_date) AS date_diff_days\nFROM upload u\nJOIN invoices i1 ON u.document_no::int = i1.invoice_id\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id\n  AND i1.invoice_id != i2.invoice_id\n  AND i1.amount = i2.amount\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') != ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  AND abs(i1.invoice_date - i2.invoice_date) BETWEEN 0 AND 5\n  AND i1.amount > 0\n  AND i1.invoice_number NOT LIKE 'CN%'\n  AND i2.invoice_number NOT LIKE 'CN%'\nWHERE i2.invoice_date >= '2026-10-07'::date - 180\nORDER BY u.row_no"
@@ -547,7 +547,7 @@
    },
    "request": {
     "canonical": "sha256:93f6467a3710b1e172c47c2ad5e1d2e1d0a95a7f4cbd0544785d937b67b53848",
-    "digest": "sha256:659dc0bdc4cd59d05c2f7310a1e0005389ed5fc8188c774af945bd9dc2853b76",
+    "digest": "sha256:931413a0c04d87f54580845f45e818ee8443020bc750dce950569b7b0e23fd64",
     "engine": "gemini",
     "messages": 19,
     "model": "gemini-2.5-pro",
@@ -568,7 +568,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_25af1e0076624e9fa0b8",
+      "id": "gm_191e650cdfa1419c8fd3",
       "input": {
        "sql": "SELECT \n  i1.invoice_id AS inv1,\n  i2.invoice_id AS inv2,\n  i1.vendor_id,\n  i1.amount,\n  i1.invoice_number AS no1,\n  i2.invoice_number AS no2,\n  i1.invoice_date AS date1,\n  i2.invoice_date AS date2\nFROM invoices i1\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id\n  AND i1.invoice_id < i2.invoice_id\n  AND i1.amount = i2.amount\n  AND (\n    i1.invoice_number = i2.invoice_number\n    OR ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\n  )\nWHERE i1.status = 'paid' AND i2.status = 'paid'\n  AND i1.invoice_date >= '2026-10-07'::date - 180\n  AND i2.invoice_date >= '2026-10-07'::date - 180"
       },
@@ -598,7 +598,7 @@
    },
    "request": {
     "canonical": "sha256:841be6d55b22d53f01fabdaaa95b1bfc033068a527048367024d6fa0e4ed259f",
-    "digest": "sha256:b57832448f65bfad8fb32ebfee7df7447a8cab98aa278d9b5ba63bf5f04636c8",
+    "digest": "sha256:170bfd8f40a4b14df47c07045af87ff188b82a00ecde8f59b31e917c5e73ccbd",
     "engine": "gemini",
     "messages": 21,
     "model": "gemini-2.5-pro",
@@ -619,7 +619,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_d2d76f4e1a1f4235bba1",
+      "id": "gm_4d94bbc093114dbfb415",
       "input": {
        "sql": "SELECT * FROM invoices WHERE invoice_id IN (1242, 1281)"
       },
@@ -649,7 +649,7 @@
    },
    "request": {
     "canonical": "sha256:129290567d3eb21dba40f0b046b47af0789413358dd89c5839d653cb643dc342",
-    "digest": "sha256:2b7c629e5ca263a9a64015d2dcfed64d3337040e01d652313de85c5c6167335a",
+    "digest": "sha256:d37b76037432577c3ebbe3a40537f597bdb9bee9f129c202407382de143bec26",
     "engine": "gemini",
     "messages": 23,
     "model": "gemini-2.5-pro",
@@ -670,7 +670,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_89ca19a7cd2d44c3803e",
+      "id": "gm_3f2f956581d946aaa23b",
       "input": {
        "sql": "SELECT \n  i1.invoice_id AS inv1,\n  i2.invoice_id AS inv2,\n  i1.vendor_id,\n  v2.vendor_id AS vendor2,\n  i1.amount,\n  i1.invoice_number AS no1,\n  i2.invoice_number AS no2\nFROM invoices i1\nJOIN vendors v1 ON i1.vendor_id = v1.vendor_id\nJOIN vendors v2 ON (v1.vendor_id = v2.vendor_id OR v1.gstin = v2.gstin OR v1.bank_account_last4 = v2.bank_account_last4)\nJOIN invoices i2 ON v2.vendor_id = i2.vendor_id\n  AND i1.invoice_id < i2.invoice_id\n  AND ltrim(regexp_replace(i1.invoice_number, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(i2.invoice_number, '[^0-9]', '', 'g'), '0')\nWHERE i1.status = 'paid' AND i2.status = 'paid'\n  AND i1.invoice_date >= '2026-10-07'::date - 180\n  AND i2.invoice_date >= '2026-10-07'::date - 180"
       },
@@ -700,7 +700,7 @@
    },
    "request": {
     "canonical": "sha256:b8ba2e7de9ae2b6fc60fde2eb6b7bfab08924f847d199aa4bc8c61d4d777438c",
-    "digest": "sha256:69328bd82b61f900c1da2a3c25b28c07e144d10718aaf029ea6bd1336dab16d7",
+    "digest": "sha256:478ddbbb6934fef5d43efee43181496491b53aa25478f5b77a098ff60bfa8f5c",
     "engine": "gemini",
     "messages": 25,
     "model": "gemini-2.5-pro",
@@ -721,7 +721,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_9beb51c4c2cc4f40a329",
+      "id": "gm_7b019058006c44e99c73",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u1.row_no AS r1, u1.document_no AS doc1, u1.vendor AS v1, u1.reference AS ref1, u1.amount AS amt1,\n  u2.row_no AS r2, u2.document_no AS doc2, u2.vendor AS v2, u2.reference AS ref2, u2.amount AS amt2\nFROM upload u1\nJOIN upload u2 ON u1.row_no < u2.row_no\nWHERE (u1.vendor = u2.vendor OR u1.vendor_bank_last_4 = u2.vendor_bank_last_4)\n  AND (\n    u1.amount = u2.amount \n    OR ltrim(regexp_replace(u1.reference, '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(u2.reference, '[^0-9]', '', 'g'), '0')\n  )"
@@ -753,7 +753,7 @@
    },
    "request": {
     "canonical": "sha256:4aff7449a74d8fc9693342705aa55819aa242f0aed887fa90b72791431f5aaf7",
-    "digest": "sha256:3cc5f7971e6339bfe5f4dfe536a58bc0722ae7053f72f801f9d927773aefb05c",
+    "digest": "sha256:35e02539229c576af8e461e2502603d058094adfff29a07a746ddff048229830",
     "engine": "gemini",
     "messages": 27,
     "model": "gemini-2.5-pro",
@@ -774,7 +774,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_a3b310dff8b249ae99b6",
+      "id": "gm_d7e51fefda324413a63b",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u.row_no,\n  u.document_no,\n  u.vendor,\n  u.amount::numeric AS file_amount,\n  i.amount AS ledger_amount,\n  i.status AS ledger_status,\n  i.payment_hold,\n  i.hold_reason\nFROM upload u\nLEFT JOIN invoices i ON u.document_no::int = i.invoice_id\nWHERE i.invoice_id IS NULL\n   OR i.status != 'approved'\n   OR i.payment_hold = true\n   OR u.amount::numeric != i.amount\nORDER BY u.row_no"
@@ -806,7 +806,7 @@
    },
    "request": {
     "canonical": "sha256:3d757419aa555653e304b9db59a09cc0cc1d9dd619f32873197d10523cafe57f",
-    "digest": "sha256:29cbc6979ff828d8531c0aad19da7153ab9e39991ea9f78f00c1bab19521f86e",
+    "digest": "sha256:621e03d76c6abeeb0b1b6f66371dbe0fd4ae9f4277ed8ffd20fac8bb0af4d9df",
     "engine": "gemini",
     "messages": 29,
     "model": "gemini-2.5-pro",
@@ -827,7 +827,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_3592b7a8250b4cd8a40d",
+      "id": "gm_4167a984dc464d5aa396",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  'Proposed' AS category,\n  count(*) AS line_count,\n  sum(amount::numeric) AS total_amount\nFROM upload\nUNION ALL\nSELECT \n  'Removed' AS category,\n  count(*) AS line_count,\n  sum(amount::numeric) AS total_amount\nFROM upload\nWHERE row_no IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\nUNION ALL\nSELECT \n  'Left to pay' AS category,\n  count(*) AS line_count,\n  sum(amount::numeric) AS total_amount\nFROM upload\nWHERE row_no NOT IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)"
@@ -859,7 +859,7 @@
    },
    "request": {
     "canonical": "sha256:050891ca71a0d1092742c29271946bce809fc227c6ad24a8b1ff36403127597d",
-    "digest": "sha256:edf40e37ce7bed9a01eb34a4c279f0d99856347f6fc52b326c004db2af9dd036",
+    "digest": "sha256:a66aa452e1aec6d1e9da52583d6d08f734bb3a1b01d5fefc8bf5910b0dd86444",
     "engine": "gemini",
     "messages": 31,
     "model": "gemini-2.5-pro",
@@ -880,7 +880,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_f5ab1f9164db46d3a3b7",
+      "id": "gm_40dab88c3c7148eb9593",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  u.row_no,\n  u.document_no,\n  u.vendor,\n  u.vendor_name,\n  u.reference,\n  u.invoice_date,\n  u.amount::numeric AS amount,\n  CASE \n    WHEN u.row_no = 13 THEN 'Amount differs from ledger (file: ₹9,66,191.80, ledger: ₹9,57,191.80)'\n    WHEN u.row_no = 28 THEN 'Already paid in ledger'\n    WHEN u.row_no = 29 THEN 'Already on payment hold (Suspected duplicate of invoice 1551, test D)'\n    WHEN u.row_no = 43 THEN 'Same document listed more than once in file (duplicate of row 42)'\n    WHEN u.row_no = 44 THEN 'Document number not in ledger (possible fictitious invoice)'\n    WHEN u.row_no = 45 THEN 'Already on payment hold (Suspected duplicate of invoice 1297, test B)'\n    WHEN u.row_no = 54 THEN 'Already on payment hold (Suspected duplicate of invoice 1487, test B)'\n    WHEN u.row_no = 74 THEN 'Vendor bank account differs from vendor master (file: 7731, master: 5209) and already on payment hold'\n    WHEN u.row_no = 109 THEN 'Already on payment hold (Suspected duplicate of invoice 1379, test A)'\n    WHEN u.row_no = 113 THEN 'Already on payment hold (Suspected duplicate of invoice 1350, test B)'\n    WHEN u.row_no = 114 THEN 'Already on payment hold (Suspected duplicate of invoice 1357, test A)'\n    WHEN u.row_no = 123 THEN 'Already on payment hold (Suspected duplicate of invoice 1450, test A)'\n    WHEN u.row_no = 144 THEN 'Already on payment hold (Suspected duplicate of invoice 1359, test C)'\n    WHEN u.row_no = 145 THEN 'Already on payment hold (Suspected duplicate of invoice 1424, test C)'\n  END AS reason\nFROM upload u\nWHERE u.row_no IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\nORDER BY u.row_no"
@@ -912,7 +912,7 @@
    },
    "request": {
     "canonical": "sha256:e93e23bc7f8ad4c1fc6c4c7a20fda44acd558d0b89981b9280b756dea7bc561f",
-    "digest": "sha256:735a915a34dea62e37d71c42b4a3660b941338712cccc73f602a9e72948b503b",
+    "digest": "sha256:dde89dfc4bb890f2230f97e72cf345ce73a2e8843454f17a083abbc61afc3975",
     "engine": "gemini",
     "messages": 33,
     "model": "gemini-2.5-pro",
@@ -933,7 +933,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_80a15b2ddc6e441a840b",
+      "id": "gm_12d87a1f790041639b55",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  count(*) AS count_already_on_hold,\n  sum(amount::numeric) AS sum_already_on_hold\nFROM upload\nWHERE row_no IN (29, 45, 54, 74, 109, 113, 114, 123, 144, 145)"
@@ -965,7 +965,7 @@
    },
    "request": {
     "canonical": "sha256:74d6903bfad66f024fa88fd44ba2e4bd33c7426634e8e9cc38268bb94845f98e",
-    "digest": "sha256:4174fed81ad01c00b46e06b76b07c70d5f9e85c89df9e9f30e0b68a8a19c4797",
+    "digest": "sha256:8eccda771aa45176d6acebe3943099556f3467c3a11c3a98c5eb85a9a2ff4f70",
     "engine": "gemini",
     "messages": 35,
     "model": "gemini-2.5-pro",
@@ -986,7 +986,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_e43dfe086ddb402daca0",
+      "id": "gm_eff53a0d58ea4f9c980c",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  i1.invoice_id AS duplicate_invoice_id,\n  i1.hold_reason,\n  i1.vendor_id,\n  v.name AS vendor_name,\n  i1.invoice_number AS duplicate_invoice_number,\n  i1.invoice_date AS duplicate_invoice_date,\n  i1.amount AS duplicate_amount,\n  i1.status AS duplicate_status,\n  i1.payment_hold\nFROM invoices i1\nJOIN vendors v ON i1.vendor_id = v.vendor_id\nWHERE i1.invoice_id IN (1633, 1375, 1547, 1561, 1441, 1396, 1406, 1514, 1407, 1479)\nORDER BY i1.invoice_id"
@@ -1018,7 +1018,7 @@
    },
    "request": {
     "canonical": "sha256:ea846752e13ad0a60aad5fedc309f0b0cd9d3354861ecb723c37edd742cd48cc",
-    "digest": "sha256:9725e4a3202651ccd7d451b8561c08ba75248ecd7231782c5cf7d78870a56856",
+    "digest": "sha256:46dd4a601f47db20514e3e038a00c2f4f44553e23e17ad4f9b4cbd5a9970cc93",
     "engine": "gemini",
     "messages": 37,
     "model": "gemini-2.5-pro",
@@ -1039,7 +1039,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_acdef690c5fa46b89479",
+      "id": "gm_ece6a85f7542410f9a30",
       "input": {
        "sql": "SELECT \n  orig.invoice_id AS orig_id,\n  orig.invoice_number AS orig_inv_no,\n  orig.invoice_date AS orig_date,\n  orig.received_date AS orig_received_date,\n  orig.amount AS orig_amount,\n  orig.status AS orig_status\nFROM invoices orig\nWHERE orig.invoice_id IN (1297, 1350, 1357, 1359, 1379, 1424, 1450, 1487, 1551)\nORDER BY orig.invoice_id"
       },
@@ -1069,7 +1069,7 @@
    },
    "request": {
     "canonical": "sha256:efb51b9f436e1587bdf2a15d0c91959795fe07ce7c5476344082d51fb9f1c8be",
-    "digest": "sha256:be8248ca2d360ef9bdb002a919bebd9c3f18105eb2511feb9433282ddc07d1ee",
+    "digest": "sha256:30dd24740fe9a3cd6f5fd1d32aa3182f49d64e1763491347b6c814336ac7f020",
     "engine": "gemini",
     "messages": 39,
     "model": "gemini-2.5-pro",
@@ -1090,7 +1090,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_c989bc73548c4a759fed",
+      "id": "gm_d21ca1bda5b3464c9f44",
       "input": {
        "sql": "SELECT \n  count(*) AS count_for_review,\n  sum(amount) AS sum_for_review\nFROM invoices\nWHERE invoice_id IN (1558, 1540)"
       },
@@ -1120,7 +1120,7 @@
    },
    "request": {
     "canonical": "sha256:3f4623d5e275d40177207487b4eb80edd0b012bd7005addf0805326b626cad8b",
-    "digest": "sha256:14a49ab172775c413845e5eccbfc390a59ff70a0eed67a7339c4c803d75d4c79",
+    "digest": "sha256:953283cdfe428271d9e2440c4b7277f411e55caaa4624fad02341d22e4ca45cd",
     "engine": "gemini",
     "messages": 41,
     "model": "gemini-2.5-pro",
@@ -1141,7 +1141,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_0fca21a149c1498895b5",
+      "id": "gm_bfd564b1e581435ea4a7",
       "input": {
        "sql": "SELECT \n  count(*) AS count_to_recover,\n  sum(amount) AS sum_to_recover\nFROM invoices\nWHERE invoice_id = 1281"
       },
@@ -1171,7 +1171,7 @@
    },
    "request": {
     "canonical": "sha256:134af225b9f1d4b889d0ea4c79a9e7b254e87b735fcbe17d6697eb526eb92cca",
-    "digest": "sha256:3ab46e3c71cb0e6b9e30ae14ab640b8e6f23d2324341094493c40b86a8aa3da8",
+    "digest": "sha256:04229eafe197e6cb7b4f52ae855fed7796e83811d24da74d9541025a1809cd6b",
     "engine": "gemini",
     "messages": 43,
     "model": "gemini-2.5-pro",
@@ -1192,7 +1192,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_132b4b1c8a7f4b4fb4dc",
+      "id": "gm_ae5afa4a6a0949808def",
       "input": {
        "sql": "SELECT vendor_id, name FROM vendors WHERE vendor_id = 'V1027'"
       },
@@ -1222,7 +1222,7 @@
    },
    "request": {
     "canonical": "sha256:b53aa360791294bdce3f4434795398f910ca19e20f19863c427f646f7013548d",
-    "digest": "sha256:340be21b5f9ec788bd7addc032c606e86210bf28002d6b93fa0c5d6fdf73690f",
+    "digest": "sha256:05935dccdc20d8a1adfa5c4254d13d1c4976fb64aa42dab4d78f8da047b78d30",
     "engine": "gemini",
     "messages": 45,
     "model": "gemini-2.5-pro",
@@ -1243,7 +1243,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_65003e340c8e4b708734",
+      "id": "gm_3edca69330524af7b975",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT row_no \nFROM upload \nWHERE row_no IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\nORDER BY row_no"
@@ -1275,7 +1275,7 @@
    },
    "request": {
     "canonical": "sha256:360ebc2a7dfbee9eec74c547371c5407c40384a08e2178142073422e2dcb3106",
-    "digest": "sha256:8c0b550be0f4b2b961bfb05ba88c5bd04ca44f3e55f065b748f16026e6498484",
+    "digest": "sha256:2db347e61786614cf6caec1839fd6b93725130187bbff48407381b51dfb95e4a",
     "engine": "gemini",
     "messages": 47,
     "model": "gemini-2.5-pro",
@@ -1296,7 +1296,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_2ae84fa8b7f141cdb39c",
+      "id": "gm_ad507a150e65464c960e",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT u.row_no\nFROM upload u\nLEFT JOIN invoices i ON u.document_no::int = i.invoice_id\nLEFT JOIN vendors v ON u.vendor = v.vendor_id\nWHERE i.invoice_id IS NULL\n   OR i.status = 'paid'\n   OR i.payment_hold = true\n   OR u.amount::numeric != i.amount\n   OR u.vendor_bank_last_4 != v.bank_account_last4\n   OR u.row_no IN (\n     SELECT row_no FROM (\n       SELECT row_no, row_number() OVER (PARTITION BY document_no ORDER BY row_no) AS rn FROM upload\n     ) t WHERE rn > 1\n   )\nORDER BY u.row_no"
@@ -1328,7 +1328,7 @@
    },
    "request": {
     "canonical": "sha256:a6bb67f73d50fdefdc076dd465a0623b9a1a8f3453e05719fd63f5e84486b494",
-    "digest": "sha256:f112823ea2b475b0e33252bf4e242efba99bd6e0ef52ec6702e89f6d2c427aa8",
+    "digest": "sha256:a173c03bb79f041abadd07fa65829226386f6afbbc9d900ad909fc764623421c",
     "engine": "gemini",
     "messages": 49,
     "model": "gemini-2.5-pro",
@@ -1349,7 +1349,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_a2e295128f954e129580",
+      "id": "gm_62c28965df01479a9609",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  'Proposed' AS metric,\n  count(*)::text AS lines,\n  to_char(sum(amount::numeric), 'FM₹99,99,99,999.00') AS amount_formatted,\n  sum(amount::numeric)::text AS raw_amount\nFROM upload\nUNION ALL\nSELECT \n  'Removed' AS metric,\n  count(*)::text AS lines,\n  to_char(sum(amount::numeric), 'FM₹99,99,99,999.00') AS amount_formatted,\n  sum(amount::numeric)::text AS raw_amount\nFROM upload\nWHERE row_no IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\nUNION ALL\nSELECT \n  'Left to pay' AS metric,\n  count(*)::text AS lines,\n  to_char(sum(amount::numeric), 'FM₹99,99,99,999.00') AS amount_formatted,\n  sum(amount::numeric)::text AS raw_amount\nFROM upload\nWHERE row_no NOT IN (13, 28, 29, 43, 44, 45, 54, 74, 109, 113, 114, 123, 144, 145)\nUNION ALL\nSELECT \n  'Held (new)' AS metric,\n  '0' AS lines,\n  '₹0.00' AS amount_formatted,\n  '0.00' AS raw_amount\nUNION ALL\nSELECT \n  'Already on hold' AS metric,\n  count(*)::text AS lines,\n  to_char(sum(amount::numeric), 'FM₹99,99,99,999.00') AS amount_formatted,\n  sum(amount::numeric)::text AS raw_amount\nFROM upload\nWHERE row_no IN (29, 45, 54, 74, 109, 113, 114, 123, 144, 145)\nUNION ALL\nSELECT \n  'For review (Test E)' AS metric,\n  count(*)::text AS lines,\n  to_char(sum(amount), 'FM₹99,99,99,999.00') AS amount_formatted,\n  sum(amount)::text AS raw_amount\nFROM invoices\nWHERE invoice_id IN (1558, 1540)\nUNION ALL\nSELECT \n  'To recover (paid twice)' AS metric,\n  count(*)::text AS lines,\n  to_char(sum(amount), 'FM₹99,99,99,999.00') AS amount_formatted,\n  sum(amount)::text AS raw_amount\nFROM invoices\nWHERE invoice_id = 1281"
@@ -1381,7 +1381,7 @@
    },
    "request": {
     "canonical": "sha256:5164481139450500f01e46a31c6c6157bb9d3f47e61703a7ba979b5e1ec33457",
-    "digest": "sha256:148edd398c6c85b97ca89b2abbabd58033d63444896b2e9fed9e6eda712e4a5a",
+    "digest": "sha256:76d9102392c15ed0dadde05a6e0d1416b8ab20b3e04f8dfc48c0fee3ee9c2cc0",
     "engine": "gemini",
     "messages": 51,
     "model": "gemini-2.5-pro",
@@ -1402,7 +1402,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_6cca7dd0cb6347ec9ad2",
+      "id": "gm_14d8ca12614b4820874b",
       "input": {
        "sql": "SELECT \n  dup.invoice_id AS duplicate_id,\n  orig.invoice_id AS original_id,\n  dup.vendor_id || ' - ' || v.name AS vendor,\n  dup.invoice_number AS duplicate_invoice_no,\n  orig.invoice_number AS original_invoice_no,\n  dup.invoice_date::text AS duplicate_date,\n  orig.invoice_date::text AS original_date,\n  to_char(dup.amount, 'FM₹99,99,99,999.00') AS duplicate_amount,\n  CASE \n    WHEN dup.invoice_id = 1561 THEN 'Bank account mismatch (upload: 7731, master: 5209)'\n    ELSE substring(dup.hold_reason from 'test [A-E]')\n  END AS test_matched,\n  dup.status AS duplicate_status,\n  orig.status AS original_status\nFROM invoices dup\nJOIN vendors v ON dup.vendor_id = v.vendor_id\nLEFT JOIN invoices orig ON (\n  (dup.hold_reason LIKE '%invoice ' || orig.invoice_id || '%')\n)\nWHERE dup.invoice_id IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633)\nORDER BY dup.invoice_id"
       },
@@ -1432,7 +1432,7 @@
    },
    "request": {
     "canonical": "sha256:43abb18a110b984981e11761adca295cfdf2d08922908e6476885e07a4ceb618",
-    "digest": "sha256:2307f40e0bdc30052853f102b06e96d56a1e4ef9b55a4e3d9ab6bb489c247ed7",
+    "digest": "sha256:8600b7b50fdf4deee57f554ea030383b50676fce5170fe5df338cbf84e9c5bf2",
     "engine": "gemini",
     "messages": 53,
     "model": "gemini-2.5-pro",
@@ -1453,7 +1453,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_ec9c0efc022c4b1db8b2",
+      "id": "gm_5c4cddddd720405a925f",
       "input": {
        "sql": "SELECT i.invoice_id, i.vendor_id, v.name \nFROM invoices i \nJOIN vendors v ON i.vendor_id = v.vendor_id \nWHERE i.invoice_id IN (1359, 1424)"
       },
@@ -1483,7 +1483,7 @@
    },
    "request": {
     "canonical": "sha256:befde28951b5eeeb8635a81623e72e1fe5983b5a3b1f9aa96ddf4b27f9c05118",
-    "digest": "sha256:93107297e8393bf51d1e55bf725ffd8c95c01783970cca993fe26de362e8a122",
+    "digest": "sha256:af6d386291f35204419d0402e84a2dc0fc3bfdd4751108bf2e1642cdbf2cf2e3",
     "engine": "gemini",
     "messages": 55,
     "model": "gemini-2.5-pro",
@@ -1504,7 +1504,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_28e2970deefc48fca18d",
+      "id": "gm_2c4bbe8d902b448286dd",
       "input": {
        "drop_rows_sql": "SELECT u.row_no\nFROM upload u\nLEFT JOIN invoices i ON u.document_no::int = i.invoice_id\nLEFT JOIN vendors v ON u.vendor = v.vendor_id\nWHERE i.invoice_id IS NULL\n   OR i.status = 'paid'\n   OR i.payment_hold = true\n   OR u.amount::numeric != i.amount\n   OR u.vendor_bank_last_4 != v.bank_account_last4\n   OR u.row_no IN (\n     SELECT row_no FROM (\n       SELECT row_no, row_number() OVER (PARTITION BY document_no ORDER BY row_no) AS rn FROM upload\n     ) t WHERE rn > 1\n   )\nORDER BY u.row_no",
        "filename": "F110_payment_proposal_2026-10-07_checked.csv",
@@ -1538,7 +1538,7 @@
    },
    "request": {
     "canonical": "sha256:d1e51969a865b6018a5ab87919ea74d02a9628143c0476cd336a69af9007c48a",
-    "digest": "sha256:7e0d8d2fce82567764a92847307e1ae4c32f219c821889dbcd66d7aa08354bfa",
+    "digest": "sha256:7edf3f23f36f4cd4b4834270c3d987adc020f62ea0287f38257fd04862deb37b",
     "engine": "gemini",
     "messages": 57,
     "model": "gemini-2.5-pro",
@@ -1559,7 +1559,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_d25524627a0d49268649",
+      "id": "gm_cf8d698b3f544c229d21",
       "input": {
        "content": "# AP Duplicate Invoice Check Report — Payment Run 2026-10-07\n\n**Payment Run File:** `F110_payment_proposal_2026-10-07.csv`  \n**Run Date:** 2026-10-07  \n**Checked File:** `F110_payment_proposal_2026-10-07_checked.csv`  \n\n---\n\n## Executive Summary\n\nThe proposed payment run `PR-20261007-01` of 7 October 2026 was reconciled against the AP ledger (`ap_demo_test`) and evaluated against duplicate invoice tests A through E over a 180-day lookback window.\n\n- **Proposed:** 145 lines totalling **₹4,55,73,702.91**\n- **Removed:** 14 lines totalling **₹55,49,752.19**\n- **Left to Pay:** 131 lines totalling **₹4,00,23,950.72**\n- **New Invoices Held:** **0** (₹0.00) — All 10 invoices requiring holds are already on payment hold in the AP ledger.\n- **Already on Hold:** 10 invoices totalling **₹28,74,509.24**\n- **For Review (Test E):** 2 invoices totalling **₹10,97,472.94** (retained in run; flagged for analyst review)\n- **To Recover (Paid Twice in Ledger):** 1 invoice totalling **₹2,49,222.86**\n\n---\n\n## Run Totals\n\n| Category | Line Count | Value (INR) |\n| :--- | :--- | :--- |\n| **Proposed** | 145 | ₹4,55,73,702.91 |\n| **Removed** | 14 | ₹55,49,752.19 |\n| **Left to Pay** | 131 | ₹4,00,23,950.72 |\n| **Held (New)** | 0 | ₹0.00 |\n\n---\n\n## Remove from This Run\n\nFourteen lines were identified during reconciliation and duplicate testing that must not be paid. These have been dropped from the checked payment file `F110_payment_proposal_2026-10-07_checked.csv`.\n\n| Row No | Document No | Vendor | Vendor Name | Reference | Invoice Date | Amount (INR) | Reason for Removal |\n| :---: | :---: | :---: | :--- | :--- | :---: | :---: | :--- |\n| 13 | 1517 | V1003 | Nirmal Steel Traders | INV-1893 | 2026-08-20 | ₹9,66,191.80 | Amount differs from ledger (file: ₹9,66,191.80, ledger: ₹9,57,191.80; ledger stands, propose again) |\n| 28 | 1589 | V1007 | Sai Krupa Electricals | TAX/1599 | 2026-09-05 | ₹16,201.93 | Already paid in ledger |\n| 29 | 1633 | V1007 | Sai Krupa Electricals | TAX/1550 | 2026-09-01 | ₹86,764.93 | Already on payment hold (Suspected duplicate of invoice 1551, test D) |\n| 43 | 1518 | V1012 | Rathi Polymers Pvt Ltd | TAX/542 | 2026-08-21 | ₹14,14,399.22 | Same document listed more than once in file (second occurrence; keeping row 42) |\n| 44 | 1702 | V1012 | Rathi Polymers Pvt Ltd | RP/26/4410 | 2026-09-26 | ₹2,78,450.00 | Document number not in ledger (possible fictitious invoice) |\n| 45 | 1375 | V1013 | Om Sai Security Services | INV/2627/256 | 2026-06-24 | ₹1,80,860.71 | Already on payment hold (Suspected duplicate of invoice 1297, test B) |\n| 54 | 1547 | V1015 | Hindustan Tools & Fasteners | INV2644 | 2026-08-18 | ₹1,05,537.94 | Already on payment hold (Suspected duplicate of invoice 1487, test B) |\n| 74 | 1561 | V1019 | Evergreen Canteen Services | INV/26-27/876 | 2026-09-01 | ₹2,53,778.11 | Vendor bank account differs from master (file: 7731, master: 5209) and already on hold |\n| 109 | 1441 | V1028 | Royal Fabricators | BL451 | 2026-07-15 | ₹8,43,889.19 | Already on payment hold (Suspected duplicate of invoice 1379, test A) |\n| 113 | 1396 | V1029 | Silverline Insurance Brokers | INVBL1083 | 2026-07-06 | ₹1,60,189.18 | Already on payment hold (Suspected duplicate of invoice 1350, test B) |\n| 114 | 1406 | V1029 | Silverline Insurance Brokers | BL1078 | 2026-07-08 | ₹2,38,074.43 | Already on payment hold (Suspected duplicate of invoice 1357, test A) |\n| 123 | 1514 | V1031 | Vishwakarma Engineering Works | 2507 | 2026-08-08 | ₹3,06,786.05 | Already on payment hold (Suspected duplicate of invoice 1450, test A) |\n| 144 | 1407 | V1039 | Apex Packaging Solutions Pvt. Ltd. | APS/7688 | 2026-07-10 | ₹3,14,349.03 | Already on payment hold (Suspected duplicate of invoice 1359, test C) |\n| 145 | 1479 | V1039 | Apex Packaging Solutions Pvt. Ltd. | APS/7594 | 2026-07-31 | ₹3,84,279.67 | Already on payment hold (Suspected duplicate of invoice 1424, test C) |\n\n---\n\n## Held (New Holds)\n\n*No new payment holds placed.*\n\n**Reason:** All 10 invoices identified as duplicates (tests A–D) or bank-account mismatches are already flagged with `payment_hold = true` in the AP ledger, each with its existing hold reason recorded. Per procedure, an invoice already on hold is never held again. The hold list for new database updates is therefore empty.\n\n---\n\n## Already on Hold\n\nTen invoices in the proposal file are already under active payment hold in the AP ledger:\n\n| Duplicate ID | Original ID | Vendor | Duplicate Ref | Original Ref | Duplicate Date | Original Date | Amount (INR) | Test / Reason | Status |\n| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- | :---: |\n| 1375 | 1297 | V1013 Om Sai Security Services | INV/2627/256 | INV/26-27/256 | 2026-06-24 | 2026-06-24 | ₹1,80,860.71 | Test B (Number keyed differently) | Approved / Paid |\n| 1396 | 1350 | V1029 Silverline Insurance Brokers | INVBL1083 | BL1083 | 2026-07-06 | 2026-07-06 | ₹1,60,189.18 | Test B (Number keyed differently) | Approved / Paid |\n| 1406 | 1357 | V1029 Silverline Insurance Brokers | BL1078 | BL1078 | 2026-07-08 | 2026-07-08 | ₹2,38,074.43 | Test A (Exact match) | Approved / Paid |\n| 1407 | 1359 | V1039 Apex Packaging Solutions Pvt. Ltd. | APS/7688 | APS/7688 | 2026-07-10 | 2026-07-10 | ₹3,14,349.03 | Test C (Duplicate vendor record V1002/V1039) | Approved / Paid |\n| 1441 | 1379 | V1028 Royal Fabricators | BL451 | BL451 | 2026-07-15 | 2026-07-15 | ₹8,43,889.19 | Test A (Exact match) | Approved / Paid |\n| 1479 | 1424 | V1039 Apex Packaging Solutions Pvt. Ltd. | APS/7594 | APS/7594 | 2026-07-31 | 2026-07-31 | ₹3,84,279.67 | Test C (Duplicate vendor record V1002/V1039) | Approved / Paid |\n| 1514 | 1450 | V1031 Vishwakarma Engineering Works | 2507 | 2507 | 2026-08-08 | 2026-08-08 | ₹3,06,786.05 | Test A (Exact match) | Approved / Paid |\n| 1547 | 1487 | V1015 Hindustan Tools & Fasteners | INV2644 | 2644 | 2026-08-18 | 2026-08-18 | ₹1,05,537.94 | Test B (Number keyed differently) | Approved / Paid |\n| 1561 | — | V1019 Evergreen Canteen Services | INV/26-27/876 | — | 2026-09-01 | — | ₹2,53,778.11 | Bank account mismatch (upload: 7731, ledger: 5209) | Approved |\n| 1633 | 1551 | V1007 Sai Krupa Electricals | TAX/1550 | TAX/1550 | 2026-09-01 | 2026-09-01 | ₹86,764.93 | Test D (Amount keyed wrongly: ₹86,764.93 vs ₹87,664.93) | Approved / Paid |\n\n*Total value already on hold:* **₹28,74,509.24**\n\n---\n\n## For Review (Test E)\n\nPer review rules, Test E pairs (same vendor, same amount, different digits, 0–5 days apart) are kept in the payment run and flagged for AP analyst verification.\n\n| Duplicate ID | Original ID | Vendor | Duplicate Ref | Original Ref | Duplicate Date | Original Date | Amount (INR) | Gap | Status |\n| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |\n| 1558 | 1548 | V1028 Royal Fabricators | BL545 | BL445 | 2026-08-30 | 2026-08-28 | ₹4,14,915.31 | 2 days | Approved |\n| 1540 | 1523 | V1031 Vishwakarma Engineering Works | 2628 | 2504 | 2026-08-25 | 2026-08-23 | ₹682,557.63 | 2 days | Approved |\n\n*Total value for review:* **₹10,97,472.94**\n\n---\n\n## To Recover (Both Invoices Paid in Ledger)\n\nDuplicate pair identified in the ledger within the 180-day window where both invoices were already paid:\n\n| Duplicate ID | Original ID | Vendor | Duplicate Ref | Original Ref | Duplicate Date | Original Date | Amount (INR) | Test | Status |\n| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- | :---: |\n| 1281 | 1242 | V1027 Indus Telecom Services | INV-346 | INV-346 | 2026-06-06 | 2026-06-06 | ₹2,49,222.86 | Test A (Exact match) | Paid / Paid |\n\n*Action:* Request a refund or credit note of **₹2,49,222.86** from Indus Telecom Services.\n\n---\n\n## Unsettled Items and Escalations\n\n1. **Treasury Escalation (Bank Detail Mismatch):** Row 74 (Invoice 1561, Evergreen Canteen Services, ₹2,53,778.11). Bank account in proposal (`7731`) differs from vendor master (`5209`). Escalate to Treasury immediately for bank fraud verification.\n2. **Fictitious Invoice Investigation:** Row 44 (Document 1702, Rathi Polymers Pvt Ltd, ₹2,78,450.00). Document number does not exist in the AP ledger. Investigate with procurement/AP originators.\n3. **Ledger Discrepancy:** Row 13 (Invoice 1517, Nirmal Steel Traders, proposed ₹9,66,191.80 vs ledger ₹9,57,191.80). Proposal should be corrected to ledger amount and re-proposed in the next run.\n",
        "filename": "payment_run_check_2026-10-07.md"
@@ -1591,7 +1591,7 @@
    },
    "request": {
     "canonical": "sha256:bc0a99e6d76f5f4e4bbd683c33cf045c6cf4890c92a0127e2a5c2168805f4ac7",
-    "digest": "sha256:8a03ebf203bca79fc3595315bfb2f4cd73ce3507b084bf4b4a5f1be4c4666cf6",
+    "digest": "sha256:9c5bb04f1bbba86902a0742098708d55584556efea4339553904fcd5321fbbe9",
     "engine": "gemini",
     "messages": 59,
     "model": "gemini-2.5-pro",
@@ -1612,7 +1612,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_6a483ec5e1d5451c8011",
+      "id": "gm_d82f886f59d5454e9068",
       "input": {
        "document": "F110_payment_proposal_2026-10-07.csv",
        "sql": "SELECT \n  dup.invoice_id AS duplicate_id,\n  orig.invoice_id AS original_id,\n  dup.vendor_id || ' - ' || v.name AS vendor,\n  dup.invoice_number AS duplicate_ref,\n  orig.invoice_number AS original_ref,\n  dup.invoice_date AS duplicate_date,\n  dup.amount AS amount,\n  CASE \n    WHEN dup.invoice_id = 1561 THEN 'Bank account mismatch (upload: 7731, master: 5209)'\n    ELSE substring(dup.hold_reason from 'test [A-E]')\n  END AS test_or_reason,\n  dup.status AS payment_status\nFROM invoices dup\nJOIN vendors v ON dup.vendor_id = v.vendor_id\nLEFT JOIN invoices orig ON (dup.hold_reason LIKE '%invoice ' || orig.invoice_id || '%')\nWHERE dup.invoice_id IN (1375, 1396, 1406, 1407, 1441, 1479, 1514, 1547, 1561, 1633)\nORDER BY dup.invoice_id"
@@ -1644,7 +1644,7 @@
    },
    "request": {
     "canonical": "sha256:91dcc2130a9e7d6b9d6b598fe85189ed19344e455119f891f99f9d4d6568dcbe",
-    "digest": "sha256:ffb64b649d475086076131ae0bbb066694690d8f3ab6418d4925922877baea88",
+    "digest": "sha256:7e4fcf05ab1d25309902f650af81bf3dac95e4d12ab359cfe098c9e2674f0286",
     "engine": "gemini",
     "messages": 61,
     "model": "gemini-2.5-pro",
@@ -1665,7 +1665,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_d6c0c2ab8a2e43bb90ec",
+      "id": "gm_dd911af5ce644f4bbe78",
       "input": {
        "actions": [
         {
@@ -2639,7 +2639,7 @@
    },
    "request": {
     "canonical": "sha256:6cfcf60135be089a59fdb8579a06e77a7d39e88a33a761eaa14060c864e55358",
-    "digest": "sha256:27ffcea5a1a806e3365d79b7c82a99e858bddaa2520331b8c24fb1d3fbb8c994",
+    "digest": "sha256:e2bf9f0363a3a03fdaa1d2547bc195e0350f4d951b6904cfcfc73fbd8dedceb3",
     "engine": "gemini",
     "messages": 63,
     "model": "gemini-2.5-pro",
@@ -2660,7 +2660,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_163b5a12294c497a80ee",
+      "id": "gm_28b9a82e891a4a5f941e",
       "input": {
        "sql": "SELECT \n  i2.invoice_id AS duplicate_id,\n  i1.invoice_id AS original_id,\n  i2.vendor_id || ' - ' || v.name AS vendor,\n  i2.invoice_number AS invoice_ref,\n  i1.invoice_date AS original_date,\n  i2.invoice_date AS duplicate_date,\n  i2.amount AS amount_to_recover,\n  'Test A (Exact match; both paid)' AS duplicate_reason\nFROM invoices i1\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id\n  AND i1.invoice_id < i2.invoice_id\n  AND i1.amount = i2.amount\n  AND i1.invoice_number = i2.invoice_number\nJOIN vendors v ON i1.vendor_id = v.vendor_id\nWHERE i1.invoice_id = 1242 AND i2.invoice_id = 1281"
       },
@@ -2690,7 +2690,7 @@
    },
    "request": {
     "canonical": "sha256:bb94f52ecfdf440eec46833ee76029dda5a47d7e535afded429adc0f50d9d54e",
-    "digest": "sha256:ca489c1401cf3bdb9d06a8e02518b7c622ef7d04400f0c5372f955572221ae26",
+    "digest": "sha256:0cd44e5c975d36621fdf95f69ebb49711b11226ef52cf19a0b7ae592a683a1e0",
     "engine": "gemini",
     "messages": 65,
     "model": "gemini-2.5-pro",
@@ -2711,7 +2711,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_3b951fb46b434778a327",
+      "id": "gm_25e45d758252400fa6e4",
       "input": {
        "sql": "SELECT \n  i2.invoice_id AS duplicate_id,\n  i1.invoice_id AS original_id,\n  i2.vendor_id || ' - ' || v.name AS vendor,\n  i2.invoice_number AS invoice_ref,\n  i1.invoice_date AS original_date,\n  i2.invoice_date AS duplicate_date,\n  i2.amount AS amount_to_recover,\n  'Test A (Exact match, both paid)' AS duplicate_reason\nFROM invoices i1\nJOIN invoices i2 ON i1.vendor_id = i2.vendor_id\n  AND i1.invoice_id < i2.invoice_id\n  AND i1.amount = i2.amount\n  AND i1.invoice_number = i2.invoice_number\nJOIN vendors v ON i1.vendor_id = v.vendor_id\nWHERE i1.invoice_id = 1242 AND i2.invoice_id = 1281"
       },
@@ -2741,7 +2741,7 @@
    },
    "request": {
     "canonical": "sha256:e2de09775bbaab523557b4b22a0833b01da6e5f58e1f3f8384b1e4dc03be6092",
-    "digest": "sha256:2ba04e82f1beb3285437d415a8d993569a27250ef56986a06ac09de86c53ac5b",
+    "digest": "sha256:22b22902e934d2cbac7baa9ebb398a2ace799d043cb7d4956f8f3876e7f74bc6",
     "engine": "gemini",
     "messages": 67,
     "model": "gemini-2.5-pro",
@@ -2762,7 +2762,7 @@
    "reply": {
     "content": [
      {
-      "id": "gm_de960a8f5c664ad985fd",
+      "id": "gm_5dfb8b55b18946738617",
       "input": {
        "actions": [
         {
@@ -3812,7 +3812,7 @@
    },
    "request": {
     "canonical": "sha256:087d3dd758f18d38dc70792b94859b3365f925c0e75064c55703ccb7e2fd0617",
-    "digest": "sha256:13b6634a9eee739fd5fc7b5f3a47ef1b174333bf79695e86518bd7a9e700d42d",
+    "digest": "sha256:22d56f483a518a7700587ac058f5546a5505cc1ce19ae444b9881975bca718e1",
     "engine": "gemini",
     "messages": 69,
     "model": "gemini-2.5-pro",
@@ -3853,7 +3853,7 @@
    },
    "request": {
     "canonical": "sha256:4a4bd83737dcf94ddeb9c50ae78a645d6fe2964178959a4393dc19206729cc83",
-    "digest": "sha256:96f9082e14cb781f2c4ed0b691029490eacde7134f778282fc2e334cbdd6a732",
+    "digest": "sha256:93c7b3b68fc965eb6f2ab3bc573845617e0be209cf91200a12b00aa8a9065ad9",
     "engine": "gemini",
     "messages": 71,
     "model": "gemini-2.5-pro",
@@ -3893,7 +3893,7 @@
    },
    "request": {
     "canonical": "sha256:856cc0649a6b8720dccff06596eeb86ddd0113375568ff57031c5ee56596e8dc",
-    "digest": "sha256:1c9d3e75663fd38860c68f1567d089a1045514d7c1d356f0c50855172e86da08",
+    "digest": "sha256:0d270c51c208cf68619daf51253e3c8837fe55a6b803b8fd63a9de81293a2124",
     "engine": "gemini",
     "messages": 73,
     "model": "gemini-2.5-pro",
@@ -3914,8 +3914,8 @@
  "from": "run 3c1fb590-fda2-4b80-92c9-372718c3b873",
  "model": "gemini-2.5-pro",
  "provider": "gemini",
- "recorded_at": "2026-12-14T04:57:13.150890+00:00",
- "run": "c2a7963f-a038-499b-8816-f6caf1463c60",
+ "recorded_at": "2026-12-14T05:51:57.993729+00:00",
+ "run": "2f89c89a-143b-4154-bbfc-32204e859d05",
  "runtime": "classic",
  "scripted": true
 }
