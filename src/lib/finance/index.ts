@@ -31,7 +31,14 @@ export type Persona = {
   id: string; name: string; role: string; avatar: string; focus: string;
   metrics: string[]; insights: { text: string; level: Level }[];
   /** Optional headings for the instrument panel; together they hold the same metrics. */
-  metricGroups?: { label: string; metrics: string[]; /** All the group's tiles on one line. */ oneLine?: boolean }[];
+  metricGroups?: {
+    label: string;
+    metrics: string[];
+    /** All the group's tiles on one line. */
+    oneLine?: boolean;
+    /** With oneLine: at most this many tiles per line once "Read more" shows them all. */
+    perLine?: number;
+  }[];
   /** The cockpit copilot's example question, and the answers it gives. */
   ask: string; answers: string[];
 };

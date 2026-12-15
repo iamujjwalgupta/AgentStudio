@@ -76,7 +76,7 @@ export const NEWS_BY_PERSONA = {
       { tag: 'Regulatory', text: 'Energy-efficiency norms tightened for industrial motors', meta: 'BEE · 2 weeks ago' },
     ],
   ),
-  ops: tabs(
+  'ops-p2p': tabs(
     [
       { tag: 'Ops', text: 'New automated AP workflow live across <b>3 plants</b>', meta: 'Finance Transformation · 2 days ago' },
       { tag: 'GBS', text: 'Shared-services centre adds a second shift for invoice processing', meta: 'GBS · 4 days ago' },
@@ -84,7 +84,7 @@ export const NEWS_BY_PERSONA = {
     ],
     [
       { tag: 'Peer', text: 'Peer GBS reaches <b>80%</b> touchless invoice processing', meta: 'GBS network · 3 days ago' },
-      { tag: 'Benchmark', text: 'Median DSO for export manufacturers at <b>54 days</b>', meta: 'Working-capital study · 1 week ago' },
+      { tag: 'Practice', text: 'Dynamic-discounting platforms report <b>2x</b> early-payment uptake', meta: 'Analyst note · 1 week ago' },
       { tag: 'Practice', text: 'AI invoice capture accuracy crosses 95% in industry trials', meta: 'Analyst note · 5 days ago' },
     ],
     [
@@ -95,6 +95,28 @@ export const NEWS_BY_PERSONA = {
     [
       { tag: 'Regulatory', text: 'MSME 45-day payment rule: disclosure checks tightened', meta: 'MSME Ministry · 3 days ago' },
       { tag: 'Regulatory', text: 'TReDS onboarding mandated for more buyer segments', meta: 'RBI · 1 week ago' },
+      { tag: 'Regulatory', text: 'TDS on purchase of goods: threshold clarification issued', meta: 'CBDT · 2 weeks ago' },
+    ],
+  ),
+  'ops-o2c': tabs(
+    [
+      { tag: 'Ops', text: 'Customer self-service portal live for the <b>top 200</b> accounts', meta: 'Order-to-Cash · 3 days ago' },
+      { tag: 'Ops', text: 'Cash-application bot now matches <b>88%</b> of receipts automatically', meta: 'Finance Transformation · 1 week ago' },
+      { tag: 'Credit', text: 'Credit policy refresh approved for export distributors', meta: 'Credit Committee · 5 days ago' },
+    ],
+    [
+      { tag: 'Benchmark', text: 'Median DSO for export manufacturers at <b>54 days</b>', meta: 'Working-capital study · 1 week ago' },
+      { tag: 'Peer', text: 'Peer reports <b>96%</b> electronic receipts after a business-UPI rollout', meta: 'Industry tracker · 4 days ago' },
+      { tag: 'Practice', text: 'Collections analytics cuts dispute cycle time by a third in industry pilots', meta: 'Analyst note · 1 week ago' },
+    ],
+    [
+      { tag: 'Global', text: 'Trade-credit insurers flag rising payment delays in Europe', meta: 'Credit insurer report · 3 days ago' },
+      { tag: 'Global', text: 'Cross-border instant-payment links expand across ASEAN', meta: 'Payments tracker · 6 days ago' },
+      { tag: 'Global', text: 'US importers stretch payment terms by an average of <b>4 days</b>', meta: 'Trade survey · 2 weeks ago' },
+    ],
+    [
+      { tag: 'Regulatory', text: 'e-Invoicing threshold lowered: more B2B invoices need an IRN', meta: 'GSTN · 1 week ago' },
+      { tag: 'Regulatory', text: 'Export-proceeds realisation window clarified under FEMA', meta: 'RBI · 2 weeks ago' },
       { tag: 'Regulatory', text: 'e-Way Bill validity rules revised for over-dimensional cargo', meta: 'GSTN · 2 weeks ago' },
     ],
   ),

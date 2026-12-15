@@ -149,6 +149,7 @@ a.fin-tile:hover, a.fin-tile:focus-visible { border-color: var(--link); box-shad
 .fin-tile-target b { font-weight: 600; color: var(--muted-2); }
 /* An instrument panel split into headed groups (the Ops cockpit). */
 .fin-tile-group + .fin-tile-group { margin-top: 18px; }
+.fin-more { display: flex; justify-content: center; margin-top: 14px; }
 .fin-tile-group-head { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 /* Too narrow for a whole group on one line: its tiles wrap again. */
 @media (max-width: 1280px) {

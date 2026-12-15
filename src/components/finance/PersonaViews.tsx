@@ -18,7 +18,7 @@ export function PersonasView() {
       <FinHead
         eyebrow="Finance"
         title="Finance personas"
-        sub="Six finance leadership roles, each with a cockpit of the metrics they own and the actions waiting on them. Open a cockpit to see live signals, or go straight to the open actions."
+        sub="Seven finance leadership roles, each with a cockpit of the metrics they own and the actions waiting on them. Open a cockpit to see live signals, or go straight to the open actions."
       />
 
       <div className="fin-grid fin-grid-3">
@@ -110,19 +110,38 @@ function ActionRows({ persona }: { persona: Persona }) {
   );
 }
 
+// The combined P2P+O2C ops persona was split in two; its old links open the P2P cockpit.
+const RENAMED: Record<string, string> = { ops: "ops-p2p" };
+
 function findPersona(id: string) {
-  return PERSONAS.find((p) => p.id === id) || null;
+  const key = RENAMED[id] ?? id;
+  return PERSONAS.find((p) => p.id === key) || null;
 }
+
+/** Tiles shown on a cockpit before "Read more". */
+const TILE_LIMIT = 6;
 
 /* ── Cockpit ─────────────────────────────────────────────────────────────── */
 
 export function CockpitView({ personaId }: { personaId: string }) {
   const persona = findPersona(personaId);
-  const newsTabs = newsFor(personaId);
+  const newsTabs = newsFor(persona?.id ?? personaId);
   const [tab, setTab] = useState(newsTabs[0]?.id);
+  const [allTiles, setAllTiles] = useState(false);
   if (!persona) return <MissingPersona />;
   const actions = ACTION_LIBRARY[persona.id] || [];
   const news = newsTabs.find((t) => t.id === tab) || newsTabs[0];
+
+  // The first TILE_LIMIT tiles, in group order, unless "Read more" is open.
+  let room = allTiles ? Infinity : TILE_LIMIT;
+  const groups = (persona.metricGroups ?? [{ label: "", metrics: persona.metrics }])
+    .map((g) => {
+      const metrics = g.metrics.slice(0, Math.max(room, 0));
+      room -= metrics.length;
+      return { ...g, metrics };
+    })
+    .filter((g) => g.metrics.length);
+  const hidden = persona.metrics.length - groups.reduce((n, g) => n + g.metrics.length, 0);
 
   return (
     <div className="page fin">
@@ -144,25 +163,24 @@ export function CockpitView({ personaId }: { personaId: string }) {
           <h2>Instrument panel</h2>
           <span className="fin-count">{persona.metrics.length} metrics · select one to drill in</span>
         </div>
-        {persona.metricGroups ? (
-          persona.metricGroups.map((g) => (
-            <div key={g.label} className="fin-tile-group">
-              <h3 className="fin-tile-group-head">{g.label}</h3>
-              <div
-                className={`fin-tiles${g.oneLine ? " fin-tiles-fixed" : ""}`}
-                style={g.oneLine ? { gridTemplateColumns: `repeat(${g.metrics.length}, minmax(0, 1fr))` } : undefined}
-              >
-                {g.metrics.map((m) => (
-                  <MetricTile key={m} metricId={m} personaId={persona.id} />
-                ))}
-              </div>
+        {groups.map((g) => (
+          <div key={g.label || "all"} className="fin-tile-group">
+            {g.label && <h3 className="fin-tile-group-head">{g.label}</h3>}
+            <div
+              className={`fin-tiles${g.oneLine ? " fin-tiles-fixed" : ""}`}
+              style={g.oneLine ? { gridTemplateColumns: `repeat(${Math.min(g.metrics.length, g.perLine ?? Infinity)}, minmax(0, 1fr))` } : undefined}
+            >
+              {g.metrics.map((m) => (
+                <MetricTile key={m} metricId={m} personaId={persona.id} />
+              ))}
             </div>
-          ))
-        ) : (
-          <div className="fin-tiles">
-            {persona.metrics.map((m) => (
-              <MetricTile key={m} metricId={m} personaId={persona.id} />
-            ))}
+          </div>
+        ))}
+        {persona.metrics.length > TILE_LIMIT && (
+          <div className="fin-more">
+            <button className="btn btn-sm" onClick={() => setAllTiles((v) => !v)} aria-expanded={allTiles}>
+              {allTiles ? "Show less" : `Read more · ${hidden} more metric${hidden === 1 ? "" : "s"}`}
+            </button>
           </div>
         )}
       </section>
