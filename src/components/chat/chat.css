@@ -72,7 +72,7 @@
   flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; color: #fff;
   background: linear-gradient(135deg, #00338d, #1e49e2); box-shadow: 0 6px 14px -8px rgba(0, 51, 141, .9);
 }
-.ch-avatar.lg { width: 36px; height: 36px; border-radius: 11px; }
+.ch-avatar-lg { width: 36px; height: 36px; border-radius: 11px; }
 
 .ch-thread { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
 .ch-col { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 28px; box-sizing: border-box; }

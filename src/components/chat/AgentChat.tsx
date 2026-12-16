@@ -325,7 +325,7 @@ export default function AgentChat({
 
       <section className="ch-main">
         <header className="ch-head">
-          <span className="ch-avatar lg"><SparkIcon size={16} /></span>
+          <span className="ch-avatar ch-avatar-lg"><SparkIcon size={16} /></span>
           <div className="grow">
             <h1>{agent.name}</h1>
             <div className="ch-head-meta">
