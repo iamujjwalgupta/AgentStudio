@@ -6,12 +6,19 @@ behind the platform's own model, tool and record layers. Design:
 
 ## Status
 
-This code was **proven in Phase 0 but is not yet production code.** Each file has a verdict in
-`docs/adr/evidence/spike-code-triage.md`:
-- `sessions.py`, `project.py`, `compile.py` and the conversion in `llm.py` are hardened in
-  Phase 2;
-- `runtime.py`, `actions.py`, `tools.py` and `state.py` are rewritten against the ADR-005
-  interface and the shared action log (Phases 1b and 2).
+The runtime core is production code (workstream A). An ADK run has classic's guarantees:
+- **Action log.** Every side-effecting call goes through the shared action layer
+  (`app/engine/actions.perform`) under the per-call idempotency classes. ADK runs always log.
+- **Recovery.** An ADK run started with `ACTION_LOG_ENABLED` on is `runs.resumable`. The
+  recovery worker carries it on from its stored session after a crash, a hand-back or an
+  answered outcome check. A call that cannot be repeated waits for an outcome check, or
+  fails closed.
+- **Lease.** The lease is checked before every model call, every tool call and every event
+  saved. A worker that lost the run writes nothing more.
+- **Cancel.** Cancel stops the run at its next step boundary.
+
+Still classic-only, or not yet built: team (swarm) runs, the governance plugin (workstream
+B), and multi-agent and A2A on ADK (workstream G).
 
 ## Installed, but off
 
