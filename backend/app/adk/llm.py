@@ -156,6 +156,9 @@ class PlatformLlm(BaseLlm):
     ) -> AsyncGenerator[LlmResponse, None]:
         r = self._run
         deps = r.deps
+        # A step boundary, as in classic: the lease is renewed while this worker holds the run,
+        # and a run someone cancelled stops before its next model call.
+        await r.hold()
         # Checked before every model call, as in classic.
         async with deps.session() as s:
             await assert_within_limits(s, deps.secret, r.org_id, r.engine, r.agent_id)

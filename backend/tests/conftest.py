@@ -156,6 +156,14 @@ class Seed:
                     {"o": org},
                 )
                 await c.execute(text("delete from documents where org_id = cast(:o as uuid)"), {"o": org})
+                # An ADK run's session is keyed by the run's id (no reference to it).
+                await c.execute(
+                    text(
+                        "delete from adk_sessions"
+                        " where id in (select id::text from runs where org_id = cast(:o as uuid))"
+                    ),
+                    {"o": org},
+                )
                 await c.execute(text("delete from runs where org_id = cast(:o as uuid)"), {"o": org})
                 # Conversations name the person they belong to.
                 await c.execute(text("delete from chats where org_id = cast(:o as uuid)"), {"o": org})

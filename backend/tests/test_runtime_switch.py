@@ -51,16 +51,20 @@ def test_off_unless_switched_on():
 def fake_adk(monkeypatch):
     """Stands in for app.adk.runtime, recording what it was asked to run."""
     calls: list[tuple[str, str]] = []
+    owners: list[str | None] = []
 
-    async def execute(deps: Any, run: dict[str, Any], user: dict[str, Any]) -> None:
+    async def execute(deps: Any, run: dict[str, Any], user: dict[str, Any], owner: str | None = None) -> None:
         calls.append(("execute", run["id"]))
+        owners.append(owner)
 
-    async def resume(deps: Any, run: dict[str, Any], user: dict[str, Any]) -> None:
+    async def resume(deps: Any, run: dict[str, Any], user: dict[str, Any], owner: str | None = None) -> None:
         calls.append(("resume", run["id"]))
+        owners.append(owner)
 
     module = types.ModuleType("app.adk.runtime")
     module.execute = execute  # type: ignore[attr-defined]
     module.resume = resume  # type: ignore[attr-defined]
+    module.owners = owners  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "app.adk.runtime", module)
     return calls
 
@@ -119,6 +123,12 @@ async def test_switched_on_an_adk_run_goes_to_the_adk_runtime(seed, fake_adk):
     paused, _ = await _run(seed, "awaiting_approval", {**SPEC, "runtime": "adk"})
     await orchestrator.resume_after_approvals(_deps(seed, True), paused, user)
     assert fake_adk == [("execute", run), ("resume", paused)]
+    # Each is handed the claim it runs under: the lease owner the orchestrator wrote.
+    owners = sys.modules["app.adk.runtime"].owners  # type: ignore[attr-defined]
+    for run_id, owner in zip((run, paused), owners, strict=True):
+        assert owner
+        [(held,)] = await seed.sql("select lease_owner::text from runs where id = cast(:r as uuid)", r=run_id)
+        assert held == owner
 
 
 @needs_db

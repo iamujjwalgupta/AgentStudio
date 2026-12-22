@@ -53,7 +53,10 @@ def tool_row(name: str, args: Any, response: dict[str, Any]) -> dict[str, Any]:
         "tool": name,
         "title": step.get("title") or name,
         "input": step.get("input", args),
-        "output": response.get("result") if ok else {"error": response.get("_message", response.get("error"))},
+        # An answer from the action log is recorded as classic records it ({"recorded": ...}).
+        "output": (step["output"] if "output" in step else response.get("result"))
+        if ok
+        else {"error": response.get("_message", response.get("error"))},
         "status": "ok" if ok else "error",
         "duration_ms": step.get("ms") or 0,
     }

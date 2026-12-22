@@ -17,9 +17,11 @@ RECOVERY_INTERVAL_SECONDS and carries each on:
     awaiting_outcome_check,         resume_after_outcome_check(), or stop_at_outcome_check()
       the check answered              when the answer was "stop"
 
-Only runs.resumable runs: started by this engine with the action log on, classic runtime,
-not a team run. Runs the legacy Next.js app starts on a shared database are never touched
-(Decision 6), nor runs from before the log was on (their last turn may not be saved).
+Only runs.resumable runs: started by this engine with the action log on, not a team run,
+on either runtime (an ADK run carries on from its stored session, app/adk/runtime.py; while
+ADK_RUNTIME_ENABLED is off, one is failed with the reason rather than carried on). Runs the
+legacy Next.js app starts on a shared database are never touched (Decision 6), nor runs from
+before the log was on (their last turn may not be saved).
 Recovery runs only while ACTION_LOG_ENABLED is on.
 
 Parents and children (invoke_agent): a child whose parent is still running is left to its

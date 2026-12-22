@@ -1,13 +1,14 @@
-"""PlatformSessionService: ADK sessions in the platform's Postgres (ADR-002 §2.5; Spike 2).
+"""PlatformSessionService: ADK sessions in the platform's Postgres (ADR-002 §2.5).
 
-A session is a run's (session id = run id). Each event ADK appends is written at once,
-as JSON, so a run paused for approval, or stopped by a crash, carries on in another
-process from exactly what was stored.
+A session is a run's (session id = run id; tables adk_sessions and adk_events, migration
+0006). Each event ADK appends is written at once, as JSON, so a run paused for approval, or
+stopped by a crash, carries on in another process from exactly what was stored.
 
-Spike-quality: the tables (adk_sessions, adk_events) are created by phase0.setup_lighthouse
-in the test database only; in Phase 1 they come from an Alembic migration. App- and
-user-scoped state ("app:", "user:") is not kept apart from session state; the platform's
-agents do not use ADK state.
+Fenced by the run's lease: given the worker's lease owner, an event is written only while
+that worker still holds the run (runs.lease_owner). A worker that stalled past its lease and
+lost the run to another raises LeaseLost instead of writing into the session the new worker
+is carrying on. App- and user-scoped state ("app:", "user:") is not kept apart from session
+state; the platform's agents do not use ADK state.
 """
 
 import time
@@ -19,6 +20,7 @@ from google.adk.sessions import BaseSessionService, Session
 from google.adk.sessions.base_session_service import GetSessionConfig, ListSessionsResponse
 
 from app.engine.context import Deps
+from app.engine.orchestrator import LeaseLost
 from app.export.js import stringify
 
 
@@ -27,8 +29,10 @@ def dump(event: Event) -> dict[str, Any]:
 
 
 class PlatformSessionService(BaseSessionService):
-    def __init__(self, deps: Deps):
+    def __init__(self, deps: Deps, owner: str | None = None):
         self._deps = deps
+        # The worker's claim on the run whose session this is: events are written under it.
+        self._owner = owner
 
     async def create_session(
         self,
@@ -39,9 +43,11 @@ class PlatformSessionService(BaseSessionService):
         session_id: str | None = None,
     ) -> Session:
         sid = session_id or str(uuid.uuid4())
+        # A run carried on before its first event was written already has its session.
         await self._deps.q(
             """insert into adk_sessions (id, app_name, user_id, state)
-               values (:id, :app, :user, cast(:state as jsonb))""",
+               values (:id, :app, :user, cast(:state as jsonb))
+               on conflict (id) do nothing""",
             id=sid,
             app=app_name,
             user=user_id,
@@ -116,14 +122,31 @@ class PlatformSessionService(BaseSessionService):
             return event
         event = await super().append_event(session, event)
         # Written before ADK moves on: what the run has done is never only in memory.
-        await self._deps.q(
-            """with e as (insert into adk_events (session_id, seq, event)
-                          values (:id, :seq, cast(:event as jsonb)))
-               update adk_sessions set state = cast(:state as jsonb), updated_at = now() where id = :id""",
-            id=session.id,
-            seq=len(session.events) - 1,
-            event=stringify(dump(event)),
-            state=stringify(session.state),
-        )
+        if self._owner is None:
+            await self._deps.q(
+                """with e as (insert into adk_events (session_id, seq, event)
+                              values (:id, :seq, cast(:event as jsonb)))
+                   update adk_sessions set state = cast(:state as jsonb), updated_at = now() where id = :id""",
+                id=session.id,
+                seq=len(session.events) - 1,
+                event=stringify(dump(event)),
+                state=stringify(session.state),
+            )
+        else:
+            written = await self._deps.one(
+                """with held as (select 1 from runs where id = cast(:run as uuid) and lease_owner = cast(:o as uuid)),
+                        e as (insert into adk_events (session_id, seq, event)
+                              select :id, :seq, cast(:event as jsonb) from held returning 1)
+                   update adk_sessions set state = cast(:state as jsonb), updated_at = now()
+                    where id = :id and exists (select 1 from e) returning 1 as written""",
+                id=session.id,
+                run=session.id,
+                o=self._owner,
+                seq=len(session.events) - 1,
+                event=stringify(dump(event)),
+                state=stringify(session.state),
+            )
+            if not written:
+                raise LeaseLost(session.id)
         session.last_update_time = event.timestamp
         return event

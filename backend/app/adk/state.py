@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.engine.actions import ActionUncertain
 from app.engine.context import Deps, ToolContext
 from app.llm.access import Access
 
@@ -38,13 +39,53 @@ class AdkRun:
     same_failures: int = 0
     # The ADK system instruction differed from the platform's (recorded, for the report).
     instruction_drift: str | None = None
-    # Spike 2. How a gated call pauses the run: ADK's tool confirmation, or the fallback (a
+    # How a gated call pauses the run: ADK's tool confirmation, or the fallback (a
     # long-running call the platform answers). Fixed for a run at its first pause.
     approval: str = "confirmation"
     dry_run: bool = False
     # Gated actions held in this pass (for the approvers' notice).
     held: list[str] = field(default_factory=list)
+    # This worker's claim on the run (runs.lease_owner): checked before every model call,
+    # every tool call, every saved event and every save, as in classic.
+    owner: str | None = None
+    # Side-effecting calls go through the action log (app/engine/actions.py).
+    log_actions: bool = True
+
+    async def hold(self) -> None:
+        """A step boundary: renews the lease while this worker still holds the run (else
+        LeaseLost), and stops a run someone cancelled (RunCancelled)."""
+        if self.owner:
+            from app.engine.orchestrator import _hold
+
+            await _hold(self.deps, self.run_id, self.owner)
 
 
 class RunStopped(Exception):
     """Ends an ADK run as failed, with classic's message."""
+
+
+class Interrupted(BaseException):  # noqa: N818 - not an error: the run stops where it is
+    """Stops an ADK run where it is, to be carried on later from its stored session. A
+    BaseException, as a crash is: ADK records an Exception raised by a tool as the
+    invocation's failure (an error event), after which the invocation cannot be resumed."""
+
+
+class PutDown(Interrupted):
+    """A call that cannot finish yet (actions.NotYet: a child run held by another worker):
+    the run is put down for recovery to take up again."""
+
+
+class Uncertain(Interrupted):
+    """A call that may already have happened and cannot safely be repeated (ActionUncertain),
+    with what the run needs to ask about it: the run is held for an outcome check, or fails
+    closed, as in classic (orchestrator._on_uncertain)."""
+
+    def __init__(
+        self, e: ActionUncertain, tool: str, call_id: str, args: Any, approval: dict[str, Any] | None = None
+    ) -> None:
+        super().__init__(str(e))
+        self.error = e
+        self.tool = tool
+        self.call_id = call_id
+        self.args = args
+        self.approval = approval

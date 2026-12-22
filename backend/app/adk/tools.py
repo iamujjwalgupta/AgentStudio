@@ -1,26 +1,31 @@
 """PlatformTool: a granted action as an ADK tool.
 
 The declaration is the platform's (definitions.json, via the registry); the call runs the
-same action code as classic (`ToolDef.run`), with the run's ToolContext. The response ADK
-keeps is the action's whole output ({"result": ...}) or its error ({"error": ...}), plus
-what the projector needs to record the step ("_step"). The model never reads "_step", and
-reads the output trimmed and masked as in classic (PlatformLlm, tool_result_content).
+same action code as classic (`ToolDef.run`), with the run's ToolContext, through the shared
+action layer (actions.carry_out: the action log, the per-call idempotency classes). The
+response ADK keeps is the action's whole output ({"result": ...}) or its error
+({"error": ...}), plus what the projector needs to record the step ("_step"). The model
+never reads "_step", and reads the output trimmed and masked as in classic (PlatformLlm,
+tool_result_content).
+
+Every call is a step boundary, as in classic: the lease is renewed while this worker still
+holds the run (LeaseLost otherwise) and a run someone cancelled stops here (RunCancelled).
 
 Classic's handling is kept: an action that fails is answered with its error; the same
 failing call a second time is told to change course; a fourth time ends the run.
 
-A gated action (Spike 2) is held for a person, as classic holds it: checked first (nobody
-is asked to approve what the platform would refuse), then the approvals row, the pending
-step and the audit entry (actions.request). The run pauses by one of two mechanisms:
+A gated action is held for a person, as classic holds it: checked first (nobody is asked to
+approve what the platform would refuse), then the approvals row, the pending step and the
+audit entry (actions.request). A call ADK runs again (a crash, a takeover) that already has
+an approval is never asked about twice: a pending one holds again, a decided one is answered.
+The run pauses by one of two mechanisms:
 - "confirmation" (primary): ADK's tool confirmation. ADK calls the tool again once the
   decision is sent, with the confirmation; the platform's record decides what happens;
 - "long_running" (the fallback): the tool is long-running and returns nothing, so ADK
   pauses; the platform answers the call itself once the decision is made.
-Either way the approved action runs through the action log (actions.execute).
 """
 
 import hashlib
-import time
 from copy import deepcopy
 from typing import Any
 
@@ -53,44 +58,43 @@ class PlatformTool(BaseTool):
     async def run_async(self, *, args: dict[str, Any], tool_context: AdkToolContext) -> Any:
         r, d = self._run, self._d
         async with r.tool_lock:
+            # A step boundary: a run cancelled (or taken over) since the model asked stops here.
+            await r.hold()
             if self._gated:
                 return await self._gate(args, tool_context)
-            t0 = time.monotonic()
             asked = deepcopy(args)
-            try:
-                out = await d.run(args, r.ctx)
-                response: dict[str, Any] = {"result": out}
-                status = "ok"
-                failed = ""
-            except Exception as e:  # noqa: BLE001 - the model is told, and can recover
-                failed = message_of(e)
+            response = await actions.carry_out(r, d, tool_context.function_call_id or "", args)
+            failed = "" if "error" not in response else str(response.get("_message") or response["error"])
+            if failed:
                 # A digest: the driver keeps it in runs.state across a pause, and jsonb refuses NUL.
-                signature = hashlib.sha256(f"{d.id}\u0000{stringify(args)}\u0000{failed}".encode()).hexdigest()
+                signature = hashlib.sha256(f"{d.id}\u0000{stringify(asked)}\u0000{failed}".encode()).hexdigest()
                 r.same_failures = r.same_failures + 1 if signature == r.last_failure else 1
                 r.last_failure = signature
-                told = (
-                    f"{failed}\n\nThis is exactly the call that already failed {r.same_failures} times. Do not send "
-                    "it again: write it differently (simplify it, or split the work into smaller saved steps), or move "
-                    "on without it."
-                    if r.same_failures >= 2
-                    else failed
-                )
-                response = {"error": told, "_message": failed}
-                status = "error"
-            response["_step"] = {"title": d.label, "ms": int((time.monotonic() - t0) * 1000), "status": status}
+                if r.same_failures >= 2:
+                    response["error"] = (
+                        f"{failed}\n\nThis is exactly the call that already failed {r.same_failures} times. Do not "
+                        "send it again: write it differently (simplify it, or split the work into smaller saved "
+                        "steps), or move on without it."
+                    )
             # Some actions fill in their own arguments (present_result adds each figure's value
             # and each table's rows). Classic records the arguments as they are afterwards; ADK's
             # event keeps them as the model sent them. The step's own copy goes with the response,
             # so the events alone give the same step (G3).
-            if args != asked:
+            if args != asked and "input" not in response["_step"]:
                 response["_step"]["input"] = deepcopy(args)
             await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
-            if status == "error" and r.same_failures >= 4:
+            if failed and r.same_failures >= 4:
                 raise RunStopped(
                     f"The model kept sending the same failing request to {d.label} ({slice16(failed, 160)}), so the "
                     "run was stopped. Run it again; if it repeats, choose a stronger model for this agent."
                 )
             return response
+
+    async def _answer(self, args: dict[str, Any], call_id: str, approval: dict[str, Any] | None) -> dict[str, Any]:
+        r, d = self._run, self._d
+        response = await actions.complete(r, d, call_id, args, approval)
+        await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
+        return response
 
     async def _gate(self, args: dict[str, Any], tool_context: AdkToolContext) -> Any:
         r, d = self._run, self._d
@@ -98,12 +102,12 @@ class PlatformTool(BaseTool):
         confirmation = tool_context.tool_confirmation
         if confirmation is not None:
             # ADK runs the tool again with the decision; the platform's record is what counts.
-            response = await actions.complete(r, d, call_id, args)
-            approved = response.get("_step", {}).get("kind") != "approval"
-            if approved != bool(confirmation.confirmed):
+            approval = await actions.decision(r, call_id)
+            if approval is None or approval["status"] == "pending":
+                raise RunStopped(f"The decision ADK sent for {d.label} was never recorded.")
+            if (approval["status"] == "approved") != bool(confirmation.confirmed):
                 raise RunStopped(f"The decision ADK sent for {d.label} differs from the one recorded.")
-            await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
-            return response
+            return await self._answer(args, call_id, approval)
         if r.dry_run:
             # A rehearsal never carries out a consequential action (as classic).
             response = {
@@ -113,19 +117,27 @@ class PlatformTool(BaseTool):
             }
             await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
             return response
-        # Nobody is asked to approve what the platform would refuse to carry out.
-        try:
-            found = await d.check(args, r.ctx)
-        except Exception as e:  # noqa: BLE001 - the model is told, and can fix it
-            msg = message_of(e)
-            response = {
-                "error": f"{msg} Nothing was sent for approval. Fix it and ask again.",
-                "_message": msg,
-                "_step": {"title": f"{d.label} — refused before approval", "ms": 0, "status": "error"},
-            }
-            await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
-            return response
-        approval_id = await actions.request(r, d, call_id, args, found, self._floor)
+        held = await actions.decision(r, call_id)
+        if held is not None and held["status"] != "pending":
+            # Decided while the run was stopped (it is run again after a crash): answered.
+            return await self._answer(args, call_id, held)
+        if held is not None:
+            # Asked before the run stopped: that request stands, and nobody is asked twice.
+            approval_id = held["id"]
+        else:
+            # Nobody is asked to approve what the platform would refuse to carry out.
+            try:
+                found = await d.check(args, r.ctx)
+            except Exception as e:  # noqa: BLE001 - the model is told, and can fix it
+                msg = message_of(e)
+                response = {
+                    "error": f"{msg} Nothing was sent for approval. Fix it and ask again.",
+                    "_message": msg,
+                    "_step": {"title": f"{d.label} — refused before approval", "ms": 0, "status": "error"},
+                }
+                await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
+                return response
+            approval_id = await actions.request(r, d, call_id, args, found, self._floor)
         r.held.append(d.id)
         if self.is_long_running:
             return None  # ADK pauses on a long-running call with no response yet

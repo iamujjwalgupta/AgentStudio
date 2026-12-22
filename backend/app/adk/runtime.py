@@ -1,4 +1,4 @@
-"""Runs an agent whose spec says `runtime: "adk"` (Phase 0, Spikes 1 and 2).
+"""Runs an agent whose spec says `runtime: "adk"`, with the same guarantees as classic.
 
 The same run as classic's `advance` (app/engine/orchestrator.py), on ADK's Runner:
 - the same setup: model access, tool context, system prompt, granted and runtime tools;
@@ -8,18 +8,24 @@ The same run as classic's `advance` (app/engine/orchestrator.py), on ADK's Runne
   query returned. Each sends the agent back to work as a user message, as classic does;
 - the run ends through classic's `finish` (files built, review, cost).
 
-Spike 2: the session is kept in the platform's Postgres (PlatformSessionService) and the
-app is resumable, so a run can stop and carry on in another process:
-- `execute` starts a run; a gated call pauses it (status awaiting_approval, the usage so
-  far stored, approvers told), as classic does;
-- `resume` carries on once every approval is decided (called by resume_after_approvals,
-  which has claimed the run): the decisions go to ADK as confirmation answers, or under
-  the fallback the platform answers the held calls itself; an interrupted invocation is
-  resumed where it stopped;
-- `recover` is what a sweeper would call for a run whose process died (ADR-005 §2.6): it
-  claims the run once its lease has expired, then resumes it the same way.
-Approved actions run at most once (app/adk/actions.py); an uncertain one waits for a
-person's answer.
+The session is kept in the platform's Postgres (PlatformSessionService) and the app is
+resumable, so every entry carries the run on from what is stored, whoever calls it:
+- a run with no events yet starts with its first message;
+- a run paused for approvals carries on once they are decided (resume_after_approvals):
+  the decisions go to ADK as confirmation answers, or under the fallback the platform
+  answers the held calls itself;
+- a run whose process died, that was handed back, or whose outcome check was answered
+  (recovery, resume_after_outcome_check) resumes the interrupted invocation where it
+  stopped: ADK runs the unanswered calls again under the same call ids, and the action log
+  answers each (app/adk/actions.py), so nothing already done is done again.
+
+The run is held by a lease, as in classic: the caller has claimed it (runs.lease_owner) and
+the claim is checked before every model call, every tool call, every event saved and every
+save. A worker that lost the run to another stops (LeaseLost) without writing anything more;
+a run someone cancelled ends cancelled at its next step boundary (RunCancelled); a process
+being stopped hands its runs back to recovery (hand_back_all). A call that may have happened
+and cannot be repeated waits for an outcome check, or fails the run closed (Uncertain); one
+waiting on a child run held elsewhere puts the run down for recovery (NotYet).
 """
 
 import asyncio
@@ -32,12 +38,13 @@ from typing import Any
 from google.adk.apps import App, ResumabilityConfig
 from google.adk.events import Event
 from google.adk.runners import Runner
+from google.adk.utils._runner_utils import _CALLER_CLOSED_EARLY_MSG
 from google.genai import types
 
 from app.adk import actions, compile, project
 from app.adk.llm import to_messages, with_notes
 from app.adk.sessions import PlatformSessionService, dump
-from app.adk.state import AdkRun, RunStopped
+from app.adk.state import AdkRun, PutDown, RunStopped, Uncertain
 from app.adk.tools import PlatformTool
 from app.domain.output import contract_of, missing_parts
 from app.domain.output import instruction as contract_instruction
@@ -46,16 +53,21 @@ from app.engine.context import Deps, message_of
 from app.engine.figures import refusal, run_known, untraced
 from app.engine.orchestrator import (
     FIGURES_RULE,
-    LEASE,
     NO_FINAL_ANSWER,
     NO_USAGE,
-    RUN_COLUMNS,
+    LeaseLost,
+    RunCancelled,
+    _hand_back,
     _heartbeat,
+    _held,
     _max_steps,
+    _on_uncertain,
+    _put_down,
     _save_state,
     announces_work,
     engine_of,
     finish,
+    finish_cancelled,
     load_context,
     result_view,
     stopped_at_step,
@@ -95,7 +107,9 @@ def _approval_mechanism(state: dict[str, Any]) -> str:
     return m
 
 
-async def _setup(deps: Deps, run: dict[str, Any], user: dict[str, Any]) -> tuple[AdkRun, list[PlatformTool]]:
+async def _setup(
+    deps: Deps, run: dict[str, Any], user: dict[str, Any], owner: str | None
+) -> tuple[AdkRun, list[PlatformTool]]:
     """Classic's setup (advance, up to its loop), for an ADK run."""
     spec: dict[str, Any] = run["spec"] or {}
     org_id, agent_id, run_id = run["org_id"], run["agent_id"], run["id"]
@@ -136,6 +150,10 @@ async def _setup(deps: Deps, run: dict[str, Any], user: dict[str, Any]) -> tuple
         max_steps=_max_steps(spec),
         approval=_approval_mechanism(state),
         dry_run=bool(run.get("dry_run")),
+        owner=owner,
+        # Always logged: a resumed ADK run carries its calls on under the same ids, and only
+        # the log tells it which of them already happened.
+        log_actions=True,
     )
     tools = []
     for t in model_tools(spec_tools, runtime_tools):
@@ -227,14 +245,17 @@ async def _pause(r: AdkRun, drv: Driver, events: list[Event], why: str) -> None:
     """As classic at a gate: waiting, the lease released, the usage so far stored with the
     pause (the run resumes in a new call that counts from zero), and the approvers told."""
     deps, t = r.deps, r.tok
-    await deps.q(
+    paused = await deps.one(
         """update runs set status = 'awaiting_approval', locked_at = null, state = cast(:s as jsonb),
                   model = coalesce(:model, model),
                   input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
                   cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
                   cost_usd = cost_usd + cast(:cost as numeric)
-            where id = cast(:r as uuid)""",
+            where id = cast(:r as uuid) and status = 'running'
+              and (cast(:owner as uuid) is null or lease_owner = cast(:owner as uuid))
+        returning cancel_requested_at is not null as cancelled""",
         r=r.run_id,
+        owner=r.owner,
         s=stringify(_state(r, drv, events)),
         model=r.model_used or None,
         i=t["in"],
@@ -249,6 +270,12 @@ async def _pause(r: AdkRun, drv: Driver, events: list[Event], why: str) -> None:
     )
     for k in t:
         t[k] = 0
+    if not paused:
+        raise LeaseLost(r.run_id)
+    # Cancelled while this turn was being carried out: it ends here, nobody is asked.
+    if paused["cancelled"]:
+        await finish_cancelled(deps, r.run_id, NO_USAGE, from_status=("awaiting_approval",))
+        return
     name = text(r.spec.get("name"))
     async with deps.session() as s:
         to = await approver_emails(s, r.org_id)
@@ -267,20 +294,33 @@ async def _pause(r: AdkRun, drv: Driver, events: list[Event], why: str) -> None:
     log.info("adk run %s paused (%s)", r.run_id, why)
 
 
+class _StillHeld(Exception):  # noqa: N818 - not an error: the run waits for a person
+    """A run carried on (after a crash) while a call it holds still waits for a decision."""
+
+
 async def _continuation(r: AdkRun, events: list[Event]) -> tuple[types.Content | None, str | None]:
     """How a stopped run carries on: the decisions as ADK's confirmation answers; under the
     fallback, the held calls answered by the platform; otherwise the interrupted
-    invocation, resumed where it stopped (a crash)."""
+    invocation, resumed where it stopped (a crash). Raises _StillHeld when a held call has
+    no decision yet (the process died after asking and before pausing): the run pauses
+    again, and nobody is asked twice."""
     waiting = _waiting(events)
     if not waiting:
         return None, events[-1].invocation_id if events else None
+    for c in waiting:
+        original = dict((c.args or {}).get("originalFunctionCall") or {}) if c.name == project.CONFIRMATION else {}
+        decided = await actions.decision(r, str(original.get("id") if original else c.id))
+        if decided is None:
+            raise RunStopped("A call the run held for approval has no approval recorded.")
+        if decided["status"] == "pending":
+            r.held.append(text(original.get("name") if original else c.name))
+            raise _StillHeld
     parts = []
     for c in waiting:
         if c.name == project.CONFIRMATION:
             original = dict((c.args or {}).get("originalFunctionCall") or {})
             decided = await actions.decision(r, str(original.get("id")))
-            if decided is None or decided["status"] == "pending":
-                raise RunStopped("The run was resumed before its approvals were decided.")
+            assert decided is not None
             parts.append(
                 types.Part(
                     function_response=types.FunctionResponse(
@@ -292,10 +332,47 @@ async def _continuation(r: AdkRun, events: list[Event]) -> tuple[types.Content |
         d = tool_by_id(c.name or "")
         assert d is not None
         args = dict(c.args or {})
+        await r.hold()  # a step boundary, as before every call
         response = await actions.complete(r, d, c.id or "", args)
         await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
         parts.append(types.Part(function_response=types.FunctionResponse(id=c.id, name=c.name, response=response)))
     return types.Content(role="user", parts=parts), None
+
+
+async def _turn(runner: Runner, r: AdkRun, message: types.Content | None, invocation: str | None) -> Event | None:
+    """One pass of ADK's runner, to its end or its next pause: the model's last answer
+    without calls (None if there was none).
+
+    The runner works in a task of its own. Stopped from outside (the process is being
+    stopped, or the heartbeat found the run taken over), it is closed as a caller that
+    stopped early: ADK then leaves the calls under way open, as a crash would, rather than
+    sealing them with "aborted" answers the model would read and could act on (a call
+    that may have happened, answered as aborted, would be asked for again). Recovery
+    resumes the invocation, and the action log answers those calls."""
+
+    async def run() -> Event | None:
+        last: Event | None = None
+        async for ev in runner.run_async(
+            user_id=USER, session_id=r.run_id, new_message=message, invocation_id=invocation
+        ):
+            if not (ev.content and ev.content.role == "model"):
+                continue
+            if project.calls(ev):
+                # Its reasoning is recorded before its actions run, as in classic.
+                await project.write(r.deps, r.run_id, project.model_row(ev, final=False))
+            else:
+                last = ev
+        return last
+
+    inner = asyncio.get_running_loop().create_task(run())
+    try:
+        return await asyncio.shield(inner)
+    except asyncio.CancelledError:
+        if not inner.done():
+            inner.cancel(_CALLER_CLOSED_EARLY_MSG)
+            with contextlib.suppress(BaseException):
+                await inner
+        raise
 
 
 async def _drive(
@@ -304,32 +381,33 @@ async def _drive(
     service: PlatformSessionService,
     user: dict[str, Any],
     drv: Driver,
+    run: dict[str, Any],
     message: types.Content | None,
-    invocation: str | None,
 ) -> None:
+    """Drives the run to its end or its next pause. `message`: the first message of a run with
+    no events yet; None carries on from the stored session (_continuation)."""
     deps, run_id, spec = r.deps, r.run_id, r.spec
     contract = contract_of(spec)
     total_steps = len(spec.get("steps") or [])
     runner = _runner(r, tools, service)
-    heartbeat = asyncio.get_running_loop().create_task(_heartbeat(deps, run_id))
+    work = asyncio.current_task()
+    assert work is not None
+    lost = asyncio.Event()
+    heartbeat = asyncio.get_running_loop().create_task(_heartbeat(deps, run_id, r.owner, lost, work))
+    if run.get("resumable") and r.owner:
+        _held[run_id] = work
+    put_down = False
+    invocation: str | None = None
     try:
-        while True:
-            await deps.q("update runs set locked_at = now() where id = cast(:r as uuid)", r=run_id)
-            last: Event | None = None
+        if message is None:
             try:
-                async for ev in runner.run_async(
-                    user_id=USER, session_id=run_id, new_message=message, invocation_id=invocation
-                ):
-                    if not (ev.content and ev.content.role == "model"):
-                        continue
-                    if project.calls(ev):
-                        # Its reasoning is recorded before its actions run, as in classic.
-                        await project.write(deps, run_id, project.model_row(ev, final=False))
-                    else:
-                        last = ev
-            except actions.AwaitingOutcome as e:
-                await _pause(r, drv, await _events(service, run_id), str(e))
+                message, invocation = await _continuation(r, await _events(service, run_id))
+            except _StillHeld:
+                await _pause(r, drv, await _events(service, run_id), ", ".join(r.held) or "an action")
                 return
+        while True:
+            await r.hold()
+            last = await _turn(runner, r, message, invocation)
             message = invocation = None
             history = await _events(service, run_id)
             if _waiting(history):
@@ -409,76 +487,83 @@ async def _drive(
                     reply = NO_FINAL_ANSWER
                     drv.extra["noFinalAnswer"] = True
                     await project.write(deps, run_id, project.no_answer_row())
-                await _save_state(deps, run_id, _state(r, drv, await _events(service, run_id)))
+                await _save_state(deps, run_id, _state(r, drv, await _events(service, run_id)), r.owner)
                 await finish(deps, run_id, "completed", reply, None, _usage(r), spec)
                 await deps.audit(r.org_id, user, "Run completed", "run", run_id, {})
                 return
             message = types.Content(role="user", parts=[types.Part(text=note)])
-            await _save_state(deps, run_id, _state(r, drv, history))
+            await _save_state(deps, run_id, _state(r, drv, history), r.owner)
+    except Uncertain as u:
+        # It may have happened, and cannot safely be repeated: a person is asked, or the run
+        # fails closed (Decision 2), as in classic. The session already holds the call.
+        await _save_state(deps, run_id, _state(r, drv, await _events(service, run_id)), r.owner)
+        heartbeat.cancel()
+        await _on_uncertain(deps, run, u.tool, u.call_id, u.args, u.error, _usage(r), approval=u.approval)
+    except PutDown:
+        put_down = True
+    except LeaseLost:
+        log.warning("adk run %s: another worker took it over; this one stops", run_id)
+    except RunCancelled:
+        # Stopped first: the lease is let go as the run ends, which the heartbeat would read as
+        # the run taken over.
+        heartbeat.cancel()
+        await finish_cancelled(deps, run_id, _usage(r))
+    except asyncio.CancelledError:
+        if lost.is_set():
+            # Stopped by its own heartbeat: the run is another worker's now. Nothing to undo.
+            work.uncancel()
+            log.warning("adk run %s: another worker took it over; this one stopped", run_id)
+            return
+        # Stopped from outside (the process is shutting down): handed back for recovery.
+        if run.get("resumable") and r.owner:
+            heartbeat.cancel()
+            await _hand_back(deps, run_id, r.owner)
+        raise
     except (RunStopped, LimitError) as e:
-        await _save_state(deps, run_id, _state(r, drv, await _events(service, run_id)))
+        with contextlib.suppress(LeaseLost):
+            await _save_state(deps, run_id, _state(r, drv, await _events(service, run_id)), r.owner)
         await finish(deps, run_id, "failed", None, str(e), _usage(r))
     except Exception as e:  # noqa: BLE001
         log.exception("adk run failed run=%s", run_id)
         with contextlib.suppress(Exception):
-            await _save_state(deps, run_id, _state(r, drv, await _events(service, run_id)))
+            await _save_state(deps, run_id, _state(r, drv, await _events(service, run_id)), r.owner)
         await finish(deps, run_id, "failed", None, message_of(e), _usage(r))
     finally:
         heartbeat.cancel()
+        if _held.get(run_id) is work:
+            del _held[run_id]
+        if put_down:
+            with contextlib.suppress(asyncio.CancelledError):
+                await heartbeat
+            await _put_down(deps, run_id, _usage(r))
 
 
-async def execute(deps: Deps, run: dict[str, Any], user: dict[str, Any]) -> None:
+async def _carry_on(deps: Deps, run: dict[str, Any], user: dict[str, Any], owner: str | None) -> None:
+    """Carries a claimed run on from its stored session (see the module's docstring)."""
     run_id = run["id"]
     transport.bind_run(run_id)
     try:
-        r, tools = await _setup(deps, run, user)
-    except Exception as e:  # noqa: BLE001 - as classic: setup failures fail the run
-        await finish(deps, run_id, "failed", None, message_of(e), NO_USAGE)
-        return
-    state = run["state"] if isinstance(run["state"], dict) else {}
-    drv = Driver(first=text((state.get("messages") or [{}])[0].get("content") or "Begin."))
-    service = PlatformSessionService(deps)
-    await service.create_session(app_name=APP, user_id=USER, session_id=run_id)
-    first = types.Content(role="user", parts=[types.Part(text=drv.first)])
-    await _drive(r, tools, service, user, drv, first, None)
-
-
-async def resume(deps: Deps, run: dict[str, Any], user: dict[str, Any]) -> None:
-    """Carries on a claimed run (status running, lease held): after its approvals are
-    decided, or after its process died."""
-    run_id = run["id"]
-    transport.bind_run(run_id)
-    try:
-        r, tools = await _setup(deps, run, user)
-    except Exception as e:  # noqa: BLE001 - as classic's resume: fail the run rather than strand it
+        r, tools = await _setup(deps, run, user, owner)
+    except Exception as e:  # noqa: BLE001 - as classic: setup failures fail the run rather than strand it
         await finish(deps, run_id, "failed", None, message_of(e), NO_USAGE)
         return
     state = run["state"] if isinstance(run["state"], dict) else {}
     drv = _restore(r, state)
-    service = PlatformSessionService(deps)
-    events = await _events(service, run_id)
-    try:
-        message, invocation = await _continuation(r, events)
-    except actions.AwaitingOutcome as e:
-        await _pause(r, drv, events, str(e))
+    service = PlatformSessionService(deps, owner)
+    if await _events(service, run_id):
+        await _drive(r, tools, service, user, drv, run, None)
         return
-    except (RunStopped, LimitError) as e:
-        await finish(deps, run_id, "failed", None, str(e), _usage(r))
-        return
-    await _drive(r, tools, service, user, drv, message, invocation)
+    await service.create_session(app_name=APP, user_id=USER, session_id=run_id)
+    first = types.Content(role="user", parts=[types.Part(text=drv.first)])
+    await _drive(r, tools, service, user, drv, run, first)
 
 
-async def recover(deps: Deps, run_id: str, user: dict[str, Any]) -> bool:
-    """What a recovery sweeper would do (ADR-005 §2.6) for a run left running by a process
-    that died: claim it once its lease has expired, then resume it. False if not claimable."""
-    run = await deps.one(
-        f"""update runs set locked_at = now()
-             where id = cast(:r as uuid) and status = 'running'
-               and (locked_at is null or locked_at < now() - interval '{LEASE}')
-            returning {RUN_COLUMNS}""",
-        r=run_id,
-    )
-    if not run:
-        return False
-    await resume(deps, run, user)
-    return True
+async def execute(deps: Deps, run: dict[str, Any], user: dict[str, Any], owner: str | None = None) -> None:
+    """Drives a run advance() has claimed: a new run, or one carried on (recovery, an
+    answered outcome check), from its stored session."""
+    await _carry_on(deps, run, user, owner)
+
+
+async def resume(deps: Deps, run: dict[str, Any], user: dict[str, Any], owner: str | None = None) -> None:
+    """Carries on a run resume_after_approvals has claimed, once every approval is decided."""
+    await _carry_on(deps, run, user, owner)

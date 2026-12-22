@@ -806,14 +806,10 @@ async def start_run(
 
 def resumable(deps: Deps, spec: dict[str, Any]) -> bool:
     """Whether a run started now can be carried on by automatic recovery (runs.resumable,
-    app/engine/recovery.py): every call it makes is logged, so none is repeated. Not a team
-    run (swarm.py keeps no turn) nor another runtime (ADK resumes its own session)."""
+    app/engine/recovery.py): every call it makes is logged, so none is repeated. On either
+    runtime (ADK carries on from its stored session); not a team run (swarm.py keeps no turn)."""
     swarm = spec.get("swarm")
-    return (
-        deps.settings.action_log_enabled
-        and runtime_of(spec) == CLASSIC
-        and not (isinstance(swarm, dict) and truthy(swarm.get("enabled")))
-    )
+    return deps.settings.action_log_enabled and not (isinstance(swarm, dict) and truthy(swarm.get("enabled")))
 
 
 def dispatch(work: Any, run_id: str) -> asyncio.Task[Any]:
@@ -885,9 +881,9 @@ async def _heartbeat(
     work: asyncio.Task[Any] | None = None,
 ) -> None:
     """Refreshes the lease while this worker is busy, so a long tool call is not mistaken for a
-    dead worker. With `owner` (classic): should another worker have taken the run over meanwhile
-    (this one stalled past its lease), stops this worker's work on it at once (`lost` is set,
-    `work` cancelled). Without (the ADK runtime): refreshes the lease of the running run."""
+    dead worker. With `owner`: should another worker have taken the run over meanwhile (this one
+    stalled past its lease), stops this worker's work on it at once (`lost` is set, `work`
+    cancelled). Without (a run driven unclaimed): refreshes the lease of the running run."""
     while True:
         await asyncio.sleep(HEARTBEAT_SECONDS)
         if owner is None:
@@ -978,13 +974,15 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         return
 
     # An agent version that chose ADK runs there (docs/adr/ADR-002), only where ADK is
-    # enabled (runtime_choice). Imported only then, so classic runs never load ADK.
+    # enabled (runtime_choice): turned off, no ADK run starts and none is carried on.
+    # Imported only then, so classic runs never load ADK. It carries the run on from its
+    # stored session (a new run, recovery, an answered outcome check) under this claim.
     if runtime_of(spec) != CLASSIC:
         if await _refused_runtime(deps, run, user):
             return
         from app.adk.runtime import execute
 
-        await execute(deps, run, user)
+        await execute(deps, run, user, owner)
         return
 
     # Setup can fail too (no model key, an unreachable database). It fails the run
@@ -1645,12 +1643,12 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
         r=run_id,
     )
     spec = run["spec"] or {}
-    if runtime_of(spec) != CLASSIC:  # the ADK runtime resumes its own session
+    if runtime_of(spec) != CLASSIC:  # the ADK runtime resumes its own session, under this claim
         if await _refused_runtime(deps, run, user):
             return
         from app.adk.runtime import resume
 
-        await resume(deps, run, user)
+        await resume(deps, run, user, owner)
         return
     try:
         ctx = await load_context(deps, run["org_id"], run["started_by"] or user["id"], spec, run_id, run["agent_id"])

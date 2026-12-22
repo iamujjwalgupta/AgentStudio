@@ -505,12 +505,13 @@ async def test_whether_a_run_is_resumable_is_decided_when_it_starts(ws):
         (True, {}, True),
         (False, {}, False),
         (True, {"runtime": "classic"}, True),
-        (True, {"runtime": "adk"}, False),  # ADK resumes its own session
+        (True, {"runtime": "adk"}, True),  # carried on from its stored session
+        (False, {"runtime": "adk"}, False),
         (True, {"swarm": {"enabled": True, "workers": ["a"]}}, False),  # a team keeps no turn
         (True, {"swarm": {"enabled": False}}, True),
     ],
 )
-def test_only_classic_single_agent_runs_with_the_log_are_resumable(log, extra, expected):
+def test_only_single_agent_runs_with_the_log_are_resumable(log, extra, expected):
     from app.engine.orchestrator import resumable
 
     class _D:

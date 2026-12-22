@@ -7,10 +7,11 @@ Two guards:
 
 1. Structural. Every place in app/ that carries out a tool (`await <tool>.run(args, ctx)`) is
    inside perform's execute (orchestrator._runner), or on the branch an `is_logged(...)` test
-   sends unlogged calls to, or in the ADK runtime, which keeps its own log and stays off until
-   Phase 2. A new call site fails here, by file and line, until it goes through perform.
-2. Behavioural. Every logged tool is called through the real engine, held for approval or
-   not, with each tool's code replaced by one that records what it was given. perform hands a
+   sends unlogged calls to. The ADK runtime has no exemption: it carries out its calls
+   through the same perform (app/adk/actions.py). A new call site fails here, by file and
+   line, until it goes through perform.
+2. Behavioural. Every logged tool is called through the real engine, on both runtimes, held
+   for approval or not, with each tool's code replaced by one that records what it was given. perform hands a
    logged call its action key (ctx.extra["action_key"]) only while carrying it out, so a call
    that arrives without its own key did not come through perform."""
 
@@ -33,11 +34,6 @@ from tests.test_held_actions import no_waiting  # noqa: F401 - fixtures
 APP = Path(__file__).resolve().parents[1] / "app"
 LOGGED = sorted(t for t in TOOLS if class_of(t).logged)
 
-# Call sites allowed to carry out a tool without perform, and why.
-ADK = {
-    "adk/actions.py": "the ADK runtime's own logged path (ADR-002); ADK is off until Phase 2",
-    "adk/tools.py": "the ADK runtime's tool adapter; ADK is off until Phase 2",
-}
 
 
 # --- 1. structural ------------------------------------------------------------------------------
@@ -85,7 +81,7 @@ def test_every_place_that_carries_out_a_tool_goes_through_the_log():
     for f in sorted(APP.rglob("*.py")):
         rel = f.relative_to(APP).as_posix()
         for node, path in _tool_runs(ast.parse(f.read_text(encoding="utf-8"))):
-            why = ADK.get(rel) or _allowed(node, path)
+            why = _allowed(node, path)
             if why is None:
                 bypasses.append(f"app/{rel}:{node.lineno}")
             else:
@@ -93,8 +89,9 @@ def test_every_place_that_carries_out_a_tool_goes_through_the_log():
     assert bypasses == [], f"tools carried out outside actions.perform: {bypasses}"
     # The guard is looking at the real call sites, not none at all.
     assert len(seen["perform's execute"]) == 1
-    assert len(seen["the unlogged branch of an is_logged test"]) == 2, seen
-    assert sorted(seen) == sorted({"perform's execute", "the unlogged branch of an is_logged test", *ADK.values()})
+    # Classic's tool loop and its decided calls, and the ADK runtime's one path.
+    assert len(seen["the unlogged branch of an is_logged test"]) == 3, seen
+    assert sorted(seen) == ["perform's execute", "the unlogged branch of an is_logged test"]
 
 
 def test_only_the_registry_reaches_a_tools_code():
@@ -158,8 +155,9 @@ def recorded(monkeypatch) -> list[dict[str, Any]]:
 
 
 @needs_db
+@pytest.mark.parametrize("runtime", ["classic", "adk"])
 @pytest.mark.parametrize("tool", LOGGED)
-async def test_every_logged_tool_is_carried_out_through_perform(ws, recorded, tool):
+async def test_every_logged_tool_is_carried_out_through_perform(ws, recorded, tool, runtime):
     args = ARGS.get(tool, {"x": 1})
     assert is_logged(tool, args)
     spec = {
@@ -167,9 +165,11 @@ async def test_every_logged_tool_is_carried_out_through_perform(ws, recorded, to
         "name": f"Uses {tool}",
         "tools": [{"id": tool, "gate": "auto"}],
         "inputs": TAKES_FILE.get(tool, []),
+        "runtime": runtime,
     }
+    opts = {"adk_runtime_enabled": True}
     model = Model(call((tool, args)), *(say("Done.") for _ in range(4)))
-    run_id = await ws["start"](spec, model)
+    run_id = await ws["start"](spec, model, **opts)
 
     held = (await ws["row"](run_id))["status"] == "awaiting_approval"
     # The approval path is covered too: a high-risk action is always held, whatever its gate says.
@@ -177,7 +177,7 @@ async def test_every_logged_tool_is_carried_out_through_perform(ws, recorded, to
     if held:  # held for a person (the approval floor): carried out once approved
         assert recorded == [], "nothing is carried out before it is approved"
         await ws["decide"](run_id)
-        await resume_after_approvals(ws["deps"](model), run_id, ws["user"])
+        await resume_after_approvals(ws["deps"](model, **opts), run_id, ws["user"])
 
     r = await ws["row"](run_id)
     assert r["status"] == "completed", r["error"]
