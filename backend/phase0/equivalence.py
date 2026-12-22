@@ -66,7 +66,12 @@ async def _records(c: Any, run_id: str) -> dict[str, Any]:
         )
         if has_log
         else [],
-        "effects": await rows("select idempotency_key from spike_effects where run_id = cast(:r as uuid)")
+        # What really happened: the calls the action log records as done (the spike counted
+        # them in spike_effects, no longer written).
+        "effects": await rows(
+            "select idempotency_key from action_log where run_id = cast(:r as uuid)"
+            " and state in ('done', 'confirmed_done')"
+        )
         if has_log
         else [],
         "deliverables": await rows("select spec from deliverables where run_id = cast(:r as uuid)"),
