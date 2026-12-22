@@ -35,7 +35,6 @@ APP = Path(__file__).resolve().parents[1] / "app"
 LOGGED = sorted(t for t in TOOLS if class_of(t).logged)
 
 
-
 # --- 1. structural ------------------------------------------------------------------------------
 
 
