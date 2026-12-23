@@ -20,6 +20,7 @@ from app.domain.spec_diff import diff_specs
 from app.engine.context import Deps
 from app.engine.orchestrator import start_run
 from app.engine.run_start import budget_check
+from app.engine.runtime_choice import switch_problem
 from app.export.js import stringify, trim
 from app.llm.drafting import drafting_error
 from app.repositories import agent_detail as detail
@@ -100,18 +101,22 @@ async def start(request: Request, user: CurrentUser, session: Session) -> dict:
     """The New agent page: live briefs to start from, the workspace AI key a new agent
     starts on, and the tools, connections and skills the builder offers. Nothing is
     created here; the agent is written only when it is saved or published."""
-    data = await edit.start_data(session, user.org_id, user, Deps.of(request.app).keys)
+    deps = Deps.of(request.app)
+    data = await edit.start_data(session, user.org_id, user, deps.keys, adk_enabled=deps.settings.adk_runtime_enabled)
     # The first read of a workspace that never had an AI key records its seed, as in Next.js.
     await session.commit()
     return _plain(data)
 
 
-@router.post("/agents", operation_id="createAgent")
-async def create(request: Request, user: CurrentUser, session: Session) -> dict:
+@router.post("/agents", operation_id="createAgent", response_model=None)
+async def create(request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
     """Create an agent from a spec ({spec}), or an empty one."""
     from sqlalchemy import text
 
     spec = (await _body(request)).get("spec") or empty_spec()
+    refused = switch_problem(spec, None, Deps.of(request.app).settings.adk_runtime_enabled)
+    if refused:
+        return JSONResponse({"error": refused}, status_code=400)
     row = (
         (
             await session.execute(
@@ -145,7 +150,14 @@ async def page(agent_id: str, request: Request, user: CurrentUser, session: Sess
     """Everything the agent page shows: the draft, the live version, runs, versions, the
     tools, connections and skills to choose from, and what this person may do."""
     data = (
-        await edit.page_data(session, user.org_id, agent_id, user, Deps.of(request.app).keys)
+        await edit.page_data(
+            session,
+            user.org_id,
+            agent_id,
+            user,
+            Deps.of(request.app).keys,
+            adk_enabled=Deps.of(request.app).settings.adk_runtime_enabled,
+        )
         if _is_id(agent_id)
         else None
     )
@@ -202,6 +214,14 @@ async def save(agent_id: str, request: Request, user: CurrentUser, session: Sess
         return JSONResponse({"error": "Send the agent's spec."}, status_code=400)
     if not _is_id(agent_id):
         return JSONResponse({"error": "Not found"}, status_code=404)
+    # The runtime it names: ADK only where it is enabled (runtime_choice.switch_problem).
+    # Publishing checks it again, and a published version is never changed by a draft.
+    before = await _agent_row(session, user.org_id, agent_id)
+    if not before:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    refused = switch_problem(spec, before["draft_spec"], Deps.of(request.app).settings.adk_runtime_enabled)
+    if refused:
+        return JSONResponse({"error": refused}, status_code=400)
     spec["skills"] = await edit.granted_skills(session, user.org_id, spec)
     row = (
         (

@@ -19,6 +19,8 @@ export type BuilderContext = {
   taxonomy: TaxonomyRow[];
   skillUsage: SkillUsageRow[];
   engines: EngineInfo[];
+  /** Whether this installation offers ADK as an agent's runtime. */
+  adkEnabled?: boolean;
 };
 
 const EXAMPLES = [

@@ -108,6 +108,13 @@ export function normaliseInputs(raw: any[]): SpecInput[] {
   });
 }
 
+export type Runtime = "classic" | "adk";
+
+/** The runtime a spec runs on: classic unless it names ADK. */
+export function runtimeOf(spec: Partial<AgentSpec> | null | undefined): Runtime {
+  return (spec as any)?.runtime === "adk" ? "adk" : "classic";
+}
+
 export type SpecTool = {
   id: string;
   gate: Gate;
@@ -131,6 +138,12 @@ export type AgentSpec = {
   providerConnectionId?: string;
   /** Ignored: from before providers were offered (lib/models engineOf reads `provider`). */
   engine?: string;
+  /**
+   * Which runtime runs the agent: the platform's own ("classic", also when unset) or
+   * Google's Agent Development Kit ("adk"). ADK can be chosen only where the installation
+   * enables it; the same approvals, limits and masking apply on both.
+   */
+  runtime?: Runtime;
   /**
    * A model for this agent only, e.g. "gemini-2.5-pro" for a heavy agent while
    * the workspace default stays cheaper. Unset uses the model on the engine's

@@ -165,7 +165,9 @@ async def engines_for(session: AsyncSession, org_id: str, keys: Keys) -> list[di
 # ── the page ─────────────────────────────────────────────────────────────────────
 
 
-async def page_data(session: AsyncSession, org_id: str, agent_id: str, user: Any, keys: Keys) -> dict[str, Any] | None:
+async def page_data(
+    session: AsyncSession, org_id: str, agent_id: str, user: Any, keys: Keys, *, adk_enabled: bool = False
+) -> dict[str, Any] | None:
     """Everything the agent page shows, as the Next.js page hands it to the builder."""
     from app.domain.agent_perms import can_delete_agent
 
@@ -290,6 +292,8 @@ async def page_data(session: AsyncSession, org_id: str, agent_id: str, user: Any
         "taxonomy": taxonomy,
         "engines": await engines_for(session, org_id, keys),
         "skillUsage": usage,
+        # Whether the builder offers ADK as the agent's runtime (ADK_RUNTIME_ENABLED).
+        "adkEnabled": adk_enabled,
     }
 
 
@@ -297,7 +301,9 @@ async def page_data(session: AsyncSession, org_id: str, agent_id: str, user: Any
 _PROCESS_RX = r"· *([A-Za-z0-9]{2,6}) *(?:\(|$)"
 
 
-async def start_data(session: AsyncSession, org_id: str, user: Any, keys: Keys) -> dict[str, Any]:
+async def start_data(
+    session: AsyncSession, org_id: str, user: Any, keys: Keys, *, adk_enabled: bool = False
+) -> dict[str, Any]:
     """What the New agent page needs (src/app/(app)/agents/new/page.tsx): briefs of live
     agents to start from, a few per process with the most common processes first, the
     workspace AI key a new agent starts on, and what the builder chooses from."""
@@ -383,6 +389,7 @@ async def start_data(session: AsyncSession, org_id: str, user: Any, keys: Keys) 
             "taxonomy": taxonomy,
             "skillUsage": usage,
             "engines": engines,
+            "adkEnabled": adk_enabled,
         },
     }
 

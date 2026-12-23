@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  ARCHETYPES, FILE_KINDS, INPUT_TYPES, acceptedExtensions, emptySpec, inputKey, normaliseInputs, specSkillIds, type AgentSpec, type SpecInput,
+  ARCHETYPES, FILE_KINDS, INPUT_TYPES, acceptedExtensions, emptySpec, inputKey, normaliseInputs, runtimeOf, specSkillIds, type AgentSpec, type SpecInput,
 } from "@/lib/builder/types";
 import { PROVIDERS, providerOf, suggestedModels, type EngineInfo, type ProviderId } from "@/lib/builder/providers";
 import { KindIcon } from "@/components/ConnectorIcons";
@@ -129,6 +129,7 @@ export default function Builder({
   taxonomy = [],
   skillUsage = [],
   engines = [],
+  adkEnabled = false,
   onRefresh,
 }: {
   /** Null while a new agent exists only in this page and has not been saved. */
@@ -156,6 +157,8 @@ export default function Builder({
   skillUsage?: SkillUsageRow[];
   /** The models this workspace has a key for, for the Brief step's "Runs on" choice. */
   engines?: EngineInfo[];
+  /** Whether this installation offers ADK as the agent's runtime (ADK_RUNTIME_ENABLED). */
+  adkEnabled?: boolean;
   /** Read the page's data again (after publishing, retiring …). */
   onRefresh?: () => void;
 }) {
@@ -196,8 +199,12 @@ export default function Builder({
         label: "The schedule is one it can run",
         step: 4,
       },
+      // Only where it matters: an agent set to ADK in an installation without it.
+      ...(runtimeOf(spec) === "adk" && !adkEnabled
+        ? [{ ok: false, label: "Its runtime is ADK, which is not enabled here — switch it back to Classic", step: 0 }]
+        : []),
     ];
-  }, [spec, tools, connections]);
+  }, [spec, tools, connections, adkEnabled]);
   const failing = checks.filter((c) => !c.ok);
 
   const hasChanges = useMemo(
@@ -720,6 +727,7 @@ export default function Builder({
                 taxonomy={taxonomy}
                 agentId={agentId}
                 engines={engines}
+                adkEnabled={adkEnabled}
               />
             )}
             {step === 1 && (
@@ -1567,6 +1575,53 @@ function EnginePicker({ spec, set, engines }: { spec: AgentSpec; set: SetSpec; e
   );
 }
 
+/**
+ * Which runtime runs the agent. Shown only where the installation offers ADK, or for an
+ * agent already set to it (so it can be switched back). The choice is part of the draft:
+ * it reaches runs only once published, and publishing is checked and approved as usual.
+ */
+export function RuntimePicker({ spec, set, adkEnabled }: { spec: AgentSpec; set: SetSpec; adkEnabled: boolean }) {
+  const runtime = runtimeOf(spec);
+  if (!adkEnabled && runtime === "classic") return null;
+  return (
+    <div className="ab-field">
+      <span className="ab-label">Runtime</span>
+      <div className="seg" role="radiogroup" aria-label="Runtime">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={runtime === "classic"}
+          className={`seg-opt ${runtime === "classic" ? "on" : ""}`}
+          onClick={() => set({ runtime: undefined })}
+        >
+          Classic
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={runtime === "adk"}
+          className={`seg-opt ${runtime === "adk" ? "on" : ""}`}
+          disabled={!adkEnabled && runtime !== "adk"}
+          onClick={() => set({ runtime: "adk" })}
+        >
+          ADK
+        </button>
+      </div>
+      {runtime === "adk" && !adkEnabled ? (
+        <span className="ab-field-note warn">
+          <AlertIcon size={12} /> ADK is not enabled here, so this agent can&apos;t be published or run until it is switched back to Classic.
+        </span>
+      ) : (
+        <span className="ab-field-note">
+          {runtime === "adk"
+            ? "Runs on Google's Agent Development Kit. Approvals, limits, masking and the run record work exactly as on Classic."
+            : "Runs on the platform's own engine. ADK is available as the target runtime; the published version keeps the runtime it was published with."}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function Brief({
   spec,
   set,
@@ -1576,6 +1631,7 @@ function Brief({
   taxonomy,
   agentId,
   engines,
+  adkEnabled,
 }: {
   spec: AgentSpec;
   set: SetSpec;
@@ -1585,6 +1641,7 @@ function Brief({
   taxonomy: TaxonomyRow[];
   agentId: string | null;
   engines: EngineInfo[];
+  adkEnabled: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState("");
@@ -1749,6 +1806,7 @@ function Brief({
           </div>
 
           <EnginePicker spec={spec} set={set} engines={engines} />
+          <RuntimePicker spec={spec} set={set} adkEnabled={adkEnabled} />
         </div>
 
         <div className="ab-group">

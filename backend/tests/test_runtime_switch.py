@@ -152,3 +152,83 @@ async def test_publishing_an_adk_version_needs_the_switch(api, seed):
         # named first only while ADK is off.
         assert r.status_code == 400
         assert r.json()["error"].startswith(ADK_OFF) is (not enabled)
+
+
+# --- choosing the runtime in the builder (workstream B) -----------------------------------------
+
+
+def test_a_draft_may_name_adk_only_where_it_is_enabled_unless_it_already_did():
+    from app.engine.runtime_choice import ADK_NOT_HERE, switch_problem
+
+    adk, classic = {"runtime": "adk"}, {}
+    assert switch_problem(classic, adk, False) is None, "back to classic, always"
+    assert switch_problem(adk, classic, True) is None
+    assert switch_problem(adk, classic, False) == ADK_NOT_HERE
+    assert switch_problem(adk, None, False) == ADK_NOT_HERE  # a new agent
+    assert switch_problem(adk, adk, False) is None, "an ADK draft can still be edited"
+    assert switch_problem({"runtime": "langgraph"}, classic, True) == (
+        'The runtime "langgraph" does not exist. Use "classic", or leave it out.'
+    )
+
+
+async def _signed_in(client: httpx.AsyncClient, person: dict) -> None:
+    r = await client.post("/api/auth/login", json={"email": person["email"], "password": PASSWORD})
+    assert r.status_code == 200
+
+
+@needs_db
+async def test_the_builder_saves_a_runtime_switch_only_where_adk_is_enabled(api, seed):
+    from app.engine.runtime_choice import ADK_NOT_HERE
+
+    ann = await seed.person("Ann", owns="Acme")
+    agent = await seed.agent(ann["org"], "Payment checker", spec=SPEC)
+    async with api(adk_runtime_enabled=False) as client:
+        await _signed_in(client, ann)
+        page = (await client.get(f"/api/agents/{agent}/page")).json()
+        assert page["adkEnabled"] is False
+        r = await client.patch(f"/api/agents/{agent}", json={"spec": {**SPEC, "runtime": "adk"}})
+        assert r.status_code == 400 and r.json()["error"] == ADK_NOT_HERE
+        r = await client.post("/api/agents", json={"spec": {**SPEC, "runtime": "adk"}})
+        assert r.status_code == 400 and r.json()["error"] == ADK_NOT_HERE
+    async with api(adk_runtime_enabled=True) as client:
+        await _signed_in(client, ann)
+        assert (await client.get(f"/api/agents/{agent}/page")).json()["adkEnabled"] is True
+        assert (await client.get("/api/agents/start")).json()["ctx"]["adkEnabled"] is True
+        r = await client.patch(f"/api/agents/{agent}", json={"spec": {**SPEC, "runtime": "adk"}})
+        assert r.status_code == 200
+        # What publishing would change names the switch, for the reviewer.
+        diff = (await client.get(f"/api/agents/{agent}/diff")).json()
+        assert {"section": "Identity", "label": "Runtime", "before": "Classic", "after": "ADK"} in [
+            {k: c[k] for k in ("section", "label", "before", "after")} for c in diff["changes"]
+        ]
+    # The published version is untouched by the draft: it still runs on classic.
+    [(published,)] = await seed.sql(
+        "select spec from agent_versions where agent_id = cast(:a as uuid) and version = 1", a=agent
+    )
+    assert runtime_of(published) == "classic"
+    async with api(adk_runtime_enabled=False) as client:
+        await _signed_in(client, ann)
+        # ADK switched off since: the ADK draft can still be edited, and switched back.
+        r = await client.patch(f"/api/agents/{agent}", json={"spec": {**SPEC, "runtime": "adk", "purpose": "x"}})
+        assert r.status_code == 200
+        r = await client.patch(f"/api/agents/{agent}", json={"spec": {**SPEC, "runtime": "classic"}})
+        assert r.status_code == 200
+
+
+@needs_db
+async def test_switching_the_runtime_does_not_let_a_builder_publish(api, seed):
+    ann = await seed.person("Ann", owns="Acme")
+    bob = await seed.person("Bob")
+    await seed.join(bob["id"], ann["org"], "builder")
+    await seed.sql(
+        "update users set active_org_id = cast(:o as uuid) where id = cast(:u as uuid)", o=ann["org"], u=bob["id"]
+    )
+    agent = await seed.agent(ann["org"], "Payment checker", spec=SPEC)
+    async with api(adk_runtime_enabled=True) as client:
+        await _signed_in(client, bob)
+        r = await client.patch(f"/api/agents/{agent}", json={"spec": {**SPEC, "runtime": "adk"}})
+        assert r.status_code == 200, "a builder may draft it"
+        r = await client.post(f"/api/agents/{agent}/publish", json={})
+        assert r.status_code == 403, "publishing it is still the owner's and the admins'"
+    [(n,)] = await seed.sql("select count(*) from agent_versions where agent_id = cast(:a as uuid)", a=agent)
+    assert n == 1

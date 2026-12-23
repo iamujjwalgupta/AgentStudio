@@ -88,6 +88,13 @@ def _diff_list(before: list[Any], after: list[Any], section: str, noun: str) -> 
     return out
 
 
+def runtime_label(spec: Any) -> str:
+    from app.engine.runtime_choice import runtime_of
+
+    runtime = runtime_of(spec)
+    return {"classic": "Classic", "adk": "ADK"}.get(runtime, runtime)
+
+
 def diff_specs(
     a: Any,
     b: Any,
@@ -113,6 +120,8 @@ def diff_specs(
     field("Purpose", get(a, "purpose"), get(b, "purpose"))
     field("Type", get(a, "archetype"), get(b, "archetype"))
     field("Domain", get(a, "domain"), get(b, "domain"))
+    # Which runtime runs it (app/engine/runtime_choice.py): absent and "classic" are the same.
+    field("Runtime", runtime_label(a), runtime_label(b))
 
     c += _diff_list(_list(get(a, "steps")), _list(get(b, "steps")), "Instructions", "Step")
 

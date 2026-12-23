@@ -8,7 +8,7 @@
  * an agent that has quietly become unattended. Those are classified as
  * weakening, so they can be shown first rather than buried in prose edits.
  */
-import { specSkillIds, type AgentSpec } from "./types";
+import { runtimeOf, specSkillIds, type AgentSpec } from "./types";
 
 export type Severity = "weakens" | "strengthens" | "neutral";
 export type ChangeKind = "added" | "removed" | "changed";
@@ -96,6 +96,9 @@ export function diffSpecs(
   field("Purpose", a.purpose, b.purpose);
   field("Type", a.archetype, b.archetype);
   field("Domain", a.domain, b.domain);
+  // Which runtime runs it: unset and "classic" are the same.
+  const runtimeLabel = (s: AgentSpec) => (runtimeOf(s) === "adk" ? "ADK" : "Classic");
+  field("Runtime", runtimeLabel(a), runtimeLabel(b));
 
   /* ── instructions ── */
   c.push(...diffList(a.steps || [], b.steps || [], "Instructions", "Step"));
