@@ -44,7 +44,7 @@ RULE = (
 
 _TOOLS = (
     r"(?:send_email|post_message|post_teams_message|http_request|sql_execute|sql_query|fetch_url|web_search|kv_set"
-    r"|s3_upload_file|jira_create_issue|github_create_issue|invoke_agent|a2a_dispatch|mcp__\w+)"
+    r"|s3_upload_file|jira_create_issue|github_create_issue|invoke_agent|a2a_dispatch|ask_teammate|(?:mcp|a2a)__\w+)"
 )
 _SIGNALS: list[tuple[str, re.Pattern[str]]] = [
     (what, re.compile(pattern, re.I))
@@ -122,6 +122,12 @@ def wrap(source: Any, body: str) -> str:
         else ""
     )
     return f'<untrusted-data source="{name}" id="{end}">{warning}\n{clean}\n</untrusted-data id="{end}">'
+
+
+def unwrap(body: str) -> str:
+    """The text `wrap` marked, without its marks; any other text as it is."""
+    m = _WRAPPED.fullmatch(body)
+    return m.group(2) if m and m.group(1) == _digest(m.group(2)) else body
 
 
 _LETTERS = str.maketrans("0123456789", "ghijkmnpqr")

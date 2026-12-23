@@ -1,9 +1,9 @@
-"""MCP servers: finding the tools a server offers, an admin's decision about each, and each
-person's own sign-in.
+"""MCP servers, and agents that run somewhere else (A2A): finding the tools a server offers, an
+admin's decision about each, and each person's own sign-in.
 
-The server itself is a connection (kind "mcp", app/api/connections.py) and is added, edited and
-removed there. Everyone in the workspace sees its tools and signs in as themselves; whoever
-manages connections looks for its tools; only the owner and admins approve one."""
+The server itself is a connection (kind "mcp" or "a2a", app/api/connections.py) and is added,
+edited and removed there. Everyone in the workspace sees its tools and signs in as themselves;
+whoever manages connections looks for its tools; only the owner and admins approve one."""
 
 import uuid
 from typing import Any
@@ -41,7 +41,7 @@ async def _server_of(session: Session, user: Me, connection_id: str) -> dict[str
     except ValueError:
         raise HTTPException(status_code=404, detail="Not found") from None
     conn = await get_owned(session, user.org_id, wanted)
-    if not conn or conn["kind"] != "mcp":
+    if not conn or conn["kind"] not in mcp.KINDS:
         raise HTTPException(status_code=404, detail="Not found")
     return conn
 
@@ -70,7 +70,7 @@ def _tool_out(r: dict[str, Any]) -> dict[str, Any]:
         "status": r["status"],
         "offered": r["offered"],
         "effect": r["effect"],
-        "suggested": mcp.suggested(r["annotations"]),
+        "suggested": mcp.suggested(r["annotations"], r["tool_id"]),
         "repeatable": r["repeatable"],
         "previous": r["previous"],
         "warnings": mcp.warnings(r["description"], r["input_schema"]),
@@ -86,7 +86,7 @@ async def get_server(connection_id: str, request: Request, user: CurrentUser, se
     settings = request.app.state.settings
     how = store.auth_of(conn)
     return {
-        "enabled": settings.mcp_enabled,
+        "enabled": not store.off(settings, conn["kind"]),
         "auth": how,
         "signIn": await store.sign_in_of(session, user.org_id, user.id, conn["id"]) if how == "oauth" else None,
         "redirect": oauth.redirect_address(settings.app_url) if settings.app_url else None,
@@ -107,6 +107,8 @@ async def probe(deps: Deps, user: Me, conn: dict[str, Any]) -> dict[str, Any]:
         return {"ok": False, "detail": f"{e} It said: {e.said}"}
     except RuntimeError as e:
         return {"ok": False, "detail": str(e)}
+    if conn["kind"] == "a2a":
+        return {"ok": True, "detail": f"Showed its Agent Card: {found[0]['title']} ({server.version})"}
     return {"ok": True, "detail": f"Answered with {len(found)} tool{'' if len(found) == 1 else 's'} ({server.version})"}
 
 
@@ -140,8 +142,9 @@ async def find_tools(connection_id: str, request: Request, user: CurrentUser, se
         except ValueError as e:
             refused.append({"name": str(t["name"])[:80], "why": str(e)})
     counts = await store.store_offered(session, user.org_id, conn, list(found.values()))
+    did = "Read Agent Card" if conn["kind"] == "a2a" else "Looked for MCP tools"
     await write_audit(
-        session, user.org_id, user.id, user.name, "Looked for MCP tools", "connection", conn["id"],
+        session, user.org_id, user.id, user.name, did, "connection", conn["id"],
         {"name": conn["name"], "found": len(found), **counts, "refused": len(refused)},
     )  # fmt: skip
     await session.commit()
@@ -195,7 +198,8 @@ async def rate_tool(connection_id: str, row_id: str, body: RateIn, user: Current
         raise HTTPException(status_code=409, detail=CHANGED)
     await write_audit(
         session, user.org_id, user.id, user.name,
-        "Approved MCP tool" if body.status == "approved" else "Blocked MCP tool", "connection", conn["id"],
+        f"{'Approved' if body.status == 'approved' else 'Blocked'} "
+        f"{'outside agent' if conn['kind'] == 'a2a' else 'MCP tool'}", "connection", conn["id"],
         {"name": conn["name"], "tool": done["tool_id"], "effect": done["effect"], "repeatable": done["repeatable"]},
     )  # fmt: skip
     await session.commit()

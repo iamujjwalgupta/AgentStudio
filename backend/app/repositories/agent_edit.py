@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain import mcp
 from app.domain.providers import PROVIDER_LABEL
 from app.domain.spec import empty_spec
+from app.engine import delegation
 from app.export.js import get, or_, trim, truthy
 from app.export.js import text as js_text
 from app.llm.access import AccessError, Keys, engine_access, gemini_access
@@ -57,7 +58,7 @@ async def grantable_tools(session: AsyncSession, org_id: str) -> list[dict[str, 
                 "label": t.label,
                 "description": r["description"],
                 "risk": t.risk,
-                "needs": "mcp",
+                "needs": t.needs,
                 "connectionId": r["connection_id"],
             }
         )
@@ -420,6 +421,13 @@ async def start_data(
 # ── publishing ───────────────────────────────────────────────────────────────────
 
 
+def _led_on_adk(spec: Any) -> bool:
+    """Whether the agent leads a team on ADK, which uses its members and none of its own tools."""
+    from app.engine.runtime_choice import ADK, runtime_of, team_of
+
+    return runtime_of(spec) == ADK and team_of(spec) is not None
+
+
 def publish_problems(
     spec: Any, conn_kind_by_id: dict[str, str] | None = None, own_tools: dict[str, dict[str, Any]] | None = None
 ) -> list[str]:
@@ -432,7 +440,7 @@ def publish_problems(
     if not truthy(steps) or not len(steps) or any(not trim(js_text(s)) for s in steps):
         fails.append("Every instruction step must be filled in.")
     tools = get(spec, "tools")
-    if not truthy(tools) or not len(tools):
+    if (not truthy(tools) or not len(tools)) and not _led_on_adk(spec):
         fails.append("Grant the agent at least one tool.")
     sources = get(spec, "sources")
     for t in tools if isinstance(tools, list) else []:
@@ -470,8 +478,58 @@ def _mcp_problems(t: Any, sources: Any, own: dict[str, dict[str, Any]]) -> list[
     return []
 
 
+async def team_problems(session: AsyncSession, org_id: str, spec: Any, agent_id: str | None = None) -> list[str]:
+    """Why the agent's team could not do its work as things stand. On classic a team is not
+    checked before it runs, as before; only a member it could never ask is named."""
+    from app.engine.runtime_choice import ADK, runtime_of, team_of
+
+    team = team_of(spec)
+    if team is None:
+        return []
+    names = [js_text(w.get("name") or "A team member") for w in team["workers"]]
+    outside = [w.get("toolId") for w in team["workers"]]
+    if runtime_of(spec) != ADK:
+        return [delegation.ON_ADK_ONLY.format(name=n) for n, t in zip(names, outside, strict=True) if mcp.is_mcp(t)]
+    rows = await mcp_store.tools_by_id(session, org_id, [t for t in outside if isinstance(t, str)])
+    agents = {
+        r["id"]: r
+        for r in await _rows(
+            session,
+            "select id::text as id, name, status from agents where org_id = cast(:o as uuid) and id::text = any(:a)",
+            o=org_id,
+            a=[js_text(w.get("agentId") or "").lower() for w in team["workers"]],
+        )
+    }
+    fails = []
+    for w, name in zip(team["workers"], names, strict=True):
+        tool = w.get("toolId")
+        if mcp.is_mcp(tool):
+            row = rows.get(tool)
+            problem = mcp_store.problem_of(row, tool)
+            if not problem and row is not None and mcp.as_tool(row).risk != "low" and w.get("gate") == "auto":
+                problem = f"{name} may change something, so each task for it must require approval."
+            fails += [problem] if problem else []
+        elif truthy(w.get("endpointUrl")):
+            fails.append(delegation.ADDRESS_ONLY.format(name=name))
+        else:
+            other = agents.get(js_text(w.get("agentId") or "").lower())
+            if other is None:
+                fails.append(f"{name} is in the team but not an agent of this workspace any more.")
+            elif other["id"] == agent_id:
+                fails.append("An agent cannot be in its own team.")
+            elif other["status"] != "published":
+                fails.append(f"{other['name']} is in the team but not published. Publish it first.")
+    return fails
+
+
 async def publish_checks(
-    session: AsyncSession, org_id: str, spec: Any, keys: Keys, *, adk_runtime_enabled: bool = False
+    session: AsyncSession,
+    org_id: str,
+    spec: Any,
+    keys: Keys,
+    *,
+    adk_runtime_enabled: bool = False,
+    agent_id: str | None = None,
 ) -> list[str]:
     """publish_problems, the runtime it asks for must be enabled here, and the model it runs on
     must be reachable: published means anyone can run it."""
@@ -487,6 +545,7 @@ async def publish_checks(
     granted = get(spec, "tools")
     ids = [get(t, "id") for t in granted] if isinstance(granted, list) else []
     fails = publish_problems(spec, kinds, await mcp_store.tools_by_id(session, org_id, ids))
+    fails += await team_problems(session, org_id, spec, agent_id)
     runtime = runtime_problem(spec, adk_runtime_enabled)
     if runtime:
         fails.insert(0, runtime)

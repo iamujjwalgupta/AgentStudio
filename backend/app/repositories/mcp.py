@@ -1,7 +1,8 @@
 """What is kept about MCP servers: the tools each offers and what an admin decided about them, and
 each person's own sign-in.
 
-A server is a connection (kind "mcp"). Its tools are found when an admin looks for them, and none
+A server is a connection (kind "mcp"; "a2a" for an agent that runs somewhere else, whose one
+tool is asking it). Its tools are found when an admin looks for them, and none
 can be used before an admin approves it (app/domain/mcp.py). Tokens belong to one person: a run
 uses the sign-in of whoever started it and nobody else's, and never one obtained for another
 address than the connection has now. Tokens, client secrets and the sign-in in progress are
@@ -28,6 +29,7 @@ from app.security.ssrf import UnsafeUrl, assert_safe_url
 from app.tools.catalog import TOOLS, Tool
 
 OFF = "MCP servers are switched off on this installation."
+AGENTS_OFF = "Outside agents (A2A) are switched off on this installation."
 STATE_MINUTES = 10
 
 
@@ -44,9 +46,20 @@ async def _one(session: AsyncSession, sql: str, **p: Any) -> dict[str, Any] | No
 # ── addresses ──────────────────────────────────────────────────────────────────
 
 
-def address_check(settings: Settings, *, server: bool = False) -> Callable[[str], Awaitable[None]]:
-    """What every address used for an MCP server must pass, each time it is used: https, on the
-    public internet, and for the server itself on the installation's own list when it has one."""
+def off(settings: Settings, kind: str) -> str:
+    """Why nothing of this kind of connection may be used here at all, or ""."""
+    if kind == "a2a":
+        return "" if settings.a2a_enabled else AGENTS_OFF
+    return "" if settings.mcp_enabled else OFF
+
+
+def address_check(settings: Settings, *, server: bool = False, kind: str = "mcp") -> Callable[[str], Awaitable[None]]:
+    """What every address used for an MCP server (or an outside agent, `kind` "a2a") must pass,
+    each time it is used: https, on the public internet, and for the server itself on the
+    installation's own list when it has one."""
+    agent = kind == "a2a"
+    private = settings.a2a_allow_private_urls if agent else settings.mcp_allow_private_urls
+    allowed = settings.a2a_hosts if agent else settings.mcp_hosts
 
     async def check(url: str) -> None:
         try:
@@ -55,15 +68,17 @@ def address_check(settings: Settings, *, server: bool = False) -> Callable[[str]
         except ValueError:
             raise UnsafeUrl("That is not a web address.") from None
         if not host or parts.scheme not in ("http", "https"):
-            raise UnsafeUrl("Enter the server's web address, starting with https://.")
+            raise UnsafeUrl(f"Enter the {'agent' if agent else 'server'}'s web address, starting with https://.")
         if parts.username is not None or parts.password is not None:
             raise UnsafeUrl("Leave the user name and password out of the address.")
-        if not settings.mcp_allow_private_urls:
+        if not private:
             if parts.scheme != "https":
                 raise UnsafeUrl("The address must start with https://.")
             await assert_safe_url(url)
-        if server and settings.mcp_hosts and not any(_matches(host, h) for h in settings.mcp_hosts):
-            raise UnsafeUrl(f"{host} is not one of the MCP servers this installation allows.")
+        if server and allowed and not any(_matches(host, h) for h in allowed):
+            raise UnsafeUrl(
+                f"{host} is not one of the {'agents' if agent else 'MCP servers'} this installation allows."
+            )
 
     return check
 
@@ -76,7 +91,7 @@ def _matches(host: str, allowed: str) -> bool:
 
 _TOOL = """t.id::text as id, t.connection_id::text as connection_id, t.name, t.tool_id, t.title, t.description,
            t.input_schema, t.annotations, t.digest, t.status, t.effect, t.repeatable, t.offered, t.previous,
-           t.rated_at, c.name as connection"""
+           t.rated_at, c.name as connection, c.kind as kind"""
 
 
 async def tools_by_id(session: AsyncSession, org_id: str, ids: Iterable[str]) -> dict[str, dict[str, Any]]:
@@ -146,7 +161,7 @@ async def store_offered(
     for t in found:
         old = before.get(t.name)
         if old is None:
-            tid = mcp.tool_id(connection["name"], connection["id"], t.name, taken)
+            tid = mcp.tool_id(connection["name"], connection["id"], t.name, taken, connection.get("kind") or "mcp")
             taken.add(tid)
             await session.execute(
                 text(

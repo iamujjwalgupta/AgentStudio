@@ -53,9 +53,9 @@ async def audit(seed, org, action):
 async def test_the_types_and_what_they_power(ws):
     async with ws["as"](ws["bob"]) as client:
         body = (await client.get("/api/connections/types")).json()
-    assert [g["id"] for g in body["groups"]] == ["data", "messaging", "work", "mcp", "model"]
+    assert [g["id"] for g in body["groups"]] == ["data", "messaging", "work", "mcp", "a2a", "model"]
     kinds = [t["kind"] for t in body["types"]]
-    assert kinds[:3] == ["postgres", "http", "s3"] and len(kinds) == 15 and kinds[-1] == "mcp"
+    assert kinds[:3] == ["postgres", "http", "s3"] and len(kinds) == 16 and kinds[-2:] == ["mcp", "a2a"]
     assert body["powers"]["postgres"] == ["Query a database", "Execute SQL write statement"]
     assert body["powers"]["gemini"][0] == "Agent runs (the default)"
     assert body["single"] == ["anthropic", "azure_openai", "gemini", "openai"]

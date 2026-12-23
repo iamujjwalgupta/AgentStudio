@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, Session, require
 from app.api.mcp import probe
+from app.domain import mcp
 from app.domain.connection_types import CONNECTION_GROUPS, CONNECTION_TYPES, SINGLE_KINDS, powers
 from app.domain.providers import PROVIDER_LABEL
 from app.engine.context import Deps
@@ -71,12 +72,13 @@ def _refused(e: ConnectionRefused) -> HTTPException:
     return HTTPException(status_code=e.status, detail=e.message)
 
 
-async def _server_address(request: Request, config: Any) -> None:
-    """An MCP server's address, refused when it is saved rather than on an agent's first run."""
+async def _server_address(request: Request, kind: str, config: Any) -> None:
+    """The address of an MCP server or an outside agent, refused when it is saved rather than on
+    an agent's first run."""
     url = config.get("url") if isinstance(config, dict) else None
     if isinstance(url, str) and url.strip():
         try:
-            await address_check(request.app.state.settings, server=True)(url.strip())
+            await address_check(request.app.state.settings, server=True, kind=kind)(url.strip())
         except UnsafeUrl as e:
             raise HTTPException(status_code=400, detail=str(e)) from None
 
@@ -115,8 +117,8 @@ class AddIn(BaseModel):
 async def post_connection(body: AddIn, request: Request, user: CurrentUser, session: Session) -> dict:
     """Add a connection ({name, kind, config, secret}). The secret is encrypted."""
     _may_manage(user)
-    if body.kind == "mcp":
-        await _server_address(request, body.config)
+    if isinstance(body.kind, str) and body.kind in mcp.KINDS:
+        await _server_address(request, body.kind, body.config)
     try:
         row = await add_connection(
             session,
@@ -154,8 +156,8 @@ async def patch_connection(
         raise HTTPException(status_code=404, detail="Not found")
     if not user.can_manage_members and await _is_workspace_key(request, session, user, conn["id"]):
         raise HTTPException(status_code=403, detail=IN_USE)
-    if conn["kind"] == "mcp":
-        await _server_address(request, body.config)
+    if conn["kind"] in mcp.KINDS:
+        await _server_address(request, conn["kind"], body.config)
     try:
         row = await edit_connection(
             session,
@@ -171,7 +173,7 @@ async def patch_connection(
         )
     except ConnectionRefused as e:
         raise _refused(e) from None
-    if conn["kind"] == "mcp":
+    if conn["kind"] in mcp.KINDS:
         was, now = conn["config"] or {}, row["config"] or {}
         moved = any((was.get(k) or "") != (now.get(k) or "") for k in ("url", "auth", "clientId"))
         if moved or (isinstance(body.secret, str) and body.secret.strip() and now.get("clientId")):
@@ -225,7 +227,7 @@ async def post_test(connection_id: str, request: Request, user: CurrentUser, ses
     if not conn:
         raise HTTPException(status_code=404, detail="Not found")
     keys = _keys(request)
-    if conn["kind"] == "mcp":
+    if conn["kind"] in mcp.KINDS:
         result = await probe(Deps.of(request.app), user, conn)
     else:
         secret = decrypt(conn["secret_enc"], keys.secret) if conn["secret_enc"] else ""

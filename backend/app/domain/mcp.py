@@ -19,6 +19,10 @@ from app.tools.catalog import Tool
 from app.tools.classes import ToolClass
 
 PREFIX: Final = "mcp__"
+#: An outside agent (kind "a2a", app/integrations/a2a.py) is a server with one tool: asking it.
+AGENT_PREFIX: Final = "a2a__"
+#: The kinds of connection whose tools are found, approved and used this way.
+KINDS: Final = ("mcp", "a2a")
 # What a model provider accepts as an action's name.
 MAX_ID: Final = 64
 MAX_DESCRIPTION: Final = 6000
@@ -45,7 +49,8 @@ class Offered(NamedTuple):
 
 
 def is_mcp(tool_id: Any) -> bool:
-    return isinstance(tool_id, str) and tool_id.startswith(PREFIX)
+    """Whether it is a tool of another system: an MCP server's, or an outside agent."""
+    return isinstance(tool_id, str) and tool_id.startswith((PREFIX, AGENT_PREFIX))
 
 
 def _plain(v: Any, most: int) -> str:
@@ -101,8 +106,11 @@ def _clean(v: Any) -> Any:
     return {str(_clean(k)): _clean(x) for k, x in v.items()} if isinstance(v, dict) else v
 
 
-def suggested(annotations: dict[str, Any]) -> str:
-    """What the server's own hints make of it: a starting point for the admin, never a decision."""
+def suggested(annotations: dict[str, Any], tool_id: str = "") -> str:
+    """What the server's own hints make of it: a starting point for the admin, never a decision.
+    An Agent Card has none: what an outside agent does with a task is not known."""
+    if tool_id.startswith(AGENT_PREFIX):
+        return "write"
     if annotations.get("readOnlyHint") is True:
         return "read"
     return "write" if annotations.get("destructiveHint") is False else "destructive"
@@ -125,9 +133,12 @@ def _slug(s: str, most: int) -> str:
     return re.sub(r"[^a-z0-9]+", "_", ascii_).strip("_")[:most].strip("_")
 
 
-def tool_id(connection: str, connection_id: str, name: str, taken: set[str]) -> str:
+def tool_id(connection: str, connection_id: str, name: str, taken: set[str], kind: str = "mcp") -> str:
     """The name the model calls it by. Made once and kept, whatever is renamed later."""
-    base = f"{PREFIX}{_slug(connection, 20) or 'server'}__{_slug(name, 34) or 'tool'}"
+    if kind == "a2a":
+        base = f"{AGENT_PREFIX}{_slug(connection, 40) or 'agent'}"
+    else:
+        base = f"{PREFIX}{_slug(connection, 20) or 'server'}__{_slug(name, 34) or 'tool'}"
     if base not in taken:
         return base
     mark = hashlib.sha256(f"{connection_id}:{name}".encode()).hexdigest()[:8]
@@ -135,13 +146,14 @@ def tool_id(connection: str, connection_id: str, name: str, taken: set[str]) -> 
 
 
 def label(title: str, connection: str) -> str:
-    return f"{title} ({connection})"
+    return f"{title} ({connection})" if title != connection else title
 
 
 def as_tool(row: dict[str, Any]) -> Tool:
     """A stored tool as the catalogue describes the platform's own. One not yet rated is shown as
     the most it could be."""
-    return Tool(row["tool_id"], label(row["title"], row["connection"]), RISK.get(row["effect"], "high"), False, "mcp")
+    needs: Any = "a2a" if row["tool_id"].startswith(AGENT_PREFIX) else "mcp"
+    return Tool(row["tool_id"], label(row["title"], row["connection"]), RISK.get(row["effect"], "high"), False, needs)
 
 
 def as_class(row: dict[str, Any]) -> ToolClass:

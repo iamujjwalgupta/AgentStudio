@@ -22,6 +22,39 @@ _DATA: Final = json.loads((Path(__file__).with_name("connection_types.json")).re
 # `when`: the page asks for a field only while another has one of these values.
 _MCP_GROUP: Final = {"id": "mcp", "title": "MCP servers", "note": "Tools other systems offer to agents"}
 MCP_AUTH: Final = ("none", "token", "oauth")
+# Agents that run somewhere else (A2A, app/integrations/a2a.py): kept and approved as a server's tools are.
+_A2A_GROUP: Final = {"id": "a2a", "title": "Outside agents", "note": "Agents other systems run, asked over A2A"}
+A2A_AUTH: Final = ("none", "token")
+_A2A: Final[dict[str, Any]] = {
+    "kind": "a2a",
+    "label": "Outside agent (A2A)",
+    "group": "a2a",
+    "description": "An agent another system runs. It is asked only after an admin has read its card and approved it.",
+    "fields": [
+        {
+            "key": "url",
+            "label": "Agent address",
+            "hint": "https://agents.example.com, or its card's address",
+        },
+        {
+            "key": "auth",
+            "label": "How agents sign in",
+            "hint": "The token or key goes to the site entered here and nowhere else.",
+            "kind": "select",
+            "options": [
+                {"value": "token", "label": "One access token or API key for everyone"},
+                {"value": "none", "label": "No sign-in"},
+            ],
+        },
+    ],
+    "secret": {
+        "label": "Access token or API key",
+        "hint": "Sent the way the agent's card asks for it",
+        "optional": True,
+        "when": {"auth": ["token"]},
+    },
+    "test": "Test connection",
+}
 _MCP: Final[dict[str, Any]] = {
     "kind": "mcp",
     "label": "MCP server",
@@ -67,9 +100,10 @@ _MCP: Final[dict[str, Any]] = {
 CONNECTION_GROUPS: Final[list[dict[str, Any]]] = [
     *(g for g in _DATA["groups"] if g["id"] != "model"),
     _MCP_GROUP,
+    _A2A_GROUP,
     *(g for g in _DATA["groups"] if g["id"] == "model"),
 ]
-CONNECTION_TYPES: Final[list[dict[str, Any]]] = [*_DATA["types"], _MCP]
+CONNECTION_TYPES: Final[list[dict[str, Any]]] = [*_DATA["types"], _MCP, _A2A]
 USABLE_KINDS: Final = frozenset(t["kind"] for t in CONNECTION_TYPES)
 # Only one of these per workspace: the platform reads the first it finds.
 SINGLE_KINDS: Final = frozenset(_DATA["single"])
@@ -141,6 +175,11 @@ def bad_setting(kind: Any, config: Any) -> str:
             return "Choose how agents sign in: each person, one access token, or no sign-in."
         if any(not isinstance(cfg.get(k, ""), str) for k in ("url", "clientId", "scopes")):
             return "The server's address, client ID and permissions are text."
+    if kind == "a2a":
+        if "auth" in cfg and cfg["auth"] not in A2A_AUTH:
+            return "Choose how agents sign in: one access token or key, or no sign-in."
+        if not isinstance(cfg.get("url", ""), str):
+            return "The agent's address is text."
     if kind == "http":
         retries = cfg.get("retries")
         if retries is not None and (not isinstance(retries, str) or retries.strip().lower() not in RETRY_CHOICES):
@@ -177,7 +216,7 @@ def missing_for(kind: Any, config: Any, has_secret: bool) -> str:
         value = cfg.get(f["key"])
         if not trim(js_text(value if value is not None else "")):
             return f"Fill in {f['label'].lower()}."
-    if kind == "mcp" and cfg.get("auth") == "token" and not has_secret:
+    if kind in ("mcp", "a2a") and cfg.get("auth") == "token" and not has_secret:
         return "Paste the access token agents use."
     if not t["secret"].get("optional") and not has_secret:
         return f"Paste the {t['secret']['label'].lower()}."
@@ -193,6 +232,7 @@ def powers() -> dict[str, list[str]]:
         if tool.needs and not tool.implicit:
             out.setdefault(tool.needs, []).append(tool.label)
     out["mcp"] = ["The server's tools, once an admin approves them"]
+    out["a2a"] = ["Asking this agent, once an admin approves it", "A place in a team that runs on ADK"]
     out["gemini"] = ["Agent runs (the default)", "Web search", "Sandbox tests"]
     out["anthropic"] = ["Agents set to Claude", "Web search"]
     out["openai"] = ["Agents set to OpenAI", "Web search"]

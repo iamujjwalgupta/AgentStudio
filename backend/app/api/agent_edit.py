@@ -25,6 +25,7 @@ from app.export.js import stringify, trim
 from app.llm.drafting import drafting_error
 from app.repositories import agent_detail as detail
 from app.repositories import agent_edit as edit
+from app.repositories import mcp as mcp_store
 from app.repositories.identity import write_audit
 from app.repositories.mcp import tools_named
 from app.security import worker_keys
@@ -291,7 +292,12 @@ async def publish(agent_id: str, request: Request, user: CurrentUser, session: S
     spec = agent["draft_spec"]
     deps = Deps.of(request.app)
     fails = await edit.publish_checks(
-        session, user.org_id, spec, deps.keys, adk_runtime_enabled=deps.settings.adk_runtime_enabled
+        session,
+        user.org_id,
+        spec,
+        deps.keys,
+        adk_runtime_enabled=deps.settings.adk_runtime_enabled,
+        agent_id=str(agent["id"]),
     )
     if fails:
         return JSONResponse({"error": " ".join(fails)}, status_code=400)
@@ -397,7 +403,8 @@ async def diff(agent_id: str, request: Request, user: CurrentUser, session: Sess
 
 @router.get("/agents/{agent_id}/swarm", operation_id="agentTeam", response_model=None)
 async def team(agent_id: str, request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
-    """The agent's team settings, and the other agents it could work with."""
+    """The agent's team settings, the other agents it could work with, and the outside agents
+    (A2A) this workspace knows, with why one cannot be used yet."""
     from sqlalchemy import text
 
     agent = await _agent_row(request, session, user.org_id, agent_id)
@@ -423,7 +430,23 @@ async def team(agent_id: str, request: Request, user: CurrentUser, session: Sess
         "supervisorRole": "Triage & Delegate",
         "workers": [],
     }  # noqa: E501
-    return {"ok": True, "swarm": swarm, "availableAgents": [js_row(o) for o in others]}
+    outside = [
+        {
+            "toolId": r["tool_id"],
+            "name": r["title"],
+            "connection": r["connection"],
+            "effect": r["effect"],
+            "problem": mcp_store.problem_of(r, r["tool_id"]),
+        }
+        for r in await mcp_store.workspace_tools(session, user.org_id)
+        if r["kind"] == "a2a" and r["offered"]
+    ]
+    return {
+        "ok": True,
+        "swarm": swarm,
+        "availableAgents": [js_row(o) for o in others],
+        "outsideAgents": outside,
+    }
 
 
 @router.post("/agents/{agent_id}/swarm", operation_id="saveAgentTeam", response_model=None)

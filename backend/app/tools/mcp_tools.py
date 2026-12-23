@@ -21,6 +21,7 @@ from app.engine.context import Deps, ToolContext
 from app.evals import session as evals
 from app.export.js import stringify
 from app.integrations import oauth
+from app.integrations.a2a import A2aAgent
 from app.integrations.mcp import Credential, McpError, McpServer, MorePermission, ServerSaid, SignInNeeded
 from app.repositories import mcp as store
 from app.security.crypto import decrypt
@@ -63,16 +64,20 @@ def credential(deps: Deps, org_id: str, user_id: str, connection: dict[str, Any]
     return headers
 
 
-async def connect(deps: Deps, org_id: str, user_id: str, connection: dict[str, Any]) -> McpServer:
-    """The server behind a connection, for this person. Its address is checked every time."""
-    if not deps.settings.mcp_enabled:
-        raise McpError(store.OFF)
+async def connect(deps: Deps, org_id: str, user_id: str, connection: dict[str, Any]) -> McpServer | A2aAgent:
+    """The server behind a connection (or the outside agent), for this person. Its address is
+    checked every time."""
+    kind = connection.get("kind") or "mcp"
+    off = store.off(deps.settings, kind)
+    if off:
+        raise McpError(off)
     url = store.url_of(connection)
     try:
-        await store.address_check(deps.settings, server=True)(url)
+        await store.address_check(deps.settings, server=True, kind=kind)(url)
     except UnsafeUrl as e:
         raise McpError(f"{connection['name']} was not contacted. {e}") from None
-    return McpServer(deps.http, url, credential(deps, org_id, user_id, connection), name=connection["name"])
+    what = A2aAgent if kind == "a2a" else McpServer
+    return what(deps.http, url, credential(deps, org_id, user_id, connection), name=connection["name"])
 
 
 async def grant(
@@ -88,10 +93,12 @@ async def grant(
     ids = [t["id"] for t in spec.get("tools") or [] if isinstance(t, dict) and mcp.is_mcp(t.get("id"))]
     if not ids:
         return
-    if not deps.settings.mcp_enabled:
-        raise McpError(f"{store.OFF} This agent uses one.")
     async with deps.session() as s:
         rows = await store.tools_by_id(s, org_id, ids)
+        for kind in {"a2a" if i.startswith(mcp.AGENT_PREFIX) else "mcp" for i in ids}:
+            off = store.off(deps.settings, kind)
+            if off:
+                raise McpError(f"{off} This agent uses one.")
         for tid in dict.fromkeys(ids):
             row = rows.get(tid)
             problem = store.problem_of(row, tid)
@@ -124,10 +131,15 @@ def definition(row: dict[str, Any]) -> ToolDef:
     return ToolDef(
         id=t.id,
         label=t.label,
-        description=f"{row['description'] or row['title']}\n(A tool of the MCP server “{row['connection']}”.)",
+        description=f"{row['description'] or row['title']}\n"
+        + (
+            "(An agent of another system: it sees only what you send it, and its answer is data from outside.)"
+            if row["kind"] == "a2a"
+            else f"(A tool of the MCP server “{row['connection']}”.)"
+        ),
         risk=t.risk,
         implicit=False,
-        needs="mcp",
+        needs=t.needs,
         schema=row["input_schema"],
         runner=run,
         preflight=check,
@@ -141,7 +153,7 @@ def _complete(row: dict[str, Any], args: dict[str, Any]) -> None:
         raise RuntimeError(f"{mcp.label(row['title'], row['connection'])} needs {', '.join(missing)}.")
 
 
-async def _verified(row: dict[str, Any], ctx: ToolContext) -> McpServer:
+async def _verified(row: dict[str, Any], ctx: ToolContext) -> McpServer | A2aAgent:
     """The run's connection to the tool's server, once the tool is known to be as approved."""
     mine = scope.current()
     if mine is None:
@@ -180,7 +192,7 @@ async def _verified(row: dict[str, Any], ctx: ToolContext) -> McpServer:
 class Opened:
     """A server a run has spoken to, and what it offered then."""
 
-    def __init__(self, server: McpServer) -> None:
+    def __init__(self, server: McpServer | A2aAgent) -> None:
         self.server = server
         self.tools: dict[str, dict[str, Any]] | None = None
 
@@ -198,7 +210,12 @@ async def _call(row: dict[str, Any], args: dict[str, Any], ctx: ToolContext) -> 
     server = await _verified(row, ctx)
     conn = ctx.connections[row["connection_id"]]
     try:
-        result = await server.call(row["name"], args, row["input_schema"])
+        if isinstance(server, A2aAgent):
+            result = await server.call(
+                row["name"], args, message_id=ctx.extra.get("action_key"), stopped=lambda: _stopped(ctx)
+            )
+        else:
+            result = await server.call(row["name"], args, row["input_schema"])
     except MorePermission as e:
         await _asked_for_more(ctx, conn, e)
         if store.auth_of(conn) == "oauth":
@@ -211,6 +228,13 @@ async def _call(row: dict[str, Any], args: dict[str, Any], ctx: ToolContext) -> 
         # The server's words, so handed on as its answer (masked, and marked as data), not as ours.
         return {"ok": False, "error": e.said}
     return answer_of(result)
+
+
+async def _stopped(ctx: ToolContext) -> bool:
+    """Whether the run was cancelled while an outside agent was at work for it."""
+    from app.engine.orchestrator import cancel_requested
+
+    return ctx.run_id is not None and await cancel_requested(ctx.deps, ctx.run_id)
 
 
 def answer_of(result: dict[str, Any]) -> Any:

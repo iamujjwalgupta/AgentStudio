@@ -21,6 +21,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain import mcp
 from app.domain.connection_types import (
     REPEAT_SETTINGS,
     SINGLE_KINDS,
@@ -47,7 +48,7 @@ SERVER_KEYS = frozenset({"health", "lastTest"})
 def _settings(kind: str, given: dict[str, Any]) -> dict[str, Any]:
     """The settings as stored: the repeat settings trimmed (retries in lower case)."""
     out = dict(given)
-    if kind == "mcp":
+    if kind in mcp.KINDS:
         out = {k: v.strip() if isinstance(v, str) else v for k, v in out.items()}
     for k in ("retries", "idempotencyHeader"):
         if isinstance(out.get(k), str):
@@ -95,8 +96,12 @@ async def list_connections(session: AsyncSession, org_id: str) -> list[dict[str,
                                                 order by a.name)
                                   from agents a
                                  where a.org_id = c.org_id
-                                   and a.draft_spec->'sources'
+                                   and (a.draft_spec->'sources'
                                        @> jsonb_build_array(jsonb_build_object('connectionId', c.id::text))
+                                     -- An outside agent (A2A) in its team.
+                                     or exists (select 1 from mcp_tools t where t.connection_id = c.id
+                                         and a.draft_spec->'swarm'->'workers'
+                                             @> jsonb_build_array(jsonb_build_object('toolId', t.tool_id))))
                               ), '[]'::json) as used_by
                          from connections c
                         where c.org_id = cast(:o as uuid)
@@ -200,7 +205,7 @@ async def edit_connection(
     agents attached. Settings not sent are kept, a setting sent as null is removed, and
     only the old health cache goes. The change is merged into what is stored in one
     statement, so nothing written meanwhile (a test result) is lost. An empty secret keeps
-    the stored one, except for an MCP server that is now somewhere else or signed in to
+    the stored one, except for an MCP server or outside agent that is now somewhere else or signed in to
     another way: a secret given for one server is never sent to another."""
     given = config if isinstance(config, dict) else {}
     kind = conn["kind"]
@@ -210,12 +215,10 @@ async def edit_connection(
     merged = {k: v for k, v in {**before, **put}.items() if k not in drop and k != "health"}
     new_secret = trim(secret) if isinstance(secret, str) and trim(secret) else None
     changed = sorted(k for k in {*put, *drop} if before.get(k) != merged.get(k))
-    forget = kind == "mcp" and not new_secret and bool({"url", "auth", "clientId"}.intersection(changed))
+    forget = kind in mcp.KINDS and not new_secret and bool({"url", "auth", "clientId"}.intersection(changed))
     has_secret = bool(new_secret) or (bool(conn["secret_enc"]) and not forget)
     if forget and conn["secret_enc"] and merged.get("auth") == "token":
-        raise ConnectionRefused(
-            400, "Paste the access token again: it was given for how this server was set up before."
-        )
+        raise ConnectionRefused(400, "Paste the access token again: it was given for how this was set up before.")
     # Only what changes is checked: a value stored before these checks, sent back as it was,
     # is kept rather than refused.
     missing = missing_for(kind, merged, has_secret) or bad_setting(kind, {k: put[k] for k in changed if k in put})

@@ -9,7 +9,7 @@ bound:
   before any gate, preflight or runner; and `ToolDef.run` refuses it again underneath, so a
   path that forgot to ask still cannot do it (`refuse_external`);
 - an action that waits for approval follows the case's decision, and nobody is asked;
-- an outside agent (A2A) is not contacted (app/engine/swarm.py);
+- an outside agent (A2A) is not contacted (app/engine/swarm.py, app/tools/mcp_tools.py);
 - each model call and each read of outside data is recorded (live) or served from the
   recording (recorded: nothing is contacted, and nothing is spent);
 - a live model call is made only if it fits what is left of the spending limit.
@@ -29,6 +29,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.domain.mcp import AGENT_PREFIX
 from app.domain.pricing import cost_of
 from app.export.js import stringify
 from app.tools.classes import class_of
@@ -270,10 +271,11 @@ class EvalSession:
                 out.answered, out.error = True, True
                 out.text = REJECTED.format(reason=self.approval_note or "not given")
                 return out
-        if class_of(d.id).effect == "external":
+        if _reaches_out(d.id):
             given = d.id in self.answers
             out.answered = True
-            out.text = _given(self.answers[d.id]) if given else SIMULATED
+            unasked = self.outside_agent(d.label) if d.id.startswith(AGENT_PREFIX) else SIMULATED
+            out.text = _given(self.answers[d.id]) if given else unasked
             out.step = {
                 "title": f"{d.label} — simulated, not carried out (evaluation)",
                 # Only what the model was told: what it asked for must not vouch for its own figures.
@@ -289,6 +291,12 @@ class EvalSession:
                 v = self.answers[key]
                 return v if isinstance(v, str) else stringify(v) or ""
         return f'This is an evaluation, so the outside agent "{name}" was not contacted.'
+
+
+def _reaches_out(tool_id: str) -> bool:
+    """Whether a call is never carried out in an evaluation: a change outside the platform, and
+    any task for an outside agent, whatever it is said to do with it."""
+    return class_of(tool_id).effect == "external" or tool_id.startswith(AGENT_PREFIX)
 
 
 def _given(v: Any) -> Any:
@@ -326,5 +334,5 @@ def replaying() -> bool:
 def refuse_external(tool_id: str) -> None:
     """The backstop under every action: raises if one that reaches outside is about to be
     carried out in an evaluation, however it got here."""
-    if _session.get() is not None and class_of(tool_id).effect == "external":
+    if _session.get() is not None and _reaches_out(tool_id):
         raise Unsafe(f"{tool_id} reaches outside the platform and is never carried out in an evaluation.")
