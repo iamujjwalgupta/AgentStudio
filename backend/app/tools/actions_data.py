@@ -24,10 +24,11 @@ from app.deliverables.model import CHART_CATEGORY_CAP, TABLE_ROW_CAP, format_val
 from app.engine.actions import OutcomeUnknown, retry_since
 from app.engine.context import ToolContext, message_of
 from app.engine.figures import refusal, run_known, typed_in_query, untraced, untraced_in
+from app.evals import session as evals
 from app.export.js import UNDEFINED, num_str, number, stringify, text, trim, truthy
 from app.sandbox.js import js_number, len16
 from app.security.crypto import decrypt
-from app.tools import file_sql, impact
+from app.tools import file_sql, impact, sql_safety
 from app.tools.call_class import marks_changes
 from app.tools.file_sql import clean_select, open_file_session, run_files, save_view, saved_views
 from app.tools.file_tables import describe_tables, is_total_row, read_table_file, sql_names
@@ -218,6 +219,7 @@ def _select_only(sql: Any) -> str:
     trimmed = re.sub(r";+\s*$", "", file_sql.without_leading_comments(text(sql) if sql else ""))
     if not re.match(r"^(select|with)\b", trimmed, re.I) or ";" in trimmed:
         raise RuntimeError(SELECT_ONLY)
+    sql_safety.refuse_outside(trimmed)
     return trimmed
 
 
@@ -246,6 +248,8 @@ class ReadOnlySession:
 
     async def select(self, sql: Any, limit: float) -> dict[str, Any]:
         trimmed = _select_only(sql)
+        if evals.current() is not None:
+            await sql_safety.refuse_effects(self.conn, trimmed)
         return await pg_select(self.conn, f"select * from ({trimmed}) as q limit {max(1, math.floor(limit))}")
 
     async def close(self) -> None:
@@ -328,6 +332,8 @@ async def sql_query(input: dict[str, Any], ctx: ToolContext) -> Any:
         cap = n if math.isnan(n) else min(n, 1000)
         capped = trimmed if re.search(r"\blimit\b", trimmed, re.I) else f"{trimmed} limit {num_str(cap)}"
         await conn.execute("set default_transaction_read_only = on")
+        if evals.current() is not None:
+            await sql_safety.refuse_effects(conn, trimmed)
         r = await pg_select(conn, capped)
         return {"connection": c["name"], "rowCount": len(r["rows"]), "rows": r["rows"][:500], **uploaded}
     finally:
