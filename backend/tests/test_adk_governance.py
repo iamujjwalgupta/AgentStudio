@@ -148,7 +148,7 @@ async def test_a_rate_limited_agent_refuses_the_run_over_its_limit(ws, runtime):
 
     async def start() -> str:
         return await start_run(
-            ws["deps"](Model(call(("write_file", NOTE)), say("Wrote it.")), **ADK),
+            ws["deps"](Model(call(("write_file", NOTE)), say("Wrote it."), say("Wrote it.")), **ADK),
             org_id=ws["ann"]["org"],
             agent_id=agent,
             spec=s,
@@ -158,6 +158,6 @@ async def test_a_rate_limited_agent_refuses_the_run_over_its_limit(ws, runtime):
             wait_for_completion=True,
         )
 
-    await start()
+    assert (await ws["row"](await start()))["status"] == "completed"
     with pytest.raises(RunRefused, match=r"Rate limit exceeded for agent \(1 RPM\)"):
         await start()

@@ -59,8 +59,10 @@ async def ws(api, seed):
 
 
 async def _clean(seed, ws):
-    """Signing in writes "Signed in" events; the tests count only what they made."""
-    await seed.sql("delete from audit_events where action = 'Signed in'")
+    """Signing in writes "Signed in" events; the tests count only what they made. In this test's own
+    workspaces: other tests are at work in the same database."""
+    mine = [ws[who]["org"] for who in ("ann", "bob", "cat")]
+    await seed.sql("delete from audit_events where action = 'Signed in' and org_id = any(cast(:o as uuid[]))", o=mine)
 
 
 async def test_each_event_says_what_it_was_about_and_where_it_opens(ws, seed):
