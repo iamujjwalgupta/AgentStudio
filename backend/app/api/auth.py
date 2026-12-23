@@ -18,9 +18,11 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from app.api.deps import CurrentUser, Session
+from app.domain.security_policy import NEW_WORKSPACE
 from app.export.js import text as js_text
 from app.repositories.identity import memberships_of, user_by_email, write_audit
 from app.repositories.members import decide_invitation
+from app.repositories.security_policy import save_policy
 from app.schemas.identity import Me, Ok
 from app.security.limits import client_ip
 from app.security.passwords import NO_ACCOUNT_HASH, hash_password, verify_password
@@ -158,6 +160,7 @@ async def _register(body: AuthIn, request: Request, session: Any) -> JSONRespons
             org_id = (
                 await session.execute(text("insert into orgs (name) values (:n) returning id::text"), {"n": workspace})
             ).scalar_one()
+            await save_policy(session, org_id, None, NEW_WORKSPACE)
         user_id = (
             await session.execute(
                 text(

@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.security_policy import NEW_WORKSPACE
+from app.repositories.security_policy import save_policy
+
 
 async def is_member(session: AsyncSession, user_id: str, org_id: str) -> bool:
     row = await session.execute(
@@ -36,6 +39,7 @@ async def create_org(session: AsyncSession, owner_id: str, name: str) -> str:
         text("insert into memberships (user_id, org_id, role) values (cast(:u as uuid), cast(:o as uuid), 'admin')"),
         {"u": owner_id, "o": org_id},
     )
+    await save_policy(session, org_id, owner_id, NEW_WORKSPACE)
     await set_active_org(session, owner_id, org_id)
     return str(org_id)
 

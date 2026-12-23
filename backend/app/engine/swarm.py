@@ -314,17 +314,23 @@ async def _metered_step(
     return out
 
 
-async def _finish(deps: Deps, run_id: str, status: str, output: Any, error: Any, u: dict[str, Any]) -> None:
-    """finishRun in the TypeScript: as the engine's finish, but a failure is not announced."""
-    from app.engine.orchestrator import finish
+async def _finish(deps: Deps, run: dict[str, Any], status: str, output: Any, error: Any, u: dict[str, Any]) -> None:
+    """finishRun in the TypeScript: as the engine's finish, but a failure is not announced. Its
+    answer is masked like any other's."""
+    from app.engine.orchestrator import apply_dlp, finish
 
-    await finish(deps, run_id, status, output, error, u, announce=False)
+    output, error = (apply_dlp(x, run["spec"]) if isinstance(x, str) else x for x in (output, error))
+    await finish(deps, run["id"], status, output, error, u, announce=False)
 
 
 def _brought(run: dict[str, Any], w: dict[str, Any], res: dict[str, Any], key: str = "deliverable") -> Any:
-    """A worker's answer (or its error) as the team passes it on: an outside agent's is marked
-    as data; a workspace agent's is as it was, since it may be the plan the next one follows."""
+    """A worker's answer (or its error) as the team passes it on, masked as the run masks: an
+    outside agent's is marked as data; a workspace agent's is not, since it may be the plan the
+    next one follows."""
+    from app.engine.orchestrator import apply_dlp
+
     said = res.get(key)
+    said = apply_dlp(text(said), run["spec"]) if truthy(said) else said
     if not (_is_external(w) and truthy(said) and untrusted.marks(run["spec"])):
         return said
     return untrusted.wrap(f"agent {text(w.get('name'))}", text(said))
@@ -352,7 +358,7 @@ async def execute_swarm_run(deps: Deps, run: dict[str, Any], user: dict[str, Any
     swarm = spec.get("swarm") if isinstance(spec.get("swarm"), dict) else {}
     workers = [w for w in swarm.get("workers") or [] if isinstance(w, dict)]
     if not truthy(swarm.get("enabled")) or not workers:
-        await _finish(deps, run_id, "failed", None, "Swarm configuration has no active workers.", _usage(""))
+        await _finish(deps, run, "failed", None, "Swarm configuration has no active workers.", _usage(""))
         return
     # The supervisor runs on the agent's own engine, like a single agent does. A setup
     # failure fails the run rather than leaving it running.
@@ -362,7 +368,7 @@ async def execute_swarm_run(deps: Deps, run: dict[str, Any], user: dict[str, Any
                 s, run["org_id"], deps.keys, engine_of(spec), spec.get("model"), spec.get("providerConnectionId")
             )
     except Exception as e:  # noqa: BLE001
-        await _finish(deps, run_id, "failed", None, message_of(e), _usage(""))
+        await _finish(deps, run, "failed", None, message_of(e), _usage(""))
         return
     model = access.model
     row = await deps.one("select name from agents where id = cast(:a as uuid)", a=run["agent_id"])
@@ -378,7 +384,7 @@ async def execute_swarm_run(deps: Deps, run: dict[str, Any], user: dict[str, Any
     except RunCancelled:
         await finish_cancelled(deps, run_id, NO_USAGE)
     except Exception as e:  # noqa: BLE001
-        await _finish(deps, run_id, "failed", None, message_of(e), _usage(model))
+        await _finish(deps, run, "failed", None, message_of(e), _usage(model))
 
 
 async def _parallel(
@@ -483,7 +489,7 @@ Highlight key consensus findings, address discrepancies if any, and deliver the 
         status="ok",
         duration_ms=0,
     )
-    await _finish(deps, run_id, "completed", final, None, _usage(model, out.usage.input, out.usage.output))
+    await _finish(deps, run, "completed", final, None, _usage(model, out.usage.input, out.usage.output))
 
 
 async def _sequential(
@@ -548,7 +554,7 @@ async def _sequential(
         else:
             await _finish(
                 deps,
-                run_id,
+                run,
                 "failed",
                 current,
                 f"Pipeline halted at Stage {i + 1} ({text(w.get('name'))}): {text(res.get('error') or 'Stage failed')}",
@@ -563,7 +569,7 @@ async def _sequential(
         output={"deliverable": current},
         status="ok",
     )
-    await _finish(deps, run_id, "completed", current, None, _usage(model))
+    await _finish(deps, run, "completed", current, None, _usage(model))
 
 
 async def _router(
@@ -645,7 +651,7 @@ async def _router(
                 output={"deliverable": deliverable},
                 status="ok",
             )
-            await _finish(deps, run_id, "completed", deliverable, None, _usage(model, tok_in, tok_out))
+            await _finish(deps, run, "completed", deliverable, None, _usage(model, tok_in, tok_out))
             return
         messages.append({"role": "assistant", "content": res.content, **({"gemini": res.gemini} if res.gemini else {})})
         results = []
@@ -711,7 +717,7 @@ async def _router(
         messages.append({"role": "user", "content": results})
     await _finish(
         deps,
-        run_id,
+        run,
         "failed",
         None,
         "Supervisor exceeded step budget during swarm delegation.",

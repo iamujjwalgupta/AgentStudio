@@ -11,6 +11,7 @@ import json
 import re
 from typing import Any
 
+from app.domain.security_policy import checked_masking, masking_of
 from app.engine.context import Deps
 from app.engine.orchestrator import engine_of
 from app.evals.cases import get_case
@@ -18,6 +19,7 @@ from app.evals.runner import CASE_FIELDS, Refused, case_hash, is_team, resolve_v
 from app.evals.session import FORMAT
 from app.export.js import stringify
 from app.export.prompt import normalise_inputs
+from app.repositories.security_policy import policy_of, save_policy
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.security.crypto import encrypt
 
@@ -49,6 +51,7 @@ async def export(deps: Deps, org_id: str, agent: dict[str, Any], case_id: Any, v
     )
     async with deps.session() as s:
         skills = await skills_for(s, org_id, spec_skill_ids(spec))
+        masking = masking_of(await policy_of(s, org_id))
     # The workspace's own ids mean nothing elsewhere.
     renamed = {x["id"]: PLACEHOLDER.format(n) for n, x in enumerate([*connections, *skills], 1)}
     body = {
@@ -61,6 +64,8 @@ async def export(deps: Deps, org_id: str, agent: dict[str, Any], case_id: Any, v
         # Whether its model was told text from outside as marked data; a bundle that does not say
         # was recorded before that existed (app/security/untrusted.py).
         "marks": deps.settings.mark_untrusted_output,
+        # What its workspace masked, which changes what the model was told too.
+        "masking": masking,
     }
     return json.loads(_swap(stringify(body) or "{}", renamed))
 
@@ -75,6 +80,9 @@ async def load(deps: Deps, user: dict[str, Any], bundle: dict[str, Any]) -> tupl
     if bundle.get("format") != FORMAT:
         raise Refused("This file is not an exported evaluation case of this version.")
     org = user["org_id"]
+    if bundle.get("masking"):
+        async with deps.session() as s:
+            await save_policy(s, org, user["id"], {"masking": checked_masking(bundle["masking"])})
     ids: dict[str, str] = {}
     first = bundle["recording"]["models"][0]["request"]
     model = first["model"]

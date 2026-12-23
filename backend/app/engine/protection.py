@@ -5,11 +5,13 @@ its rules halfway through. A run started before a rule existed carries on withou
     marks   text from outside is marked as data (settings.mark_untrusted_output)
     urls    "given": after reading text that tries to instruct the agent, the run opens only web
             addresses it was given; "any": it does not (the workspace's choice)
+    mask    what is masked in every run, over whatever the agent's own settings ask
+            (app/security/masking.py)
 """
 
 from typing import Any
 
-from app.domain.security_policy import urls_of
+from app.domain.security_policy import masking_of, urls_of
 from app.engine.context import Deps
 from app.repositories.security_policy import policy_of
 
@@ -24,5 +26,6 @@ async def protected(deps: Deps, org_id: str, spec: dict[str, Any]) -> dict[str, 
         "protection": {
             "marks": deps.settings.mark_untrusted_output,
             "urls": urls_of(policy),
+            "mask": [k for k, on in masking_of(policy).items() if on],
         },
     }

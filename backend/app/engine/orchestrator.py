@@ -45,7 +45,7 @@ from app.llm.step import model_step
 from app.notify import approver_emails, notify
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.sandbox.js import len16, rx
-from app.security import untrusted
+from app.security import masking, untrusted
 from app.security.limits import check_rate_limit
 from app.tools.call_class import call_class
 from app.tools.registry import model_tools, tool_by_id
@@ -171,9 +171,12 @@ def _max_steps(spec: dict[str, Any]) -> float:
 
 
 def apply_dlp(content: str, spec: dict[str, Any]) -> str:
-    if not truthy(_guardrails(spec).get("dlpEnabled")) or not content:
+    """The text with what the agent masks, and what its workspace masks in every run, hidden."""
+    if not content:
         return content
-    return mask_pii(content, dlp_options(_guardrails(spec)))["text"]
+    if truthy(_guardrails(spec).get("dlpEnabled")):
+        content = mask_pii(content, dlp_options(_guardrails(spec)))["text"]
+    return masking.mask(content, masking.kinds_of(spec))
 
 
 _STARTS_WORK = (
@@ -284,6 +287,7 @@ def told_of(spec: dict[str, Any], approved: bool = False, tool: Any = None) -> C
 def told_error(spec: dict[str, Any], tool: Any, msg: str) -> str:
     """What the model is told of an action's failure: the platform's own words, unless they carry
     something from outside (a page's error message) that reads like instructions."""
+    msg = apply_dlp(msg, spec)
     flagged = tool not in untrusted.UNMARKED and untrusted.marks(spec) and untrusted.signals(tool, msg)
     return untrusted.wrap(tool, msg) if flagged else msg
 
@@ -294,7 +298,13 @@ def _json_or_null(v: Any) -> str | None:
 
 
 async def add_step(deps: Deps, run_id: str, **s: Any) -> None:
-    """Records a step at the next index."""
+    """Records a step at the next index, without what the workspace masks in every run: people
+    read these. (An approval's step too; the approval itself keeps the exact payload.)"""
+    run = await deps.one("select spec -> 'protection' as protection from runs where id = cast(:r as uuid)", r=run_id)
+    kinds = masking.kinds_of(run)
+    for part in ("input", "output") if kinds else ():
+        if part in s:
+            s[part] = masking.mask_values(s[part], kinds)
     await deps.q(
         """insert into run_steps (run_id, idx, kind, tool, title, input, output, status, duration_ms, flags)
            values (cast(:r as uuid), (select coalesce(max(idx), -1) + 1 from run_steps where run_id = cast(:r as uuid)),
@@ -824,7 +834,8 @@ async def start_run(
             over_tokens = check["remainingTpm"] == 0
             limit = f"{text(g['rateLimitTpm'])} tokens a minute" if over_tokens else f"{text(g['rateLimitRpm'])} RPM"
             raise RunRefused(f"Rate limit exceeded for agent ({limit}). Please retry in {check['retryAfterSeconds']}s.")
-    effective = mask_pii(input, dlp_options(g))["text"] if truthy(g.get("dlpEnabled")) else input
+    effective = apply_dlp(input, spec)
+    kinds = masking.kinds_of(spec)
     state: dict[str, Any] = {
         "messages": [{"role": "user", "content": effective or "Begin."}],
         "partial": [],
@@ -854,10 +865,10 @@ async def start_run(
         # owner, fired by the scheduler) fails with Postgres's own words, as in Next.js.
         user=user.get("id"),
         dry=bool(dry_run),
-        inputs=stringify(inputs or {}),
+        inputs=stringify(masking.mask_values(inputs or {}, kinds)),
         parent=parent_run_id,
         chat=chat_id,
-        message=message,
+        message=masking.mask(message, kinds) if message else message,
         key=api_key_id,
         # The parent's call that started it (invoke_agent under the action log).
         action_key=parent_action_key,
@@ -1934,9 +1945,8 @@ async def finish(
 ) -> None:
     """Ends a run: its output (masked when the agent masks), its files, its review, its
     usage. `owner`: only while this worker holds the run's lease."""
-    effective = output
-    if effective and spec is not None and truthy(_guardrails(spec).get("dlpEnabled")):
-        effective = mask_pii(effective, dlp_options(_guardrails(spec)))["text"]
+    effective = apply_dlp(output, spec) if output and spec is not None else output
+    error = apply_dlp(error, spec) if error and spec is not None else error
     # A completed run is reviewed against its records first, and the review is saved with
     # the completion itself: a run is never seen completed without it.
     # The office files the contract names are built from the run's record first, then

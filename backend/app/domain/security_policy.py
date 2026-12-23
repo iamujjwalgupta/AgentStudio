@@ -7,6 +7,8 @@ recognises can only ever mean the stricter choice.
 
 from typing import Any
 
+from app.security.masking import CARDS, CREDENTIALS, KINDS, NATIONAL_IDS
+
 # Who may add, change and remove these. "admins": the owner and admins. "builders": builders too.
 ACCESS_AREAS = ("connections", "apps")
 ACCESS_LEVELS = ("admins", "builders")
@@ -30,6 +32,30 @@ def access_of(policy: Any) -> dict[str, str]:
 def urls_of(policy: Any) -> str:
     given = policy.get("urlsAfterWarning") if isinstance(policy, dict) else None
     return given if given in URL_RULES else URL_RULES[0]
+
+
+# What a workspace made from now on starts with. Phone numbers and email addresses are left to its
+# admins: they are what many agents work with (whom to pay, whom to write to). A workspace that
+# has decided nothing masks only what each agent's own settings ask for, as before.
+NEW_WORKSPACE: dict[str, Any] = {"masking": {k: k in (CARDS, CREDENTIALS, NATIONAL_IDS) for k in KINDS}}
+
+
+def masking_of(policy: Any) -> dict[str, bool]:
+    """What is masked in every run. A value nobody recognises masks."""
+    given = policy.get("masking") if isinstance(policy, dict) else None
+    given = given if isinstance(given, dict) else {}
+    return {k: given.get(k, False) is not False for k in KINDS}
+
+
+def checked_masking(given: Any) -> dict[str, bool]:
+    if not isinstance(given, dict):
+        raise InvalidPolicy("The masking settings must be an object.")
+    for kind, on in given.items():
+        if kind not in KINDS:
+            raise InvalidPolicy(f"“{kind}” is not something that can be masked.")
+        if not isinstance(on, bool):
+            raise InvalidPolicy(f"Choose on or off for {kind}.")
+    return dict(given)
 
 
 def checked_urls(given: Any) -> str:

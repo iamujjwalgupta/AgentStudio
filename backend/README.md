@@ -127,6 +127,18 @@ secrets sealed with older keys: keep a retired key for as long as you keep backu
 `AUTH_SECRET` can be replaced once no secret is sealed with it (step 4 lists it as `auth-secret`).
 That signs everyone out.
 
+## Masking personal data
+
+A workspace's admins choose what is masked in **every** run (`app/security/masking.py`): card
+numbers, passwords and keys, national ID numbers, phone numbers, email addresses. No agent can
+switch it off; an agent's own masking comes on top. A new workspace starts with the first three
+on. One made before this masks nothing for everybody until an admin decides, so its agents carry
+on as they were.
+
+Masked: what a run is asked, what the model is told, the answer, and the steps people read. Not
+masked: an action held for approval (it is carried out exactly as shown), uploaded files, tables
+and files a run builds straight from a database, and an ADK run's raw events in the database.
+
 ## Text from outside (prompt injection)
 
 What an agent reads (pages, files, databases, APIs, outside agents) is treated as data, on both
