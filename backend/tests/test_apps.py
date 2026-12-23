@@ -22,11 +22,13 @@ OUTSIDE = "https://93.184.216.34"
 
 @pytest.fixture
 async def ws(api, seed):
-    """Ann owns Acme and Bob builds there; Zed has a workspace of his own."""
+    """Ann owns Acme and Bob builds there, where builders may manage the apps; Zed has a workspace
+    of his own."""
     ann = await seed.person("Ann", owns="Acme Finance")
     bob = await seed.person("Bob")
     zed = await seed.person("Zed", owns="Zed Ltd")
     await seed.join(bob["id"], ann["org"], "builder")
+    await seed.policy(ann["org"], {"access": {"apps": "builders"}})
     await seed.sql(
         "update users set active_org_id = cast(:o as uuid) where id = cast(:u as uuid)", o=ann["org"], u=bob["id"]
     )

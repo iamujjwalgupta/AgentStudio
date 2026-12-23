@@ -3,8 +3,10 @@ that run them. Same paths, rules, messages and answers as the Next.js app
 (src/app/api/connections), apart from the fixes in app/repositories/connections.py.
 Credentials are encrypted and never sent back.
 
-Anyone in the workspace may add, edit and remove connections, as in Next.js, except
-the workspace AI key, which only the owner and admins may change."""
+Everyone in the workspace sees them, attaches them to agents and tests them. The owner and
+admins add, edit and remove them, and builders too when the workspace's security settings
+say so (app/domain/security_policy.py); in the Next.js app anyone may. The workspace AI key
+is for the owner and admins only."""
 
 import uuid
 from typing import Any
@@ -13,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.api.deps import CurrentUser, Session
+from app.api.deps import CurrentUser, Session, require
 from app.domain.connection_types import CONNECTION_GROUPS, CONNECTION_TYPES, SINGLE_KINDS, powers
 from app.domain.providers import PROVIDER_LABEL
 from app.integrations.testers import test_connection
@@ -39,10 +41,19 @@ from app.repositories.workspace_key import (
     workspace_key_for,
     workspace_key_options,
 )
-from app.schemas.identity import Me
+from app.schemas.identity import Me, Permission
 from app.security.crypto import decrypt
 
 router = APIRouter(tags=["connections"])
+
+NOT_YOURS = (
+    "Only the workspace owner and admins can add, change or remove connections. Ask one of them, or ask them to let "
+    "builders do it under Security."
+)
+
+
+def _may_manage(user: Me) -> None:
+    require(user, Permission.MANAGE_CONNECTIONS, NOT_YOURS)
 
 
 def _uuid_or_none(value: str) -> str | None:
@@ -89,6 +100,7 @@ class AddIn(BaseModel):
 @router.post("/connections", operation_id="addConnection")
 async def post_connection(body: AddIn, request: Request, user: CurrentUser, session: Session) -> dict:
     """Add a connection ({name, kind, config, secret}). The secret is encrypted."""
+    _may_manage(user)
     try:
         row = await add_connection(
             session,
@@ -120,6 +132,7 @@ async def patch_connection(
 ) -> dict:
     """Change a connection's name, settings or secret; an empty secret keeps the stored
     one. Editing the workspace AI key is for the owner and admins."""
+    _may_manage(user)
     conn = await get_owned(session, user.org_id, _uuid_or_none(connection_id))
     if not conn:
         raise HTTPException(status_code=404, detail="Not found")
@@ -147,6 +160,7 @@ async def patch_connection(
 @router.delete("/connections/{connection_id}", operation_id="removeConnection")
 async def delete_connection(connection_id: str, request: Request, user: CurrentUser, session: Session) -> dict:
     """Remove a connection. Not the workspace AI key: choose another first."""
+    _may_manage(user)
     valid = _uuid_or_none(connection_id)
     if valid and await _is_workspace_key(request, session, user, valid):
         if user.can_manage_members:

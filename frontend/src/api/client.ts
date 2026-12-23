@@ -37,7 +37,13 @@ export type Health = { ok: boolean; db: boolean; build: string };
 
 export type GraphSmoke = { reply: string; steps: string[]; trace_id: string | null; trace_url: string | null };
 
-export type Permission = "manage_members" | "publish_agents" | "create_workspace" | "decide_approvals";
+export type Permission =
+  | "manage_members"
+  | "publish_agents"
+  | "create_workspace"
+  | "decide_approvals"
+  | "manage_connections"
+  | "manage_apps";
 
 export type Membership = { org_id: string; org_name: string; role: string; is_owner: boolean };
 

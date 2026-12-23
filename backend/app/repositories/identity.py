@@ -27,6 +27,7 @@ class MembershipRow:
     role: str
     owner_id: str | None
     timezone: str | None
+    policy: Any = None  # security_policies.policy, or None
 
 
 _USER_COLUMNS = "id::text, email, name, password_hash, active_org_id::text"
@@ -50,7 +51,8 @@ async def memberships_of(session: AsyncSession, user_id: str) -> list[Membership
     """Workspaces the person belongs to: the ones they own first, then by name."""
     rows = await session.execute(
         text(
-            """select m.org_id::text, o.name, m.role, o.owner_id::text, o.timezone
+            """select m.org_id::text, o.name, m.role, o.owner_id::text, o.timezone,
+                      (select p.policy from security_policies p where p.org_id = m.org_id)
                  from memberships m join orgs o on o.id = m.org_id
                 where m.user_id = cast(:uid as uuid)
                 order by (o.owner_id = cast(:uid as uuid)) desc, o.name"""

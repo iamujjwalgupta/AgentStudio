@@ -5,7 +5,7 @@
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { EmbeddedApp } from "@/api/client";
-import { fakeApi, renderApp } from "@/test/renderApp";
+import { ANN, fakeApi, renderApp } from "@/test/renderApp";
 
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5).toISOString();
 const app = (over: Partial<EmbeddedApp>): EmbeddedApp => ({
@@ -145,4 +145,18 @@ test("no apps yet, and the rail", async () => {
   expect(await screen.findByText("No apps yet")).toBeTruthy();
   const work = screen.getByRole("group", { name: "Work" });
   expect(within(work).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/apps", "/approvals", "/runs"]);
+});
+
+test("members without the permission open apps, but are not offered to change them", async () => {
+  fakeApi({ me: { ...ANN, is_owner: false, role: "builder", permissions: [] }, extra: appsApi().handlers });
+  renderApp("/apps");
+  await screen.findByRole("link", { name: "Recon App" });
+  expect(screen.queryByRole("button", { name: "+ Add app" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Arrange/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "More actions for Recon App" }));
+  expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.trim())).toEqual(["Open in a new tab", "Copy address"]);
+  fireEvent.click(screen.getByRole("button", { name: "Quick look at Recon App" }));
+  const peek = screen.getByRole("dialog", { name: "App quick look" });
+  expect(within(peek).queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(within(peek).getByRole("button", { name: "Open" })).toBeTruthy();
 });

@@ -136,6 +136,15 @@ class Seed:
                 {"u": user_id, "o": org_id, "r": role},
             )
 
+    async def policy(self, org_id: str, policy: dict[str, Any]) -> None:
+        """The workspace's security settings (app/domain/security_policy.py)."""
+        await self.sql(
+            "insert into security_policies (org_id, policy) values (cast(:o as uuid), cast(:p as jsonb))"
+            " on conflict (org_id) do update set policy = excluded.policy",
+            o=org_id,
+            p=json.dumps(policy),
+        )
+
     async def sql(self, statement: str, **params: object) -> list:
         async with self.engine.begin() as c:
             result = await c.execute(text(statement), params)

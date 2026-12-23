@@ -35,12 +35,14 @@ export function AppsPage() {
       </div>
     );
   }
-  return <AppsHub initialApps={q.data.apps} timezone={me.timezone || "UTC"} />;
+  return <AppsHub initialApps={q.data.apps} timezone={me.timezone || "UTC"} mayManage={me.permissions.includes("manage_apps")} />;
 }
 
 interface AppsHubProps {
   initialApps: EmbeddedApp[];
   timezone?: string;
+  /** Whether they may add, change, arrange and remove apps; everyone may open them. */
+  mayManage: boolean;
 }
 
 type View = "list" | "grid";
@@ -86,7 +88,7 @@ const CategoryTag = ({ category }: { category: string }) => {
   return <span className="al-tag al-proc ap-cat-tag" style={{ ["--pc" as any]: c.colour }}>{c.short}</span>;
 };
 
-function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps) {
+function AppsHub({ initialApps, timezone = "UTC", mayManage }: AppsHubProps) {
   const navigate = useNavigate();
   const [apps, setApps] = useState<EmbeddedApp[]>(initialApps);
   const [view, setView] = useState<View>("list");
@@ -298,13 +300,17 @@ function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps) {
             <button role="menuitem" onClick={() => copyAddress(a)}>
               <CopyIcon /> Copy address
             </button>
-            <button role="menuitem" onClick={() => startEdit(a)}>
-              <PencilIcon /> Edit
-            </button>
-            <div className="al-menu-sep" />
-            <button role="menuitem" className="danger" onClick={() => { setMenuFor(null); setRemoving(a); }}>
-              <TrashIcon /> Remove…
-            </button>
+            {mayManage && (
+              <>
+                <button role="menuitem" onClick={() => startEdit(a)}>
+                  <PencilIcon /> Edit
+                </button>
+                <div className="al-menu-sep" />
+                <button role="menuitem" className="danger" onClick={() => { setMenuFor(null); setRemoving(a); }}>
+                  <TrashIcon /> Remove…
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -383,7 +389,7 @@ function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps) {
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <button className="btn btn-primary" onClick={() => { setEditing(null); setModalOpen(true); }}>+ Add app</button>
+          {mayManage && <button className="btn btn-primary" onClick={() => { setEditing(null); setModalOpen(true); }}>+ Add app</button>}
         </div>
       </header>
 
@@ -398,10 +404,16 @@ function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps) {
       {apps.length === 0 ? (
         <div className="empty">
           <h3>No apps yet</h3>
-          <p>Add a web app, dashboard or agent front-end by its address, and open it here beside your agents.</p>
-          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-            <button className="btn btn-primary" onClick={() => { setEditing(null); setModalOpen(true); }}>+ Add app</button>
-          </div>
+          <p>
+            {mayManage
+              ? "Add a web app, dashboard or agent front-end by its address, and open it here beside your agents."
+              : "The workspace owner and admins add apps; they will show here for everyone."}
+          </p>
+          {mayManage && (
+            <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+              <button className="btn btn-primary" onClick={() => { setEditing(null); setModalOpen(true); }}>+ Add app</button>
+            </div>
+          )}
         </div>
       ) : (
         <>
@@ -443,15 +455,17 @@ function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps) {
                 <option value="added">Newest first</option>
                 <option value="updated">Recently updated</option>
               </select>
-              <button
-                type="button"
-                className={`al-cycle-btn ${arranging ? "on" : ""}`}
-                onClick={toggleArrange}
-                aria-pressed={arranging}
-                title={arranging ? "Finish arranging" : "Set the order everyone in the workspace sees"}
-              >
-                {arranging ? <><CheckIcon size={13} /> Done arranging</> : <><GripIcon /> Arrange</>}
-              </button>
+              {mayManage && (
+                <button
+                  type="button"
+                  className={`al-cycle-btn ${arranging ? "on" : ""}`}
+                  onClick={toggleArrange}
+                  aria-pressed={arranging}
+                  title={arranging ? "Finish arranging" : "Set the order everyone in the workspace sees"}
+                >
+                  {arranging ? <><CheckIcon size={13} /> Done arranging</> : <><GripIcon /> Arrange</>}
+                </button>
+              )}
               <div className="seg" role="group" aria-label="Layout">
                 {(["list", "grid"] as View[]).map((v) => {
                   const label = v === "list" ? "List" : "Grid";
@@ -592,7 +606,7 @@ function AppsHub({ initialApps, timezone = "UTC" }: AppsHubProps) {
           day={day}
           sample={isBuiltin(peek)}
           onClose={() => setPeekId(null)}
-          onEdit={() => startEdit(peek)}
+          onEdit={mayManage ? () => startEdit(peek) : undefined}
           onOpen={() => navigate(`/apps/${peek.id}`)}
         />
       )}
@@ -629,7 +643,7 @@ function QuickLook({
   app: a, position, count, day, sample, onClose, onEdit, onOpen,
 }: {
   app: EmbeddedApp; position: number; count: number; day: (iso?: string | null) => string; sample: boolean;
-  onClose: () => void; onEdit: () => void; onOpen: () => void;
+  onClose: () => void; onEdit?: () => void; onOpen: () => void;
 }) {
   const [views, setViews] = useState<{ id: string; title: string; url: string }[]>([]);
   useEffect(() => {
@@ -688,7 +702,7 @@ function QuickLook({
           )}
 
           <div className="al-peek-foot">
-            <button className="btn" onClick={onEdit}><PencilIcon size={13} /> Edit</button>
+            {onEdit && <button className="btn" onClick={onEdit}><PencilIcon size={13} /> Edit</button>}
             <a className="btn" href={a.url} target="_blank" rel="noreferrer"><NewTabIcon size={13} /> New tab</a>
             <button className="btn btn-primary" onClick={onOpen}><OpenIcon /> Open</button>
           </div>

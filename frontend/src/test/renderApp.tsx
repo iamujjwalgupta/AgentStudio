@@ -18,7 +18,7 @@ export const ANN: Me = {
     { org_id: "o-1", org_name: "Acme Finance", role: "admin", is_owner: true },
     { org_id: "o-2", org_name: "Beta Ltd", role: "approver", is_owner: false },
   ],
-  permissions: ["manage_members", "publish_agents", "create_workspace", "decide_approvals"],
+  permissions: ["manage_members", "publish_agents", "create_workspace", "decide_approvals", "manage_connections", "manage_apps"],
   can_manage_members: true,
   can_publish: true,
 };

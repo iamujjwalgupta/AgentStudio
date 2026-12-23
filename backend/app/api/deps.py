@@ -6,12 +6,13 @@ changes apply at once), and picks the workspace they are viewing.
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_session
+from app.domain.security_policy import may_manage
 from app.repositories.identity import memberships_of, user_by_id
 from app.schemas.identity import Me, Membership, Permission
 from app.security.sessions import COOKIE, read_token
@@ -27,13 +28,22 @@ def _is_uuid(value: str) -> bool:
     return True
 
 
-def _permissions(is_owner: bool, role: str) -> list[Permission]:
+def _permissions(is_owner: bool, role: str, policy: Any = None) -> list[Permission]:
     perms: list[Permission] = []
     if is_owner or role == "admin":
         perms += [Permission.MANAGE_MEMBERS, Permission.PUBLISH_AGENTS, Permission.CREATE_WORKSPACE]
     if is_owner or role == "approver":
         perms.append(Permission.DECIDE_APPROVALS)
+    for area, permission in (("connections", Permission.MANAGE_CONNECTIONS), ("apps", Permission.MANAGE_APPS)):
+        if may_manage(area, is_admin=is_owner or role == "admin", role=role, policy=policy):
+            perms.append(permission)
     return perms
+
+
+def require(user: Me, permission: Permission, message: str) -> None:
+    """403 with `message` unless the person has the permission where they are."""
+    if permission not in user.permissions:
+        raise HTTPException(status_code=403, detail=message)
 
 
 async def optional_user(request: Request, session: Session) -> Me | None:
@@ -67,7 +77,7 @@ async def optional_user(request: Request, session: Session) -> Me | None:
         is_owner=active.is_owner,
         timezone=active_row.timezone or "UTC",
         memberships=memberships,
-        permissions=_permissions(active.is_owner, active.role),
+        permissions=_permissions(active.is_owner, active.role, active_row.policy),
         can_manage_members=manage,
         can_publish=manage,
     )

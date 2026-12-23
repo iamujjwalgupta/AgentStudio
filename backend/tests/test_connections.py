@@ -13,11 +13,13 @@ SECRET = make_settings().auth_secret.get_secret_value()
 
 @pytest.fixture
 async def ws(api, seed):
-    """Acme is Ann's workspace (owner); Bob is a builder there. Cat has her own."""
+    """Acme is Ann's workspace (owner); Bob is a builder there, and builders may manage its
+    connections. Cat has her own."""
     ann = await seed.person("Ann", owns="Acme Finance")
     bob = await seed.person("Bob")
     cat = await seed.person("Cat", owns="Cat Co")
     await seed.join(bob["id"], ann["org"], "builder")
+    await seed.policy(ann["org"], {"access": {"connections": "builders"}})
     await seed.sql(
         "update users set active_org_id = cast(:o as uuid) where id = cast(:u as uuid)", o=ann["org"], u=bob["id"]
     )

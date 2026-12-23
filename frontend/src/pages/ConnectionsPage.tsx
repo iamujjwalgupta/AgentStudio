@@ -26,6 +26,7 @@ const VIEW_KEY = "agent-studio.connections.view";
 
 export function ConnectionsPage() {
   const me = useCurrentUser();
+  const mayManage = me.permissions.includes("manage_connections");
   const kinds = useConnectionTypes();
   const conns = useConnections();
   const tester = useTestConnection();
@@ -68,7 +69,7 @@ export function ConnectionsPage() {
     if (t && conns.data && !addHandled.current) {
       addHandled.current = true;
       const existing = single(t.kind) ? (conns.data.find((c) => c.kind === t.kind) ?? null) : null;
-      setForm({ type: t, conn: existing });
+      if (mayManage) setForm({ type: t, conn: existing });
       setParams({}, { replace: true });
     }
   }, [params, types, conns.data, setParams]);
@@ -180,10 +181,18 @@ export function ConnectionsPage() {
             never shown to agents.
           </p>
         </div>
-        <button className="btn btn-primary" onClick={() => setCatalogOpen(true)}>
-          + Add connection
-        </button>
+        {mayManage && (
+          <button className="btn btn-primary" onClick={() => setCatalogOpen(true)}>
+            + Add connection
+          </button>
+        )}
       </header>
+
+      {!mayManage && (
+        <p className="note" role="note">
+          The workspace owner and admins add and change connections. You can attach them to your agents and test them.
+        </p>
+      )}
 
       {me.can_manage_members && conns.data && <WorkspaceKeyCard />}
       {conns.data && !hasModelKey && (
@@ -193,9 +202,11 @@ export function ConnectionsPage() {
             No AI model key yet: agents cannot run until one is added. Gemini is the default; Anthropic, OpenAI and others can
             be added too.
           </span>
-          <button className="btn btn-primary" onClick={() => setForm({ type: typeOf("gemini")!, conn: null })}>
-            Add the key
-          </button>
+          {mayManage && (
+            <button className="btn btn-primary" onClick={() => setForm({ type: typeOf("gemini")!, conn: null })}>
+              Add the key
+            </button>
+          )}
         </div>
       )}
 
@@ -266,9 +277,11 @@ export function ConnectionsPage() {
         <div className="cx-empty">
           <b>No connections yet</b>
           <span>Add an AI model key first (Gemini is the default), then the systems your agents need.</span>
-          <button className="btn btn-primary" onClick={() => setCatalogOpen(true)}>
-            + Add connection
-          </button>
+          {mayManage && (
+            <button className="btn btn-primary" onClick={() => setCatalogOpen(true)}>
+              + Add connection
+            </button>
+          )}
         </div>
       ) : shown.length === 0 ? (
         <div className="note">
@@ -354,6 +367,7 @@ export function ConnectionsPage() {
           type={typeOf(current.kind)}
           powers={types.powers[current.kind] ?? []}
           testing={!!testing[current.id]}
+          canEdit={mayManage}
           onClose={() => setSelected(null)}
           onTest={() => test(current)}
           onEdit={() => {
@@ -507,6 +521,7 @@ function ConnectionDrawer({
   type: t,
   powers,
   testing,
+  canEdit,
   onClose,
   onTest,
   onEdit,
@@ -516,6 +531,7 @@ function ConnectionDrawer({
   type: ConnectionType | undefined;
   powers: string[];
   testing: boolean;
+  canEdit: boolean;
   onClose: () => void;
   onTest: () => void;
   onEdit: () => void;
@@ -679,16 +695,22 @@ function ConnectionDrawer({
           </section>
         </div>
 
-        <footer className="cx-drawer-foot">
-          <button type="button" className="btn btn-danger" onClick={onRemove}>
-            <TrashIcon size={13} /> Remove
-          </button>
-          {t && (
-            <button type="button" className="btn btn-primary" onClick={onEdit}>
-              <PencilIcon size={13} /> Edit settings
+        {canEdit ? (
+          <footer className="cx-drawer-foot">
+            <button type="button" className="btn btn-danger" onClick={onRemove}>
+              <TrashIcon size={13} /> Remove
             </button>
-          )}
-        </footer>
+            {t && (
+              <button type="button" className="btn btn-primary" onClick={onEdit}>
+                <PencilIcon size={13} /> Edit settings
+              </button>
+            )}
+          </footer>
+        ) : (
+          <footer className="cx-drawer-foot">
+            <span className="sub-line">Only the workspace owner and admins can change this connection.</span>
+          </footer>
+        )}
       </aside>
     </div>
   );

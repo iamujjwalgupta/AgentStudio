@@ -8,6 +8,8 @@ const PERMISSION_LABEL: Record<Permission, string> = {
   publish_agents: "Publish agents",
   create_workspace: "Create workspaces",
   decide_approvals: "Decide approvals",
+  manage_connections: "Add and change connections",
+  manage_apps: "Add and change apps",
 };
 
 /** Proves the new stack end to end: React -> FastAPI -> PostgreSQL, sign-in, and a LangGraph run. */

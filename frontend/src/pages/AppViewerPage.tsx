@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError, type AgentOption, type EmbeddedApp } from "@/api/client";
+import { useCurrentUser } from "@/app/RequireAuth";
 import { AgentAssistantDrawer, type AssistantMessage } from "@/components/AgentAssistantDrawer";
 import { AppTile, MODES, SANDBOX_DEFAULT, hostOf, modeOf, type EmbedMode } from "@/components/apps/AppVisuals";
 import { ArrowLeftIcon, CheckIcon, ChevronIcon, CopyIcon, CrossIcon, SparkIcon } from "@/components/icons";
@@ -88,6 +89,7 @@ const TERMINAL = new Set(["completed", "failed", "cancelled", "rejected", "stopp
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function AppCanvasViewer({ app, availableApps = [], availableAgents = [] }: AppCanvasViewerProps) {
+  const mayManage = useCurrentUser().permissions.includes("manage_apps");
   // The app on screen; kept in state so a saved loading setting shows at once.
   const [activeApp, setActiveApp] = useState<EmbeddedApp>(app);
 
@@ -385,7 +387,7 @@ function AppCanvasViewer({ app, availableApps = [], availableAgents = [] }: AppC
                   <span>Trying <b>{MODES[embedMode].label}</b> for this visit. The app&apos;s setting is <b>{MODES[savedMode].label}</b>.</span>
                   <div>
                     <button className="btn btn-sm" onClick={() => chooseMode(savedMode)}>Undo</button>
-                    <button className="btn btn-sm btn-primary" onClick={saveMode} disabled={savingMode}>{savingMode ? "Saving…" : "Save as setting"}</button>
+                    {mayManage && <button className="btn btn-sm btn-primary" onClick={saveMode} disabled={savingMode}>{savingMode ? "Saving…" : "Save as setting"}</button>}
                   </div>
                 </div>
               )}

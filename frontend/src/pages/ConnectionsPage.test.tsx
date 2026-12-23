@@ -304,8 +304,8 @@ test("an admin says whether an API's calls are safe to repeat, and can clear it 
   await waitFor(() => expect(api.sent.at(-1)!.body.config).toEqual({ idempotencyHeader: null }));
 });
 
-test("a builder sees the repeat settings but cannot change them, and does not send them", async () => {
-  const bob: Me = { ...ANN, is_owner: false, role: "builder", permissions: [], can_manage_members: false, can_publish: false };
+test("a builder allowed to manage connections sees the repeat settings but cannot change them, and does not send them", async () => {
+  const bob: Me = { ...ANN, is_owner: false, role: "builder", permissions: ["manage_connections"], can_manage_members: false, can_publish: false };
   const keyed = conn({ id: "c-api", name: "Bank portal", kind: "http", has_secret: false,
                        config: { baseUrl: "https://bank.example/v1", retries: "idempotency-key" } });
   const api = connectionsApi({ conns: [keyed, CONNS[3]!] });
@@ -367,8 +367,21 @@ test("members do not see the workspace AI key; with no model key, they are told 
   expect(screen.queryByRole("region", { name: /Workspace AI key/ })).toBeNull();
   expect(calls.some((c) => c.includes("/api/workspace/ai-key"))).toBe(false);
   expect(screen.getByRole("status").textContent).toContain("No AI model key yet");
-  fireEvent.click(screen.getByRole("button", { name: "Add the key" }));
-  expect(screen.getByRole("dialog", { name: "Google Gemini" })).toBeTruthy();
+  // Only someone who may manage connections is offered to add it.
+  expect(screen.queryByRole("button", { name: "Add the key" })).toBeNull();
+});
+
+test("members without the permission use and test connections, but are not offered to change them", async () => {
+  const bob: Me = { ...ANN, is_owner: false, role: "builder", permissions: [], can_manage_members: false, can_publish: false };
+  fakeApi({ me: bob, extra: connectionsApi().handlers });
+  renderApp("/connections?add=jira");
+  fireEvent.click(await screen.findByText("Ledger DB"));
+  expect(screen.getByRole("note").textContent).toContain("The workspace owner and admins add and change connections.");
+  expect(screen.queryByRole("button", { name: "+ Add connection" })).toBeNull();
+  const drawer = screen.getByRole("dialog"); // the drawer only: ?add= opened no form
+  expect(within(drawer).getByRole("button", { name: /Test/ })).toBeTruthy();
+  expect(within(drawer).queryByRole("button", { name: /Edit settings|Remove/ })).toBeNull();
+  expect(drawer.textContent).toContain("Only the workspace owner and admins can change this connection.");
 });
 
 test("?add= opens that kind's form once, and Usage's link lands here; the rail has it", async () => {

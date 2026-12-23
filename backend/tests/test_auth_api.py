@@ -28,7 +28,9 @@ async def test_sign_in_sets_the_nextjs_cookie_and_me_describes_the_owner(api, se
     assert me["id"] == ann["id"] and me["email"] == ann["email"] and me["name"] == "Ann"
     assert me["org_id"] == ann["org"] and me["org_name"] == "Acme Finance"
     assert me["role"] == "admin" and me["is_owner"] is True and me["timezone"] == "UTC"
-    assert set(me["permissions"]) == {"manage_members", "publish_agents", "create_workspace", "decide_approvals"}
+    assert set(me["permissions"]) == {
+        "manage_members", "publish_agents", "create_workspace", "decide_approvals", "manage_connections", "manage_apps",
+    }  # fmt: skip
     assert me["can_manage_members"] and me["can_publish"]
     assert me["memberships"] == [{"org_id": ann["org"], "org_name": "Acme Finance", "role": "admin", "is_owner": True}]
 

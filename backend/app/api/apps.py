@@ -2,7 +2,9 @@
 Studio. Same paths, rules, messages and answers as the Next.js app (src/app/api/apps),
 apart from the fixes listed in app/repositories/apps.py.
 
-Anyone in the workspace may add, edit, arrange and remove apps, as in Next.js."""
+Everyone in the workspace opens them. The owner and admins add, edit, arrange and remove
+them, and builders too when the workspace's security settings say so
+(app/domain/security_policy.py); in the Next.js app anyone may."""
 
 from typing import Any
 
@@ -10,7 +12,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api.deps import CurrentUser, Session
+from app.api.deps import CurrentUser, Session, require
 from app.export.js import text as js_text
 from app.export.js import trim, truthy
 from app.repositories.apps import (
@@ -23,8 +25,18 @@ from app.repositories.apps import (
     update_app,
 )
 from app.repositories.identity import write_audit
+from app.schemas.identity import Me, Permission
 
 router = APIRouter(tags=["apps"])
+
+NOT_YOURS = (
+    "Only the workspace owner and admins can add, change or remove apps. Ask one of them, or ask them to let builders "
+    "do it under Security."
+)
+
+
+def _may_manage(user: Me) -> None:
+    require(user, Permission.MANAGE_APPS, NOT_YOURS)
 
 
 def _error(status: int, message: str) -> JSONResponse:
@@ -49,6 +61,7 @@ async def get_apps(user: CurrentUser, session: Session) -> dict:
 @router.post("/apps", operation_id="createApp", response_model=None)
 async def post_app(request: Request, user: CurrentUser, session: Session) -> JSONResponse:
     """Add an app by its address."""
+    _may_manage(user)
     body = await _body(request)
     name = trim(js_text(body.get("name"))) if truthy(body.get("name")) else ""
     url = trim(js_text(body.get("url"))) if truthy(body.get("url")) else ""
@@ -68,6 +81,7 @@ async def post_app(request: Request, user: CurrentUser, session: Session) -> JSO
 @router.put("/apps/reorder", operation_id="reorderApps", response_model=None)
 async def put_order(request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
     """The order everyone in the workspace sees, as a list of app ids."""
+    _may_manage(user)
     body = await _body(request)
     ids = body.get("appIds")
     if not isinstance(ids, list) or not ids:
@@ -80,6 +94,7 @@ async def put_order(request: Request, user: CurrentUser, session: Session) -> di
 @router.post("/apps/restore", operation_id="restoreSampleApps")
 async def post_restore(user: CurrentUser, session: Session) -> dict:
     """Bring back the sample apps the workspace removed."""
+    _may_manage(user)
     await restore_samples(session, user.org_id)
     await write_audit(session, user.org_id, user.id, user.name, "app.restore_defaults", "app", "defaults", {})
     await session.commit()
@@ -114,6 +129,7 @@ async def get_canvas(app_id: str, user: CurrentUser, session: Session) -> dict |
 @router.put("/apps/{app_id}", operation_id="updateApp")
 async def put_app(app_id: str, request: Request, user: CurrentUser, session: Session) -> dict:
     """Change an app's details or how it loads. Only the fields sent change."""
+    _may_manage(user)
     app = await update_app(session, user.org_id, app_id, await _body(request))
     await write_audit(
         session, user.org_id, user.id, user.name, "app.update", "app", app_id, {"name": app["name"], "url": app["url"]}
@@ -125,6 +141,7 @@ async def put_app(app_id: str, request: Request, user: CurrentUser, session: Ses
 @router.delete("/apps/{app_id}", operation_id="deleteApp")
 async def delete_one(app_id: str, user: CurrentUser, session: Session) -> dict:
     """Take an app off the workspace's list. The app itself is untouched."""
+    _may_manage(user)
     existing = await get_app(session, user.org_id, app_id)
     await delete_app(session, user.org_id, app_id)
     await write_audit(
