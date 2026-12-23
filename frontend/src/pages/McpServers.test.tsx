@@ -172,3 +172,25 @@ test("in the builder a tool goes with its own server, not another one", async ()
   fireEvent.click(screen.getByRole("button", { name: "Attach Desk" }));
   expect(await screen.findByText("Uses Desk")).toBeTruthy();
 });
+
+test("an outside agent is read and approved as its card, not as a list of tools", async () => {
+  const agent: Connection = { ...DESK, id: "c1", name: "FX desk", kind: "a2a", config: { url: "https://agents.example", auth: "none" } };
+  const card = tool({ id: "t1", toolId: "a2a__fx_desk", name: "ask", title: "Rates", description: "Knows exchange rates.", suggested: "write" });
+  const { sent, server } = desk({ auth: "none" }, {
+    "GET /api/connections": () => ({ body: { connections: [agent] } }),
+    "POST /api/connections/c1/mcp/tools": () => {
+      server.tools = [card];
+      return { body: { new: 1, changed: 0, gone: 0, refused: [], tools: server.tools } };
+    },
+  });
+  renderApp("/connections?open=c1");
+  const panel = within(await screen.findByRole("dialog"));
+  expect(await panel.findByRole("heading", { name: "Agent Card" })).toBeTruthy();
+  expect(panel.queryByRole("heading", { name: "Your sign-in" })).toBeNull();
+  fireEvent.click(panel.getByRole("button", { name: "Read its card" }));
+  expect(await panel.findByText("It waits for your decision. It is given work only once approved.")).toBeTruthy();
+  fireEvent.click(panel.getByRole("button", { name: /Rates/ }));
+  expect((panel.getByLabelText(/What it does with a task/) as HTMLSelectElement).value).toBe("write");
+  fireEvent.click(panel.getByRole("button", { name: "Approve" }));
+  await waitFor(() => expect(sent.at(-1)?.body).toMatchObject({ status: "approved", effect: "write", digest: "d1" }));
+});

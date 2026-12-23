@@ -531,7 +531,7 @@ export type FieldDef = {
 export type ConnectionType = {
   kind: string;
   label: string;
-  group: "data" | "messaging" | "work" | "mcp" | "model";
+  group: "data" | "messaging" | "work" | "mcp" | "a2a" | "model";
   description: string;
   fields: FieldDef[];
   secret: { label: string; hint: string; optional?: boolean; when?: Record<string, string[]> };
@@ -727,7 +727,11 @@ export type RunDetail = {
     started_at: string;
     ended_at: string | null;
     input: string | null;
+    /** The files it wrote: a team's own run writes none. */
+    outputs?: RunOutput[];
   }[];
+  /** The runs it started that it waits for: each is held for a person, or still at work. */
+  waitingOn?: string[];
   deliverable: { id: string; spec: unknown; created_at: string } | null;
   /** The files the run wrote, documents first: its deliverables. */
   outputs?: RunOutput[];

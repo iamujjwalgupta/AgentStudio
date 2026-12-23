@@ -58,6 +58,25 @@ const HELD: RunDetail = {
   childRuns: [],
 };
 
+test("a team that waits says for whom, and shows what its members made", async () => {
+  const waiting: RunDetail = {
+    ...HELD,
+    approvals: [],
+    childRuns: [
+      { ...RUN.childRuns[0], status: "awaiting_approval", ended_at: null, outputs: [] },
+      { ...RUN.childRuns[0], id: "c2", agent_name: "Writer", outputs: [{ id: "d1", name: "memo.docx", ext: "docx", sizeBytes: 10, url: "/api/documents/d1", createdAt: "" }] },
+    ],
+    waitingOn: ["c1"],
+  };
+  fakeApi({ extra: { "GET /api/runs/r1": () => ({ body: waiting }) } });
+  renderApp("/runs/r1");
+  const banner = (await screen.findAllByRole("status")).find((x) => x.textContent?.includes("Waiting for"))!;
+  expect(banner.textContent).toContain("Waiting for Vendor checker (needs a decision). This run carries on by itself once that one has finished.");
+  expect(within(banner).getByRole("link", { name: "Vendor checker" }).getAttribute("href")).toBe("/runs/c1");
+  expect(within(screen.getByRole("region", { name: "Files from Writer" })).getByText("memo.docx")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Files from Vendor checker" })).toBeNull();
+});
+
 test("a finished run: what it was asked, what it did, its answer and the summary", async () => {
   fakeApi({ extra: { "GET /api/runs/r1": () => ({ body: RUN }) } });
   renderApp("/runs/r1");

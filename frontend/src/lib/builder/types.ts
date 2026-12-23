@@ -211,6 +211,10 @@ export interface SwarmWorker {
   endpointUrl?: string;
   apiKey?: string;
   protocol?: "a2a" | "http";
+  /** An outside agent an admin approved under Connections (A2A); teams on ADK only. */
+  toolId?: string;
+  /** Whether a person approves each task it is given. Absent: they do. */
+  gate?: "auto" | "approval";
   taskPrompt?: string;
 }
 

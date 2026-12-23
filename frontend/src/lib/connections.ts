@@ -18,7 +18,7 @@ export function missingFor(t: ConnectionType | undefined, config: Record<string,
   if (!t) return "";
   const field = t.fields.find((f) => !f.optional && f.kind !== "checkbox" && !String(config?.[f.key] ?? "").trim());
   if (field) return `Fill in ${field.label.toLowerCase()}.`;
-  if (t.kind === "mcp" && config?.auth === "token" && !hasSecret) return "Paste the access token agents use.";
+  if ((t.kind === "mcp" || t.kind === "a2a") && config?.auth === "token" && !hasSecret) return "Paste the access token agents use.";
   if (!t.secret.optional && !hasSecret) return `Paste the ${t.secret.label.toLowerCase()}.`;
   return "";
 }

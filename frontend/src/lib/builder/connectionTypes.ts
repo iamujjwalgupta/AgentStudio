@@ -220,7 +220,7 @@ export const SINGLE_KINDS = new Set<string>(PROVIDER_IDS.filter((p) => PROVIDERS
 export const MODEL_KINDS = new Set<string>(PROVIDER_IDS);
 
 export const typeOf = (kind: string) => CONNECTION_TYPES.find((t) => t.kind === kind);
-export const kindLabel = (kind: string) => (kind === "mcp" ? "MCP server" : (typeOf(kind)?.label ?? kind));
+export const kindLabel = (kind: string) => (kind === "mcp" ? "MCP server" : kind === "a2a" ? "Outside agent" : (typeOf(kind)?.label ?? kind));
 
 /** What is still missing for a connection of this kind, or "" when it is complete. */
 export function missingFor(kind: string, config: Record<string, any>, hasSecret: boolean): string {

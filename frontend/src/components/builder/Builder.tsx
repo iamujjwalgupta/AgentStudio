@@ -14,6 +14,7 @@ import { ExportAgentDialog } from "@/components/ExportAgentDialog";
 import EvalsTab from "./EvalsTab";
 import RunAgentModal from "./RunAgentModal";
 import SwarmCanvas from "./SwarmCanvas";
+import { hasTools } from "@/lib/mcp";
 import ScheduleStep from "./TriggerConfigPanel";
 import { maskPII } from "@/lib/builder/guardrails";
 import { downloadSkillMarkdown } from "@/lib/skillExport";
@@ -183,7 +184,7 @@ export default function Builder({
     const conn = (id: string) => connections.find((c) => c.id === id);
     return [
       ...spec.tools
-        .filter((t) => t.id.startsWith("mcp__") && !tools.some((x) => x.id === t.id))
+        .filter((t) => /^(mcp|a2a)__/.test(t.id) && !tools.some((x) => x.id === t.id))
         .map((t) => ({ ok: false, label: `The tool ${t.id} can no longer be used: an admin has to approve it, or take it off`, step: 3 })),
       { ok: !!spec.name.trim(), label: "The agent has a name", step: 0 },
       { ok: spec.steps.length > 0 && spec.steps.every((s) => s.trim()), label: "Every instruction step is filled in", step: 1 },
@@ -195,7 +196,12 @@ export default function Builder({
         label: "Every action has the connection it needs",
         step: 2,
       },
-      { ok: spec.tools.length > 0, label: "At least one action is granted", step: 3 },
+      // An agent that leads a team on ADK works through its members, and uses no action of its own.
+      {
+        ok: spec.tools.length > 0 || (runtimeOf(spec) === "adk" && !!spec.swarm?.enabled && spec.swarm.workers.length > 0),
+        label: "At least one action is granted",
+        step: 3,
+      },
       {
         ok: spec.tools.every((t) => (tools.find((x) => x.id === t.id)?.risk === "low" ? true : t.gate === "approval")),
         label: "Every medium and high risk action needs approval",
@@ -2782,10 +2788,10 @@ function Data({ spec, set, connections, tools }: { spec: AgentSpec; set: SetSpec
     return KIND_WORDS.find((k) => k.kind === kind && k.words.test(corpus))?.why ?? "";
   };
 
-  // An MCP server is needed by its own tools, not by those of another one.
+  // An MCP server (or an outside agent) is needed by its own tools, not by those of another one.
   const needsServer = (c: Conn) => spec.tools.map((t) => tools.find((x) => x.id === t.id)).filter((t) => t?.connectionId === c.id).map((t) => t!.label);
   const whyThis = (c: Conn): string => {
-    if (c.kind !== "mcp") return why(c.kind);
+    if (!hasTools(c.kind)) return why(c.kind);
     const n = needsServer(c);
     return n.length ? `Needed by “${n.join("”, “")}”` : "";
   };
@@ -2816,7 +2822,7 @@ function Data({ spec, set, connections, tools }: { spec: AgentSpec; set: SetSpec
         <span className="ab-conn-body">
           <b>{c.name}</b>
           <span className="where">{where}</span>
-          {reason && <span className={`why ${(c.kind === "mcp" ? needsServer(c) : neededBy(c.kind)).length ? "need" : ""}`}>{reason}</span>}
+          {reason && <span className={`why ${(hasTools(c.kind) ? needsServer(c) : neededBy(c.kind)).length ? "need" : ""}`}>{reason}</span>}
         </span>
       </button>
     );
@@ -3398,10 +3404,10 @@ function Actions({
         })()}
 
         {connections
-          .filter((c) => c.kind === "mcp" && tileTools.some((t) => t.connectionId === c.id))
+          .filter((c) => hasTools(c.kind) && tileTools.some((t) => t.connectionId === c.id))
           .map((c) => (
             <div key={c.id} className="ab-act-group">
-              <div className="ab-act-group-head"><b>{c.name}</b><span>Tools of this MCP server that an admin approved</span></div>
+              <div className="ab-act-group-head"><b>{c.name}</b><span>{c.kind === "a2a" ? "An outside agent an admin approved" : "Tools of this MCP server that an admin approved"}</span></div>
               <div className="ab-acts">{tileTools.filter((t) => t.connectionId === c.id).map(tile)}</div>
             </div>
           ))}
@@ -3654,6 +3660,7 @@ function Actions({
               agentName={spec.name || "This agent"}
               initialSwarm={swarm}
               availableAgents={workspaceAgents}
+              onAdk={runtimeOf(spec) === "adk"}
               onSaved={(next) => set({ swarm: { ...next, enabled: true } })}
             />
           </div>

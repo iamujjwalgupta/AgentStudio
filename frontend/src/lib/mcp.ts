@@ -45,6 +45,9 @@ export function inputsOf(schema: Record<string, any>): { name: string; required:
   }));
 }
 
+/** Kinds of connection whose tools an admin approves one by one (app/domain/mcp.py). */
+export const hasTools = (kind: string) => kind === "mcp" || kind === "a2a";
+
 const json = (v: unknown) => JSON.stringify(v ?? {}, null, 2);
 
 /** What is different from what was approved. */

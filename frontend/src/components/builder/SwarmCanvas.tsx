@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { SwarmWorker } from "@/lib/builder/types";
 import { ArrowRightIcon, GridIcon, PlugIcon, SparkIcon } from "./agent-ui";
@@ -21,7 +21,18 @@ interface Props {
   agentName: string;
   initialSwarm?: SwarmConfig;
   availableAgents: { id: string; name: string; description: string; archetype: string }[];
+  /** Whether the agent runs on ADK, where a team can have outside agents from Connections. */
+  onAdk?: boolean;
   onSaved?: (swarm: SwarmConfig) => void;
+}
+
+/** An outside agent this workspace knows (A2A), and why it cannot be given work yet, or "". */
+interface OutsideAgent {
+  toolId: string;
+  name: string;
+  connection: string;
+  effect: "read" | "write" | "destructive" | null;
+  problem: string;
 }
 
 const STRATEGIES: { id: SwarmConfig["strategy"]; title: string; note: string; icon: React.ReactNode }[] = [
@@ -30,7 +41,7 @@ const STRATEGIES: { id: SwarmConfig["strategy"]; title: string; note: string; ic
   { id: "sequential", title: "In order", note: "Passes the work from one agent to the next, in the order listed", icon: <ArrowRightIcon size={15} /> },
 ];
 
-export default function SwarmCanvas({ agentId, agentName, initialSwarm, availableAgents, onSaved }: Props) {
+export default function SwarmCanvas({ agentId, agentName, initialSwarm, availableAgents, onAdk = false, onSaved }: Props) {
   const [swarm, setSwarm] = useState<SwarmConfig>(() => ({
     enabled: initialSwarm?.enabled ?? false,
     strategy: initialSwarm?.strategy ?? "router",
@@ -50,6 +61,24 @@ export default function SwarmCanvas({ agentId, agentName, initialSwarm, availabl
     taskPrompt: "",
   });
   const [pingStatus, setPingStatus] = useState<Record<string, { status: "testing" | "ok" | "err"; msg?: string }>>({});
+
+  const [outside, setOutside] = useState<OutsideAgent[]>([]);
+  useEffect(() => {
+    if (!onAdk) return;
+    let gone = false;
+    fetch(`/api/agents/${agentId}/swarm`)
+      .then((r) => (r.ok ? r.json() : { outsideAgents: [] }))
+      .then((j) => !gone && setOutside(j.outsideAgents ?? []))
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [agentId, onAdk]);
+  /** Why a member cannot take part as the agent runs now, or "". */
+  function cannot(w: SwarmWorker): string {
+    if (w.toolId) return onAdk ? (outside.find((o) => o.toolId === w.toolId)?.problem ?? "") : "Teams on Classic cannot use outside agents from Connections. Switch the agent to ADK, or remove it.";
+    return onAdk && w.endpointUrl ? "Teams on ADK do not use an address typed in here. Add this agent under Connections, then choose it below." : "";
+  }
 
   async function saveSwarm(updated = swarm) {
     setSaving(true);
@@ -74,6 +103,17 @@ export default function SwarmCanvas({ agentId, agentName, initialSwarm, availabl
   function update(next: SwarmConfig, save = true) {
     setSwarm(next);
     if (save) saveSwarm(next);
+  }
+
+  function addMember() {
+    const o = outside.find((x) => x.toolId === selectedNewWorker);
+    if (!o) return addInternalWorker();
+    // A person approves each task until someone says otherwise, which only a reader allows.
+    update({
+      ...swarm,
+      workers: [...swarm.workers, { id: o.toolId, toolId: o.toolId, name: o.name, role: "", type: "external", gate: "approval" }],
+    });
+    setSelectedNewWorker("");
   }
 
   function addInternalWorker() {
@@ -126,6 +166,8 @@ export default function SwarmCanvas({ agentId, agentName, initialSwarm, availabl
 
   const unassignedAgents = availableAgents.filter((a) => !swarm.workers.some((w) => w.agentId === a.id) && a.id !== agentId);
 
+  const outsideToAdd = onAdk ? outside.filter((o) => !swarm.workers.some((w) => w.toolId === o.toolId)) : [];
+
   return (
     <div className="ab-team">
       <div className="ab-field">
@@ -174,6 +216,8 @@ export default function SwarmCanvas({ agentId, agentName, initialSwarm, availabl
             {swarm.workers.map((w, i) => {
               const k = keyOf(w, i);
               const external = w.type === "external" || Boolean(w.endpointUrl);
+              const why = cannot(w);
+              const reads = outside.find((o) => o.toolId === w.toolId)?.effect === "read";
               const ping = pingStatus[k];
               return (
                 <div key={k} className="ab-member">
@@ -181,7 +225,7 @@ export default function SwarmCanvas({ agentId, agentName, initialSwarm, availabl
                   <div className="ab-member-body">
                     <div className="ab-member-head">
                       <b>{w.name}</b>
-                      <span className={`ab-member-badge ${external ? "ext" : ""}`}>{external ? "External agent" : "Workspace agent"}</span>
+                      <span className={`ab-member-badge ${external ? "ext" : ""}`}>{w.toolId ? "Outside agent" : external ? "External agent" : "Workspace agent"}</span>
                       {swarm.strategy === "sequential" && <span className="ab-count">Step {i + 1}</span>}
                     </div>
                     <textarea
@@ -200,7 +244,21 @@ export default function SwarmCanvas({ agentId, agentName, initialSwarm, availabl
                           Open agent ↗
                         </Link>
                       )}
-                      {external && w.endpointUrl && (
+                      {w.toolId && !why && (
+                        <label className="ab-member-gate" title={reads ? undefined : "It may change something, so a person approves each task."}>
+                          <input
+                            type="checkbox"
+                            checked={!reads || w.gate !== "auto"}
+                            disabled={!reads}
+                            onChange={(e) =>
+                              update({ ...swarm, workers: swarm.workers.map((x, j) => (j === i ? { ...x, gate: e.target.checked ? "approval" : "auto" } : x)) })
+                            }
+                          />
+                          A person approves each task it is given
+                        </label>
+                      )}
+                      {why && <span className="ab-field-note warn">{why}</span>}
+                      {external && w.endpointUrl && !onAdk && (
                         <>
                           <span className="mono dim" style={{ fontSize: 11.5, overflow: "hidden", textOverflow: "ellipsis" }} title={w.endpointUrl}>
                             {w.endpointUrl}
@@ -232,14 +290,30 @@ export default function SwarmCanvas({ agentId, agentName, initialSwarm, availabl
 
         <div className="ab-row" style={{ marginTop: 10 }}>
           <select className="input" style={{ maxWidth: 360 }} value={selectedNewWorker} onChange={(e) => setSelectedNewWorker(e.target.value)}>
-            <option value="">Add a workspace agent…</option>
+            <option value="">{outsideToAdd.length ? "Add an agent…" : "Add a workspace agent…"}</option>
             {unassignedAgents.map((a) => (
               <option key={a.id} value={a.id}>{a.name}</option>
             ))}
+            {outsideToAdd.length > 0 && (
+              <optgroup label="Outside agents (A2A)">
+                {outsideToAdd.map((o) => (
+                  <option key={o.toolId} value={o.toolId} disabled={!!o.problem}>
+                    {o.name === o.connection ? o.name : `${o.name} (${o.connection})`}
+                    {o.problem ? " — not approved" : ""}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
-          <button type="button" className="btn" onClick={addInternalWorker} disabled={!selectedNewWorker}>Add</button>
-          <button type="button" className="btn btn-ghost" onClick={() => setShowAddExternalModal(true)}>+ External agent</button>
+          <button type="button" className="btn" onClick={addMember} disabled={!selectedNewWorker}>Add</button>
+          {!onAdk && <button type="button" className="btn btn-ghost" onClick={() => setShowAddExternalModal(true)}>+ External agent</button>}
         </div>
+        {onAdk && (
+          <div className="ab-field-note" style={{ display: "block" }}>
+            {outside.length ? "Outside agents are added and approved under " : "To hand work to an agent that runs somewhere else, add it as an outside agent under "}
+            <Link to="/connections" target="_blank">Connections</Link>.
+          </div>
+        )}
         {feedbackMsg?.kind === "err" && <div className="error" style={{ marginTop: 10 }}>{feedbackMsg.text}</div>}
       </div>
 

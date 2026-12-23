@@ -728,6 +728,7 @@ a.ab-runrow:hover { background: #f7f9fd; }
 .ab-member-badge.ext { background: #f3effc; color: #5b3ea8; }
 .ab-member-role { resize: vertical; font-size: 13px; line-height: 1.45; }
 .ab-member-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; min-width: 0; }
+.ab-member-gate { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-2); }
 .ab-member-x { flex: none; font: inherit; font-size: 17px; line-height: 1; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .ab-member-x:hover { background: #fdecef; color: #b02a49; }
 

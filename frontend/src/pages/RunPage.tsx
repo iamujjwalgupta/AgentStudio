@@ -179,6 +179,8 @@ export function RunPage() {
 
   const { run, approvals, parentRun, childRuns, deliverable } = q.data;
   const outputs = q.data.outputs ?? [];
+  const waitingOn = childRuns.filter((c) => run.status === "awaiting_approval" && q.data.waitingOn?.includes(c.id));
+  const teamFiles = childRuns.filter((c) => c.outputs?.length);
   const result = deliverable ? normalizeDeliverable(deliverable.spec) : null;
   const s = statusOf(run.status, run.stuck, run.review?.status);
   const kind = triggerKind(run);
@@ -354,6 +356,22 @@ export function RunPage() {
           <span className="al-dot live" /> Working — this page updates as each step finishes.
         </div>
       )}
+      {waitingOn.length > 0 && !cancelling && (
+        <div className="rv-banner wait" role="status">
+          <span className="al-dot wait" />
+          <span>
+            Waiting for{" "}
+            {waitingOn.map((c, i) => (
+              <span key={c.id}>
+                {i > 0 && (i === waitingOn.length - 1 ? " and " : ", ")}
+                <Link to={`/runs/${c.id}`}>{c.agent_name}</Link>
+                {c.status === "awaiting_approval" ? " (needs a decision)" : c.status === "awaiting_outcome_check" ? " (needs an answer)" : ""}
+              </span>
+            ))}
+            . This run carries on by itself once {waitingOn.length === 1 ? "that one has" : "they have"} finished.
+          </span>
+        </div>
+      )}
       {run.stuck && (
         <div className="rv-banner bad">
           <AlertIcon size={14} /> This run started {duration(run.started_at)} ago and never finished. It most likely
@@ -401,6 +419,14 @@ export function RunPage() {
           <RunFiles files={outputs} declared={declaredExt(q.data.contract)} />
         </section>
       )}
+      {teamFiles.map((c) => (
+        <section key={c.id} className="rv-card rv-files" aria-label={`Files from ${c.agent_name}`}>
+          <h2 className="rv-label">
+            Files from <Link to={`/runs/${c.id}`}>{c.agent_name}</Link>
+          </h2>
+          <RunFiles files={c.outputs ?? []} />
+        </section>
+      ))}
       {result && result.view === "summary" && (
         <div className="rv-summary">
           <ResultSummary

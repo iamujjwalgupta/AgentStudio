@@ -326,8 +326,7 @@ function RunPanel({
   const [runtime, setRuntime] = useState<"" | "classic" | "adk">("");
   const [usd, setUsd] = useState("1.00");
   const [only, setOnly] = useState("");
-  const isTeam = !!spec.swarm?.enabled;
-  const offerAdk = adkEnabled && !isTeam;
+  const offerAdk = adkEnabled;
 
   const options: (number | null)[] = [null, ...[...versions].sort((a, b) => b - a)];
   const chosen = cases.filter((c) => (only ? c.id === only : c.enabled));

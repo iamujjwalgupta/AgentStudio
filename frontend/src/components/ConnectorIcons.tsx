@@ -135,6 +135,14 @@ export function ConnectorIcon({ id, size = 32, className = "" }: { id: string; s
         </svg>
       );
 
+    case "a2a":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" className={className}>
+          <rect width="24" height="24" rx="5" fill="#0f766e" />
+          <path d="M8 6.2a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2zm8 6.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2zM12.6 8h5.2v3.4h-1.6V9.6h-3.6V8zM6.2 12.8h1.6v1.8h3.6v1.6H6.2v-3.4z" fill="#ffffff" />
+        </svg>
+      );
+
     case "aivm_brain":
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" className={className}>

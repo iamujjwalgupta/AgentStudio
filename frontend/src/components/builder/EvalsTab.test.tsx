@@ -159,7 +159,6 @@ test("a live comparison sends the limit, the baseline first", async () => {
 
 test.each([
   ["where ADK is off", {}],
-  ["for a team, even where ADK is on", { adkEnabled: true, initialSpec: { ...SPEC, swarm: { enabled: true, strategy: "router", workers: [] } } }],
 ])("Classic against ADK is not offered %s", async (_name, over) => {
   open({}, over);
   await screen.findByLabelText("Compare with");

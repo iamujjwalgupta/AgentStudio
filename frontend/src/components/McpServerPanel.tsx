@@ -8,6 +8,7 @@ import { changesOf, EFFECTS, effectLabel, inputsOf, signInState, STATUS_LABEL } 
  * An MCP server on the Connections page: your own sign-in to it, and the tools it offers. A tool
  * can be given to an agent only once the owner or an admin has read what it says and approved it.
  * What a server says about itself is shown as plain text and never followed.
+ * An agent that runs somewhere else (A2A) is shown the same way: its card is its one tool.
  */
 export function McpServerPanel({
   conn,
@@ -36,7 +37,7 @@ export function McpServerPanel({
       {!s.enabled && (
         <div className="cx-alert" role="status">
           <AlertIcon />
-          <span className="grow">MCP servers are switched off on this installation, so no agent can use this one.</span>
+          <span className="grow">{conn.kind === "a2a" ? "Outside agents" : "MCP servers"} are switched off on this installation, so no agent can use this one.</span>
         </div>
       )}
       {s.auth === "oauth" && <SignIn conn={conn} server={s} result={result} />}
@@ -96,21 +97,22 @@ function SignIn({ conn, server, result }: { conn: Connection; server: McpServer;
 
 function Tools({ conn, server, canEdit }: { conn: Connection; server: McpServer; canEdit: boolean }) {
   const find = useFindMcpTools(conn.id);
+  const card = conn.kind === "a2a";
   const waiting = server.tools.filter((t) => t.offered && (t.status === "new" || t.status === "changed")).length;
   const found = find.data;
   return (
     <section className="cx-dsec" aria-labelledby="mcp-tools">
       <div className="mcp-head">
-        <h3 id="mcp-tools">Tools</h3>
+        <h3 id="mcp-tools">{card ? "Agent Card" : "Tools"}</h3>
         {canEdit && (
           <button type="button" className="btn btn-sm" onClick={() => find.mutate()} disabled={find.isPending || !server.enabled}>
-            <SearchIcon size={12} /> {find.isPending ? "Looking…" : server.tools.length ? "Look again" : "Find its tools"}
+            <SearchIcon size={12} /> {find.isPending ? "Looking…" : server.tools.length ? "Look again" : card ? "Read its card" : "Find its tools"}
           </button>
         )}
       </div>
       {find.isError && (
         <div className="error" role="alert">
-          {find.error.message || "Its tools could not be found."}
+          {find.error.message || (card ? "Its card could not be read." : "Its tools could not be found.")}
         </div>
       )}
       {found && (
@@ -130,14 +132,21 @@ function Tools({ conn, server, canEdit }: { conn: Connection; server: McpServer;
       )}
       {server.tools.length === 0 ? (
         <p className="sub-line" style={{ margin: 0 }}>
-          {canEdit ? "Not looked for yet." : "None found yet. Someone who manages connections can look for them."}
+          {canEdit
+            ? card
+              ? "Not read yet."
+              : "Not looked for yet."
+            : card
+              ? "Not read yet. Someone who manages connections can read it."
+              : "None found yet. Someone who manages connections can look for them."}
         </p>
       ) : (
         <>
           {waiting > 0 && (
             <p className="mcp-wait">
-              {waiting} {waiting === 1 ? "tool waits" : "tools wait"} for {server.canRate ? "your decision" : "an admin"}. Agents can
-              only use approved tools.
+              {card
+                ? `It waits for ${server.canRate ? "your decision" : "an admin"}. It is given work only once approved.`
+                : `${waiting} ${waiting === 1 ? "tool waits" : "tools wait"} for ${server.canRate ? "your decision" : "an admin"}. Agents can only use approved tools.`}
             </p>
           )}
           <ul className="mcp-tools">
@@ -189,7 +198,7 @@ function Tool({ conn, tool: t, canRate }: { conn: Connection; tool: McpTool; can
             </div>
           ))}
           <div className="mcp-says">
-            <span>What the server says it does</span>
+            <span>What {conn.kind === "a2a" ? "it" : "the server"} says it does</span>
             <pre>{t.description || "Nothing."}</pre>
           </div>
           {inputs.length > 0 && (
@@ -215,7 +224,7 @@ function Tool({ conn, tool: t, canRate }: { conn: Connection; tool: McpTool; can
           {canRate && (
             <div className="mcp-rate">
               <label className="field">
-                <span className="cx-label">What it does</span>
+                <span className="cx-label">{conn.kind === "a2a" ? "What it does with a task" : "What it does"}</span>
                 <select className="input" value={effect} onChange={(e) => setEffect(e.target.value as McpEffect)} disabled={rate.isPending}>
                   {EFFECTS.map((e) => (
                     <option key={e.value} value={e.value}>

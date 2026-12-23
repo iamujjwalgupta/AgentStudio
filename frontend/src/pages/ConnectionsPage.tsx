@@ -16,7 +16,7 @@ import { KindIcon } from "@/components/ConnectorIcons";
 import { AlertIcon, CheckIcon, ClockIcon, CrossIcon, GridIcon, ListIcon, PencilIcon, SearchIcon, TrashIcon } from "@/components/icons";
 import { McpServerPanel } from "@/components/McpServerPanel";
 import { HEALTH_LABEL, type Health, ago, asked, healthOf, problemOf, whereOf } from "@/lib/connections";
-import { SIGN_IN_RESULT } from "@/lib/mcp";
+import { hasTools, SIGN_IN_RESULT } from "@/lib/mcp";
 
 /**
  * Connections: the systems agents reach through their actions, and the model keys
@@ -657,7 +657,7 @@ function ConnectionDrawer({
             )}
           </section>
 
-          {conn.kind === "mcp" && <McpServerPanel conn={conn} canEdit={canEdit} result={signIn} />}
+          {hasTools(conn.kind) && <McpServerPanel conn={conn} canEdit={canEdit} result={signIn} />}
 
           {t?.group !== "model" && (
             <section className="cx-dsec">
