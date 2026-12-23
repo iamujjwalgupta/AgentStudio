@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Me, Membership } from "@/api/client";
+import { startSso } from "@/api/identity";
 import { useWorkspace } from "@/api/queries";
 
 const roleText = (m: Membership) => (m.is_owner ? "Owner" : m.role ? m.role[0]!.toUpperCase() + m.role.slice(1) : "Member");
+const underName = (m: Membership) =>
+  m.blocked === "suspended" ? "Suspended" : m.blocked === "sso" ? "Opens with its own sign-in" : roleText(m);
 const mark = (name: string) => name.trim()[0]?.toUpperCase() || "W";
 
 /**
@@ -21,6 +24,7 @@ export function WorkspaceSwitcher({ me }: { me: Me }) {
   const root = useRef<HTMLDivElement>(null);
   const canCreate = me.permissions.includes("create_workspace");
   const active = me.memberships.find((m) => m.org_id === me.org_id) ?? me.memberships[0];
+  const manages = me.is_owner || me.role === "admin";
   const busy = workspace.isPending ? kind : "";
   const err = workspace.isError ? workspace.error.message : null;
 
@@ -54,7 +58,8 @@ export function WorkspaceSwitcher({ me }: { me: Me }) {
       },
     });
   };
-  const switchTo = (orgId: string) => (orgId === me.org_id ? close() : go({ orgId }, "switch"));
+  const switchTo = (m: Membership) =>
+    m.org_id === me.org_id ? close() : m.blocked === "sso" && m.sso ? startSso(m.sso) : go({ orgId: m.org_id }, "switch");
   const create = (e: FormEvent) => {
     e.preventDefault();
     if (name.trim()) go({ name: name.trim() }, "create");
@@ -95,15 +100,15 @@ export function WorkspaceSwitcher({ me }: { me: Me }) {
               role="menuitemradio"
               aria-checked={m.org_id === me.org_id}
               className={`rl-ws-item${m.org_id === me.org_id ? " on" : ""}`}
-              disabled={Boolean(busy)}
-              onClick={() => switchTo(m.org_id)}
+              disabled={Boolean(busy) || m.blocked === "suspended"}
+              onClick={() => switchTo(m)}
             >
               <span className="rl-ws-mark" aria-hidden="true">
                 {mark(m.org_name)}
               </span>
               <span className="rl-ws-item-text">
                 <b>{m.org_name}</b>
-                <span>{roleText(m)}</span>
+                <span>{underName(m)}</span>
               </span>
               {m.org_id === me.org_id && (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -114,7 +119,11 @@ export function WorkspaceSwitcher({ me }: { me: Me }) {
           ))}
           <div className="rl-ws-sep" />
           {!canCreate ? (
-            <p className="rl-ws-note">Only workspace admins can create a workspace.</p>
+            <p className="rl-ws-note">{me.limited
+                ? "You came through this workspace's own sign-in, which opens this one only."
+                : manages
+                  ? "Your platform administrator creates the workspaces here."
+                  : "Only workspace admins can create a workspace."}</p>
           ) : creating ? (
             <form className="rl-ws-new" onSubmit={create}>
               <label htmlFor="rl-ws-name">New workspace name</label>

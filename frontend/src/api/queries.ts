@@ -62,6 +62,8 @@ export function useMe() {
         throw e;
       }
     },
+    // A refusal is an answer (a suspended workspace, say): asking again would only delay it.
+    retry: (n, e) => n < 1 && !(e instanceof ApiError && e.status === 403),
     staleTime: 60_000,
   });
 }

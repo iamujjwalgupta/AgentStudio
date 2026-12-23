@@ -319,6 +319,15 @@ export function UsagePage() {
             {removeError}
           </div>
         )}
+        {data.platformLimit && (
+          <p style={{ margin: "0 0 12px", fontSize: 13 }}>
+            <b>
+              Your platform administrator limits this workspace to {fmtUsd(data.platformLimit.usd)} a month.
+            </b>{" "}
+            {fmtUsd(data.platformLimit.used)} is used. At the limit, model calls stop until{" "}
+            {fmtDate(data.platformLimit.resetsAt, tz)} or until they raise it.
+          </p>
+        )}
         {data.limits.length === 0 ? (
           <p className="dim" style={{ margin: 0 }}>
             No limits yet. Set one on a key above, or limit a single agent.

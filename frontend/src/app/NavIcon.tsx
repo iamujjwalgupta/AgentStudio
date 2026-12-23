@@ -24,6 +24,18 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M9 12l2.2 2.2L15.2 10" />
     </>
   ),
+  identity: (
+    <>
+      <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />
+      <path d="M10 16l4-4-4-4M14 12H3" />
+    </>
+  ),
+  platform: (
+    <>
+      <path d="M4 21V8l8-5 8 5v13" />
+      <path d="M2 21h20M9 21v-6h6v6M9 11h.01M15 11h.01" />
+    </>
+  ),
   audit: (
     <>
       <path d="M8 6h13M8 12h13M8 18h13" />

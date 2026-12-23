@@ -45,7 +45,15 @@ export type Permission =
   | "manage_connections"
   | "manage_apps";
 
-export type Membership = { org_id: string; org_name: string; role: string; is_owner: boolean };
+export type Membership = {
+  org_id: string;
+  org_name: string;
+  role: string;
+  is_owner: boolean;
+  /** Why it cannot be opened now: suspended, or it asks for its own sign-in (`sso` is that one's name). */
+  blocked?: "suspended" | "sso";
+  sso?: string;
+};
 
 /** The signed-in person, as GET /api/me returns them. */
 export type Me = {
@@ -61,6 +69,11 @@ export type Me = {
   permissions: Permission[];
   can_manage_members: boolean;
   can_publish: boolean;
+  /** Runs the installation: may open the platform's own pages. */
+  platform_admin?: boolean;
+  signed_in_with?: "password" | "sso";
+  /** Signed in through one workspace's provider: only that one opens. */
+  limited?: boolean;
 };
 
 export type NavCounts = { approvals: number; shares: number; running: number };
@@ -499,6 +512,8 @@ export type UsageOverview = {
   nextMonth: string;
   providers: ProviderUsage[];
   limits: UsageLimit[];
+  /** The platform administrator's limit on the whole workspace, when there is one. */
+  platformLimit?: { usd: number; used: number; resetsAt: string } | null;
   daily: { day: string; provider: ProviderId; input: number; output: number; cache: number; usd: number }[];
   byAgent: { id: string; name: string; status: string; tokens: number; usd: number; calls: number; runs: number }[];
   byFeature: { feature: string; label: string; tokens: number; usd: number; calls: number }[];

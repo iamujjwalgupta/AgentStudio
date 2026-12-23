@@ -154,3 +154,5 @@
 
 /* Guided tour progress: steps already seen are filled. */
 .tour-dot.done { background: #8fb3e3; }
+.rl-foot .sign-out.rl-acct { flex: 1; text-decoration: none; }
+.rl-foot .sign-out.rl-acct:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.3); }

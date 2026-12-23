@@ -1,6 +1,7 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useLogout, useNavCounts } from "@/api/queries";
 import { InviteBanner } from "@/components/InviteBanner";
+import { SupportBanner } from "@/components/SupportBanner";
 import { NavIcon } from "./NavIcon";
 import { useCurrentUser } from "./RequireAuth";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
@@ -140,6 +141,14 @@ export function AppShell() {
                   </span>
                   <span className="nav-label">Security</span>
                 </NavLink>
+                {me.is_owner && (
+                  <NavLink to="/identity" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+                    <span className="nav-ico">
+                      <NavIcon name="identity" />
+                    </span>
+                    <span className="nav-label">Company sign-in</span>
+                  </NavLink>
+                )}
               </>
             )}
             <NavLink
@@ -162,6 +171,14 @@ export function AppShell() {
               </span>
               <span className="nav-label">System status</span>
             </NavLink>
+            {me.platform_admin && (
+              <Link to="/platform" className="nav-item">
+                <span className="nav-ico">
+                  <NavIcon name="platform" />
+                </span>
+                <span className="nav-label">Administration</span>
+              </Link>
+            )}
           </div>
         </nav>
 
@@ -178,6 +195,9 @@ export function AppShell() {
             </span>
           </div>
           <div className="rl-foot-actions">
+            <Link className="sign-out rl-acct" to="/account">
+              Your sign-ins
+            </Link>
             <button
               className="sign-out"
               disabled={logout.isPending}
@@ -190,6 +210,7 @@ export function AppShell() {
       </aside>
       <main className="main">
         <InviteBanner />
+        <SupportBanner owner={me.is_owner} />
         <Outlet context={me} />
       </main>
     </div>

@@ -25,7 +25,7 @@ test("the rail shows what is waiting, and every page opens here", async () => {
 
   // Members, for those who manage members, beside Shares as in the Next.js app.
   const workspace = screen.getByRole("group", { name: "Workspace" });
-  expect([...workspace.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/members", "/api-keys", "/security", "/shares"]);
+  expect([...workspace.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/members", "/api-keys", "/security", "/identity", "/shares"]);
 });
 
 test("nothing waiting means no badges", async () => {

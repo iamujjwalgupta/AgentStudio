@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation, useOutletContext } from "react-router-dom";
 import type { Me } from "@/api/client";
 import { useMe } from "@/api/queries";
+import { BlockedScreen, blockedBy } from "./BlockedScreen";
 
 /** Renders the signed-in part of the app, or sends the visitor to sign in first. */
 export function RequireAuth() {
@@ -14,6 +15,8 @@ export function RequireAuth() {
       </div>
     );
   }
+  const blocked = blockedBy(me.error);
+  if (blocked) return <BlockedScreen why={blocked} />;
   if (me.isError) {
     return (
       <div className="page">

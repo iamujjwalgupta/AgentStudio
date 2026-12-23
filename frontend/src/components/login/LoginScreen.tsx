@@ -1,8 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { startSso, useSignInOptions } from "@/api/identity";
 import AgentConstellation from "./AgentConstellation";
 
 type Mode = "login" | "register";
 type Invite = { token: string; valid: boolean | null; email?: string; org?: string; invitedBy?: string; hasAccount?: boolean };
+
+/** Why a sign-in through a workspace's provider did not end in one (the server sends the code). */
+const SSO_ERRORS: Record<string, string> = {
+  unknown: "No company sign-in has that name. Check it with your workspace's owner.",
+  provider: "Your company's sign-in page could not be reached. Try again in a few minutes, or tell your workspace's owner.",
+  lost: "That sign-in took too long, or was started in another window. Please try again.",
+  refused: "Your company's sign-in page did not let you in, or the sign-in was cancelled.",
+  failed: "Your company's answer could not be checked, so you were not signed in. If it happens again, tell your workspace's owner.",
+  suspended: "This workspace is suspended, so nobody can sign in to it now. Ask its owner.",
+  email: "Your company did not confirm your email address, so we cannot tell which account is yours. Tell your workspace's owner.",
+  domain: "This workspace does not accept addresses from your email domain. Ask its owner.",
+  not_invited: "You are not in this workspace yet. Ask its admin to invite you, then try again.",
+  link: "You already have an account with this email address. Sign in with its password once, to show it is yours, and we connect your company sign-in to it.",
+  ended: "Your access to this workspace has ended. Ask its admin if you still need it.",
+  conflict: "Another company sign-in is already connected to your account. Ask the workspace's owner to disconnect it first.",
+};
 
 const WORDS = ["agent.", "analyst.", "reviewer.", "assistant."];
 
@@ -10,9 +27,21 @@ const WORDS = ["agent.", "analyst.", "reviewer.", "assistant."];
  * Signing in and signing up, and joining a workspace through an invitation link. A port
  * of src/components/login/LoginScreen.tsx, against the same /api/auth (now served by the
  * Python backend). `invite` is the link's token; `onSignedIn` runs once the session is set.
+ * `sso` is the workspace whose own sign-in to offer, `ssoError` why the last one did not work.
  */
-export default function LoginScreen({ invite: inviteToken, onSignedIn }: { invite: string | null; onSignedIn: () => void }) {
+export default function LoginScreen({ invite: inviteToken, sso = null, ssoError = null, next = "", onSignedIn }: {
+  invite: string | null;
+  sso?: string | null;
+  ssoError?: string | null;
+  next?: string;
+  onSignedIn: () => void;
+}) {
   const [mode, setMode] = useState<Mode>("login");
+  // Proving the account is theirs is done with its password; then the company's sign-in follows.
+  const linking = ssoError === "link" && Boolean(sso);
+  const [company, setCompany] = useState(!linking && Boolean(sso || ssoError));
+  const [ssoName, setSsoName] = useState(sso ?? "");
+  const options = useSignInOptions().data;
   const [form, setForm] = useState({ email: "", password: "", name: "", org: "" });
   const [invite, setInvite] = useState<Invite | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -45,6 +74,19 @@ export default function LoginScreen({ invite: inviteToken, onSignedIn }: { invit
   const joining = Boolean(invite && invite.valid !== false);
   const creating = mode === "register" && !joining;
 
+  const closed = options?.signUps === "invited";
+  const domains = options?.signUps === "domains" ? (options.signUpDomains ?? []) : [];
+
+  // Nobody makes an account here without an invitation, and theirs is no longer good.
+  useEffect(() => {
+    if (closed && !joining) setMode("login");
+  }, [closed, joining]);
+
+  const toCompany = (e: FormEvent) => {
+    e.preventDefault();
+    if (ssoName.trim()) startSso(ssoName.trim().toLowerCase(), next);
+  };
+
   const switchMode = (m: Mode) => {
     setMode(m);
     setErr(null);
@@ -74,7 +116,7 @@ export default function LoginScreen({ invite: inviteToken, onSignedIn }: { invit
       }
       setDone(true);
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      setTimeout(onSignedIn, reduce ? 0 : 900);
+      setTimeout(() => (linking ? startSso(sso!, next) : onSignedIn()), reduce ? 0 : 900);
     } catch {
       setErr("Could not reach Agent Studio. Check your connection and try again.");
       setShaking(true);
@@ -92,8 +134,10 @@ export default function LoginScreen({ invite: inviteToken, onSignedIn }: { invit
 
   const joinTitle = invite?.org ? `Join ${invite.org}` : "Join the workspace";
   const invitedBy = invite?.invitedBy ? `${invite.invitedBy} invited you. ` : "";
-  const title = joining ? joinTitle : mode === "login" ? "Welcome back" : "Create your account";
-  const sub = joining
+  const title = company ? "Sign in with your company" : joining ? joinTitle : mode === "login" ? "Welcome back" : "Create your account";
+  const sub = company
+    ? "Your company's own sign-in page opens, and brings you back here."
+    : joining
     ? mode === "login"
       ? `${invitedBy}Sign in to your account to accept.`
       : `${invitedBy}Create your account to accept.`
@@ -143,7 +187,7 @@ export default function LoginScreen({ invite: inviteToken, onSignedIn }: { invit
         </div>
 
         <div className={`lg-card${shaking ? " lg-shake" : ""}`} onAnimationEnd={(e) => e.animationName === "lg-shake" && setShaking(false)}>
-          {!joining && (
+          {!joining && !company && !closed && (
             <div className="lg-tabs" role="tablist" aria-label="Sign in or sign up">
               <span className={`lg-thumb${mode === "register" ? " right" : ""}`} aria-hidden="true" />
               <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "on" : ""} onClick={() => switchMode("login")}>
@@ -158,7 +202,9 @@ export default function LoginScreen({ invite: inviteToken, onSignedIn }: { invit
           {invite && (joining || mode === "register") && (
             <div className={`lg-invite${invite.valid === false ? " bad" : ""}`}>
               {invite.valid === false
-                ? "This invitation is no longer valid. Ask for a new one, or create your own workspace below."
+                ? closed
+                  ? "This invitation is no longer valid. Ask for a new one."
+                  : "This invitation is no longer valid. Ask for a new one, or create your own workspace below."
                 : invite.valid === null
                   ? "Checking your invitation…"
                   : <>You&apos;re joining <b>{invite.org}</b>{invite.invitedBy ? <> at the invitation of <b>{invite.invitedBy}</b></> : null}.</>}
@@ -168,74 +214,117 @@ export default function LoginScreen({ invite: inviteToken, onSignedIn }: { invit
           <h2 className="lg-title" key={title}>{title}</h2>
           <p className="lg-sub">{sub}</p>
 
-          <form onSubmit={submit} noValidate>
-            <div className={`lg-extra${creating ? " open" : ""}`} aria-hidden={!creating}>
-              <div>
-                <Field label="Your name" value={form.name} onChange={(v) => set("name", v)} autoComplete="name" tabIndex={creating ? 0 : -1} icon={<Person />} />
-                <Field label="Workspace name" value={form.org} onChange={(v) => set("org", v)} autoComplete="organization" tabIndex={creating ? 0 : -1} icon={<Building />} hint="Your team or company, e.g. Acme Finance" />
-              </div>
+          {ssoError && (
+            <div className="lg-invite bad" role="alert">
+              {SSO_ERRORS[ssoError] ?? SSO_ERRORS.failed}
             </div>
-
-            <Field
-              label="Work email"
-              type="email"
-              value={form.email}
-              onChange={(v) => set("email", v)}
-              autoComplete="email"
-              icon={<Mail />}
-              readOnly={joining && Boolean(invite?.email)}
-              hint={joining && invite?.email ? "The invitation was sent to this address." : undefined}
-            />
-            <Field
-              label="Password"
-              type={showPw ? "text" : "password"}
-              value={form.password}
-              onChange={(v) => set("password", v)}
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              icon={<Lock />}
-              onKey={(e) => setCaps(e.getModifierState?.("CapsLock") ?? false)}
-              after={
-                <button type="button" className="lg-eye" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "Hide password" : "Show password"}>
-                  {showPw ? <EyeOff /> : <Eye />}
-                </button>
-              }
-            />
-            {caps && <div className="lg-caps">Caps Lock is on</div>}
-            {mode === "register" && <Strength value={form.password} />}
-
-            <div className="lg-err" role="alert" aria-live="assertive">
-              {err && <span>{err}</span>}
-            </div>
-
-            <button className={`lg-submit${busy ? " busy" : ""}${done ? " ok" : ""}`} type="submit" disabled={busy || done}>
-              <span className="lg-submit-label">
-                {done ? (
-                  <><Check /> {joining ? "Joined" : mode === "login" ? "Signed in" : "Workspace ready"}</>
-                ) : busy ? (
-                  <><span className="lg-spin" /> {mode === "login" ? "Signing in…" : "Setting up…"}</>
-                ) : (
-                  <>{joining ? (mode === "login" ? "Sign in and join" : "Join workspace") : mode === "login" ? "Sign in" : "Sign up"} <Arrow /></>
-                )}
-              </span>
-            </button>
-          </form>
-
-          {!joining && (
-            <p className="lg-switch">
-              {mode === "login" ? "New to Agent Studio?" : "Already have an account?"}{" "}
-              <button type="button" onClick={() => switchMode(mode === "login" ? "register" : "login")}>
-                {mode === "login" ? "Sign up" : "Sign in"}
-              </button>
-            </p>
           )}
-          {/* Switching keeps the invitation: either way, the workspace is joined. */}
-          {joining && (
-            <p className="lg-switch">
-              {mode === "login" ? "No account yet?" : "Already have an account?"}{" "}
-              <button type="button" onClick={() => switchMode(mode === "login" ? "register" : "login")}>
-                {mode === "login" ? "Create one to join" : "Sign in to join"}
+
+          {company ? (
+            <form onSubmit={toCompany} noValidate>
+              <Field
+                label="Company sign-in name"
+                value={ssoName}
+                onChange={setSsoName}
+                autoComplete="off"
+                icon={<Building />}
+                hint="Your workspace's owner can tell you, e.g. acme-finance"
+              />
+              <button className="lg-submit" type="submit" disabled={!ssoName.trim()}>
+                <span className="lg-submit-label">
+                  Continue <Arrow />
+                </span>
               </button>
-            </p>
+              <p className="lg-switch">
+                <button type="button" onClick={() => setCompany(false)}>
+                  Use a password instead
+                </button>
+              </p>
+            </form>
+          ) : (
+            <>
+              <form onSubmit={submit} noValidate>
+                <div className={`lg-extra${creating ? " open" : ""}`} aria-hidden={!creating}>
+                  <div>
+                    <Field label="Your name" value={form.name} onChange={(v) => set("name", v)} autoComplete="name" tabIndex={creating ? 0 : -1} icon={<Person />} />
+                    <Field label="Workspace name" value={form.org} onChange={(v) => set("org", v)} autoComplete="organization" tabIndex={creating ? 0 : -1} icon={<Building />} hint="Your team or company, e.g. Acme Finance" />
+                  </div>
+                </div>
+
+                <Field
+                  label="Work email"
+                  type="email"
+                  value={form.email}
+                  onChange={(v) => set("email", v)}
+                  autoComplete="email"
+                  icon={<Mail />}
+                  readOnly={joining && Boolean(invite?.email)}
+                  hint={
+                    joining && invite?.email
+                      ? "The invitation was sent to this address."
+                      : creating && domains.length
+                        ? `New accounts are for addresses at ${domains.join(", ")}. Others need an invitation.`
+                        : undefined
+                  }
+                />
+                <Field
+                  label="Password"
+                  type={showPw ? "text" : "password"}
+                  value={form.password}
+                  onChange={(v) => set("password", v)}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  icon={<Lock />}
+                  onKey={(e) => setCaps(e.getModifierState?.("CapsLock") ?? false)}
+                  after={
+                    <button type="button" className="lg-eye" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "Hide password" : "Show password"}>
+                      {showPw ? <EyeOff /> : <Eye />}
+                    </button>
+                  }
+                />
+                {caps && <div className="lg-caps">Caps Lock is on</div>}
+                {mode === "register" && <Strength value={form.password} />}
+
+                <div className="lg-err" role="alert" aria-live="assertive">
+                  {err && <span>{err}</span>}
+                </div>
+
+                <button className={`lg-submit${busy ? " busy" : ""}${done ? " ok" : ""}`} type="submit" disabled={busy || done}>
+                  <span className="lg-submit-label">
+                    {done ? (
+                      <><Check /> {joining ? "Joined" : mode === "login" ? "Signed in" : "Workspace ready"}</>
+                    ) : busy ? (
+                      <><span className="lg-spin" /> {mode === "login" ? "Signing in…" : "Setting up…"}</>
+                    ) : (
+                      <>{joining ? (mode === "login" ? "Sign in and join" : "Join workspace") : mode === "login" ? "Sign in" : "Sign up"} <Arrow /></>
+                    )}
+                  </span>
+                </button>
+              </form>
+
+              <div className="lg-or" aria-hidden="true">or</div>
+              <button type="button" className="lg-company" onClick={() => setCompany(true)}>
+                <Building /> Sign in with your company
+              </button>
+
+              {closed && !joining && <p className="lg-switch">New here? Ask a workspace admin for an invitation.</p>}
+              {!joining && !closed && (
+                <p className="lg-switch">
+                  {mode === "login" ? "New to Agent Studio?" : "Already have an account?"}{" "}
+                  <button type="button" onClick={() => switchMode(mode === "login" ? "register" : "login")}>
+                    {mode === "login" ? "Sign up" : "Sign in"}
+                  </button>
+                </p>
+              )}
+              {/* Switching keeps the invitation: either way, the workspace is joined. */}
+              {joining && (
+                <p className="lg-switch">
+                  {mode === "login" ? "No account yet?" : "Already have an account?"}{" "}
+                  <button type="button" onClick={() => switchMode(mode === "login" ? "register" : "login")}>
+                    {mode === "login" ? "Create one to join" : "Sign in to join"}
+                  </button>
+                </p>
+              )}
+            </>
           )}
         </div>
 
