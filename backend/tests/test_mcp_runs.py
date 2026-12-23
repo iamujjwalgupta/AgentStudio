@@ -416,3 +416,20 @@ async def test_a_run_taken_over_by_another_worker_is_given_its_tools_again(desk)
     await desk["seed"].sql("update runs set status='running', locked_at=null where id::text=:r", r=held["id"])
     await advance(desk["deps"](**OPTS), held["id"], desk["user"])
     assert (await desk["row"](held["id"]))["status"] != "running" and desk["stub"].done == []
+
+
+@BOTH
+async def test_what_the_platforms_policy_rules_out_is_not_contacted(desk, runtime, monkeypatch):
+    """Approved in the workspace, and saved before the policy was: still not used."""
+    from app.domain.platform_policy import Policy
+
+    cid = await desk["server"]()
+    for rule in ({"allow": "off"}, {"allow": "listed", "hosts": ["mcp.acme.test"]}):
+
+        async def decided(_session: Any, rule: dict = rule) -> Policy:
+            return Policy.of({"mcp": rule})
+
+        monkeypatch.setattr("app.tools.mcp_tools.platform_policy", decided)
+        r = await desk["run_agent"](runtime, cid, call((FIND, {"words": "x"})), say("No."), say("No."))
+        assert "platform administrator" in r["error"] + (told(desk) if desk["world"].sent else ""), r
+    assert desk["stub"].asked == []

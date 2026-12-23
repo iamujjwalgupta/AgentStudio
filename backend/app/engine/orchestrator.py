@@ -45,6 +45,7 @@ from app.llm.access import engine_access
 from app.llm.metering import LimitError, Meter, assert_within_limits, record_usage
 from app.llm.step import model_step
 from app.notify import approver_emails, notify
+from app.repositories.platform import controls
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.sandbox.js import len16, rx
 from app.security import masking, untrusted, worker_keys
@@ -809,7 +810,7 @@ async def _carry_out_decided(
 
 
 class RunRefused(Exception):
-    """A run that may not start (its rate limit): nothing was recorded."""
+    """A run that may not start (its rate limit, a suspended workspace): nothing was recorded."""
 
 
 @tenancy.starting_a_run
@@ -840,6 +841,10 @@ async def start_run(
     the evaluation's, are not counted against the agent's rate limit, and are never carried
     on by recovery."""
     evaluation = evals.current()
+    async with deps.session() as s:
+        platform = await controls(s, org_id)
+    if platform.suspended:
+        raise RunRefused(platform.why_suspended)
     spec = worker_keys.seal(await protected(deps, org_id, spec), deps.settings.secrets, org_id)
     g = _guardrails(spec)
     limited = truthy(g.get("rateLimitRpm")) or truthy(g.get("rateLimitTpm"))

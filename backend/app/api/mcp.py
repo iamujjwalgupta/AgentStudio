@@ -22,6 +22,7 @@ from app.integrations.mcp import McpError, McpServer, ServerSaid, SignInNeeded
 from app.repositories import mcp as store
 from app.repositories.connections import get_owned
 from app.repositories.identity import write_audit
+from app.repositories.platform import policy as platform_policy
 from app.schemas.identity import Me, Permission
 from app.security.crypto import decrypt
 from app.security.ssrf import UnsafeUrl
@@ -86,7 +87,7 @@ async def get_server(connection_id: str, request: Request, user: CurrentUser, se
     settings = request.app.state.settings
     how = store.auth_of(conn)
     return {
-        "enabled": not store.off(settings, conn["kind"]),
+        "enabled": not store.off(settings, conn["kind"], await platform_policy(session)),
         "auth": how,
         "signIn": await store.sign_in_of(session, user.org_id, user.id, conn["id"]) if how == "oauth" else None,
         "redirect": oauth.redirect_address(settings.app_url) if settings.app_url else None,
@@ -231,8 +232,10 @@ async def start_sign_in(connection_id: str, request: Request, user: CurrentUser,
     conn = await _server_of(session, user, connection_id)
     deps = Deps.of(request.app)
     settings = deps.settings
-    if not settings.mcp_enabled:
-        raise HTTPException(status_code=409, detail=store.OFF)
+    policy = await platform_policy(session)
+    off = store.off(settings, conn["kind"], policy)
+    if off:
+        raise HTTPException(status_code=409, detail=off)
     if store.auth_of(conn) != "oauth":
         raise HTTPException(status_code=400, detail="This server is not set up for people to sign in to.")
     app_url = _app_url(request)
@@ -240,7 +243,7 @@ async def start_sign_in(connection_id: str, request: Request, user: CurrentUser,
     url = store.url_of(conn)
     check = store.address_check(settings)
     try:
-        await store.address_check(settings, server=True)(url)
+        await store.address_check(settings, server=True, policy=policy)(url)
         service = await oauth.discover(deps.http, url, await _challenge(deps, conn, url), check)
         entered = str((conn["config"] or {}).get("clientId") or "").strip()
         client: oauth.Client | None

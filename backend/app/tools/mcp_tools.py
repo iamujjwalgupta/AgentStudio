@@ -24,6 +24,7 @@ from app.integrations import oauth
 from app.integrations.a2a import A2aAgent
 from app.integrations.mcp import Credential, McpError, McpServer, MorePermission, ServerSaid, SignInNeeded
 from app.repositories import mcp as store
+from app.repositories.platform import policy as platform_policy
 from app.security.crypto import decrypt
 from app.security.ssrf import UnsafeUrl
 from app.tools import scope
@@ -68,12 +69,14 @@ async def connect(deps: Deps, org_id: str, user_id: str, connection: dict[str, A
     """The server behind a connection (or the outside agent), for this person. Its address is
     checked every time."""
     kind = connection.get("kind") or "mcp"
-    off = store.off(deps.settings, kind)
+    async with deps.session() as s:
+        policy = await platform_policy(s)
+    off = store.off(deps.settings, kind, policy)
     if off:
         raise McpError(off)
     url = store.url_of(connection)
     try:
-        await store.address_check(deps.settings, server=True, kind=kind)(url)
+        await store.address_check(deps.settings, server=True, kind=kind, policy=policy)(url)
     except UnsafeUrl as e:
         raise McpError(f"{connection['name']} was not contacted. {e}") from None
     what = A2aAgent if kind == "a2a" else McpServer
@@ -95,8 +98,9 @@ async def grant(
         return
     async with deps.session() as s:
         rows = await store.tools_by_id(s, org_id, ids)
+        policy = await platform_policy(s)
         for kind in {"a2a" if i.startswith(mcp.AGENT_PREFIX) else "mcp" for i in ids}:
-            off = store.off(deps.settings, kind)
+            off = store.off(deps.settings, kind, policy)
             if off:
                 raise McpError(f"{off} This agent uses one.")
         for tid in dict.fromkeys(ids):

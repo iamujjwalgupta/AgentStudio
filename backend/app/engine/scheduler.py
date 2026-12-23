@@ -46,6 +46,8 @@ async def _claim(deps: Deps) -> list[dict[str, Any]]:
                               and a.next_run_at is not null
                               and a.next_run_at <= now()
                               and a.schedule is not null
+                              and not exists (select 1 from org_controls c
+                                               where c.org_id = a.org_id and c.suspended_at is not null)
                             order by a.next_run_at
                             limit :n
                             for update of a skip locked"""

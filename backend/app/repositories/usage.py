@@ -33,6 +33,7 @@ from app.domain.schedule import to_iso_string
 from app.export.js import num_str, number, truthy
 from app.export.js import text as js_text
 from app.repositories.identity import write_audit
+from app.repositories.platform import controls, spent_since
 
 SCOPES = ("provider", "agent")
 PERIODS = ("month", "day")
@@ -233,6 +234,7 @@ async def usage_overview(session: AsyncSession, org_id: str, days: int, *, serve
         **o,
     )
     limits = await limits_for(session, org_id)
+    cap = (await controls(session, org_id)).monthly_usd
 
     configured = {k["kind"] for k in keys}
     # A card per key the workspace has, and per provider with usage this month (a
@@ -297,6 +299,14 @@ async def usage_overview(session: AsyncSession, org_id: str, days: int, *, serve
         "nextMonth": to_iso_string(starts["next_month"]),
         "providers": providers,
         "limits": statuses,
+        # The platform administrator's limit on the whole workspace, when there is one.
+        "platformLimit": None
+        if cap is None
+        else {
+            "usd": cap,
+            "used": await spent_since(session, org_id, since),
+            "resetsAt": to_iso_string(starts["next_month"]),
+        },
         "daily": daily,
         "byAgent": by_agent,
         "byFeature": [{**f, "label": FEATURE_LABEL.get(f["feature"], f["feature"])} for f in by_feature],
@@ -313,6 +323,8 @@ async def usage_overview(session: AsyncSession, org_id: str, days: int, *, serve
                 "at": to_iso_string(a["at"]),
                 "name": a["agent_name"]
                 if a["scope"] == "agent"
+                else "This workspace"
+                if a["scope"] == "workspace"
                 else f"{PROVIDER_LABEL.get(a['target'], a['target'])} key",
             }
             for a in alerts

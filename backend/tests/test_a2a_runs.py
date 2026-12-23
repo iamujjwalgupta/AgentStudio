@@ -275,3 +275,19 @@ async def test_a_team_on_adk_is_evaluated_and_replayed(ev, stub):
         r=again["results"][0]["run"],
     )
     assert kids == 1
+
+
+@BOTH
+async def test_one_the_platforms_policy_rules_out_is_not_given_the_task(ws, one, stub, runtime, monkeypatch):
+    from app.domain.platform_policy import Policy
+
+    model = Cast(stub, solo=[asks(), say("It could not be asked.")])
+    r = await one(runtime, model)
+
+    async def decided(_session: Any) -> Policy:
+        return Policy.of({"a2a": {"allow": "off"}})
+
+    monkeypatch.setattr("app.tools.mcp_tools.platform_policy", decided)
+    await approve(ws, model, r["id"], **OPTS)
+    said = f"{(await ws['row'](r['id']))['error']} {model.told('solo')}"
+    assert stub.asked == [] and "platform administrator" in said

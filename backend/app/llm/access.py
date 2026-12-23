@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.providers import PROVIDER_LABEL
 from app.export.js import text as js_text
 from app.export.js import trim
+from app.repositories.platform import policy
 from app.repositories.workspace_key import DEFAULT_MODEL, GEMINI_MODEL
 from app.security.crypto import Secret, decrypt
 from app.security.ssrf import UnsafeUrl, assert_safe_url
@@ -82,8 +83,20 @@ async def _row(session: AsyncSession, sql: str, **params: Any) -> dict[str, Any]
     return dict(r) if r else None
 
 
+async def _allowed(session: AsyncSession, a: Access) -> Access:
+    """The access, unless the platform's policy rules its provider or model out."""
+    why = (await policy(session)).refuses_model(a.engine, a.model)
+    if why:
+        raise AccessError(why)
+    return a
+
+
 async def gemini_access(session: AsyncSession, org_id: str, keys: Keys) -> Access:
     """The workspace's Gemini connection, then GEMINI_API_KEY on the server."""
+    return await _allowed(session, await _gemini(session, org_id, keys))
+
+
+async def _gemini(session: AsyncSession, org_id: str, keys: Keys) -> Access:
     row = await _row(
         session,
         "select id::text, config, secret_enc from connections"
@@ -110,9 +123,15 @@ async def engine_access(
     """The key, and the model to run, for a provider: the agent's own model when this
     provider can take it, else the default set on the key. `connection_id` picks one
     connection among several (OpenAI-compatible)."""
+    return await _allowed(session, await _engine(session, org_id, keys, engine, model, connection_id))
+
+
+async def _engine(
+    session: AsyncSession, org_id: str, keys: Keys, engine: str, model: str | None, connection_id: str | None
+) -> Access:
     own = trim(model) if model else ""
     if engine == "gemini":
-        a = await gemini_access(session, org_id, keys)
+        a = await _gemini(session, org_id, keys)
         if own and own in GEMINI_MODELS:
             a.model = own
         return a
@@ -183,6 +202,10 @@ async def engine_access(
 async def workspace_key_access(session: AsyncSession, org_id: str, key: dict[str, str], keys: Keys) -> Access:
     """Credentials for exactly this workspace key: that connection, or the server's
     Gemini key. Never another."""
+    return await _allowed(session, await _workspace_key(session, org_id, key, keys))
+
+
+async def _workspace_key(session: AsyncSession, org_id: str, key: dict[str, str], keys: Keys) -> Access:
     if key.get("source") == "environment":
         if not keys.server_gemini_key:
             raise AccessError("the server's Gemini key (GEMINI_API_KEY) is no longer set")
@@ -202,4 +225,4 @@ async def workspace_key_access(session: AsyncSession, org_id: str, key: dict[str
             raise AccessError("the chosen Gemini connection has no key")
         model = trim(js_text((row["config"] or {}).get("model") or "")) or GEMINI_MODEL
         return Access("gemini", api_key, model, "connection", connection_id=row["id"])
-    return await engine_access(session, org_id, keys, row["kind"], None, row["id"])
+    return await _engine(session, org_id, keys, row["kind"], None, row["id"])

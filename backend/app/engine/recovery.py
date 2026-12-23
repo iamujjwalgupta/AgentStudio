@@ -75,6 +75,10 @@ PER_PASS = 20
 _NO_CHILD_HELD = f"""not exists (select 1 from runs c where c.parent_run_id = r.id and c.status = 'running'
                                  and c.locked_at >= now() - interval '{LEASE}')"""
 
+# What a suspended workspace has under way waits until it is opened again.
+_NOT_SUSPENDED = """not exists (select 1 from org_controls oc
+                                 where oc.org_id = r.org_id and oc.suspended_at is not null)"""
+
 # Running runs whose lease ran out, claimed in one statement: rows another worker is claiming at
 # the same moment are skipped, so instances share a backlog and never take the same run.
 TAKE = f"""
@@ -85,6 +89,7 @@ with picked as (
        -- A child still inside its parent's call is carried on by the parent.
        and not exists (select 1 from runs p where p.id = r.parent_run_id and p.status = 'running')
        and {_NO_CHILD_HELD}
+       and {_NOT_SUSPENDED}
      order by r.started_at
      limit :n
        for update of r skip locked
@@ -102,6 +107,7 @@ select r.id::text as id, r.status, r.org_id::text as org_id, r.started_by::text 
   from runs r
  where r.resumable and r.status in ('awaiting_approval', 'awaiting_outcome_check')
    and not exists (select 1 from approvals a where a.run_id = r.id and a.status = 'pending')
+   and {_NOT_SUSPENDED}
    and greatest((select max(a.decided_at) from approvals a where a.run_id = r.id),
                 (select max(c.ended_at) from runs c where c.parent_run_id = r.id and {READY}))
        < now() - interval '{GRACE}'

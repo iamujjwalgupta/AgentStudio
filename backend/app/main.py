@@ -35,6 +35,7 @@ from app.api import (
     identity,
     mcp,
     members,
+    platform,
     public_api,
     runs,
     sandbox,
@@ -134,11 +135,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.add_middleware(RequestIdMiddleware)
     install_blocked(app)
+    app.add_exception_handler(platform.PlatformClosed, platform.closed)
+    app.add_exception_handler(platform.PlatformRefused, platform.refused)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(sso.router, prefix="/api")
     app.include_router(identity.router, prefix="/api")
     app.include_router(scim.router, prefix="/api")
+    app.include_router(platform.router, prefix="/api")
     app.include_router(workspace.router, prefix="/api")
     app.include_router(agents.router, prefix="/api")
     app.include_router(agent_edit.router, prefix="/api")

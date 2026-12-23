@@ -123,3 +123,15 @@ async def test_whats_due_in_my_workspace(api, due):
         await client.post("/api/auth/login", json={"email": due["ann"]["email"], "password": PASSWORD})
         r = await client.get("/api/cron")
     assert r.json()["due"] == 2 and r.json()["armed"] == 3 and r.json()["next"].endswith("Z")
+
+
+async def test_nothing_is_fired_for_a_suspended_workspace(api, seed, due):
+    await seed.sql(
+        "insert into org_controls (org_id, suspended_at) values (cast(:o as uuid), now())", o=due["ann"]["org"]
+    )
+    async with api(cron_secret=CRON, outside=_no_outside) as client:
+        r = await client.post("/api/cron", headers={"x-cron-secret": CRON})
+        assert r.json()["claimed"] == 0
+        await seed.sql("delete from org_controls where org_id = cast(:o as uuid)", o=due["ann"]["org"])
+        r = await client.post("/api/cron", headers={"x-cron-secret": CRON})
+        assert r.json()["claimed"] == 2

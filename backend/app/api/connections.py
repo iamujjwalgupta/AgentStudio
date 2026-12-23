@@ -19,7 +19,7 @@ from app.api.deps import CurrentUser, Session, require
 from app.api.mcp import probe
 from app.domain import mcp
 from app.domain.connection_types import CONNECTION_GROUPS, CONNECTION_TYPES, SINGLE_KINDS, powers
-from app.domain.providers import PROVIDER_LABEL
+from app.domain.providers import PROVIDER_IDS, PROVIDER_LABEL
 from app.engine.context import Deps
 from app.integrations.testers import test_connection
 from app.llm.access import AccessError, Keys, workspace_key_access
@@ -37,7 +37,8 @@ from app.repositories.connections import (
     remove_connection,
 )
 from app.repositories.identity import write_audit
-from app.repositories.mcp import address_check, ask_again
+from app.repositories.mcp import AGENTS_NOT_ALLOWED, NOT_ALLOWED, address_check, ask_again
+from app.repositories.platform import policy as platform_policy
 from app.repositories.workspace_key import (
     set_workspace_key,
     value_of,
@@ -72,13 +73,25 @@ def _refused(e: ConnectionRefused) -> HTTPException:
     return HTTPException(status_code=e.status, detail=e.message)
 
 
-async def _server_address(request: Request, kind: str, config: Any) -> None:
-    """The address of an MCP server or an outside agent, refused when it is saved rather than on
-    an agent's first run."""
+async def _allowed(request: Request, session: Session, kind: Any, config: Any, *, new: bool) -> None:
+    """What the platform's policy, or the address of an MCP server or an outside agent, rules out:
+    refused when it is saved rather than on an agent's first run."""
+    if not isinstance(kind, str) or kind not in (*PROVIDER_IDS, *mcp.KINDS):
+        return
+    settings = request.app.state.settings
+    policy = await platform_policy(session)
+    if kind in PROVIDER_IDS:
+        if new and policy.providers is not None and kind not in policy.providers:
+            raise HTTPException(
+                status_code=400, detail=f"Your platform administrator does not allow {PROVIDER_LABEL[kind]}."
+            )
+        return
+    if new and (policy.a2a if kind == "a2a" else policy.mcp).allow == "off":
+        raise HTTPException(status_code=400, detail=AGENTS_NOT_ALLOWED if kind == "a2a" else NOT_ALLOWED)
     url = config.get("url") if isinstance(config, dict) else None
     if isinstance(url, str) and url.strip():
         try:
-            await address_check(request.app.state.settings, server=True, kind=kind)(url.strip())
+            await address_check(settings, server=True, kind=kind, policy=policy)(url.strip())
         except UnsafeUrl as e:
             raise HTTPException(status_code=400, detail=str(e)) from None
 
@@ -117,8 +130,7 @@ class AddIn(BaseModel):
 async def post_connection(body: AddIn, request: Request, user: CurrentUser, session: Session) -> dict:
     """Add a connection ({name, kind, config, secret}). The secret is encrypted."""
     _may_manage(user)
-    if isinstance(body.kind, str) and body.kind in mcp.KINDS:
-        await _server_address(request, body.kind, body.config)
+    await _allowed(request, session, body.kind, body.config, new=True)
     try:
         row = await add_connection(
             session,
@@ -156,8 +168,7 @@ async def patch_connection(
         raise HTTPException(status_code=404, detail="Not found")
     if not user.can_manage_members and await _is_workspace_key(request, session, user, conn["id"]):
         raise HTTPException(status_code=403, detail=IN_USE)
-    if conn["kind"] in mcp.KINDS:
-        await _server_address(request, conn["kind"], body.config)
+    await _allowed(request, session, conn["kind"], body.config, new=False)
     try:
         row = await edit_connection(
             session,

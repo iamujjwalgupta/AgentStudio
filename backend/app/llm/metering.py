@@ -23,6 +23,7 @@ from app.evals import session as evals
 from app.export.js import num_str
 from app.llm.calls import Usage
 from app.notify import approver_emails, notify
+from app.repositories.platform import controls, spent_since
 from app.repositories.usage import limits_for, period_starts, share_of, used_since
 from app.security.crypto import Secret
 
@@ -50,6 +51,15 @@ class Meter:
     charge_run: bool = False
 
 
+# The platform administrator's limit on everything a workspace spends (org_controls, or the
+# platform's own default): not one of the workspace's own limits, and not theirs to change.
+WORKSPACE = "workspace"
+
+
+def _platform_limit(org_id: str, usd: float) -> dict[str, Any]:
+    return {"scope": WORKSPACE, "target": org_id, "period": "month", "max_tokens": None, "max_usd": usd}
+
+
 def _round(x: float) -> int:
     """Math.round: halves go up."""
     return math.floor(x + 0.5)
@@ -61,6 +71,8 @@ def _thousands(n: float) -> str:
 
 
 def _who(limit: dict[str, Any], agent_name: str | None, fallback: str) -> str:
+    if limit["scope"] == WORKSPACE:
+        return "This workspace"
     if limit["scope"] == "provider":
         return f"The {PROVIDER_LABEL.get(limit['target'], limit['target'])} key"
     return f"The agent “{agent_name or fallback}”"
@@ -101,7 +113,8 @@ async def _announce(
         )
         if x
     )
-    detail = f"{_thousands(used['tokens'])} tokens · ${used['usd']:.2f} of {of}"
+    spent = f"${used['usd']:.2f} of {of}"
+    detail = spent if limit["scope"] == WORKSPACE else f"{_thousands(used['tokens'])} tokens · {spent}"
     row = (
         await session.execute(
             text(
@@ -132,7 +145,9 @@ async def _announce(
         subject=f"{name} has reached its usage limit" if level == 100 else f"{name} has used 80% of its usage limit",
         body=f"{name} has used {detail} this {limit['period']}.\n\n"
         + (
-            "New model calls on it are being refused until the limit is raised under Usage & limits, "
+            "New model calls are being refused until your platform administrator raises the limit, or the month turns."
+            if level == 100 and limit["scope"] == WORKSPACE
+            else "New model calls on it are being refused until the limit is raised under Usage & limits, "
             "or the period turns."
             if level == 100
             else "Nothing is blocked yet. Review it under Usage & limits if this is more than expected."
@@ -147,10 +162,25 @@ async def assert_within_limits(
     Checked before every model call, so a long run cannot carry the workspace past one."""
     if evals.replaying():  # answered from a recording: nothing is called or spent
         return
+    platform = await controls(session, org_id)
+    if platform.suspended:
+        raise LimitError(platform.why_suspended)
     limits = await _applying(session, org_id, provider, agent_id)
-    if not limits:
+    if not limits and platform.monthly_usd is None:
         return
     starts = await period_starts(session, org_id)
+    if platform.monthly_usd is not None:
+        spent = await spent_since(session, org_id, starts["month"])
+        if spent >= platform.monthly_usd:
+            if platform.monthly_usd:
+                await _announce(
+                    session, secret, org_id, _platform_limit(org_id, platform.monthly_usd), 100, starts["month"],
+                    {"tokens": 0, "usd": spent}, None,
+                )  # fmt: skip
+            raise LimitError(
+                f"This workspace has reached its monthly spending limit of ${platform.monthly_usd:,.2f}, set by your "
+                "platform administrator, so the call was stopped. They can raise it, or it resets next month."
+            )
     for limit in limits:
         since = starts["day"] if limit["period"] == "day" else starts["month"]
         used = await used_since(session, org_id, limit["scope"], limit["target"], since)
@@ -217,9 +247,17 @@ async def record_usage(
         if replayed:  # counts against no limit, so it cannot cross one
             return
         limits = await _applying(session, meter.org_id, provider, meter.agent_id)
-        if not limits:
+        cap = (await controls(session, meter.org_id)).monthly_usd
+        if not limits and not cap:
             return
         starts = await period_starts(session, meter.org_id)
+        if cap:
+            spent = await spent_since(session, meter.org_id, starts["month"])
+            if 0.8 <= spent / cap < 1:
+                await _announce(
+                    session, secret, meter.org_id, _platform_limit(meter.org_id, cap), 80, starts["month"],
+                    {"tokens": 0, "usd": spent}, None,
+                )  # fmt: skip
         for limit in limits:
             since = starts["day"] if limit["period"] == "day" else starts["month"]
             used = await used_since(session, meter.org_id, limit["scope"], limit["target"], since)

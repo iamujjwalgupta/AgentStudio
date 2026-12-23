@@ -518,3 +518,15 @@ def test_only_single_agent_runs_with_the_log_are_resumable(log, extra, expected)
         settings = make_settings(action_log_enabled=log)
 
     assert resumable(_D(), {**WRITER, **extra}) is expected  # type: ignore[arg-type]
+
+
+async def test_a_suspended_workspaces_runs_wait_until_it_is_opened_again(ws):
+    model = writer_model()
+    run_id = await crashed(ws, WRITER, model, "before_intended")
+    await stale(ws, run_id)
+    org = "(select org_id from runs where id = cast(:r as uuid))"
+    await ws["seed"].sql(f"insert into org_controls (org_id, suspended_at) values ({org}, now())", r=run_id)
+    assert await recover(ws, model) == {}
+    assert await ws["files"](run_id) == 0 and await attempts(ws, run_id) == 0
+    await ws["seed"].sql(f"delete from org_controls where org_id = {org}", r=run_id)
+    assert await recover(ws, model) == {run_id: "resumed"}

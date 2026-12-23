@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.domain import mcp
+from app.domain.platform_policy import Outside, Policy, matches_host
 from app.domain.schedule import to_iso_string
 from app.integrations import oauth
 from app.integrations.mcp import SignInNeeded
@@ -30,6 +31,8 @@ from app.tools.catalog import TOOLS, Tool
 
 OFF = "MCP servers are switched off on this installation."
 AGENTS_OFF = "Outside agents (A2A) are switched off on this installation."
+NOT_ALLOWED = "Your platform administrator has switched off MCP servers."
+AGENTS_NOT_ALLOWED = "Your platform administrator has switched off outside agents."
 STATE_MINUTES = 10
 
 
@@ -46,17 +49,26 @@ async def _one(session: AsyncSession, sql: str, **p: Any) -> dict[str, Any] | No
 # ── addresses ──────────────────────────────────────────────────────────────────
 
 
-def off(settings: Settings, kind: str) -> str:
-    """Why nothing of this kind of connection may be used here at all, or ""."""
+def _rule(policy: Policy | None, kind: str) -> Outside | None:
+    return None if policy is None else policy.a2a if kind == "a2a" else policy.mcp
+
+
+def off(settings: Settings, kind: str, policy: Policy | None = None) -> str:
+    """Why nothing of this kind of connection may be used here at all, or "": the installation's
+    settings, then the platform administrators' policy."""
+    rule = _rule(policy, kind)
     if kind == "a2a":
-        return "" if settings.a2a_enabled else AGENTS_OFF
-    return "" if settings.mcp_enabled else OFF
+        return AGENTS_OFF if not settings.a2a_enabled else AGENTS_NOT_ALLOWED if rule and rule.allow == "off" else ""
+    return OFF if not settings.mcp_enabled else NOT_ALLOWED if rule and rule.allow == "off" else ""
 
 
-def address_check(settings: Settings, *, server: bool = False, kind: str = "mcp") -> Callable[[str], Awaitable[None]]:
+def address_check(
+    settings: Settings, *, server: bool = False, kind: str = "mcp", policy: Policy | None = None
+) -> Callable[[str], Awaitable[None]]:
     """What every address used for an MCP server (or an outside agent, `kind` "a2a") must pass,
     each time it is used: https, on the public internet, and for the server itself on the
-    installation's own list when it has one."""
+    installation's own list when it has one, and allowed by the platform's policy."""
+    rule = _rule(policy, kind)
     agent = kind == "a2a"
     private = settings.a2a_allow_private_urls if agent else settings.mcp_allow_private_urls
     allowed = settings.a2a_hosts if agent else settings.mcp_hosts
@@ -75,16 +87,17 @@ def address_check(settings: Settings, *, server: bool = False, kind: str = "mcp"
             if parts.scheme != "https":
                 raise UnsafeUrl("The address must start with https://.")
             await assert_safe_url(url)
-        if server and allowed and not any(_matches(host, h) for h in allowed):
+        if server and allowed and not any(matches_host(host, h) for h in allowed):
             raise UnsafeUrl(
                 f"{host} is not one of the {'agents' if agent else 'MCP servers'} this installation allows."
             )
+        if server and rule is not None and not rule.permits(host):
+            raise UnsafeUrl(
+                f"{host} is not one of the {'outside agents' if agent else 'MCP servers'} your platform administrator "
+                "allows."
+            )
 
     return check
-
-
-def _matches(host: str, allowed: str) -> bool:
-    return host.endswith(allowed[1:]) if allowed.startswith("*.") else host == allowed
 
 
 # ── tools ──────────────────────────────────────────────────────────────────────
