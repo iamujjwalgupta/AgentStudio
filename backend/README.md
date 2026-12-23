@@ -204,6 +204,44 @@ log. A credential goes only to the site an admin entered, whatever the card says
 `DELEGATION_MAX_USD` (10) bound everything one run may set going, at any depth. 0 is no limit.
 Both are checked before each start, so agents already at work side by side can go a little over.
 
+## Company sign-in and the directory
+
+A workspace's owner connects its identity provider (OpenID Connect) and directory (SCIM 2.0) under
+**Company sign-in**. Nothing changes for anyone until they do. The code: `app/api/sso.py`,
+`app/api/scim.py`, `app/api/identity.py`.
+
+- Sign-ins are kept in `auth_sessions`, so ending one works at once, for every copy of the
+  cookie. People see and end theirs under **Your sign-ins**.
+- Signing in through a workspace's provider opens that workspace only. An address that already
+  has an account elsewhere has to show its password once before it is connected.
+- **Require it** closes the workspace to password sessions, except its owner's, so a provider
+  that stops working locks nobody out for good.
+- The directory adds, changes and switches off people at `/api/scim/v2` with a token from that
+  page. Switching someone off ends their access here, their sign-ins to MCP servers and their
+  API keys. It cannot end the owner's access.
+- `SSO_ENABLED=false` turns sign-in through providers off. `SSO_ALLOW_PRIVATE_URLS=true` allows
+  a provider on this machine.
+
+To try it, `python -m tests.oidc_stub` is a provider at `http://localhost:9100/acme` (client ID
+`studio`, secret `trial-secret`) that signs in whoever you type.
+
+## Platform administrators
+
+At `/platform` they see every workspace, its people and what it spends; suspend and reopen
+workspaces; set spending limits; and decide who may sign up and which models, MCP servers and
+outside agents may be used. The role is separate from any workspace. Make the first one on the
+server:
+
+    python -m app.platform_admin grant someone@example.com
+
+- They need a password session, and type the password again to open the pages for 30 minutes.
+- What is in a workspace stays closed to them. To read runs they ask its owner, who agrees for
+  an hour, a day or a week. Each run read is in both audit trails.
+- Everything they do is in `platform_audit_events`, and in the workspace's own trail when it is
+  about one.
+- The Next.js app knows none of this: a suspended workspace, an ended session or a required
+  company sign-in still opens there. Do not run it beside this app where these must hold.
+
 ## Workspaces kept apart (row-level audit)
 
 Every query names its workspace itself. `app/db/tenancy.py` says the same a second time, in one

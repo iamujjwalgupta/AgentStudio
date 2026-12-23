@@ -79,6 +79,8 @@ Risk drives the default gate. Low risk runs automatically; medium and high canno
 
 **Outside agents** (new app) speak A2A. Add one under Connections, press **Read its card**, and approve it as you would a tool. An agent can then ask it, and a team on ADK can have it as a member. Settings: `backend/README.md`, "Outside agents (A2A)".
 
+**Company sign-in** (new app): a workspace's owner can let people sign in with the company's own accounts (OpenID Connect), and let its directory add and remove them (SCIM). **Platform administrators** manage all workspaces, spending limits and policies at `/platform`, without seeing what is inside a workspace. Settings: `backend/README.md`, "Company sign-in and the directory" and "Platform administrators".
+
 
 ## Skills
 
