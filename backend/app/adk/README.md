@@ -26,8 +26,15 @@ The runtime core is production code (workstream A). An ADK run has classic's gua
   on. Saving a switch to ADK is refused elsewhere; publishing checks it again. Published
   versions keep the runtime they were published with.
 
-Still classic-only, or not yet built: team (swarm) runs, and multi-agent and A2A on ADK
-(workstream G).
+- **Teams (workstream G).** Pipelines, agents side by side and a supervisor that chooses
+  (`teams.py`). Every teammate is a run of its own, with its own version, tools, gates, limits,
+  action log, lease and recovery; its parent is `runs.parent_run_id`. A team waits while a
+  teammate waits for a decision, and is carried on when that one ends. The bounds that keep
+  agents from handing work round and round are in `app/engine/delegation.py`, for classic too.
+- **Agents that run somewhere else (A2A)** are tools an admin approved, alone or in a team
+  (`app/integrations/a2a.py`; backend README, "Outside agents").
+
+Not built: offering our own agents to others over A2A.
 
 ## Installed, but off
 

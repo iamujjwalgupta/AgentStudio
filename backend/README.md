@@ -187,6 +187,23 @@ local commands (stdio), no older HTTP+SSE servers.
 Access tokens are encrypted with the connection keys, belong to one person, and are never shown
 to the agent. What a server says about its tools, and what they return, is text from outside.
 
+## Outside agents (A2A)
+
+An agent that runs somewhere else is a connection of the kind "Outside agent (A2A)".
+`app/integrations/a2a.py` reads its Agent Card and gives it tasks (A2A 1.0 and 0.3, JSON-RPC).
+Its card is one tool that an admin approves, with everything said above about an MCP server's
+tools: a changed card waits for approval again, and each task goes through gates and the action
+log. A credential goes only to the site an admin entered, whatever the card says.
+
+- `A2A_ENABLED`, `A2A_ALLOWED_HOSTS` and `A2A_ALLOW_PRIVATE_URLS` work as the three for MCP do.
+- Both runtimes can use one as a tool. Only teams on ADK can have one as a member; teams on
+  classic keep the addresses typed into them.
+- Not supported: gRPC and HTTP+JSON, streaming, push notifications, files, OAuth.
+
+**Agents that start other agents**, on either runtime: `DELEGATION_MAX_RUNS` (25) and
+`DELEGATION_MAX_USD` (10) bound everything one run may set going, at any depth. 0 is no limit.
+Both are checked before each start, so agents already at work side by side can go a little over.
+
 ## Workspaces kept apart (row-level audit)
 
 Every query names its workspace itself. `app/db/tenancy.py` says the same a second time, in one

@@ -68,6 +68,7 @@ Files uploaded on the form become documents the agent reads with its document to
 | Send an email | medium | SMTP connection | Real send via nodemailer |
 | Post to Slack | medium | Slack webhook | Real post |
 | Tools of an MCP server | set by an admin | MCP server connection | Whatever the server offers and an admin approved (new app only, see below) |
+| Ask an outside agent (A2A) | set by an admin | Outside agent connection | Gives a task to an agent that runs somewhere else (new app only, see below) |
 | Write a file | low | — | Generates MD, TXT, CSV, DOCX or XLSX as a downloadable artifact |
 
 Risk drives the default gate. Low risk runs automatically; medium and high cannot be published ungated.
@@ -75,6 +76,8 @@ Risk drives the default gate. Low risk runs automatically; medium and high canno
 **Connections are standing credentials** — a ledger database, a mailbox, a Slack channel — provisioned once and granted to agents. They are not where per-run data goes; that is what the run form is for. The **AI model keys** are connections too: **Google Gemini** is the default every agent runs on (it overrides any `GEMINI_API_KEY` on the server and sets the default model), and **Anthropic (Claude)**, **OpenAI**, **Azure OpenAI** and any **OpenAI-compatible** service (Mistral, Groq, DeepSeek, xAI, OpenRouter, Together, Ollama …) can be added beside it. Each agent picks its provider and model in the builder.
 
 **MCP servers** (new app) are connections whose tools come from another system. Add the server under Connections, press **Find its tools**, and decide about each one: only reads (low risk), changes something (medium) or can destroy something (high). Agents can use approved tools only, under the same gates, simulation and action log as the built-in ones. If the server changes a tool, it stops working until it is approved again. A server takes no sign-in, one access token for the workspace, or a sign-in per person (OAuth); with the last, an agent acts as whoever started it, or as its owner on a schedule. Settings: `backend/README.md`, "MCP servers".
+
+**Outside agents** (new app) speak A2A. Add one under Connections, press **Read its card**, and approve it as you would a tool. An agent can then ask it, and a team on ADK can have it as a member. Settings: `backend/README.md`, "Outside agents (A2A)".
 
 
 ## Skills
