@@ -132,10 +132,10 @@ before this are plain text and still work, but are shown to nobody. The command 
 evaluations, which have no more use for them. It also names each key that went to another
 workspace with an offered agent before this (`REPLACE THIS KEY`): only a new key at the outside
 agent takes that back. A key written into the address itself (`https://user:password@...`,
-`?api_key=...`) cannot be sealed there: it is shown to nobody and leaves with nothing, no agent can
-be saved with a new one, entering a key in the key field takes it out, and the command names the ones there are (`MOVE THIS KEY`). What an outside
-agent answers is kept without the key it was called with. The Next.js app cannot call an outside
-agent whose key is sealed.
+`?api_key=...`) cannot be sealed there: it is shown to nobody and leaves with nothing, and no agent
+can be saved with a new one. Adding the outside agent again with an access token replaces it; the
+command names the ones there are (`MOVE THIS KEY`). What an outside agent answers is kept without
+the key it was called with. The Next.js app cannot call an outside agent whose key is sealed.
 
 `AUTH_SECRET` can be replaced once no secret is sealed with it (step 4 lists it as `auth-secret`).
 That signs everyone out.

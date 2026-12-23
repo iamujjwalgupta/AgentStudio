@@ -386,7 +386,7 @@ def test_a_key_in_an_address_leaves_with_nothing(address, shown):
 
 def test_a_key_in_an_address_cannot_be_added_but_an_agent_that_has_one_can_be_saved():
     secret = team(None, at="https://user:pw@example.com/a2a")
-    assert "key field" in wk.address_problem(secret) and "pw" not in wk.address_problem(secret)
+    assert "Access token" in wk.address_problem(secret) and "pw" not in wk.address_problem(secret)
     assert wk.address_problem(secret, secret) == wk.address_problem(team()) == wk.address_problem({}) == ""
 
 
@@ -482,7 +482,7 @@ async def test_the_api_refuses_a_key_in_an_address_and_rotation_finds_older_ones
             ("POST", f"/api/agents/{agent}/swarm", {"swarm": secret["swarm"]}),
         ):
             r = await client.request(method, path, json=body)
-            assert r.status_code == 400 and "key field" in r.json()["error"], path
+            assert r.status_code == 400 and "Access token" in r.json()["error"], path
         # One that already has it is still saved, and shown without it where it is not edited.
         await seed.sql(
             "update agents set draft_spec = cast(:s as jsonb) where id = cast(:a as uuid) returning id",

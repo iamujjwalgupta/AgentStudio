@@ -128,7 +128,8 @@ def address_problem(spec: Any, before: Any = None) -> str:
     if not new:
         return ""
     return (
-        f"The address of {new[0] or 'an outside agent'} has a password or key in it. Put it in the key field instead."
+        f"The address of {new[0] or 'an outside agent'} has a password or key in it."
+        " Put it in the Access token field instead."
     )
 
 

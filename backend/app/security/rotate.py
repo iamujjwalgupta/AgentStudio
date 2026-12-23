@@ -86,7 +86,7 @@ class Report:
         for what in sorted(set(self.given_away)):
             out.append(f"REPLACE THIS KEY at the outside agent, another workspace was offered it: {what}")
         for what in self.in_address:
-            out.append(f"MOVE THIS KEY out of the address and into the key field, then publish: {what}")
+            out.append(f"MOVE THIS KEY out of the address: enter it in the Access token field, then publish: {what}")
         if self.done:
             out.append("Everything is on the current key.")
         else:
