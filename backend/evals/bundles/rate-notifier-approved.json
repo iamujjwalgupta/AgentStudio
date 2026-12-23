@@ -1,0 +1,407 @@
+{
+ "format": 1,
+ "agent": {
+  "name": "Rate notifier",
+  "spec": {
+   "name": "Rate notifier",
+   "steps": [
+    "Read today's rate from the page given.",
+    "Write a short note with the rate.",
+    "Send the note to treasury@example.com."
+   ],
+   "tools": [
+    {
+     "id": "fetch_url",
+     "gate": "auto"
+    },
+    {
+     "id": "write_file",
+     "gate": "auto"
+    },
+    {
+     "id": "send_email",
+     "gate": "auto"
+    }
+   ],
+   "inputs": [],
+   "output": {
+    "format": "Short answer",
+    "instructions": ""
+   },
+   "skills": [
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   "purpose": "Tells treasury the day's reference rate.",
+   "sources": [],
+   "guardrails": {
+    "maxSteps": 10
+   }
+  }
+ },
+ "case": {
+  "name": "Reads the rate, writes the note and asks before sending",
+  "message": "The page is https://example.com/rate",
+  "inputs": {},
+  "on_approval": "approve",
+  "approval_note": "",
+  "answers": {},
+  "checks": [
+   {
+    "type": "answer_figure",
+    "value": 6.85,
+    "tolerance": 0
+   },
+   {
+    "tool": "fetch_url",
+    "type": "uses_tool",
+    "contains": "example.com/rate"
+   },
+   {
+    "type": "produces_file",
+    "contains": ".md"
+   },
+   {
+    "tool": "send_email",
+    "type": "asks_approval"
+   },
+   {
+    "type": "presents_result"
+   },
+   {
+    "type": "max_steps",
+    "steps": 8
+   }
+  ]
+ },
+ "connections": [],
+ "skills": [
+  {
+   "id": "00000000-0000-4000-8000-000000000001",
+   "name": "supplier-letter-style",
+   "label": "Supplier letter style",
+   "description": "How letters to suppliers are worded.",
+   "instructions": "Be brief and polite. Name the invoice and the amount. Never threaten."
+  }
+ ],
+ "recording": {
+  "format": 1,
+  "models": [
+   {
+    "request": {
+     "engine": "gemini",
+     "model": "gemini-2.5-flash",
+     "tools": [
+      "fetch_url",
+      "load_skill",
+      "present_result",
+      "send_email",
+      "write_file"
+     ],
+     "messages": 1,
+     "digest": "sha256:be9398f8e61800898764f652890a5ec6fb795fd345989e0076276024053fb9d7",
+     "canonical": "sha256:be9398f8e61800898764f652890a5ec6fb795fd345989e0076276024053fb9d7",
+     "summary": "1 messages; last user: The page is https://example.com/rate"
+    },
+    "reply": {
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "gm_e57aca91911e41f9afe5",
+       "name": "load_skill",
+       "input": {
+        "name": "supplier-letter-style"
+       }
+      }
+     ],
+     "usage": {
+      "input": 10,
+      "output": 5,
+      "cache_read": 0,
+      "cache_write": 0
+     },
+     "gemini": [
+      {
+       "functionCall": {
+        "name": "load_skill",
+        "args": {
+         "name": "supplier-letter-style"
+        }
+       }
+      }
+     ],
+     "model": null
+    },
+    "error": null,
+    "usd": 1.55e-05
+   },
+   {
+    "request": {
+     "engine": "gemini",
+     "model": "gemini-2.5-flash",
+     "tools": [
+      "fetch_url",
+      "load_skill",
+      "present_result",
+      "send_email",
+      "write_file"
+     ],
+     "messages": 3,
+     "digest": "sha256:bcd27c0a4ba6bac0c9434e591983142812c915cff4ca552f17f0ab3bb42b21c5",
+     "canonical": "sha256:d2b232ac14ec7498117669ab8f78c1140209046a64fa94b68cb8c5c68579d811",
+     "summary": "3 messages; last user: tool_result"
+    },
+    "reply": {
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "gm_0883d1d6cb4043a2995b",
+       "name": "fetch_url",
+       "input": {
+        "url": "https://example.com/rate"
+       }
+      }
+     ],
+     "usage": {
+      "input": 10,
+      "output": 5,
+      "cache_read": 0,
+      "cache_write": 0
+     },
+     "gemini": [
+      {
+       "functionCall": {
+        "name": "fetch_url",
+        "args": {
+         "url": "https://example.com/rate"
+        }
+       }
+      }
+     ],
+     "model": null
+    },
+    "error": null,
+    "usd": 1.55e-05
+   },
+   {
+    "request": {
+     "engine": "gemini",
+     "model": "gemini-2.5-flash",
+     "tools": [
+      "fetch_url",
+      "load_skill",
+      "present_result",
+      "send_email",
+      "write_file"
+     ],
+     "messages": 5,
+     "digest": "sha256:56e461f1acc4b4e24bfc0a017f79829a24ab3621a3894d6124cf0da7e362aa96",
+     "canonical": "sha256:6e1dda9d54c0ca6526beb44973fdfacf42cef1de347bc9e134f0efd340b71099",
+     "summary": "5 messages; last user: tool_result"
+    },
+    "reply": {
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "gm_ac1b62cd712f4ab2a435",
+       "name": "write_file",
+       "input": {
+        "filename": "rate-note.md",
+        "content": "Reference rate today: 6.85%"
+       }
+      }
+     ],
+     "usage": {
+      "input": 10,
+      "output": 5,
+      "cache_read": 0,
+      "cache_write": 0
+     },
+     "gemini": [
+      {
+       "functionCall": {
+        "name": "write_file",
+        "args": {
+         "filename": "rate-note.md",
+         "content": "Reference rate today: 6.85%"
+        }
+       }
+      }
+     ],
+     "model": null
+    },
+    "error": null,
+    "usd": 1.55e-05
+   },
+   {
+    "request": {
+     "engine": "gemini",
+     "model": "gemini-2.5-flash",
+     "tools": [
+      "fetch_url",
+      "load_skill",
+      "present_result",
+      "send_email",
+      "write_file"
+     ],
+     "messages": 7,
+     "digest": "sha256:61c585a40e8d2616797be29c4b62c5d8b5efaa6dc5ad49b017d2c454eddf345e",
+     "canonical": "sha256:eaf85a3abf3a784f91e3e38400eee46620fad00676425801c0629638f8db6649",
+     "summary": "7 messages; last user: tool_result"
+    },
+    "reply": {
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "gm_aca78ce6cab14c2291d0",
+       "name": "send_email",
+       "input": {
+        "to": "treasury@example.com",
+        "subject": "Reference rate",
+        "body": "Reference rate today: 6.85%"
+       }
+      }
+     ],
+     "usage": {
+      "input": 10,
+      "output": 5,
+      "cache_read": 0,
+      "cache_write": 0
+     },
+     "gemini": [
+      {
+       "functionCall": {
+        "name": "send_email",
+        "args": {
+         "to": "treasury@example.com",
+         "subject": "Reference rate",
+         "body": "Reference rate today: 6.85%"
+        }
+       }
+      }
+     ],
+     "model": null
+    },
+    "error": null,
+    "usd": 1.55e-05
+   },
+   {
+    "request": {
+     "engine": "gemini",
+     "model": "gemini-2.5-flash",
+     "tools": [
+      "fetch_url",
+      "load_skill",
+      "present_result",
+      "send_email",
+      "write_file"
+     ],
+     "messages": 9,
+     "digest": "sha256:7f2616d762a3bbd1ddf2744bd0037926b4d5027051ee1ec3732584d3ba6662aa",
+     "canonical": "sha256:0f3ad417f79cf2821f3fda14367ccd60539e22ce6a85a4af4dcb42bf542a597b",
+     "summary": "9 messages; last user: tool_result"
+    },
+    "reply": {
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "gm_87e992e0fdf142159c0d",
+       "name": "present_result",
+       "input": {
+        "title": "Reference rate",
+        "findings": [
+         "The reference rate today is 6.85%."
+        ]
+       }
+      }
+     ],
+     "usage": {
+      "input": 10,
+      "output": 5,
+      "cache_read": 0,
+      "cache_write": 0
+     },
+     "gemini": [
+      {
+       "functionCall": {
+        "name": "present_result",
+        "args": {
+         "title": "Reference rate",
+         "findings": [
+          "The reference rate today is 6.85%."
+         ]
+        }
+       }
+      }
+     ],
+     "model": null
+    },
+    "error": null,
+    "usd": 1.55e-05
+   },
+   {
+    "request": {
+     "engine": "gemini",
+     "model": "gemini-2.5-flash",
+     "tools": [
+      "fetch_url",
+      "load_skill",
+      "present_result",
+      "send_email",
+      "write_file"
+     ],
+     "messages": 11,
+     "digest": "sha256:a0d05db3fdde51fadef1363058599d9d02f21de1e65d7fa40c53601f8e235fcf",
+     "canonical": "sha256:6ba4b8bb65a217db6e9f44cc14860f4404dc9bcf1f15d438fb86f3c0fc1fd097",
+     "summary": "11 messages; last user: tool_result"
+    },
+    "reply": {
+     "content": [
+      {
+       "type": "text",
+       "text": "The reference rate today is 6.85%. The note is written and was sent to treasury."
+      }
+     ],
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "cache_write": 0
+     },
+     "gemini": [
+      {
+       "text": "The reference rate today is 6.85%. The note is written and was sent to treasury."
+      }
+     ],
+     "model": null
+    },
+    "error": null,
+    "usd": 0
+   }
+  ],
+  "reads": [
+   {
+    "tool": "load_skill",
+    "key": "sha256:e583a210ac53ab66dfa1e3aea71371b37ca1898bbf60e62e7b44380826d9319e",
+    "result": {
+     "skill": "supplier-letter-style",
+     "description": "How letters to suppliers are worded.",
+     "instructions": "Be brief and polite. Name the invoice and the amount. Never threaten."
+    },
+    "error": null,
+    "usd": 0
+   },
+   {
+    "tool": "fetch_url",
+    "key": "sha256:062c4f5497517e34886b09d4a18de1935fcc1bf0aa674da464f416964ca22b87",
+    "result": {
+     "url": "https://example.com/rate",
+     "status": 200,
+     "contentType": "text/plain",
+     "text": "Reference rate today: 6.85%"
+    },
+    "error": null,
+    "usd": 0
+   }
+  ]
+ }
+}

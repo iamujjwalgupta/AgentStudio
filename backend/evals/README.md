@@ -64,6 +64,17 @@ evals/
 | `ap_duplicate` | Agent B, gated, with a ledger | B01–B09 | Yes: all nine recorded from Phase 0's runs (no model spend), each crossed onto ADK. |
 | `bank_rec` | Agent C, scheduled | C01–C08 | Yes, once recorded (R6). Replayed as a manual run. |
 
+## Cases exported from the Evals tab
+
+The suites above are for the three lighthouse agents. Any agent's own cases live in the app
+(Agent Builder, Evals tab; `app/evals/`). To hold CI to one of them, run it live once, choose
+**Export** on the case and put the file in `bundles/`: `tests/test_evals_bundles.py` replays
+every file there on both runtimes, with nothing contacted. No code is needed.
+
+A bundle holds the agent's instructions, the case, and everything the recorded run was told, in
+full. **Commit only cases made on synthetic data.** Teams, agents that call other agents and
+agents that take files cannot be exported yet.
+
 ## Cassette policy
 
 - **Committed:** a cassette holds the provider's replies and, per request, only a digest, its
