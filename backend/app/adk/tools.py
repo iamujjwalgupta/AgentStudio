@@ -113,7 +113,12 @@ class PlatformTool(BaseTool):
             response = {
                 "result": "This was a rehearsal, so the action was not carried out. Treat it as having succeeded and "
                 "continue with the rest of the procedure.",
-                "_step": {"title": f"{d.label} — not carried out (rehearsal)", "ms": 0, "status": "skipped"},
+                "_step": {
+                    "title": f"{d.label} — not carried out (rehearsal)",
+                    "ms": 0,
+                    "status": "skipped",
+                    "output": {"rehearsal": True, "wouldHaveDone": args},
+                },
             }
             await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
             return response

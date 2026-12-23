@@ -38,17 +38,16 @@ from typing import Any
 from google.adk.apps import App, ResumabilityConfig
 from google.adk.events import Event
 from google.adk.runners import Runner
-from google.adk.utils._runner_utils import _CALLER_CLOSED_EARLY_MSG
 from google.genai import types
 
 from app.adk import actions, compile, project
+from app.adk.governance import GovernancePlugin
 from app.adk.llm import to_messages, with_notes
 from app.adk.sessions import PlatformSessionService, dump
 from app.adk.state import AdkRun, PutDown, RunStopped, Uncertain
 from app.adk.tools import PlatformTool
 from app.domain.output import contract_of, missing_parts
 from app.domain.output import instruction as contract_instruction
-from app.domain.pricing import cost_of
 from app.engine.context import Deps, message_of
 from app.engine.figures import refusal, run_known, untraced
 from app.engine.orchestrator import (
@@ -74,13 +73,22 @@ from app.engine.orchestrator import (
     unused_actions,
 )
 from app.engine.run_input import effective_gate
-from app.export.js import num_str, stringify, text
+from app.export.js import stringify, text
 from app.export.prompt import build_system_prompt, normalise_inputs
 from app.llm import transport
 from app.llm.access import engine_access
 from app.llm.metering import LimitError
 from app.notify import approver_emails, notify
 from app.tools.registry import model_tools, tool_by_id
+
+CLOSED_EARLY: str | None
+try:
+    # How ADK's own synchronous runner stops an invocation without marking it aborted. Private
+    # to ADK (pinned at 2.15.1): a later ADK without it is stopped by a plain cancel, and its
+    # abort events are refused by the session store either way (sessions.ABORTED).
+    from google.adk.utils._runner_utils import _CALLER_CLOSED_EARLY_MSG as CLOSED_EARLY
+except ImportError:  # pragma: no cover - a later ADK
+    CLOSED_EARLY = None
 
 log = logging.getLogger(__name__)
 APP = "agent_studio"
@@ -166,7 +174,9 @@ async def _setup(
 
 
 def _usage(r: AdkRun) -> dict[str, Any]:
-    return {"model": r.access.model, **r.tok}
+    """For classic's pause and finish statements: the model only. Each call's tokens and cost
+    were charged to the run as it was metered (Meter.charge_run), so none are left to add."""
+    return {**NO_USAGE, "model": r.access.model}
 
 
 def _state(r: AdkRun, drv: Driver, events: list[Event]) -> dict[str, Any]:
@@ -216,6 +226,8 @@ def _runner(r: AdkRun, tools: list[PlatformTool], service: PlatformSessionServic
     app = App(
         name=APP,
         root_agent=compile.agent(r, tools),
+        # The platform's governance at ADK's own hooks (app/adk/governance.py).
+        plugins=[GovernancePlugin(r, [t.name for t in tools])],
         # Needed for a run to stop at a gated call and carry on later (both mechanisms).
         resumability_config=ResumabilityConfig(is_resumable=True),
     )
@@ -242,15 +254,12 @@ async def _events(service: PlatformSessionService, run_id: str) -> list[Event]:
 
 
 async def _pause(r: AdkRun, drv: Driver, events: list[Event], why: str) -> None:
-    """As classic at a gate: waiting, the lease released, the usage so far stored with the
-    pause (the run resumes in a new call that counts from zero), and the approvers told."""
-    deps, t = r.deps, r.tok
+    """As classic at a gate: waiting, the lease released, and the approvers told. The run's
+    usage so far is already stored: each call was charged to it as it was metered."""
+    deps = r.deps
     paused = await deps.one(
         """update runs set status = 'awaiting_approval', locked_at = null, state = cast(:s as jsonb),
-                  model = coalesce(:model, model),
-                  input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
-                  cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
-                  cost_usd = cost_usd + cast(:cost as numeric)
+                  model = coalesce(:model, model)
             where id = cast(:r as uuid) and status = 'running'
               and (cast(:owner as uuid) is null or lease_owner = cast(:owner as uuid))
         returning cancel_requested_at is not null as cancelled""",
@@ -258,18 +267,7 @@ async def _pause(r: AdkRun, drv: Driver, events: list[Event], why: str) -> None:
         owner=r.owner,
         s=stringify(_state(r, drv, events)),
         model=r.model_used or None,
-        i=t["in"],
-        o=t["out"],
-        cr=t["cache_read"],
-        cw=t["cache_write"],
-        cost=num_str(
-            0.0
-            if t.get("replayed")
-            else cost_of(r.model_used or r.access.model, t["in"], t["out"], t["cache_read"], t["cache_write"])
-        ),
     )
-    for k in t:
-        t[k] = 0
     if not paused:
         raise LeaseLost(r.run_id)
     # Cancelled while this turn was being carried out: it ends here, nobody is asked.
@@ -347,8 +345,9 @@ async def _turn(runner: Runner, r: AdkRun, message: types.Content | None, invoca
     stopped, or the heartbeat found the run taken over), it is closed as a caller that
     stopped early: ADK then leaves the calls under way open, as a crash would, rather than
     sealing them with "aborted" answers the model would read and could act on (a call
-    that may have happened, answered as aborted, would be asked for again). Recovery
-    resumes the invocation, and the action log answers those calls."""
+    that may have happened, answered as aborted, would be asked for again). The session
+    store refuses those answers too (sessions.ABORTED), so this holds even on an ADK that
+    seals. Recovery resumes the invocation, and the action log answers those calls."""
 
     async def run() -> Event | None:
         last: Event | None = None
@@ -369,7 +368,7 @@ async def _turn(runner: Runner, r: AdkRun, message: types.Content | None, invoca
         return await asyncio.shield(inner)
     except asyncio.CancelledError:
         if not inner.done():
-            inner.cancel(_CALLER_CLOSED_EARLY_MSG)
+            inner.cancel(CLOSED_EARLY)
             with contextlib.suppress(BaseException):
                 await inner
         raise
@@ -495,10 +494,16 @@ async def _drive(
             await _save_state(deps, run_id, _state(r, drv, history), r.owner)
     except Uncertain as u:
         # It may have happened, and cannot safely be repeated: a person is asked, or the run
-        # fails closed (Decision 2), as in classic. The session already holds the call.
-        await _save_state(deps, run_id, _state(r, drv, await _events(service, run_id)), r.owner)
+        # fails closed (Decision 2), as in classic. The session already holds the call. Only
+        # by the run's holder: a worker that lost it writes nothing more.
         heartbeat.cancel()
-        await _on_uncertain(deps, run, u.tool, u.call_id, u.args, u.error, _usage(r), approval=u.approval)
+        try:
+            await _save_state(deps, run_id, _state(r, drv, await _events(service, run_id)), r.owner)
+            await _on_uncertain(
+                deps, run, u.tool, u.call_id, u.args, u.error, _usage(r), approval=u.approval, owner=r.owner
+            )
+        except LeaseLost:
+            log.warning("adk run %s: another worker took it over; this one stops", run_id)
     except PutDown:
         put_down = True
     except LeaseLost:

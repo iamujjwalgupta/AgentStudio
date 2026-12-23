@@ -28,9 +28,8 @@ from app.engine.orchestrator import (
     BUDGET_SPENT,
     BUDGET_WARNING_STEPS,
     _append_note,
-    apply_dlp,
     budget_warning,
-    safe_trim_tool_output,
+    told_of,
 )
 from app.llm.metering import Meter, assert_within_limits, record_usage
 from app.llm.step import model_step
@@ -54,11 +53,14 @@ def _dump(p: types.Part, filled: dict[str, Any] | None = None) -> dict[str, Any]
 
 
 def tool_result_content(response: dict[str, Any], spec: dict[str, Any]) -> tuple[str, bool]:
-    """What the model reads of a tool's response, as classic sends it: the output trimmed
-    to size and masked, or the error."""
+    """What the model reads of a tool's response, as classic sends it: the text fixed when the
+    call was answered ("_told", app/adk/actions.told_of), or the error. A response without it
+    (a rehearsal, a refusal) is a plain text, trimmed and masked as classic would."""
     if "error" in response:
         return str(response["error"]), True
-    return apply_dlp(safe_trim_tool_output(response.get("result")), spec), False
+    if isinstance(response.get("_told"), str):
+        return response["_told"], False
+    return told_of(spec)(response.get("result")), False
 
 
 def to_messages(contents: list[types.Content], spec: dict[str, Any]) -> list[dict[str, Any]]:
@@ -190,18 +192,13 @@ class PlatformLlm(BaseLlm):
             await record_usage(
                 s,
                 deps.secret,
-                Meter(r.org_id, "agent_run", r.agent_id, r.run_id, r.started_by),
+                # Charged to the run as it is recorded, as in classic (Meter.charge_run).
+                Meter(r.org_id, "agent_run", r.agent_id, r.run_id, r.started_by, charge_run=True),
                 r.engine,
                 model,
                 res.usage,
                 res.replayed,
             )
-        if res.replayed:  # served from a recording: the run is priced at nothing
-            r.tok["replayed"] = 1
-        r.tok["in"] += res.usage.input
-        r.tok["out"] += res.usage.output
-        r.tok["cache_read"] += res.usage.cache_read
-        r.tok["cache_write"] += res.usage.cache_write
         r.model_used = r.model_used or r.access.model
         r.steps += 1
 

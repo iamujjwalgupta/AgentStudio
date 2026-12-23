@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.pricing import cost_of
 from app.domain.providers import PROVIDER_LABEL
+from app.export.js import num_str
 from app.llm.calls import Usage
 from app.notify import approver_emails, notify
 from app.repositories.usage import limits_for, period_starts, share_of, used_since
@@ -39,6 +40,10 @@ class Meter:
     agent_id: str | None = None
     run_id: str | None = None
     user_id: str | None = None
+    # The call is the run's own (an agent run's model step): its tokens and cost are added to
+    # the run as it is recorded, in the same transaction, so the run's totals are always its
+    # metered calls' sum, whatever happens to the run afterwards (a crash, a takeover).
+    charge_run: bool = False
 
 
 def _round(x: float) -> int:
@@ -184,6 +189,18 @@ async def record_usage(
                     "cw": u.cache_write, "cost": priced(model, u, replayed), "replayed": replayed,
                 },
             )  # fmt: skip
+            if meter.charge_run and meter.run_id:
+                await session.execute(
+                    text(
+                        """update runs set input_tokens = input_tokens + :i, output_tokens = output_tokens + :out,
+                                  cache_read_tokens = cache_read_tokens + :cr,
+                                  cache_write_tokens = cache_write_tokens + :cw,
+                                  cost_usd = cost_usd + cast(:cost as numeric)
+                            where id = cast(:r as uuid)"""
+                    ),
+                    {"r": meter.run_id, "i": u.input, "out": u.output, "cr": u.cache_read, "cw": u.cache_write,
+                     "cost": num_str(priced(model, u, replayed))},
+                )  # fmt: skip
         await session.commit()
         if replayed:  # counts against no limit, so it cannot cross one
             return

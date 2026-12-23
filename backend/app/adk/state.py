@@ -30,13 +30,17 @@ class AdkRun:
     # Notes the platform added to the conversation: (number of messages when added, text).
     # Classic appends them to the message the model reads next; they stay there.
     notes: list[tuple[int, str]] = field(default_factory=list)
-    tok: dict[str, int] = field(default_factory=lambda: {"in": 0, "out": 0, "cache_read": 0, "cache_write": 0})
     model_used: str = ""
     # Tools run one at a time, in the order the model asked for them, as in classic: a
     # later call (write_file's figures check) reads the steps of the earlier ones.
     tool_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     last_failure: str = ""
     same_failures: int = 0
+    # Calls to actions that do not exist (app/adk/governance.py): the third ends the run.
+    unknown_calls: int = 0
+    # Why the run must stop, set where ADK would not pass an error on as it is (a plugin's
+    # callback): the run stops at its next step boundary with these words (RunStopped).
+    stopping: str | None = None
     # The ADK system instruction differed from the platform's (recorded, for the report).
     instruction_drift: str | None = None
     # How a gated call pauses the run: ADK's tool confirmation, or the fallback (a
@@ -58,6 +62,8 @@ class AdkRun:
             from app.engine.orchestrator import _hold
 
             await _hold(self.deps, self.run_id, self.owner)
+        if self.stopping:
+            raise RunStopped(self.stopping)
 
 
 class RunStopped(Exception):

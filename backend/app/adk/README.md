@@ -16,9 +16,18 @@ The runtime core is production code (workstream A). An ADK run has classic's gua
 - **Lease.** The lease is checked before every model call, every tool call and every event
   saved. A worker that lost the run writes nothing more.
 - **Cancel.** Cancel stops the run at its next step boundary.
+- **Governance (workstream B).** Classic's own controls, at ADK's hooks, with no rule of ADK's
+  own: approval gates and the risk floor, masking, usage and rate limits, metering, the step
+  budget, made-up actions (`governance.py` maps each control to where it is enforced).
+- **Stopping from outside.** The runner is closed with ADK's private "caller closed early"
+  sentinel, so ADK leaves calls under way open, as a crash would. The session store also
+  refuses ADK's abort events (`sessions.ABORTED`), so this holds on an ADK without that name.
+- **Choosing it.** The builder offers ADK as an agent's runtime where `ADK_RUNTIME_ENABLED` is
+  on. Saving a switch to ADK is refused elsewhere; publishing checks it again. Published
+  versions keep the runtime they were published with.
 
-Still classic-only, or not yet built: team (swarm) runs, the governance plugin (workstream
-B), and multi-agent and A2A on ADK (workstream G).
+Still classic-only, or not yet built: team (swarm) runs, and multi-agent and A2A on ADK
+(workstream G).
 
 ## Installed, but off
 
@@ -28,7 +37,8 @@ it. The table and the upgrade procedure are in `backend/README.md`.
 ADK runs only where **`ADK_RUNTIME_ENABLED`** is on (`app/engine/runtime_choice.py`). It is off
 by default. While it is off:
 - a run of an ADK version fails with the reason;
-- publishing an ADK version is refused.
+- publishing an ADK version is refused;
+- the builder does not offer ADK, and a draft cannot be switched to it.
 
 Turning it off is the kill switch. Nothing user-facing runs on ADK until the go-live gates are
 met (`docs/adr/evidence/phase-1-readiness.md`).

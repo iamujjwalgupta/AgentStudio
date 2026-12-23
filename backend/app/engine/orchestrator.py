@@ -260,6 +260,15 @@ def safe_trim_tool_output(out: Any, max_chars: int = 20000) -> str:
     )
 
 
+def told_of(spec: dict[str, Any], approved: bool = False) -> Callable[[Any], str]:
+    """What the model is told of an action's output: trimmed to size and masked; an approved
+    action's output whole (up to 60,000 characters), and masked too when the agent masks
+    personal data. The same on both runtimes."""
+    if approved:
+        return lambda out: apply_dlp(slice16(stringify(out), 60000), spec)
+    return lambda out: apply_dlp(safe_trim_tool_output(out), spec)
+
+
 def _json_or_null(v: Any) -> str | None:
     """s.x ? JSON.stringify(s.x) : null"""
     return stringify(v) if truthy(v) else None
@@ -519,9 +528,27 @@ async def _approval_for(deps: Deps, run_id: str, call_id: Any) -> dict[str, Any]
     )
 
 
-async def _stop_uncertain(deps: Deps, run_id: str, tool: str, message: str, usage: dict[str, Any]) -> None:
+async def _still_held(deps: Deps, run_id: str, owner: str | None) -> None:
+    """LeaseLost unless this worker still holds the running run. No owner: not fenced."""
+    if owner is None:
+        return
+    held = await deps.one(
+        """select 1 as held from runs
+            where id = cast(:r as uuid) and status = 'running' and lease_owner = cast(:o as uuid)""",
+        r=run_id,
+        o=owner,
+    )
+    if not held:
+        raise LeaseLost(run_id)
+
+
+async def _stop_uncertain(
+    deps: Deps, run_id: str, tool: str, message: str, usage: dict[str, Any], owner: str | None = None
+) -> None:
     """Ends a run whose call may or may not have happened and cannot safely be repeated: it
-    is not run again, and the run does not carry on as if it had, or had not, happened."""
+    is not run again, and the run does not carry on as if it had, or had not, happened. Only
+    by the run's holder: a worker that lost the run writes nothing (LeaseLost)."""
+    await _still_held(deps, run_id, owner)
     d = tool_by_id(tool)
     await add_step(
         deps,
@@ -532,7 +559,7 @@ async def _stop_uncertain(deps: Deps, run_id: str, tool: str, message: str, usag
         output={"error": message},
         status="error",
     )
-    await finish(deps, run_id, "failed", None, message, usage)
+    await finish(deps, run_id, "failed", None, message, usage, owner=owner)
 
 
 async def _put_down(deps: Deps, run_id: str, usage: dict[str, Any]) -> None:
@@ -569,14 +596,22 @@ async def _on_uncertain(
     e: ActionUncertain,
     usage: dict[str, Any],
     approval: dict[str, Any] | None = None,
+    owner: str | None = None,
 ) -> None:
     """A call that may already have happened and cannot safely be repeated. With outcome
     checks on, a person is asked whether it happened and the run waits; otherwise the run
-    fails closed (Decision 2). Either way it is not repeated."""
+    fails closed (Decision 2). Either way it is not repeated.
+
+    Fenced by the run's lease (`owner`): a worker that lost the run neither asks nor pauses
+    it (LeaseLost). One that loses it between asking and pausing leaves the question pending,
+    and the run's new holder, stopped by the same call, finds it and asks nobody twice
+    (raise_check)."""
     if not deps.settings.outcome_checks_enabled:
-        await _stop_uncertain(deps, run["id"], tool, str(e), usage)
+        await _stop_uncertain(deps, run["id"], tool, str(e), usage, owner)
         return
     from app.engine.outcome_checks import raise_check
+
+    await _still_held(deps, run["id"], owner)
 
     await raise_check(
         deps,
@@ -596,9 +631,11 @@ async def _on_uncertain(
                   input_tokens = input_tokens + :i, output_tokens = output_tokens + :o,
                   cache_read_tokens = cache_read_tokens + :cr, cache_write_tokens = cache_write_tokens + :cw,
                   cost_usd = cost_usd + cast(:cost as numeric)
-            where id = cast(:r as uuid)
+            where id = cast(:r as uuid) and status = 'running'
+              and (cast(:owner as uuid) is null or lease_owner = cast(:owner as uuid))
         returning cancel_requested_at is not null as cancelled""",
         r=run["id"],
+        owner=owner,
         model=usage.get("model") or None,
         i=usage["in"],
         o=usage["out"],
@@ -610,8 +647,10 @@ async def _on_uncertain(
             else cost_of(usage.get("model") or "", usage["in"], usage["out"], usage["cache_read"], usage["cache_write"])
         ),
     )
+    if not paused:
+        raise LeaseLost(run["id"])
     # Cancelled while the call was being made: the check is withdrawn as the run ends.
-    if paused and paused["cancelled"]:
+    if paused["cancelled"]:
         await finish_cancelled(deps, run["id"], NO_USAGE, from_status=("awaiting_outcome_check",))
 
 
@@ -669,7 +708,7 @@ async def _carry_out_decided(
                     call_id=text(a["tool_use_id"]),
                     args=a["payload"],
                     execute=_runner(d, a["payload"], ctx),
-                    told_of=lambda out: slice16(stringify(out), 60000),
+                    told_of=told_of(spec, approved=True),
                     redact=lambda s: apply_dlp(s, spec),
                     # What a person approved names the records it changes.
                     hint_args=_with_impact(a["payload"], a["impact"]),
@@ -680,7 +719,7 @@ async def _carry_out_decided(
                 out, content, from_log = done.result, done.told or CONFIRMED_DONE, done.from_log
             else:
                 out = await d.run(a["payload"], ctx)
-                content = slice16(stringify(out), 60000)
+                content = told_of(spec, approved=True)(out)
         finally:
             ctx.extra.pop("approved_impact", None)
         results.append({"type": "tool_result", "tool_use_id": a["tool_use_id"], "content": content})
@@ -1067,6 +1106,8 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
     # to change course, and stopped if it does not.
     last_failure = ""
     same_failures = 0
+    # Nothing is left to add at a pause or the end: each call was charged to the run as it was
+    # metered (Meter.charge_run). Kept at zero for the shared pause and finish statements.
     tok = {"in": 0, "out": 0, "cache_read": 0, "cache_write": 0}
     max_steps = _max_steps(spec)
     total_steps = len(spec.get("steps") or [])
@@ -1186,7 +1227,15 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                         await _carry_out_decided(deps, ctx, spec, run_id, held_for, results, log_actions=True)
                     except ActionUncertain as e:
                         await _on_uncertain(
-                            deps, run, text(name), use.get("id"), use.get("input"), e, usage(), approval=held_for
+                            deps,
+                            run,
+                            text(name),
+                            use.get("id"),
+                            use.get("input"),
+                            e,
+                            usage(),
+                            approval=held_for,
+                            owner=owner,
                         )
                         return True
                     continue
@@ -1263,7 +1312,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                         call_id=text(use.get("id")),
                         args=use.get("input"),
                         execute=_runner(d, use.get("input"), ctx),
-                        told_of=lambda out: apply_dlp(safe_trim_tool_output(out), spec),
+                        told_of=told_of(spec),
                         redact=lambda s: apply_dlp(s, spec),
                         klass=call_class(text(name), use.get("input"), ctx),
                     )
@@ -1272,7 +1321,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     out, content, from_log = done.result, done.told or CONFIRMED_DONE, done.from_log
                 else:
                     out = await d.run(use.get("input"), ctx)
-                    content = apply_dlp(safe_trim_tool_output(out), spec)
+                    content = told_of(spec)(out)
                 results.append({"type": "tool_result", "tool_use_id": use.get("id"), "content": content})
                 await add_step(
                     deps,
@@ -1287,7 +1336,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             except ActionUncertain as e:
                 # It may have happened, and cannot safely be repeated: a person is asked, or
                 # the run stops (Decision 2).
-                await _on_uncertain(deps, run, text(name), use.get("id"), use.get("input"), e, usage())
+                await _on_uncertain(deps, run, text(name), use.get("id"), use.get("input"), e, usage(), owner=owner)
                 return True
             except NotYet:
                 raise  # the run is put down where it is (advance), not told of a failure
@@ -1433,7 +1482,9 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 await record_usage(
                     s,
                     deps.secret,
-                    Meter(org_id, "agent_run", agent_id, run_id, run["started_by"]),
+                    # Charged to the run as it is recorded: a run that stops before its end (a
+                    # crash, a takeover) keeps what its calls cost (Meter.charge_run).
+                    Meter(org_id, "agent_run", agent_id, run_id, run["started_by"], charge_run=True),
                     engine,
                     # Billed as the model that answered: a step can be passed to a stronger one.
                     res.model or model,
@@ -1443,13 +1494,6 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             # A model call can be long: the run may have been taken over meanwhile (this worker
             # stalled past its lease). Its reply is acted on only by the run's holder.
             await _hold(deps, run_id, owner)
-            if res.replayed:  # served from a recording: the run is priced at nothing
-                tok["replayed"] = 1
-            tok["in"] += res.usage.input
-            tok["out"] += res.usage.output
-            # Billed at different rates from fresh input; counted separately.
-            tok["cache_read"] += res.usage.cache_read
-            tok["cache_write"] += res.usage.cache_write
             steps += 1
 
             messages.append(
@@ -1685,7 +1729,12 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
         try:
             await _carry_out_decided(deps, ctx, spec, run_id, a, results, log_actions=log_actions)
         except ActionUncertain as e:
-            await _on_uncertain(deps, run, a["tool"], a["tool_use_id"], a["payload"], e, NO_USAGE, approval=a)
+            try:
+                await _on_uncertain(
+                    deps, run, a["tool"], a["tool_use_id"], a["payload"], e, NO_USAGE, approval=a, owner=owner
+                )
+            except LeaseLost:
+                log.warning("run.lease_lost run=%s: another worker took it over; this one stops", run_id)
             return
         except NotYet:
             # Its turn is saved before the call: recovery carries it on once the child is free.
@@ -1802,7 +1851,10 @@ async def finish(
     u: dict[str, Any],
     spec: dict[str, Any] | None = None,
     announce: bool = True,
+    owner: str | None = None,
 ) -> None:
+    """Ends a run: its output (masked when the agent masks), its files, its review, its
+    usage. `owner`: only while this worker holds the run's lease."""
     effective = output
     if effective and spec is not None and truthy(_guardrails(spec).get("dlpEnabled")):
         effective = mask_pii(effective, dlp_options(_guardrails(spec)))["text"]
@@ -1827,8 +1879,10 @@ async def finish(
                   cost_usd = cost_usd + cast(:cost as numeric),
                   review = coalesce(cast(:review as jsonb), review)
             where id = cast(:r as uuid) and status <> 'cancelled'
+              and (cast(:owner as uuid) is null or lease_owner = cast(:owner as uuid))
             returning org_id::text as org_id""",
         r=run_id,
+        owner=owner,
         status=status,
         output=effective,
         error=error,

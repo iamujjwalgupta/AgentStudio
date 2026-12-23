@@ -73,6 +73,9 @@ def scripted(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     async def no_limit(*_a: Any, **_k: Any) -> None:
         return None
 
+    async def metered(_s: Any, _secret: str, meter: Any, provider: str, model: str, u: Usage, *_a: Any) -> None:
+        asked.append({"metered": (meter, provider, model, u)})
+
     async def step(_http: Any, _a: Any, system: str, messages: Any, _max: int, tools: Any) -> StepOut:
         asked.append({"system": system, "messages": messages, "tools": tools})
         return StepOut(
@@ -90,7 +93,7 @@ def scripted(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
         )
 
     monkeypatch.setattr(adk_llm, "assert_within_limits", no_limit)
-    monkeypatch.setattr(adk_llm, "record_usage", no_limit)
+    monkeypatch.setattr(adk_llm, "record_usage", metered)
     monkeypatch.setattr(adk_llm, "model_step", step)
     return asked
 
@@ -112,7 +115,13 @@ async def test_parallel_calls_keep_their_ids_signature_and_usage(scripted: list[
     assert res.usage_metadata.prompt_token_count == 150
     assert res.usage_metadata.candidates_token_count == 20
     assert res.custom_metadata["platform"]["usage"] == {"input": 100, "output": 20, "cache_read": 50, "cache_write": 0}
-    assert run.tok == {"in": 100, "out": 20, "cache_read": 50, "cache_write": 0} and run.steps == 1
+    # The call is metered against the run itself, so its tokens and cost land on the run's row
+    # as they are recorded (tests/test_shared_safety_gaps.py checks the rows), not in memory.
+    [(meter, provider, model, u)] = [a["metered"] for a in scripted if "metered" in a]
+    assert (meter.run_id, meter.feature, meter.charge_run) == (run.run_id, "agent_run", True)
+    assert (provider, model) == ("gemini", "gemini-2.5-flash")
+    assert (u.input, u.output, u.cache_read, u.cache_write) == (100, 20, 50, 0)
+    assert run.steps == 1
     # The platform's prompt alone: ADK's identity sentence is not sent, and is not drift.
     assert scripted[0]["system"] == "THE PLATFORM PROMPT" and run.instruction_drift is None
     assert [t["name"] for t in scripted[0]["tools"]] == ["query_files"]

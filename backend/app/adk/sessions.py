@@ -4,6 +4,9 @@ A session is a run's (session id = run id; tables adk_sessions and adk_events, m
 0006). Each event ADK appends is written at once, as JSON, so a run paused for approval, or
 stopped by a crash, carries on in another process from exactly what was stored.
 
+ADK's abort events (ABORTED) are never stored: a run stopped from outside reads as one that
+crashed, whatever ADK does on the way out.
+
 Fenced by the run's lease: given the worker's lease owner, an event is written only while
 that worker still holds the run (runs.lease_owner). A worker that stalled past its lease and
 lost the run to another raises LeaseLost instead of writing into the session the new worker
@@ -22,6 +25,11 @@ from google.adk.sessions.base_session_service import GetSessionConfig, ListSessi
 from app.engine.context import Deps
 from app.engine.orchestrator import LeaseLost
 from app.export.js import stringify
+
+#: The error code of the events ADK writes when an invocation is stopped from outside (its
+#: abort marker and the "aborted" answers to the calls left under way). Part of the events'
+#: stored form, read by ADK's own A2A layer (google.adk.events._abort_events).
+ABORTED = "INVOCATION_ABORTED"
 
 
 def dump(event: Event) -> dict[str, Any]:
@@ -119,6 +127,12 @@ class PlatformSessionService(BaseSessionService):
 
     async def append_event(self, session: Session, event: Event) -> Event:
         if event.partial:
+            return event
+        if event.error_code == ABORTED:
+            # ADK marks an invocation stopped from outside as aborted, and answers the calls it
+            # left under way with "aborted": the model would read those and could ask again for
+            # a call that may have happened. Never stored, so a stopped run reads as a crashed
+            # one, and resuming it answers those calls from the action log (app/adk/actions.py).
             return event
         event = await super().append_event(session, event)
         # Written before ADK moves on: what the run has done is never only in memory.

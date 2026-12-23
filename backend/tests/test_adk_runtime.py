@@ -426,6 +426,54 @@ async def test_a_process_being_stopped_hands_its_adk_runs_back(ws):
     assert await ws["files"](run_id) == 1
 
 
+@pytest.mark.parametrize("closing", ["as a caller that stopped early", "by a plain cancel"])
+async def test_a_run_stopped_during_an_action_leaves_it_open_and_does_it_once(ws, monkeypatch, closing):
+    # Handed back while an action is under way. ADK would answer that call "aborted" if it sealed
+    # the invocation: the run is closed so that it does not (runtime.CLOSED_EARLY, private to
+    # ADK), and the session store refuses ADK's abort events anyway (sessions.ABORTED), so a
+    # later ADK without that private name, stopping by a plain cancel, is just as safe.
+    from app.adk import actions as adk_actions
+    from app.adk import runtime
+
+    if closing == "by a plain cancel":
+        monkeypatch.setattr(runtime, "CLOSED_EARLY", None)
+    entered, release = asyncio.Event(), asyncio.Event()
+    real = adk_actions.perform
+
+    async def held_first(*a: Any, **kw: Any) -> Any:
+        if not entered.is_set():
+            entered.set()
+            await release.wait()
+        return await real(*a, **kw)
+
+    monkeypatch.setattr(adk_actions, "perform", held_first)
+    model = writer_model()
+    deps = ws["deps"](model, **ADK)
+    agent = await ws["seed"].agent(ws["ann"]["org"], "Note writer", spec=ADK_WRITER)
+    from app.engine.orchestrator import start_run
+
+    run_id = await start_run(
+        deps, org_id=ws["ann"]["org"], agent_id=agent, spec=ADK_WRITER, version=1, input="Go.", user=ws["user"]
+    )
+    await asyncio.wait_for(entered.wait(), 10)
+
+    assert await hand_back_all(seconds=5) == 1
+
+    # The message and the model's call: no "aborted" answer, no abort marker.
+    assert await events(ws, run_id) == 2
+    [(aborted,)] = await ws["seed"].sql(
+        "select count(*) from adk_events where session_id = :r and event->>'error_code' is not null", r=run_id
+    )
+    assert aborted == 0
+    release.set()
+    await stale(ws, run_id)
+    assert await recover(ws, model) == {run_id: "resumed"}
+    r = await ws["row"](run_id)
+    assert r["status"] == "completed", r["error"]
+    assert await ws["files"](run_id) == 1, "the action under way is carried out once"
+    assert [s for _t, _c, _k, s in await ws["log"](run_id)] == ["done"]
+
+
 # --- parents and children (invoke_agent) -------------------------------------------------------
 
 ADK_CHILD = {**ADK_WRITER, "name": "Child writer"}
