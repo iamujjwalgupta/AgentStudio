@@ -39,7 +39,7 @@ def test_a_risky_tool_is_never_a_read():
 
 def test_the_inventorys_totals():
     by = {k: sorted(t for t, c in CLASSES.items() if c.concurrency == k) for k in "PRX"}
-    assert (len(by["P"]), len(by["R"]), len(by["X"])) == (8, 4, 9)
+    assert (len(by["P"]), len(by["R"]), len(by["X"])) == (9, 4, 9)
     assert by["R"] == ["invoke_agent", "present_result", "query_files", "write_file"]
     assert sum(c.logged for c in CLASSES.values()) == 13
     d_now = sorted(t for t, c in CLASSES.items() if c.effect == "external" and c.idempotency == "none")

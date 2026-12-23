@@ -64,6 +64,7 @@ The classes are in code (`backend/app/tools/classes.py`, WS7) and §5 is checked
 | `fetch_url` | low | none | — | P | No | A GET with SSRF checks on every hop. |
 | `read_document` | low | none | — | P | No | |
 | `load_skill` | low, runtime | none | — | P | No | |
+| `load_skill_resource` | low, runtime | none | — | P | No | One file of an attached skill. |
 | `github_read_file` | low | none | — | P | No | |
 | `jira_search_issues` | low | none | — | P | No | |
 | `kv_get` | low | none | — | P | No | Sees `kv_set` only when not in the same turn. The scheduling rule guarantees this, because `kv_set` is X. |
@@ -178,6 +179,7 @@ either without the other fails CI.
 | `fetch_url` | none | — | — | P | no | no |
 | `read_document` | none | — | — | P | no | no |
 | `load_skill` | none | — | — | P | no | no |
+| `load_skill_resource` | none | — | — | P | no | no |
 | `github_read_file` | none | — | — | P | no | no |
 | `jira_search_issues` | none | — | — | P | no | no |
 | `kv_get` | none | — | — | P | no | no |

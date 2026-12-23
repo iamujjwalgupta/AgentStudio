@@ -49,6 +49,7 @@ CLASSES: dict[str, ToolClass] = {
     "fetch_url": _READ,
     "read_document": _READ,
     "load_skill": _READ,
+    "load_skill_resource": _READ,
     "github_read_file": _READ,
     "jira_search_issues": _READ,
     "kv_get": _READ,

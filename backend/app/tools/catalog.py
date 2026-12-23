@@ -38,5 +38,6 @@ TOOLS: dict[str, Tool] = {
     "kv_set": Tool("kv_set", "Write key-value store", "medium", False, "redis"),
     "invoke_agent": Tool("invoke_agent", "Delegate to another agent", "low", False, None),
     "load_skill": Tool("load_skill", "Open a skill", "low", True, None),
+    "load_skill_resource": Tool("load_skill_resource", "Read a skill's file", "low", True, None),
     "present_result": Tool("present_result", "Present the result", "low", True, None),
 }

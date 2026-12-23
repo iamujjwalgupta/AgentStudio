@@ -30,6 +30,8 @@ OWN = frozenset({"load_skill", "present_result", "write_file"})
 UNMARKED = OWN | {
     "invoke_agent", "send_email", "post_message", "post_teams_message", "s3_upload_file",
     "jira_create_issue", "github_create_issue", "kv_set",
+    # Part of a skill an admin's workspace holds, though it may have been brought in from elsewhere.
+    "load_skill_resource",
 }  # fmt: skip
 
 RULE = (
@@ -152,7 +154,8 @@ _TREE = """with recursive up as (
              union select c.id from runs c join tree t on c.parent_run_id = t.id)"""
 # Whose answers can vouch for an address. Not a query's, which can say anything the model wrote
 # into it, nor another agent's.
-_VOUCHES = ("fetch_url", "web_search", "read_document", "github_read_file", "jira_search_issues", "kv_get")
+_VOUCHES = ("fetch_url", "web_search", "read_document", "github_read_file", "jira_search_issues", "kv_get",
+             "load_skill_resource")  # fmt: skip
 
 MADE_UP = (
     "{url} was not opened. {why}, so it opens only addresses it was given: in its task, its setup and skills, or a "

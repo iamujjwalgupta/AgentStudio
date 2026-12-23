@@ -514,6 +514,27 @@
   }
  },
  {
+  "id": "load_skill_resource",
+  "description": "Read one of the files that belong to a skill (in references/, assets/ or scripts/). load_skill lists a skill's files; read one when the skill's instructions point to it, not before. Scripts can be read, and are never run.",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "skill_name": {
+     "type": "string",
+     "description": "The skill's name, exactly as listed in the prompt"
+    },
+    "file_path": {
+     "type": "string",
+     "description": "The file's path as load_skill lists it, such as references/rates.md"
+    }
+   },
+   "required": [
+    "skill_name",
+    "file_path"
+   ]
+  }
+ },
+ {
   "id": "present_result",
   "description": "Present your result to the user as a dashboard (with Excel, PDF and PowerPoint downloads): headline figures, charts, tables, findings and actions. Give any figure, chart or table that comes from the database or an uploaded file as a `sql` SELECT — the app runs it and shows the exact result — rather than typing the numbers in. Over uploaded files, select from the views you saved with query_files, so each query stays short. Call it once, when the work is done.",
   "schema": {

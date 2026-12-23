@@ -48,6 +48,7 @@ from app.adk.state import AdkRun, PutDown, RunStopped, Uncertain
 from app.adk.tools import PlatformTool
 from app.domain.output import contract_of, missing_parts
 from app.domain.output import instruction as contract_instruction
+from app.domain.skills import skill_tools
 from app.engine.context import Deps, message_of
 from app.engine.figures import refusal, run_known, untraced
 from app.engine.orchestrator import (
@@ -143,7 +144,7 @@ async def _setup(
     granted = {t.get("id") for t in spec_tools}
     runtime_tools = [
         "present_result",
-        *(["load_skill"] if ctx.skills else []),
+        *skill_tools(ctx.skills or []),
         *(["read_document"] if takes_file and "read_document" not in granted else []),
         *(["query_files"] if takes_file and "sql_query" not in granted else []),
     ]

@@ -15,6 +15,7 @@ from app.export.js import slice16, text, trim, truthy
 from app.llm.access import engine_access
 from app.llm.calls import Usage
 from app.llm.metering import Meter, assert_within_limits, record_usage
+from app.repositories.skill_versions import content
 from app.sandbox.js import len16, rx
 from app.security import untrusted
 from app.security.ssrf import UnsafeUrl, assert_safe_url
@@ -291,13 +292,25 @@ async def fetch_url(input: dict[str, Any], ctx: ToolContext) -> Any:
 
 @action("load_skill")
 async def load_skill(input: dict[str, Any], ctx: ToolContext) -> Any:
-    name = input.get("name")
+    found = _skill(input.get("name", input.get("skill_name")), ctx)
+    files = [f["path"] for f in found.get("files") or []]
+    return {
+        "skill": found["name"],
+        "description": found["description"],
+        "instructions": found["instructions"],
+        **({"files": files} if files else {}),
+    }
+
+
+def _skill(name: Any, ctx: ToolContext) -> dict[str, Any]:
     skills = ctx.skills or []
     wanted = skill_name(name)
-    # Matched on the slug, then on a slugged label: a model asks for "Invoice
+    # Matched on the name, then on the slug, then on a slugged label: a model asks for "Invoice
     # Reconciliation" as readily as for "invoice-reconciliation".
-    found = next((s for s in skills if s["name"] == wanted), None) or next(
-        (s for s in skills if skill_name(s["label"]) == wanted), None
+    found = (
+        next((s for s in skills if s["name"] == name), None)
+        or next((s for s in skills if s["name"] == wanted), None)
+        or next((s for s in skills if skill_name(s["label"]) == wanted), None)
     )
     if found is None:
         raise RuntimeError(
@@ -306,4 +319,33 @@ async def load_skill(input: dict[str, Any], ctx: ToolContext) -> Any:
             if skills
             else "This agent has no skills attached, so there is nothing to open."
         )
-    return {"skill": found["name"], "description": found["description"], "instructions": found["instructions"]}
+    return found
+
+
+# A long reference is cut here: what a model reads stays in its conversation for the whole run.
+RESOURCE_CHARS = 60_000
+
+
+@action("load_skill_resource")
+async def load_skill_resource(input: dict[str, Any], ctx: ToolContext) -> Any:
+    """One file of an attached skill, as text. The name, arguments and answer are those of ADK's
+    own skill toolset, so a package's instructions mean the same on either runtime."""
+    found = _skill(input.get("skill_name", input.get("name")), ctx)
+    files = found.get("files") or []
+    asked = str(input.get("file_path") or "").replace("\\", "/").removeprefix("./")
+    file = next((f for f in files if f["path"] == asked), None)
+    if file is None:
+        listed = ", ".join(f["path"] for f in files) or "none"
+        raise RuntimeError(f'The skill "{found["name"]}" has no file "{asked[:200]}". Its files: {listed}.')
+    async with ctx.deps.session() as s:
+        data = await content(s, ctx.org_id, file["sha256"])
+    if data is None:
+        raise RuntimeError(f'"{file["path"]}" is no longer there: the skill was deleted after this run started.')
+    answer = {"skill_name": found["name"], "file_path": file["path"]}
+    try:
+        body = data.decode("utf-8")
+        if "\x00" in body:
+            raise ValueError
+    except ValueError:
+        return {**answer, "status": f"This file is not text ({len(data):,} bytes), so it cannot be read here."}
+    return {**answer, "content": clip(body, RESOURCE_CHARS)}

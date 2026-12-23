@@ -28,6 +28,7 @@ from app.domain.output import contract_of, missing_parts
 from app.domain.output import instruction as contract_instruction
 from app.domain.pricing import cost_of
 from app.domain.providers import DEFAULT_PROVIDER, PROVIDER_LABEL
+from app.domain.skills import skill_tools
 from app.engine.actions import ActionUncertain, NotYet, is_logged, perform
 from app.engine.context import Deps, ToolContext, message_of
 from app.engine.figures import queries_data, refusal, run_known, untraced
@@ -1130,7 +1131,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
     runtime_tools = [
         # Every agent can present its result as a dashboard with downloads.
         "present_result",
-        *(["load_skill"] if ctx.skills else []),
+        *skill_tools(ctx.skills or []),
         *(["read_document"] if takes_file and "read_document" not in granted else []),
         # An agent that works on files alone queries them directly; one with a
         # database attaches the file to its database queries instead.
