@@ -10,6 +10,7 @@ from typing import Any
 
 LABEL_MAX = 80
 DESCRIPTION_MAX = 1024  # the Agent Skills format's own limit
+DRAFT_DESCRIPTION_MAX = 400  # it is in the prompt of every agent holding the skill: a draft keeps it short
 INSTRUCTIONS_MAX = 20000
 
 

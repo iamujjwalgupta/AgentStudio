@@ -13,7 +13,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.providers import PROVIDER_LABEL
-from app.domain.skills import DESCRIPTION_MAX, INSTRUCTIONS_MAX, LABEL_MAX, skill_name
+from app.domain.skills import DRAFT_DESCRIPTION_MAX, INSTRUCTIONS_MAX, LABEL_MAX, skill_name
 from app.export.js import slice16
 from app.export.js import text as js_text
 from app.llm.access import Keys, workspace_key_access
@@ -122,7 +122,7 @@ def skill_from_reply(text: str) -> dict[str, str]:
     return {
         "label": label,
         "name": skill_name(label),
-        "description": slice16(js_text(j.get("description") or ""), DESCRIPTION_MAX),
+        "description": slice16(js_text(j.get("description") or ""), DRAFT_DESCRIPTION_MAX),
         "instructions": slice16(js_text(j.get("instructions") or ""), INSTRUCTIONS_MAX),
     }
 
@@ -191,7 +191,7 @@ async def draft_skill_from_correction(
     return {
         "label": label,
         "name": skill_name(label),
-        "description": slice16(js_text(j.get("description") or ""), DESCRIPTION_MAX),
+        "description": slice16(js_text(j.get("description") or ""), DRAFT_DESCRIPTION_MAX),
         "instructions": slice16(js_text(j.get("instructions") or ""), INSTRUCTIONS_MAX),
     }
 
