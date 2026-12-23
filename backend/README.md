@@ -171,6 +171,22 @@ agents a database user that may only read: that is the protection that holds.
 A **live evaluation** simulates every action that changes something outside. Its reads are real,
 so it opens only web addresses it was given, and calls no database function that may have effects.
 
+## MCP servers
+
+`app/integrations/mcp.py` is the client and `oauth.py` the sign-in; `app/tools/mcp_tools.py` makes
+approved tools ordinary tools, so both runtimes use them alike. Streamable HTTP servers only: no
+local commands (stdio), no older HTTP+SSE servers.
+
+- `MCP_ENABLED=false` switches all of it off: no server is contacted, and a run whose agent uses
+  one ends at once and says so.
+- `MCP_ALLOWED_HOSTS=mcp.example.com,*.example.com` limits which servers can be used. Empty: any
+  on the public internet that an owner or admin adds.
+- `MCP_ALLOW_PRIVATE_URLS=true` allows private addresses and plain http, for a developer's machine.
+- Signing in needs `APP_URL`: the server sends people back to `APP_URL/api/oauth/callback`.
+
+Access tokens are encrypted with the connection keys, belong to one person, and are never shown
+to the agent. What a server says about its tools, and what they return, is text from outside.
+
 ## Workspaces kept apart (row-level audit)
 
 Every query names its workspace itself. `app/db/tenancy.py` says the same a second time, in one
