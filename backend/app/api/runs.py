@@ -80,7 +80,8 @@ async def recent_runs(user: CurrentUser, session: Session) -> dict:
         session,
         """select r.id, r.status, r.started_at, r.ended_at, r.input, a.name as agent_name
              from runs r join agents a on a.id = r.agent_id
-            where r.org_id = cast(:o as uuid) order by r.started_at desc limit 50""",
+            where r.org_id = cast(:o as uuid) and r.eval_result_id is null
+            order by r.started_at desc limit 50""",
         o=user.org_id,
     )
     return {"runs": runs}

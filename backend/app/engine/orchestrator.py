@@ -34,6 +34,7 @@ from app.engine.guardrails import check_rate_limit, dlp_options, mask_pii
 from app.engine.review import review_run
 from app.engine.run_input import effective_gate, raised_by_floor
 from app.engine.runtime_choice import CLASSIC, runtime_of, runtime_problem
+from app.evals import session as evals
 from app.export.js import UNDEFINED, num_str, slice16, stringify, text, trim, truthy
 from app.export.prompt import build_system_prompt, normalise_inputs
 from app.llm import transport
@@ -70,6 +71,8 @@ class RunCancelled(BaseException):  # noqa: N818 - not an error: someone asked t
     BaseException, as LeaseLost, so no handler of a tool's errors records it as a failure."""
 
 
+# A run an evaluation started, met without that evaluation (its process stopped).
+EVAL_ONLY = "This run belongs to an evaluation that is no longer running. Run the evaluation again."
 # A run that has not ended: what Cancel applies to.
 OPEN = ("running", "awaiting_approval", "awaiting_outcome_check")
 CANCELLED = "Cancelled. Anything the run had already carried out was not undone."
@@ -77,6 +80,7 @@ CANCELLED = "Cancelled. Anything the run had already carried out was not undone.
 # What the engine reads of a run.
 RUN_COLUMNS = """id::text as id, org_id::text as org_id, agent_id::text as agent_id, spec, status, state, input,
   started_by::text as started_by, chat_id::text as chat_id, dry_run, resumable,
+  eval_result_id::text as eval_result_id,
   cancel_requested_at is not null as cancel_requested"""
 
 # Runs started in this process and still being worked on, so they are not lost to
@@ -780,9 +784,13 @@ async def start_run(
     parent_action_key: str | None = None,
 ) -> str:
     """Records a run and starts it. `rate_counted`: the caller has already counted this
-    run against the agent's rate limit (the public API does), so it is not counted twice."""
+    run against the agent's rate limit (the public API does), so it is not counted twice.
+    Started inside an evaluation (app/evals/), the run and every run it starts are marked as
+    the evaluation's, are not counted against the agent's rate limit, and are never carried
+    on by recovery."""
+    evaluation = evals.current()
     g = _guardrails(spec)
-    if truthy(g.get("rateLimitRpm")) and not rate_counted:
+    if truthy(g.get("rateLimitRpm")) and not rate_counted and evaluation is None:
         check = check_rate_limit(agent_id, g["rateLimitRpm"], g.get("rateLimitTpm"))
         if not check["allowed"]:
             raise RunRefused(
@@ -801,10 +809,12 @@ async def start_run(
         state["checked"] = True
     row = await deps.one(
         """insert into runs (org_id, agent_id, version, spec, trigger, input, state, started_by, dry_run, inputs,
-                             parent_run_id, chat_id, message, api_key_id, parent_action_key, resumable)
+                             parent_run_id, chat_id, message, api_key_id, parent_action_key, resumable,
+                             eval_result_id)
            values (cast(:org as uuid), cast(:agent as uuid), :version, cast(:spec as jsonb), :trigger, :input,
                    cast(:state as jsonb), cast(cast(:user as text) as uuid), :dry, cast(:inputs as jsonb),
-                   cast(:parent as uuid), cast(:chat as uuid), :message, cast(:key as uuid), :action_key, :resumable)
+                   cast(:parent as uuid), cast(:chat as uuid), :message, cast(:key as uuid), :action_key, :resumable,
+                   cast(:eval as uuid))
            returning id::text""",
         org=org_id,
         agent=agent_id,
@@ -824,7 +834,8 @@ async def start_run(
         key=api_key_id,
         # The parent's call that started it (invoke_agent under the action log).
         action_key=parent_action_key,
-        resumable=resumable(deps, spec),
+        resumable=evaluation is None and resumable(deps, spec),
+        eval=evaluation.result_id if evaluation else None,
     )
     assert row is not None
     run_id: str = row["id"]
@@ -1002,6 +1013,13 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
     spec: dict[str, Any] = run["spec"] or {}
     org_id: str = run["org_id"]
     agent_id: str = run["agent_id"]
+
+    # An evaluation's run goes only as far as its evaluation takes it: without its session,
+    # nothing would keep its actions from being carried out (app/evals/session.py).
+    evaluation = evals.current()
+    if run["eval_result_id"] != (evaluation.result_id if evaluation else None):
+        await finish(deps, run_id, "failed", None, EVAL_ONLY, NO_USAGE, announce=False)
+        return
 
     # A team of agents works differently: see app/engine/swarm.py.
     swarm = spec.get("swarm")
@@ -1193,6 +1211,25 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 )
                 continue
 
+            # An evaluation decides what becomes of the call first: nothing that reaches outside
+            # is carried out, and no person is asked (app/evals/session.py).
+            if evaluation is not None:
+                verdict = evaluation.handle(d, use.get("input"), gate_of(name) == "approval")
+                if verdict.approval:
+                    await add_step(deps, run_id, **verdict.approval)
+                if verdict.answered:
+                    if verdict.step:
+                        await add_step(deps, run_id, kind="tool", tool=name, input=use.get("input"), **verdict.step)
+                    results.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": use.get("id"),
+                            **({"is_error": True} if verdict.error else {}),
+                            "content": verdict.text if verdict.error else told_of(spec)(verdict.text),
+                        }
+                    )
+                    continue
+
             # A rehearsal never carries out a consequential action. The model is told
             # it was simulated, so it carries on and still produces a deliverable.
             if run["dry_run"] and gate_of(name) == "approval":
@@ -1216,7 +1253,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 )
                 continue
 
-            if gate_of(name) == "approval":
+            if evaluation is None and gate_of(name) == "approval":
                 held_for = await _approval_for(deps, run_id, use.get("id")) if log_actions else None
                 if held_for is not None:
                     # Asked before the run stopped: that request stands, and nobody is asked twice.
@@ -1807,8 +1844,9 @@ async def stop_at_outcome_check(deps: Deps, run_id: str, user: dict[str, Any], l
 
 
 async def announce_failure(deps: Deps, run_id: str, error: str | None) -> None:
-    """Announces a failure. Scheduled runs matter most: nobody is watching them."""
-    if not error:
+    """Announces a failure. Scheduled runs matter most: nobody is watching them. An
+    evaluation reports its own failures."""
+    if not error or evals.current() is not None:
         return
     r = await deps.one(
         """select r.org_id::text as org_id, r.trigger, a.name as agent_name, us.email as started_by_email
@@ -1870,7 +1908,8 @@ async def finish(
     review = await _review(deps, run_id, effective) if status == "completed" else None
     # Cost is priced now and stored, so a later rate change never rewrites history. A run
     # replayed from a recording called no provider, so it costs nothing (ADR-004).
-    cost = 0.0 if u.get("replayed") else cost_of(u["model"], u["in"], u["out"], u["cache_read"], u["cache_write"])
+    free = u.get("replayed") or evals.replaying()
+    cost = 0.0 if free else cost_of(u["model"], u["in"], u["out"], u["cache_read"], u["cache_write"])
     row = await deps.one(
         """update runs set status = :status, output = :output, error = :error, ended_at = now(), locked_at = null,
                   model = coalesce(:model, model),

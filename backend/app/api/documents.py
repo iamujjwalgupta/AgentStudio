@@ -33,7 +33,9 @@ async def list_documents(request: Request, user: CurrentUser) -> dict:
     """The workspace's last 100 documents, newest first."""
     rows = await Deps.of(request.app).q(
         """select id::text as id, name, mime, size_bytes, created_at from documents
-            where org_id = cast(:o as uuid) order by created_at desc limit 100""",
+            where org_id = cast(:o as uuid)
+              and not exists (select 1 from runs r where r.id = documents.run_id and r.eval_result_id is not null)
+            order by created_at desc limit 100""",
         o=user.org_id,
     )
     return {"documents": [{**r, "created_at": to_iso_string(r["created_at"])} for r in rows]}

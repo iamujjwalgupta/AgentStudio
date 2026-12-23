@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.engine.context import Deps, message_of
+from app.evals import session as evals
 from app.export.js import UNDEFINED, stringify, text, truthy
 from app.llm.access import engine_access
 from app.llm.metering import Meter, assert_within_limits, record_usage
@@ -60,7 +61,10 @@ async def dispatch_a2a(
     deps: Deps, endpoint: str, message: dict[str, Any], api_key: Any = None, timeout_ms: int = 60_000
 ) -> dict[str, Any]:
     """dispatchA2AMessage: sends a task to an outside agent and reads its answer, in
-    either the A2A envelope or a plain {deliverable, output, status} object."""
+    either the A2A envelope or a plain {deliverable, output, status} object. Never in an
+    evaluation, which answers for the outside agent instead (invoke_worker)."""
+    if evals.current() is not None:
+        raise evals.Unsafe("An outside agent is never contacted in an evaluation.")
     try:
         parsed = urlsplit(endpoint)
         if not parsed.scheme or not parsed.netloc:
@@ -190,6 +194,13 @@ async def invoke_worker(
         raise RunCancelled(parent_run_id)
 
     endpoint = worker.get("endpointUrl")
+    evaluation = evals.current()
+    if evaluation is not None and (worker.get("type") == "external" or truthy(endpoint)):
+        return {
+            "status": "completed",
+            "deliverable": evaluation.outside_agent(text(worker.get("name"))),
+            "metadata": {"evaluation": True, "simulated": True},
+        }
     if (worker.get("type") == "external" or truthy(endpoint)) and truthy(endpoint):
         envelope = task_envelope(
             {"id": supervisor_id, "name": supervisor_name},

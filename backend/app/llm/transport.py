@@ -37,6 +37,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.domain.pricing import cost_of
+from app.evals import session as evals
 from app.llm.access import Access
 from app.llm.calls import ModelCallError, StepOut, Usage
 
@@ -298,6 +300,41 @@ def seen(run_id: str) -> list[dict[str, Any]]:
     return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+async def _evaluated(
+    s: evals.EvalSession,
+    a: Access,
+    system: str,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    live: Live,
+) -> StepOut:
+    """One model call of an evaluation (app/evals/session.py), which keeps its own recording:
+    live, within its spending limit, and kept; recorded, answered without any provider."""
+    request = _request(a, system, messages, tools)
+    if not s.live:
+        call = s.recorded_model(request)
+        if call.get("error"):
+            e = call["error"]
+            raise ModelCallError(e["message"], status=e.get("status"), transient=e.get("transient", False), retry=False)
+        return _step_out(call["reply"])
+    held = s.hold_for(a.model, system, messages, tools)
+    try:
+        out = await live()
+    except ModelCallError as err:
+        s.spend(held, 0)
+        error = {"message": str(err), "status": err.status, "transient": err.transient}
+        s.keep_model(request, None, error, 0)
+        raise
+    except BaseException:
+        s.spend(held, 0)
+        raise
+    u = out.usage
+    usd = cost_of(out.model or a.model, u.input, u.output, u.cache_read, u.cache_write)
+    s.spend(held, usd)
+    s.keep_model(request, _reply(out), None, usd)
+    return out
+
+
 async def through(
     a: Access,
     system: str,
@@ -305,7 +342,10 @@ async def through(
     tools: list[dict[str, Any]],
     live: Live,
 ) -> StepOut:
-    """One model call in the process's mode."""
+    """One model call in the process's mode, or as its evaluation has it."""
+    evaluation = evals.current()
+    if evaluation is not None:
+        return await _evaluated(evaluation, a, system, messages, tools, live)
     m = mode()
     if m == "live":
         return await live()

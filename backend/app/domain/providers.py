@@ -26,6 +26,7 @@ FEATURE_LABEL: Final[dict[str, str]] = {
     "drafting": "Drafting agents",
     "skill_writing": "Writing skills",
     "web_search": "Web search action",
+    "evaluation": "Evaluations",
     "sandbox": "Sandbox",
     "key_test": "Key tests",
 }

@@ -37,6 +37,7 @@ from app.adk import actions, project
 from app.adk.state import AdkRun, RunStopped
 from app.engine.context import message_of
 from app.engine.run_input import raised_by_floor
+from app.evals import session as evals
 from app.export.js import slice16, stringify
 from app.tools.registry import ToolDef
 
@@ -60,7 +61,14 @@ class PlatformTool(BaseTool):
         async with r.tool_lock:
             # A step boundary: a run cancelled (or taken over) since the model asked stops here.
             await r.hold()
-            if self._gated:
+            evaluation = evals.current()
+            if evaluation is not None:
+                # What becomes of the call in an evaluation, as in classic: nothing that
+                # reaches outside is carried out, and no person is asked.
+                answer = await self._evaluated(evaluation, args)
+                if answer is not None:
+                    return answer
+            elif self._gated:
                 return await self._gate(args, tool_context)
             asked = deepcopy(args)
             response = await actions.carry_out(r, d, tool_context.function_call_id or "", args)
@@ -89,6 +97,24 @@ class PlatformTool(BaseTool):
                     "run was stopped. Run it again; if it repeats, choose a stronger model for this agent."
                 )
             return response
+
+    async def _evaluated(self, evaluation: evals.EvalSession, args: dict[str, Any]) -> dict[str, Any] | None:
+        """The evaluation's answer to a call (app/evals/session.py), or None: carry it out."""
+        r, d = self._run, self._d
+        verdict = evaluation.handle(d, args, self._gated)
+        if verdict.approval:
+            await project.write(r.deps, r.run_id, verdict.approval)
+        if not verdict.answered:
+            return None
+        if verdict.error:
+            return {"error": verdict.text, "_step": verdict.approval}
+        response = {
+            "result": verdict.text,
+            "_told": actions.told_of(r, None)(verdict.text),
+            "_step": {"ms": 0, **(verdict.step or {})},
+        }
+        await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
+        return response
 
     async def _answer(self, args: dict[str, Any], call_id: str, approval: dict[str, Any] | None) -> dict[str, Any]:
         r, d = self._run, self._d

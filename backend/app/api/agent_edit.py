@@ -192,7 +192,8 @@ async def get_one(agent_id: str, user: CurrentUser, session: Session) -> dict | 
             await session.execute(
                 text(
                     """select id, status, trigger, started_at, ended_at, input from runs
-                        where agent_id = cast(:a as uuid) order by started_at desc limit 20"""
+                        where agent_id = cast(:a as uuid) and eval_result_id is null
+                        order by started_at desc limit 20"""
                 ),
                 {"a": agent_id},
             )

@@ -54,6 +54,7 @@ AFTER_BASELINE: Schema = {
         "resumable": {"type": "boolean", "nullable": "NO"},  # 0011
         "recovery_attempts": {"type": "integer", "nullable": "NO"},  # 0011
         "lease_owner": {"type": "uuid", "nullable": "YES"},  # 0012
+        "eval_result_id": {"type": "uuid", "nullable": "YES"},  # 0013
     },
     "approvals": {
         "impact": {"type": "jsonb", "nullable": "YES"},  # 0003
@@ -93,6 +94,66 @@ AFTER_BASELINE: Schema = {
         "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
         "updated_at": {"type": "timestamp with time zone", "nullable": "NO"},
         "attempted_as": {"type": "text", "nullable": "YES"},  # 0012
+    },
+    "eval_cases": {  # 0013
+        "id": {"type": "uuid", "nullable": "NO"},
+        "org_id": {"type": "uuid", "nullable": "NO"},
+        "agent_id": {"type": "uuid", "nullable": "NO"},
+        "name": {"type": "text", "nullable": "NO"},
+        "message": {"type": "text", "nullable": "NO"},
+        "inputs": {"type": "jsonb", "nullable": "NO"},
+        "on_approval": {"type": "text", "nullable": "NO"},
+        "approval_note": {"type": "text", "nullable": "NO"},
+        "answers": {"type": "jsonb", "nullable": "NO"},
+        "checks": {"type": "jsonb", "nullable": "NO"},
+        "enabled": {"type": "boolean", "nullable": "NO"},
+        "source_run_id": {"type": "uuid", "nullable": "YES"},
+        "created_by": {"type": "uuid", "nullable": "YES"},
+        "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
+        "updated_at": {"type": "timestamp with time zone", "nullable": "NO"},
+    },
+    "eval_batches": {  # 0013
+        "id": {"type": "uuid", "nullable": "NO"},
+        "org_id": {"type": "uuid", "nullable": "NO"},
+        "agent_id": {"type": "uuid", "nullable": "NO"},
+        "mode": {"type": "text", "nullable": "NO"},
+        "status": {"type": "text", "nullable": "NO"},
+        "variants": {"type": "jsonb", "nullable": "NO"},
+        "max_usd": {"type": "numeric", "nullable": "NO"},
+        "spent_usd": {"type": "numeric", "nullable": "NO"},
+        "error": {"type": "text", "nullable": "YES"},
+        "started_by": {"type": "uuid", "nullable": "YES"},
+        "started_at": {"type": "timestamp with time zone", "nullable": "NO"},
+        "ended_at": {"type": "timestamp with time zone", "nullable": "YES"},
+        "heartbeat_at": {"type": "timestamp with time zone", "nullable": "NO"},
+        "cancel_requested_at": {"type": "timestamp with time zone", "nullable": "YES"},
+    },
+    "eval_results": {  # 0013
+        "id": {"type": "uuid", "nullable": "NO"},
+        "batch_id": {"type": "uuid", "nullable": "NO"},
+        "case_id": {"type": "uuid", "nullable": "YES"},
+        "case_name": {"type": "text", "nullable": "NO"},
+        "case_data": {"type": "jsonb", "nullable": "NO"},
+        "variant": {"type": "text", "nullable": "NO"},
+        "position": {"type": "integer", "nullable": "NO"},
+        "status": {"type": "text", "nullable": "NO"},
+        "run_id": {"type": "uuid", "nullable": "YES"},
+        "checks": {"type": "jsonb", "nullable": "NO"},
+        "reason": {"type": "text", "nullable": "YES"},
+        "spent_usd": {"type": "numeric", "nullable": "NO"},
+        "run_cost_usd": {"type": "numeric", "nullable": "NO"},
+        "tokens": {"type": "bigint", "nullable": "NO"},
+        "steps": {"type": "integer", "nullable": "NO"},
+        "started_at": {"type": "timestamp with time zone", "nullable": "YES"},
+        "ended_at": {"type": "timestamp with time zone", "nullable": "YES"},
+    },
+    "eval_recordings": {  # 0013
+        "id": {"type": "uuid", "nullable": "NO"},
+        "case_id": {"type": "uuid", "nullable": "NO"},
+        "spec_hash": {"type": "text", "nullable": "NO"},
+        "case_hash": {"type": "text", "nullable": "NO"},
+        "data": {"type": "json", "nullable": "NO"},
+        "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
     },
 }
 

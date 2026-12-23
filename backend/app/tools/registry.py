@@ -14,7 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from app.engine.context import ToolContext
+from app.evals import session as evals
 from app.tools.catalog import TOOLS
+from app.tools.classes import class_of
 
 Runner = Callable[[dict[str, Any], ToolContext], Awaitable[Any]]
 
@@ -40,12 +42,21 @@ class ToolDef:
         runner = _RUNNERS.get(self.id)
         if runner is None:
             raise RuntimeError(f"The action {self.id} is not available in this version of Agent Studio.")
-        return await runner(input if isinstance(input, dict) else {}, ctx)
+        args = input if isinstance(input, dict) else {}
+        evaluation = evals.current()
+        if evaluation is not None:
+            # An evaluation changes nothing outside, and reads through its recording.
+            evals.refuse_external(self.id)
+            if class_of(self.id).effect == "none":
+                return await evaluation.read(self.id, args, lambda: runner(args, ctx))
+        return await runner(args, ctx)
 
     async def check(self, input: Any, ctx: ToolContext) -> Any:
         """Raises if the action could not be carried out as asked. Run before a held action
         is put to a person, so nobody approves what the platform would refuse. Returns
-        what the action would do, where it can say (a database change's impact), or None."""
+        what the action would do, where it can say (a database change's impact), or None.
+        Never in an evaluation: a check may try the change out (sql_execute, rolled back)."""
+        evals.refuse_external(self.id)
         _load()
         pre = _PREFLIGHTS.get(self.id)
         if pre is None:

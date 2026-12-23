@@ -56,7 +56,9 @@ async def run_documents(ctx: ToolContext) -> list[dict[str, Any]]:
                     or (me.chat_id is not null
                         and d.run_id in (select id from runs where chat_id = me.chat_id and org_id = cast(:o as uuid)))
                     or ((d.id::text = any(cast(:given as text[])) or lower(d.name) = any(cast(:lowered as text[])))
-                        and d.created_at <= coalesce(me.started_at, now())))
+                        and d.created_at <= coalesce(me.started_at, now())
+                        -- A file an evaluation wrote never stands in for one of the same name.
+                        and not exists (select 1 from runs e where e.id = d.run_id and e.eval_result_id is not null)))
              order by d.created_at desc
              limit {LIMIT}""",
         r=ctx.run_id,

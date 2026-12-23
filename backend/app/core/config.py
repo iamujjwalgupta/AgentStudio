@@ -115,6 +115,16 @@ class Settings(BaseSettings):
     # Several instances share the backlog: each claims different runs.
     recovery_max_in_flight: int = 5
 
+    # Evaluations (app/evals/): the most one live evaluation may spend, whatever is asked for,
+    # and the most a workspace's evaluations may spend in a day (its own timezone). Recorded
+    # evaluations call nothing and spend nothing. The workspace's usage limits apply as well.
+    evals_max_usd: float = 10.0
+    evals_daily_usd: float = 20.0
+    evals_max_cases: int = 50
+    # Cases run at the same time, and how long one may take.
+    evals_concurrency: int = 3
+    evals_case_seconds: float = 900
+
     # Staging drills (app/staging/drills.py): model and outbound calls are answered by a script
     # inside the process (nothing leaves it), and the process stops itself at the kill point a
     # drill names, so crash, redeploy and recovery can be measured on a real deployment

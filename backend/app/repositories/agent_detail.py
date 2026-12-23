@@ -133,7 +133,8 @@ async def summary(session: AsyncSession, org_id: str, agent: dict[str, Any]) -> 
             await session.execute(
                 text(
                     """select id::text, status, trigger, started_at, ended_at, cost_usd::float8 as cost
-                         from runs where agent_id = cast(:id as uuid) order by started_at desc limit 5"""
+                         from runs where agent_id = cast(:id as uuid) and eval_result_id is null
+                        order by started_at desc limit 5"""
                 ),
                 {"id": agent["id"]},
             )
@@ -141,7 +142,8 @@ async def summary(session: AsyncSession, org_id: str, agent: dict[str, Any]) -> 
     ]
     run_count = (
         await session.execute(
-            text("select count(*)::int from runs where agent_id = cast(:id as uuid)"), {"id": agent["id"]}
+            text("select count(*)::int from runs where agent_id = cast(:id as uuid) and eval_result_id is null"),
+            {"id": agent["id"]},
         )
     ).scalar_one()
 
@@ -187,7 +189,8 @@ async def run_count(session: AsyncSession, agent_id: str) -> int:
     return int(
         (
             await session.execute(
-                text("select count(*)::int from runs where agent_id = cast(:id as uuid)"), {"id": agent_id}
+                text("select count(*)::int from runs where agent_id = cast(:id as uuid) and eval_result_id is null"),
+                {"id": agent_id},
             )
         ).scalar_one()
     )

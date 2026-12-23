@@ -208,7 +208,8 @@ async def page_data(
         session,
         """select id::text as id, status, started_at, ended_at, input, trigger, version, dry_run,
                   cost_usd::float8 as cost_usd
-             from runs where agent_id = cast(:a as uuid) order by started_at desc limit 50""",
+             from runs where agent_id = cast(:a as uuid) and eval_result_id is null
+            order by started_at desc limit 50""",
         a=agent_id,
     )
     stats = (
@@ -222,7 +223,7 @@ async def page_data(
                   coalesce(sum(cost_usd), 0)::float8 as cost,
                   (avg(extract(epoch from (ended_at - started_at))) filter (where ended_at is not null) * 1000)::float8
                     as avg_ms
-             from runs where agent_id = cast(:a as uuid)""",
+             from runs where agent_id = cast(:a as uuid) and eval_result_id is null""",
             a=agent_id,
         )
         or {}

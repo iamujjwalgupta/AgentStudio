@@ -76,7 +76,8 @@ def _where(
     org_id: str, f: RunFilters, with_status: bool = True, recovering: bool = False
 ) -> tuple[str, dict[str, Any]]:
     params: dict[str, Any] = {"org": org_id}
-    cond = ["r.org_id = cast(:org as uuid)"]
+    # An evaluation's runs are shown with the evaluation (the agent's Evals tab), not here.
+    cond = ["r.org_id = cast(:org as uuid)", "r.eval_result_id is null"]
     if f.days and f.days > 0:
         cond.append("r.started_at >= now() - cast(:days || ' days' as interval)")
         params["days"] = num_str(f.days)
@@ -182,7 +183,8 @@ async def run_summary(session: AsyncSession, org_id: str, f: RunFilters, recover
             await session.execute(
                 text(
                     """select a.id::text, a.name, count(*)::int as n from runs r join agents a on a.id = r.agent_id
-                        where r.org_id = cast(:org as uuid) group by a.id, a.name order by a.name"""
+                        where r.org_id = cast(:org as uuid) and r.eval_result_id is null
+                        group by a.id, a.name order by a.name"""
                 ),
                 {"org": org_id},
             )

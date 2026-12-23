@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.pricing import cost_of
 from app.domain.providers import PROVIDER_LABEL
+from app.evals import session as evals
 from app.export.js import num_str
 from app.llm.calls import Usage
 from app.notify import approver_emails, notify
@@ -36,7 +37,9 @@ class Meter:
     """What a model call is for, so it is recorded against the right things."""
 
     org_id: str
-    feature: str  # agent_run | drafting | skill_writing | web_search | sandbox | key_test
+    # agent_run | drafting | skill_writing | web_search | sandbox | key_test; anything an
+    # evaluation calls is recorded as "evaluation" (record_usage).
+    feature: str
     agent_id: str | None = None
     run_id: str | None = None
     user_id: str | None = None
@@ -141,6 +144,8 @@ async def assert_within_limits(
 ) -> None:
     """Raises LimitError when a call on this key, by this agent, must not go ahead.
     Checked before every model call, so a long run cannot carry the workspace past one."""
+    if evals.replaying():  # answered from a recording: nothing is called or spent
+        return
     limits = await _applying(session, org_id, provider, agent_id)
     if not limits:
         return
@@ -173,6 +178,12 @@ async def record_usage(
     zero cost and marked, so limits and the Usage page leave it out (they count tokens too)."""
     if not (u.input or u.output or u.cache_read or u.cache_write):
         return
+    feature = meter.feature
+    evaluation = evals.current()
+    if evaluation is not None:
+        feature = "evaluation"
+        if meter.feature != "agent_run":  # a run's own calls are counted as they are made (transport)
+            evaluation.spend(0, priced(model, u, replayed))
     try:
         async with session.begin_nested():
             await session.execute(
@@ -184,7 +195,7 @@ async def record_usage(
                                :i, :out, :cr, :cw, :cost, :replayed)"""
                 ),
                 {
-                    "o": meter.org_id, "p": provider, "m": model or "", "f": meter.feature, "a": meter.agent_id,
+                    "o": meter.org_id, "p": provider, "m": model or "", "f": feature, "a": meter.agent_id,
                     "r": meter.run_id, "u": meter.user_id, "i": u.input, "out": u.output, "cr": u.cache_read,
                     "cw": u.cache_write, "cost": priced(model, u, replayed), "replayed": replayed,
                 },

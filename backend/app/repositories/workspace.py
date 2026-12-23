@@ -60,7 +60,7 @@ async def nav_counts(session: AsyncSession, user_id: str, org_id: str, include_d
                        where to_user_id = cast(:u as uuid) and status = 'pending')::int,
                      -- A run "running" for longer than half an hour has stopped (see lib/run-list).
                      (select count(*) from runs
-                       where org_id = cast(:o as uuid) and status = 'running'
+                       where org_id = cast(:o as uuid) and status = 'running' and eval_result_id is null
                          and started_at >= now() - interval '30 minutes')::int"""
             ),
             {"o": org_id, "u": user_id},

@@ -111,7 +111,8 @@ def _filter(query: ListQuery) -> tuple[str, dict[str, Any]]:
         where.append("b.next_run_at is not null and b.status = 'published'")
     if query.flag == "recent":
         where.append(
-            "exists (select 1 from runs r where r.agent_id = b.id and r.started_at > now() - interval '7 days')"
+            "exists (select 1 from runs r where r.agent_id = b.id and r.eval_result_id is null"
+            " and r.started_at > now() - interval '7 days')"
         )
     if query.flag == "awaiting":
         where.append(
@@ -154,13 +155,15 @@ async def list_agents_page(session: AsyncSession, org_id: str, query: ListQuery)
                     select b.id::text, b.name, b.description, b.archetype, b.status, b.published_ver,
                            b.next_run_at, b.owner_id::text, b.schedule_caveat, b.domain, b.industry,
                            b.process, b.process_name,
-                           (select count(*)::int from runs r where r.agent_id = b.id) as run_count,
+                           (select count(*)::int from runs r
+                             where r.agent_id = b.id and r.eval_result_id is null) as run_count,
                            lr.started_at as last_run_at, lr.status as last_run_status,
                            (select count(*)::int from approvals ap join runs r on r.id = ap.run_id
                              where r.agent_id = b.id and ap.status = 'pending') as pending_approvals
                       from b
                       left join lateral (
-                        select r.started_at, r.status from runs r where r.agent_id = b.id
+                        select r.started_at, r.status from runs r
+                         where r.agent_id = b.id and r.eval_result_id is null
                          order by r.started_at desc limit 1
                       ) lr on true
                      where {flt}
@@ -196,7 +199,7 @@ async def _summary(session: AsyncSession, org_id: str) -> dict[str, int]:
                             as scheduled,
                           count(*) filter (where a.status = 'retired')::int as retired,
                           count(*) filter (where exists (
-                            select 1 from runs r where r.agent_id = a.id
+                            select 1 from runs r where r.agent_id = a.id and r.eval_result_id is null
                                and r.started_at > now() - interval '7 days'))::int as ran_this_week,
                           count(*) filter (where exists (
                             select 1 from approvals ap join runs r on r.id = ap.run_id
