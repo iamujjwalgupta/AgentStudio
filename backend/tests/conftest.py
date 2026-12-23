@@ -203,6 +203,14 @@ class Seed:
                 await c.execute(text("delete from skills where org_id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("update orgs set owner_id = null where id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("update agents set owner_id = null where org_id = cast(:o as uuid)"), {"o": org})
+                # A version names who published it.
+                await c.execute(
+                    text(
+                        "update agent_versions set created_by = null"
+                        " where agent_id in (select id from agents where org_id = cast(:o as uuid))"
+                    ),
+                    {"o": org},
+                )
             for uid in self.users:
                 await c.execute(text("delete from users where id = cast(:u as uuid)"), {"u": uid})
             for org in self.orgs:

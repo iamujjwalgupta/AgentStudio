@@ -127,8 +127,11 @@ secrets sealed with older keys: keep a retired key for as long as you keep backu
 The keys a team's outside agents are called with are sealed the same way, inside the agent
 (`app/security/worker_keys.py`), and moved by the same command. Each opens only for its workspace
 and the address it was entered for, and is left out of shared and exported agents. Keys saved
-before this are plain text and still work; the command lists them as `not encrypted`, and
-`--apply` seals them. The Next.js app cannot call an outside agent whose key is sealed.
+before this are plain text and still work, but are shown to nobody. The command lists them as
+`not encrypted`; `--apply` seals them, and removes them from finished runs, offers and
+evaluations, which have no more use for them. It also names each key that went to another
+workspace with an offered agent before this (`REPLACE THIS KEY`): only a new key at the outside
+agent takes that back. The Next.js app cannot call an outside agent whose key is sealed.
 
 `AUTH_SECRET` can be replaced once no secret is sealed with it (step 4 lists it as `auth-secret`).
 That signs everyone out.

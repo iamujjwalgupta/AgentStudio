@@ -127,6 +127,8 @@ async def resolve_variant(deps: Deps, agent: dict[str, Any], v: Any, key: str) -
     problem = runtime_problem(spec, deps.settings.adk_runtime_enabled)
     if problem:
         raise Refused(problem)
+    # An evaluation answers for outside agents itself, so it has no use for their keys.
+    spec = worker_keys.without(spec)
     return {
         "key": key,
         "label": f"{name} · {'ADK' if runtime == ADK else 'Classic'}",

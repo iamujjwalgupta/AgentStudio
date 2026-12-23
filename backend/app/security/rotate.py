@@ -25,6 +25,7 @@ import uuid
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 import structlog
 from sqlalchemy import text
@@ -53,6 +54,8 @@ class Report:
     failed: list[str] = field(default_factory=list)
     # Agents, versions and runs with an outside agent's key that could not be opened.
     failed_agents: list[str] = field(default_factory=list)
+    # Outside agents whose key went to another workspace with an offered agent, before keys were left out.
+    given_away: list[str] = field(default_factory=list)
 
     @property
     def outstanding(self) -> int:
@@ -73,11 +76,13 @@ class Report:
             )
             out.append(f"  {key_id}: {n}{note}")
         if self.changed:
-            out.append(f"Re-encrypted: {self.changed}")
+            out.append(f"Re-encrypted, or removed from finished work: {self.changed}")
         for cid in self.failed:
             out.append(f"Could not be opened, left as it was: connection {cid}")
         for what in self.failed_agents:
             out.append(f"Could not be opened, left as it was: an outside agent's key in {what}")
+        for what in sorted(set(self.given_away)):
+            out.append(f"REPLACE THIS KEY at the outside agent, another workspace was offered it: {what}")
         if self.done:
             out.append("Everything is on the current key.")
         else:
@@ -132,6 +137,75 @@ WORKER_KEYS = (
 )
 
 
+# Copies nobody calls an outside agent with again. Plain keys in them are not sealed but removed.
+_PLAIN = 'swarm.workers[*] ? (exists(@.apiKey) && !(@.apiKey starts with "sealed:"))'
+LEFTOVERS = (
+    # (table, column, path to the plain keys, workspace, only these rows)
+    (
+        "runs",
+        "spec",
+        f"$.{_PLAIN}",
+        "org_id",
+        "status not in ('running', 'awaiting_approval', 'awaiting_outcome_check')",
+    ),
+    ("agent_shares", "spec", f"$.{_PLAIN}", "from_org_id", "true"),
+    ("eval_batches", "variants", f"$[*].spec.{_PLAIN}", "org_id", "true"),
+)
+
+
+def _specs(column: str, value: Any) -> list[Any]:
+    return [v.get("spec") if isinstance(v, dict) else None for v in value] if column == "variants" else [value]
+
+
+async def _leftovers(session: AsyncSession, org_id: str | None, after: str, n: int, which: Any) -> Sequence[Any]:
+    table, column, path, org, only = which
+    return (
+        await session.execute(
+            text(
+                f"select id::text as id, {org}::text as org_id, {column} as v from {table}"
+                f" where {column} @? '{path}' and {only} and id > cast(:after as uuid)"
+                f" and (cast(:o as uuid) is null or {org} = cast(:o as uuid)) order by id limit :n for update"
+            ),
+            {"after": after, "n": n, "o": org_id},
+        )
+    ).all()
+
+
+async def _each_leftover(
+    sessionmaker: async_sessionmaker[AsyncSession], report: Report, org_id: str | None, batch: int, *, apply: bool
+) -> None:
+    """Counts the plain keys left in finished runs, offers and evaluations; with `apply`, takes
+    them out. An offer that carried one gave it to another workspace: that key is named, since
+    only replacing it at the outside agent takes it back."""
+    for which in LEFTOVERS:
+        table, column = which[0], which[1]
+        after = "00000000-0000-0000-0000-000000000000"
+        while True:
+            async with sessionmaker() as s:
+                rows = await _leftovers(s, org_id, after, batch, which)
+                if not rows:
+                    break
+                after = rows[-1].id
+                for row in rows:
+                    held = [k for spec in _specs(column, row.v) for k in worker_keys.plain_keys(spec)]
+                    if table == "agent_shares":
+                        report.given_away += [f'"{name}" at {at} (workspace {row.org_id})' for name, at in held]
+                    if not apply:
+                        report.by_key[worker_keys.PLAIN] += len(held)
+                        continue
+                    v = (
+                        [{**x, "spec": worker_keys.without(x["spec"])} if "spec" in x else x for x in row.v]
+                        if column == "variants"
+                        else worker_keys.without(row.v)
+                    )
+                    await s.execute(
+                        text(f"update {table} set {column} = cast(:v as jsonb) where id = cast(:i as uuid)"),
+                        {"v": json.dumps(v), "i": row.id},
+                    )
+                    report.changed += len(held)
+                await (s.commit() if apply else s.rollback())
+
+
 async def keys_in_use(session: AsyncSession, org_id: str | None = None) -> Counter[str]:
     """How many stored secrets each key id seals. Read from the text's own prefix, so
     nothing is opened."""
@@ -164,8 +238,10 @@ async def rotate(
 ) -> Report:
     async with sessionmaker() as s:
         report = Report(current=ring.current_id, by_key=await keys_in_use(s, org_id))
+    await _each_leftover(sessionmaker, report, org_id, batch, apply=False)
     if not apply:
         return report
+    report.given_away.clear()
     after = "00000000-0000-0000-0000-000000000000"
     while True:
         async with sessionmaker() as s:
@@ -207,6 +283,7 @@ async def rotate(
             report.changed += sum(moved.values())
     for table in WORKER_KEYS:
         await _rotate_worker_keys(sessionmaker, ring, table, report, org_id, batch)
+    await _each_leftover(sessionmaker, report, org_id, batch, apply=True)
     return report
 
 

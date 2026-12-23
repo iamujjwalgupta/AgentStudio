@@ -79,6 +79,19 @@ def without(spec: Any) -> Any:
     return _each_key(spec, lambda _w, _stored: None)
 
 
+def plain_keys(spec: Any) -> list[tuple[str, str]]:
+    """(outside agent's name, address) for each key that is still plain text."""
+    found: list[tuple[str, str]] = []
+
+    def note(w: dict[str, Any], stored: str) -> str:
+        if not stored.startswith(MARK):
+            found.append((str(w.get("name") or ""), str(w.get("endpointUrl") or "")))
+        return stored
+
+    _each_key(spec, note)
+    return found
+
+
 def key_of(stored: str) -> str | None:
     """Which encryption key a stored worker key is sealed with; PLAIN when with none."""
     return key_id_of(stored.removeprefix(MARK)) if stored.startswith(MARK) else PLAIN

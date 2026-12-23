@@ -58,7 +58,9 @@ async def _body(request: Request) -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
-async def _agent_row(session: Any, org_id: str, agent_id: str) -> dict[str, Any] | None:
+async def _agent_row(request: Request, session: Any, org_id: str, agent_id: str) -> dict[str, Any] | None:
+    """The agent, with its outside agents' keys sealed even where they were stored before keys
+    were: nothing done with this row shows one or copies it on."""
     if not _is_id(agent_id):
         return None
     from sqlalchemy import text
@@ -73,7 +75,11 @@ async def _agent_row(session: Any, org_id: str, agent_id: str) -> dict[str, Any]
         .mappings()
         .first()
     )
-    return js_row(row) if row else None
+    if not row:
+        return None
+    agent = js_row(row)
+    agent["draft_spec"] = worker_keys.seal(agent["draft_spec"], request.app.state.settings.secrets, org_id)
+    return agent
 
 
 def _who(user: Any) -> tuple[str, str]:
@@ -165,14 +171,19 @@ async def page(agent_id: str, request: Request, user: CurrentUser, session: Sess
     )
     if data is None:
         return JSONResponse({"error": "Not found"}, status_code=404)
+    # Sealed for the browser even where they were stored before keys were; the live version's
+    # as the draft's, so that the same key is not shown as a change.
+    ring = request.app.state.settings.secrets
+    data["initialSpec"] = worker_keys.seal(data["initialSpec"], ring, user.org_id)
+    data["publishedSpec"] = worker_keys.seal(data["publishedSpec"], ring, user.org_id, data["initialSpec"])
     return _plain(data)
 
 
 @router.get("/agents/{agent_id}", operation_id="getAgent", response_model=None)
-async def get_one(agent_id: str, user: CurrentUser, session: Session) -> dict | JSONResponse:
+async def get_one(agent_id: str, request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
     from sqlalchemy import text
 
-    agent = await _agent_row(session, user.org_id, agent_id)
+    agent = await _agent_row(request, session, user.org_id, agent_id)
     if not agent:
         return JSONResponse({"error": "Not found"}, status_code=404)
     versions = (
@@ -219,7 +230,7 @@ async def save(agent_id: str, request: Request, user: CurrentUser, session: Sess
         return JSONResponse({"error": "Not found"}, status_code=404)
     # The runtime it names: ADK only where it is enabled (runtime_choice.switch_problem).
     # Publishing checks it again, and a published version is never changed by a draft.
-    before = await _agent_row(session, user.org_id, agent_id)
+    before = await _agent_row(request, session, user.org_id, agent_id)
     if not before:
         return JSONResponse({"error": "Not found"}, status_code=404)
     refused = switch_problem(spec, before["draft_spec"], Deps.of(request.app).settings.adk_runtime_enabled)
@@ -267,7 +278,7 @@ async def publish(agent_id: str, request: Request, user: CurrentUser, session: S
     if not user.can_publish:
         return JSONResponse({"error": "Only the workspace owner and admins can publish an agent."}, status_code=403)
     note = (await _body(request)).get("note")
-    agent = await _agent_row(session, user.org_id, agent_id)
+    agent = await _agent_row(request, session, user.org_id, agent_id)
     if not agent:
         return JSONResponse({"error": "Not found"}, status_code=404)
     spec = agent["draft_spec"]
@@ -318,7 +329,9 @@ async def publish(agent_id: str, request: Request, user: CurrentUser, session: S
         {"version": nxt, "name": agent["name"], **({"nextRun": to_iso_string(sched["next"])} if sched["next"] else {})},
     )  # fmt: skip
     await session.commit()
-    return {"agent": js_row(updated), "version": nxt, "schedule": _plain(sched)}
+    out = js_row(updated)
+    out["draft_spec"] = worker_keys.seal(out["draft_spec"], deps.settings.secrets, user.org_id, spec)
+    return {"agent": out, "version": nxt, "schedule": _plain(sched)}
 
 
 @router.get("/agents/{agent_id}/diff", operation_id="agentDiff", response_model=None)
@@ -327,7 +340,7 @@ async def diff(agent_id: str, request: Request, user: CurrentUser, session: Sess
     what publishing would change."""
     from sqlalchemy import text
 
-    agent = await _agent_row(session, user.org_id, agent_id)
+    agent = await _agent_row(request, session, user.org_id, agent_id)
     if not agent:
         return JSONResponse({"error": "Not found"}, status_code=404)
     to = request.query_params.get("to") or "draft"
@@ -374,11 +387,11 @@ async def diff(agent_id: str, request: Request, user: CurrentUser, session: Sess
 
 
 @router.get("/agents/{agent_id}/swarm", operation_id="agentTeam", response_model=None)
-async def team(agent_id: str, user: CurrentUser, session: Session) -> dict | JSONResponse:
+async def team(agent_id: str, request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
     """The agent's team settings, and the other agents it could work with."""
     from sqlalchemy import text
 
-    agent = await _agent_row(session, user.org_id, agent_id)
+    agent = await _agent_row(request, session, user.org_id, agent_id)
     if not agent:
         return JSONResponse({"error": "Agent not found"}, status_code=404)
     others = (
@@ -409,7 +422,7 @@ async def save_team(agent_id: str, request: Request, user: CurrentUser, session:
     """Save the team ({swarm}), and with {action: "dispatch", input} start a team run on the draft."""
     from sqlalchemy import text
 
-    agent = await _agent_row(session, user.org_id, agent_id)
+    agent = await _agent_row(request, session, user.org_id, agent_id)
     if not agent:
         return JSONResponse({"error": "Agent not found"}, status_code=404)
     body = await _body(request)

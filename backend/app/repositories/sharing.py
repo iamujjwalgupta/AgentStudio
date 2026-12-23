@@ -151,6 +151,7 @@ async def list_shares(session: AsyncSession, user_id: str, org_id: str) -> dict[
         ).mappings()
     ]
     for r in incoming:
+        r["spec"] = worker_keys.without(r["spec"])  # an offer made before keys were left out of them
         # What the agent would bring, in words: the actions it may take, by their labels.
         tools = r["spec"].get("tools") if isinstance(r["spec"], dict) else None
         r["tool_labels"] = [

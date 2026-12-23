@@ -2,7 +2,10 @@
 workspace and address they were entered for, left out of what is shared or exported, and moved
 with every other secret when the encryption key changes."""
 
+import asyncio
+import io
 import json
+import zipfile
 
 import httpx
 import pytest
@@ -16,7 +19,7 @@ from app.export.bundle import generate_export_bundle
 from app.repositories import sharing
 from app.security import rotate as rotation
 from app.security import worker_keys as wk
-from app.security.crypto import AUTH_SECRET_KEY, keyring
+from app.security.crypto import AUTH_SECRET_KEY, encrypt, keyring
 from tests.conftest import PASSWORD, TEST_DATABASE_URL, make_settings, needs_db
 from tests.test_encryption_keys import AUTH, K1, K2
 
@@ -179,12 +182,12 @@ async def test_rotation_moves_them_too(seed):
     maker = async_sessionmaker(seed.engine, expire_on_commit=False)
     ring = keyring(AUTH, f"{K2},{K1}")
     looked = await rotation.rotate(maker, ring, apply=False, org_id=org)
-    assert looked.by_key == {wk.PLAIN: 3, AUTH_SECRET_KEY: 1, "gone": 1} and looked.outstanding == 5
+    assert looked.by_key == {wk.PLAIN: 4, AUTH_SECRET_KEY: 1, "gone": 1} and looked.outstanding == 6
     assert not any("NOT IN" in line for line in looked.lines(ring) if wk.PLAIN in line)
 
     # auth-secret is always readable; "gone" is reported and left as it was.
     done = await rotation.rotate(maker, ring, apply=True, org_id=org, batch=1)
-    assert (done.changed, done.failed_agents, done.done) == (4, [f"agent {lost}"], False)
+    assert (done.changed, done.failed_agents, done.done) == (5, [f"agent {lost}"], False)
     rows = dict(await seed.sql("select id::text, draft_spec from agents where org_id = cast(:o as uuid)", o=org))
     for a in (plain, old):
         assert key_in(rows[a]).startswith("sealed:v2.k2.")
@@ -196,3 +199,166 @@ async def test_rotation_moves_them_too(seed):
     assert key_in(version).startswith("sealed:v2.k2.") and {**version, "swarm": 0} == {**team(), "swarm": 0}
     assert (await rotation.rotate(maker, ring, apply=True, org_id=org)).changed == 0
     await seed.sql("delete from runs where org_id = cast(:o as uuid) returning id", o=org)
+
+
+async def _legacy(seed, org, name="Desk", at=AT):
+    """A published agent as it was stored before keys were sealed."""
+    agent = await seed.agent(org, name, spec=team(at=at, steps=["Check."]))
+    await seed.sql(
+        "update agent_versions set spec = cast(:s as jsonb) where agent_id = cast(:a as uuid) returning id",
+        a=agent,
+        s=json.dumps(team(at=at, steps=["Check."])),
+    )
+    await seed.sql(
+        "update agents set status = 'published', published_ver ="
+        " (select max(version) from agent_versions where agent_id = agents.id)"
+        " where id = cast(:a as uuid) returning id",
+        a=agent,
+    )
+    return agent
+
+
+@needs_db
+async def test_an_agent_saved_before_this_still_works_and_shows_its_key_to_nobody(client_for, seed, monkeypatch):
+    ann, bob = await seed.person("Ann", owns="A"), await seed.person("Bob", owns="B")
+    await seed.sql(
+        "insert into connections (org_id, name, kind, config, secret_enc) values (cast(:o as uuid), 'Gemini',"
+        " 'gemini', '{}', :s) returning id",
+        o=ann["org"],
+        s=encrypt("gk", keyring(make_settings().auth_secret.get_secret_value(), K1)),
+    )
+    agent = await _legacy(seed, ann["org"])
+    asked: list[str | None] = []
+
+    def outside(req: httpx.Request) -> httpx.Response:
+        if "localhost" in str(req.url):
+            asked.append(req.headers.get("authorization"))
+            return httpx.Response(200, json={"deliverable": "USD/INR 83.2"})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "All clean."}]}}]})
+
+    async with client_for(database_url=TEST_DATABASE_URL, encryption_keys=K1, outside=outside) as client:
+
+        async def sign_in(who):
+            client.cookies.clear()
+            assert (await client.post("/api/auth/login", json={"email": who["email"], "password": PASSWORD})).is_success
+
+        await sign_in(ann)
+        for path in ("", "/page", "/swarm", "/run-form", "/chat", "/summary", "/diff?from=1&to=draft", "/evals"):
+            r = await client.get(f"/api/agents/{agent}{path}")
+            assert r.status_code == 200, (path, r.text)
+            assert KEY not in r.text, path
+        page = (await client.get(f"/api/agents/{agent}/page")).json()
+        assert key_in(page["initialSpec"]) == key_in(page["publishedSpec"])  # not a change to publish
+        r = await client.get(f"/api/agents/{agent}/export", params={"format": "zip"})
+        assert r.status_code == 200
+        files = r.content if r.content[:2] != b"PK" else b"".join(
+            zipfile.ZipFile(io.BytesIO(r.content)).read(n) for n in zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+        )  # fmt: skip
+        assert b"Rates" in files and KEY.encode() not in files and b"sealed:" not in files
+
+        # Run as it is stored: the outside agent gets its key, and the run does not keep it in plain text.
+        spec = team(steps=["Check."])
+        spec["swarm"]["strategy"] = "parallel"
+        for table, column, by in (("agents", "draft_spec", "id"), ("agent_versions", "spec", "agent_id")):
+            await seed.sql(
+                f"update {table} set {column} = cast(:s as jsonb) where {by} = cast(:a as uuid) returning id",
+                a=agent,
+                s=json.dumps(spec),
+            )
+
+        async def run(agent_id):
+            r = await client.post("/api/runs", json={"agentId": agent_id, "input": "Check."})
+            assert r.is_success, r.text
+            for _ in range(300):
+                got = await client.get(f"/api/runs/{r.json()['runId']}")
+                if got.json()["run"]["status"] != "running":
+                    return got
+                await asyncio.sleep(0.05)
+            raise AssertionError("the run did not end")
+
+        done = await run(agent)
+        assert done.json()["run"]["status"] == "completed", done.text
+        assert asked == [f"Bearer {KEY}"] and KEY not in done.text
+        kept = await seed.sql("select spec::text from runs where org_id = cast(:o as uuid)", o=ann["org"])
+        assert kept and all(KEY not in k[0] and "sealed:v2.k1." in k[0] for k in kept)
+
+        # Publishing it again seals the new version.
+        await seed.sql(
+            """update agents set draft_spec = jsonb_set(draft_spec, '{tools}', '[{"id": "write_file"}]')
+                where id = cast(:a as uuid) returning id""",
+            a=agent,
+        )
+        r = await client.post(f"/api/agents/{agent}/publish", json={})
+        assert r.status_code == 200 and KEY not in r.text, r.text
+        [(latest,)] = await seed.sql(
+            "select spec from agent_versions where agent_id = cast(:a as uuid) order by version desc limit 1", a=agent
+        )
+        sealed = key_in(latest)
+        assert sealed.startswith("sealed:v2.k1.")
+
+        # An offer from before keys were left out: the other workspace is not shown it.
+        await seed.share(ann["org"], bob["id"], bob["org"])
+        await seed.sql(
+            "update agent_shares set spec = cast(:s as jsonb) where from_org_id = cast(:o as uuid) returning id",
+            s=json.dumps(team()),
+            o=ann["org"],
+        )
+        await sign_in(bob)
+        shown = await client.get("/api/shares")
+        assert "Rates" in shown.text and KEY not in shown.text and "apiKey" not in shown.text
+        assert (await client.get(f"/api/agents/{agent}/page")).status_code == 404
+
+        # The sealed text itself, pasted into another workspace's agent: that agent is never called.
+        asked.clear()
+        await seed.sql(
+            "insert into connections (org_id, name, kind, config, secret_enc) values (cast(:o as uuid), 'Gemini',"
+            " 'gemini', '{}', :s) returning id",
+            o=bob["org"],
+            s=encrypt("gk", keyring(make_settings().auth_secret.get_secret_value(), K1)),
+        )
+        stolen = team(sealed, steps=["Check."])
+        stolen["swarm"]["strategy"] = "parallel"
+        r = await client.post("/api/agents", json={"spec": stolen})
+        done = await run(r.json()["agent"]["id"])
+        assert asked == [] and "add it again with its key" in done.text
+
+
+@needs_db
+async def test_plain_keys_are_removed_from_finished_work_and_given_away_ones_named(seed):
+    ann, bob = await seed.person("Ann", owns="A"), await seed.person("Bob", owns="B")
+    org = ann["org"]
+    agent = await seed.agent(org, "Desk")
+    run = await seed.run(org, agent)
+    await seed.sql(
+        "update runs set spec = cast(:s as jsonb) where id = cast(:r as uuid) returning id", r=run, s=json.dumps(team())
+    )
+    await seed.share(org, bob["id"], bob["org"])
+    await seed.sql(
+        "update agent_shares set spec = cast(:s as jsonb) where from_org_id = cast(:o as uuid) returning id",
+        s=json.dumps(team()),
+        o=org,
+    )
+    variants = [{"key": "a", "label": "Draft", "spec": team()}, {"key": "b", "label": "v1", "spec": team(None)}]
+    [(batch,)] = await seed.sql(
+        "insert into eval_batches (org_id, agent_id, mode, status, variants, max_usd) values (cast(:o as uuid),"
+        " cast(:a as uuid), 'live', 'passed', cast(:v as jsonb), 1) returning id::text",
+        o=org,
+        a=agent,
+        v=json.dumps(variants),
+    )
+    maker, ring = async_sessionmaker(seed.engine, expire_on_commit=False), keyring(AUTH, K2)
+
+    looked = await rotation.rotate(maker, ring, apply=False, org_id=org)
+    assert looked.by_key == {wk.PLAIN: 3} and not looked.done
+    assert any("REPLACE THIS KEY" in x and AT in x for x in looked.lines(ring))
+    assert not any(KEY in x for x in looked.lines(ring))
+    done = await rotation.rotate(maker, ring, apply=True, org_id=org, batch=1)
+    assert done.changed == 3 and done.done and len(done.given_away) == 1
+
+    [(kept,)] = await seed.sql("select spec from runs where id = cast(:r as uuid)", r=run)
+    [(offered,)] = await seed.sql("select spec from agent_shares where from_org_id = cast(:o as uuid)", o=org)
+    [(tried,)] = await seed.sql("select variants from eval_batches where id = cast(:b as uuid)", b=batch)
+    # Only the key is gone.
+    assert kept == offered == team(None) and tried == [{**variants[0], "spec": team(None)}, variants[1]]
+    again = await rotation.rotate(maker, ring, apply=True, org_id=org)
+    assert again.changed == 0 and again.done and not again.by_key

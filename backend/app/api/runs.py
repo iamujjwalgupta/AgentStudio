@@ -25,6 +25,7 @@ from app.export.prompt import normalise_inputs
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, other_approver_count, own_run_reason
 from app.repositories.run_outputs import run_outputs
 from app.repositories.runs import RunFilters, list_runs, recovers, run_summary, stuck_sql
+from app.security import worker_keys
 from app.tools.catalog import TOOLS
 
 router = APIRouter(tags=["runs"])
@@ -353,7 +354,7 @@ async def run_form(agent_id: str, user: CurrentUser, session: Session) -> dict |
     return {
         "agentId": agent["id"],
         "agentName": agent["name"],
-        "spec": spec,
+        "spec": worker_keys.without(spec),
         "published": bool(published),
         "inputs": inputs,
     }

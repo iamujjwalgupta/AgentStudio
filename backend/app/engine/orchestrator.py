@@ -46,7 +46,7 @@ from app.llm.step import model_step
 from app.notify import approver_emails, notify
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.sandbox.js import len16, rx
-from app.security import masking, untrusted
+from app.security import masking, untrusted, worker_keys
 from app.security.limits import check_rate_limit
 from app.tools.call_class import call_class
 from app.tools.registry import model_tools, tool_by_id
@@ -827,7 +827,7 @@ async def start_run(
     the evaluation's, are not counted against the agent's rate limit, and are never carried
     on by recovery."""
     evaluation = evals.current()
-    spec = await protected(deps, org_id, spec)
+    spec = worker_keys.seal(await protected(deps, org_id, spec), deps.settings.secrets, org_id)
     g = _guardrails(spec)
     limited = truthy(g.get("rateLimitRpm")) or truthy(g.get("rateLimitTpm"))
     if limited and not rate_counted and evaluation is None:
