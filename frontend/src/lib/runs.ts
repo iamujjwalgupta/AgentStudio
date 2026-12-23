@@ -32,12 +32,13 @@ export const TRIGGER: Record<string, string> = {
   team: "Team (sub-agent)",
   rehearsal: "Dry run",
   test: "Test",
+  evaluation: "Evaluation",
   other: "Other",
 };
 export function triggerKind(r: { trigger?: string; dry_run?: boolean; parent_run_id?: string | null }) {
   if (r.dry_run || r.trigger === "rehearsal") return "rehearsal";
   if (r.trigger?.startsWith("swarm") || r.parent_run_id) return "team";
-  return ["manual", "schedule", "api", "test"].includes(r.trigger || "") ? (r.trigger as string) : "other";
+  return ["manual", "schedule", "api", "test", "evaluation"].includes(r.trigger || "") ? (r.trigger as string) : "other";
 }
 
 export function duration(startIso: string, endIso?: string | null) {

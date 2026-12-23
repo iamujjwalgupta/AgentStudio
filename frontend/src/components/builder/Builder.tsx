@@ -11,6 +11,7 @@ import VersionDiff from "./VersionDiff";
 import { DeliverablePicker } from "./DeliverablePicker";
 import { diffSpecs, type Change } from "@/lib/builder/specDiff";
 import { ExportAgentDialog } from "@/components/ExportAgentDialog";
+import EvalsTab from "./EvalsTab";
 import RunAgentModal from "./RunAgentModal";
 import SwarmCanvas from "./SwarmCanvas";
 import ScheduleStep from "./TriggerConfigPanel";
@@ -52,7 +53,7 @@ export type AgentMeta = {
   runStats: { completed: number; failed: number; awaiting: number; running: number; costUsd: number; avgMs: number | null };
 };
 
-type Tab = "overview" | "build" | "runs" | "versions";
+type Tab = "overview" | "build" | "evals" | "runs" | "versions";
 
 const STEPS = ["Brief", "Instructions", "Data & inputs", "Actions & safety", "Schedule", "Review & publish"];
 /** The same steps as they appear in ?step= links. */
@@ -217,6 +218,8 @@ export default function Builder({
   const tabs = [
     ...(hasHistory ? [{ id: "overview" as Tab, label: "Overview" }] : []),
     { id: "build" as Tab, label: "Build" },
+    // A new agent has nothing stored to evaluate until it is saved.
+    ...(agentId ? [{ id: "evals" as Tab, label: "Evals" }] : []),
     ...(meta.runCount > 0 ? [{ id: "runs" as Tab, label: "Runs", n: meta.runCount }] : []),
     ...(versions.length > 0 ? [{ id: "versions" as Tab, label: "Versions", n: versions.length }] : []),
   ] as { id: Tab; label: string; n?: number }[];
@@ -793,6 +796,20 @@ export default function Builder({
             </div>
           </div>
         </div>
+      )}
+
+      {tab === "evals" && agentId && (
+        <EvalsTab
+          agentId={agentId}
+          spec={spec}
+          publishedVer={publishedVer}
+          versions={versions}
+          tools={tools}
+          runs={runs}
+          timezone={timezone}
+          adkEnabled={adkEnabled}
+          retired={retired}
+        />
       )}
 
       {tab === "runs" && <Runs runs={runs} meta={meta} timezone={timezone} />}

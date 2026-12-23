@@ -289,7 +289,20 @@ export function RunPage() {
           <Link to={`/agents/${run.agent_id}`} className="btn btn-ghost">
             Open agent
           </Link>
-          {run.chat_id ? (
+          {run.status === "completed" && kind !== "evaluation" && !run.dry_run && !run.parent_run_id && !run.chat_id && (
+            <Link
+              to={`/agents/${run.agent_id}?tab=evals&from=${run.id}`}
+              className="btn"
+              title="Check that the agent keeps doing this: opens a new evaluation case filled in from this run"
+            >
+              Save as evaluation case
+            </Link>
+          )}
+          {kind === "evaluation" ? (
+            <Link to={`/agents/${run.agent_id}?tab=evals`} className="btn btn-primary">
+              Back to the evaluations
+            </Link>
+          ) : run.chat_id ? (
             <Link to={`/agents/${run.agent_id}/chat?c=${run.chat_id}`} className="btn btn-primary">
               <ChatIcon size={13} /> Back to the conversation
             </Link>
@@ -316,6 +329,12 @@ export function RunPage() {
             ))}
           </ul>
         </section>
+      )}
+      {kind === "evaluation" && (
+        <div className="rv-banner info" role="note">
+          This was an evaluation. Messages, tickets and other outside changes in the steps below were only pretended;
+          nothing outside was changed.
+        </div>
       )}
       {cancelling && (
         <div className="rv-banner wait" role="status">

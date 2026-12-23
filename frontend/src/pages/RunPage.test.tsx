@@ -329,3 +329,18 @@ test("cancelling can be called off at the confirmation, and a run being stopped 
   expect((screen.getByRole("button", { name: /Cancelling…/ }) as HTMLButtonElement).disabled).toBe(true);
   confirm.mockRestore();
 });
+
+test("a finished run can become an evaluation case; an evaluation's own run says nothing outside was changed", async () => {
+  fakeApi({ extra: { "GET /api/runs/r1": () => ({ body: RUN }) } });
+  renderApp("/runs/r1");
+  const link = await screen.findByRole("link", { name: "Save as evaluation case" });
+  expect(link.getAttribute("href")).toBe("/agents/a1?tab=evals&from=r1");
+  cleanup();
+
+  const evaluated = { ...RUN, run: { ...RUN.run, trigger: "evaluation" } };
+  fakeApi({ extra: { "GET /api/runs/r1": () => ({ body: evaluated }) } });
+  renderApp("/runs/r1");
+  expect(await screen.findByText(/nothing outside was changed/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Back to the evaluations" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Save as evaluation case" })).toBeNull();
+});
