@@ -108,10 +108,11 @@ class PlatformTool(BaseTool):
             return None
         if verdict.error:
             return {"error": verdict.text, "_step": verdict.approval}
+        told = actions.told_of(r, None, d.id)(verdict.text)
         response = {
             "result": verdict.text,
-            "_told": actions.told_of(r, None)(verdict.text),
-            "_step": {"ms": 0, **(verdict.step or {})},
+            "_told": told,
+            "_step": {"ms": 0, **(verdict.step or {}), **actions.flagged(d.id, told)},
         }
         await project.write(r.deps, r.run_id, project.tool_row(d.id, args, response))
         return response

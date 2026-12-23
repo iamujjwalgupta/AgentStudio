@@ -10,11 +10,13 @@ import httpx
 from app.domain.skills import skill_name
 from app.engine.actions import OutcomeUnknown, may_have_landed
 from app.engine.context import ToolContext
+from app.evals import session as evals
 from app.export.js import slice16, text, trim, truthy
 from app.llm.access import engine_access
 from app.llm.calls import Usage
 from app.llm.metering import Meter, assert_within_limits, record_usage
 from app.sandbox.js import len16, rx
+from app.security import untrusted
 from app.security.ssrf import UnsafeUrl, assert_safe_url
 from app.tools.registry import action
 
@@ -242,10 +244,21 @@ async def web_search(input: dict[str, Any], ctx: ToolContext) -> Any:
 MAX_REDIRECTS = 20
 
 
+async def _given_only(url: str, ctx: ToolContext) -> None:
+    """A run that has read text trying to instruct the agent opens only addresses it was given
+    (unless the workspace chose otherwise), and so does a live evaluation from the start: an
+    address made up by the model could change something where it leads, or carry data there."""
+    live = evals.current() is not None
+    if live or (ctx.extra.get("protection") or {}).get("urls") == "given":
+        async with ctx.deps.session() as s:
+            await untrusted.refuse_made_up(s, ctx.run_id, url, ctx.skills or [], always=live)
+
+
 @action("fetch_url")
 async def fetch_url(input: dict[str, Any], ctx: ToolContext) -> Any:
     url = input.get("url")
     target = text(url)
+    await _given_only(target, ctx)
     try:
         await assert_safe_url(target)
         # Redirects are followed one at a time, each checked like the first address, so a

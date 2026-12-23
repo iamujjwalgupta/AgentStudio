@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, Session
-from app.domain.security_policy import InvalidPolicy, access_of, checked_access
+from app.domain.security_policy import InvalidPolicy, access_of, checked_access, checked_urls, urls_of
 from app.repositories.identity import write_audit
 from app.repositories.security_policy import locked_policy, policy_of, save_policy
 from app.schemas.identity import Me
@@ -23,7 +23,7 @@ def _admin(user: Me) -> None:
 
 
 def _out(policy: dict[str, Any]) -> dict[str, Any]:
-    return {"access": access_of(policy)}
+    return {"access": access_of(policy), "urlsAfterWarning": urls_of(policy)}
 
 
 @router.get("/workspace/security", operation_id="securitySettings")
@@ -34,6 +34,7 @@ async def get_settings(user: CurrentUser, session: Session) -> dict:
 
 class SecurityIn(BaseModel):
     access: Any = None
+    urlsAfterWarning: Any = None
 
 
 @router.put("/workspace/security", operation_id="saveSecuritySettings")
@@ -45,6 +46,8 @@ async def put_settings(body: SecurityIn, user: CurrentUser, session: Session) ->
     try:
         if body.access is not None:
             policy = {**policy, "access": {**access_of(policy), **checked_access(body.access)}}
+        if body.urlsAfterWarning is not None:
+            policy = {**policy, "urlsAfterWarning": checked_urls(body.urlsAfterWarning)}
     except InvalidPolicy as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     after = _out(policy)

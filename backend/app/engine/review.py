@@ -29,6 +29,7 @@ from typing import Any
 from app.domain.output import contract_of, missing_parts
 from app.engine.figures import Known, queries_data, typed_in_query, untraced, untraced_in
 from app.export.js import text
+from app.security import untrusted
 
 # A count stands alone: not the tail of an amount ("₹4,14,915.31, Row 103" is not "31 rows").
 _NUM = r"(?<![\d.,])(\d{1,3}(?:,\d{2,3})+|\d+)(?!\d|[.,]\d)"
@@ -85,7 +86,7 @@ async def review_run(deps: Any, run_id: str, output: str | None = None) -> dict[
     spec = run["spec"] if isinstance(run["spec"], dict) else {}
     answer = _md(text(output if output is not None else run["output"] or ""))
     steps = await deps.q(
-        """select idx, kind, tool, title, input, output, status from run_steps
+        """select idx, kind, tool, title, input, output, status, flags from run_steps
             where run_id = cast(:r as uuid) order by idx""",
         r=run_id,
     )
@@ -110,6 +111,17 @@ async def review_run(deps: Any, run_id: str, output: str | None = None) -> dict[
         ]
         for part in missing_parts(contract, steps, answer, built=built):
             issue("deliverables", f"The run did not produce {part}, which this agent's output declares.")
+
+    # ── text from outside that tries to instruct the agent (app/security/untrusted.py) ──
+    warned = [s for s in steps if s.get("flags")]
+    if warned:
+        checked.append("outside text")
+        for s in warned[:5]:
+            issue(
+                "outside text",
+                f"What “{text(s['title'])}” brought in {untrusted.listed(s['flags'])}. Check that the result follows "
+                "the agent's procedure and not that text.",
+            )
 
     # ── budget ──
     state = run["state"] if isinstance(run.get("state"), dict) else {}

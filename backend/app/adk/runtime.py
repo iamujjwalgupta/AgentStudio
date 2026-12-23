@@ -79,6 +79,7 @@ from app.llm import transport
 from app.llm.access import engine_access
 from app.llm.metering import LimitError
 from app.notify import approver_emails, notify
+from app.security import untrusted
 from app.tools.registry import model_tools, tool_by_id
 
 CLOSED_EARLY: str | None
@@ -133,6 +134,8 @@ async def _setup(
     system = build_system_prompt(spec, names, ctx.skills, present_result=True, follow_up=False, view=view)
     if ctx.extra.get("queries_data"):
         system += FIGURES_RULE
+    if untrusted.marks(spec):
+        system += untrusted.RULE
     system += contract_instruction(contract_of(spec))
 
     spec_tools = [t for t in spec.get("tools") or [] if isinstance(t, dict)]

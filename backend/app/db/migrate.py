@@ -65,6 +65,7 @@ AFTER_BASELINE: Schema = {
         "action_key": {"type": "text", "nullable": "YES"},  # 0010
     },
     "deliverables": {"action_key": {"type": "text", "nullable": "YES"}},  # 0010
+    "run_steps": {"flags": {"type": "jsonb", "nullable": "YES"}},  # 0016
     "usage_events": {"replayed": {"type": "boolean", "nullable": "NO"}},  # 0005
     "adk_sessions": {  # 0006
         "id": {"type": "text", "nullable": "NO"},

@@ -234,6 +234,8 @@ export type Approval = {
   payload: unknown;
   /** What it would do, worked out by the platform from the data (held database changes). */
   impact?: Impact | null;
+  /** Text from outside the run had read before asking that tries to instruct the agent. */
+  warnings?: { title: string; flags: string[] }[] | null;
   /** "outcome_check": a run stopped mid-action asks whether it happened (answered, never approved). */
   kind?: ApprovalKind;
   status: "pending" | "approved" | "rejected";
@@ -606,6 +608,8 @@ export type RunStep = {
   output: any;
   status: string;
   duration_ms: number;
+  /** What was noticed in the text it brought in, in words; null when nothing was. */
+  flags?: string[] | null;
 };
 
 /** A held action on a run's page: the approval row, with who may decide it. */

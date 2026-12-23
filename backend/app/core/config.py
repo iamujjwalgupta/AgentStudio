@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     # caller and is not believed.
     trusted_proxy_hops: int = Field(default=1, ge=0)
 
+    # Text an agent reads from outside (pages, files, databases, APIs, outside agents) is marked as
+    # data the model must not obey (app/security/untrusted.py). On by default; off, the model is
+    # told exactly what it was told before, which the recorded evaluations of this repository need.
+    # Runs already started keep what they started with.
+    mark_untrusted_output: bool = True
+
     # LLM tracing (Langfuse Cloud by default). Off unless both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None

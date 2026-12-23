@@ -31,6 +31,7 @@ from app.engine.actions import ActionUncertain, NotYet, is_logged, perform
 from app.engine.context import Deps, ToolContext, message_of
 from app.engine.figures import queries_data, refusal, run_known, untraced
 from app.engine.guardrails import dlp_options, mask_pii
+from app.engine.protection import protected
 from app.engine.review import review_run
 from app.engine.run_input import effective_gate, raised_by_floor
 from app.engine.runtime_choice import CLASSIC, runtime_of, runtime_problem
@@ -44,6 +45,7 @@ from app.llm.step import model_step
 from app.notify import approver_emails, notify
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.sandbox.js import len16, rx
+from app.security import untrusted
 from app.security.limits import check_rate_limit
 from app.tools.call_class import call_class
 from app.tools.registry import model_tools, tool_by_id
@@ -265,13 +267,25 @@ def safe_trim_tool_output(out: Any, max_chars: int = 20000) -> str:
     )
 
 
-def told_of(spec: dict[str, Any], approved: bool = False) -> Callable[[Any], str]:
+def told_of(spec: dict[str, Any], approved: bool = False, tool: Any = None) -> Callable[[Any], str]:
     """What the model is told of an action's output: trimmed to size and masked; an approved
     action's output whole (up to 60,000 characters), and masked too when the agent masks
-    personal data. The same on both runtimes."""
-    if approved:
-        return lambda out: apply_dlp(slice16(stringify(out), 60000), spec)
-    return lambda out: apply_dlp(safe_trim_tool_output(out), spec)
+    personal data. With `tool`, marked as data when that action brings text in from outside
+    (app/security/untrusted.py). The same on both runtimes."""
+    mark = tool is not None and tool not in untrusted.UNMARKED and untrusted.marks(spec)
+
+    def told(out: Any) -> str:
+        said = apply_dlp(slice16(stringify(out), 60000) if approved else safe_trim_tool_output(out), spec)
+        return untrusted.wrap(tool, said) if mark else said
+
+    return told
+
+
+def told_error(spec: dict[str, Any], tool: Any, msg: str) -> str:
+    """What the model is told of an action's failure: the platform's own words, unless they carry
+    something from outside (a page's error message) that reads like instructions."""
+    flagged = tool not in untrusted.UNMARKED and untrusted.marks(spec) and untrusted.signals(tool, msg)
+    return untrusted.wrap(tool, msg) if flagged else msg
 
 
 def _json_or_null(v: Any) -> str | None:
@@ -282,9 +296,10 @@ def _json_or_null(v: Any) -> str | None:
 async def add_step(deps: Deps, run_id: str, **s: Any) -> None:
     """Records a step at the next index."""
     await deps.q(
-        """insert into run_steps (run_id, idx, kind, tool, title, input, output, status, duration_ms)
+        """insert into run_steps (run_id, idx, kind, tool, title, input, output, status, duration_ms, flags)
            values (cast(:r as uuid), (select coalesce(max(idx), -1) + 1 from run_steps where run_id = cast(:r as uuid)),
-                   :kind, :tool, :title, cast(:input as jsonb), cast(:output as jsonb), :status, :ms)""",
+                   :kind, :tool, :title, cast(:input as jsonb), cast(:output as jsonb), :status, :ms,
+                   cast(:flags as jsonb))""",
         r=run_id,
         kind=s["kind"],
         tool=s.get("tool"),
@@ -293,6 +308,8 @@ async def add_step(deps: Deps, run_id: str, **s: Any) -> None:
         output=_json_or_null(s.get("output")),
         status=s.get("status") or "ok",
         ms=int(s.get("duration_ms") or 0),
+        # What was noticed in the text it brought in (app/security/untrusted.py), if anything.
+        flags=_json_or_null(s.get("flags") or None),
     )
 
 
@@ -713,7 +730,7 @@ async def _carry_out_decided(
                     call_id=text(a["tool_use_id"]),
                     args=a["payload"],
                     execute=_runner(d, a["payload"], ctx),
-                    told_of=told_of(spec, approved=True),
+                    told_of=told_of(spec, approved=True, tool=a["tool"]),
                     redact=lambda s: apply_dlp(s, spec),
                     # What a person approved names the records it changes.
                     hint_args=_with_impact(a["payload"], a["impact"]),
@@ -724,7 +741,7 @@ async def _carry_out_decided(
                 out, content, from_log = done.result, done.told or CONFIRMED_DONE, done.from_log
             else:
                 out = await d.run(a["payload"], ctx)
-                content = told_of(spec, approved=True)(out)
+                content = told_of(spec, approved=True, tool=a["tool"])(out)
         finally:
             ctx.extra.pop("approved_impact", None)
         results.append({"type": "tool_result", "tool_use_id": a["tool_use_id"], "content": content})
@@ -736,13 +753,20 @@ async def _carry_out_decided(
             title=f"{label} — {ALREADY_DONE}" if from_log else f"{label} — approved and executed",
             input=a["payload"],
             output={"recorded": content} if from_log else out,
+            flags=untrusted.signals(a["tool"], content),
             duration_ms=_ms(ts),
         )
     except (ActionUncertain, NotYet):
         raise
     except Exception as e:  # noqa: BLE001
+        msg = message_of(e)
         results.append(
-            {"type": "tool_result", "tool_use_id": a["tool_use_id"], "is_error": True, "content": message_of(e)}
+            {
+                "type": "tool_result",
+                "tool_use_id": a["tool_use_id"],
+                "is_error": True,
+                "content": told_error(spec, a["tool"], msg),
+            }
         )
         await add_step(
             deps,
@@ -751,8 +775,9 @@ async def _carry_out_decided(
             tool=a["tool"],
             title=f"{label if label else 'undefined'} — failed",
             input=a["payload"],
-            output={"error": message_of(e)},
+            output={"error": msg},
             status="error",
+            flags=untrusted.signals(a["tool"], msg),
         )
 
 
@@ -790,6 +815,7 @@ async def start_run(
     the evaluation's, are not counted against the agent's rate limit, and are never carried
     on by recovery."""
     evaluation = evals.current()
+    spec = await protected(deps, org_id, spec)
     g = _guardrails(spec)
     limited = truthy(g.get("rateLimitRpm")) or truthy(g.get("rateLimitTpm"))
     if limited and not rate_counted and evaluation is None:
@@ -913,7 +939,7 @@ async def load_context(
         agent_id=agent_id,
         # An agent that can query data states only figures its data produced: the
         # dashboard, files it writes and its final answer are checked (app/engine/figures.py).
-        extra={"queries_data": queries_data(spec)},
+        extra={"queries_data": queries_data(spec), "protection": spec.get("protection") or {}},
     )
 
 
@@ -1072,6 +1098,8 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         )
         if ctx.extra.get("queries_data"):
             system += FIGURES_RULE
+        if untrusted.marks(spec):
+            system += untrusted.RULE
         # What its runs must hand back (app/domain/output.py).
         contract = contract_of(spec)
         system += contract_instruction(contract)
@@ -1219,14 +1247,23 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 if verdict.approval:
                     await add_step(deps, run_id, **verdict.approval)
                 if verdict.answered:
+                    said = verdict.text if verdict.error else told_of(spec, tool=name)(verdict.text)
                     if verdict.step:
-                        await add_step(deps, run_id, kind="tool", tool=name, input=use.get("input"), **verdict.step)
+                        await add_step(
+                            deps,
+                            run_id,
+                            kind="tool",
+                            tool=name,
+                            input=use.get("input"),
+                            flags=untrusted.signals(name, said),
+                            **verdict.step,
+                        )
                     results.append(
                         {
                             "type": "tool_result",
                             "tool_use_id": use.get("id"),
                             **({"is_error": True} if verdict.error else {}),
-                            "content": verdict.text if verdict.error else told_of(spec)(verdict.text),
+                            "content": said,
                         }
                     )
                     continue
@@ -1350,7 +1387,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                         call_id=text(use.get("id")),
                         args=use.get("input"),
                         execute=_runner(d, use.get("input"), ctx),
-                        told_of=told_of(spec),
+                        told_of=told_of(spec, tool=name),
                         redact=lambda s: apply_dlp(s, spec),
                         klass=call_class(text(name), use.get("input"), ctx),
                     )
@@ -1359,7 +1396,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     out, content, from_log = done.result, done.told or CONFIRMED_DONE, done.from_log
                 else:
                     out = await d.run(use.get("input"), ctx)
-                    content = told_of(spec)(out)
+                    content = told_of(spec, tool=name)(out)
                 results.append({"type": "tool_result", "tool_use_id": use.get("id"), "content": content})
                 await add_step(
                     deps,
@@ -1370,6 +1407,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     input=use.get("input"),
                     output={"recorded": content} if from_log else out,
                     duration_ms=_ms(ts),
+                    flags=untrusted.signals(name, content),
                 )
             except ActionUncertain as e:
                 # It may have happened, and cannot safely be repeated: a person is asked, or
@@ -1383,17 +1421,18 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                 signature = f"{name}\u0000{stringify(use.get('input'))}\u0000{msg}"
                 same_failures = same_failures + 1 if signature == last_failure else 1
                 last_failure = signature
+                said = told_error(spec, name, msg)
                 results.append(
                     {
                         "type": "tool_result",
                         "tool_use_id": use.get("id"),
                         "is_error": True,
                         "content": (
-                            f"{msg}\n\nThis is exactly the call that already failed {same_failures} times. Do "
+                            f"{said}\n\nThis is exactly the call that already failed {same_failures} times. Do "
                             "not send it again: write it differently (simplify it, or split the work into "
                             "smaller saved steps), or move on without it."
                             if same_failures >= 2
-                            else msg
+                            else said
                         ),
                     }
                 )
@@ -1407,6 +1446,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
                     output={"error": msg},
                     status="error",
                     duration_ms=_ms(ts),
+                    flags=untrusted.signals(name, msg),
                 )
                 if same_failures >= 4:
                     await finish(

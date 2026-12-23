@@ -60,6 +60,7 @@ def tool_row(name: str, args: Any, response: dict[str, Any]) -> dict[str, Any]:
         # A rehearsal's action is "skipped", as classic records it.
         "status": (step.get("status") or "ok") if ok else "error",
         "duration_ms": step.get("ms") or 0,
+        **({"flags": step["flags"]} if step.get("flags") else {}),
     }
 
 

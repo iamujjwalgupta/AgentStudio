@@ -127,6 +127,25 @@ secrets sealed with older keys: keep a retired key for as long as you keep backu
 `AUTH_SECRET` can be replaced once no secret is sealed with it (step 4 lists it as `auth-secret`).
 That signs everyone out.
 
+## Text from outside (prompt injection)
+
+What an agent reads (pages, files, databases, APIs, outside agents) is treated as data, on both
+runtimes (`app/security/untrusted.py`):
+
+- It reaches the model marked as data it must not obey. `MARK_UNTRUSTED_OUTPUT=false` switches
+  that off for new runs; evaluations recorded with it on or off are out of date after a change.
+- Wording that reads like instructions to an AI is noted on the step, put in the run's review and
+  shown to whoever approves the run's next action. It is a hint: a clever attack can be worded
+  around it, which is why medium and high risk actions always wait for a person.
+- After such text, the run opens only web addresses it was given, so it cannot carry data out in
+  one it makes up. A workspace's admins can switch this off (`urlsAfterWarning`).
+
+A read-only query may not call functions that act outside it (`app/tools/sql_safety.py`). Give
+agents a database user that may only read: that is the protection that holds.
+
+A **live evaluation** simulates every action that changes something outside. Its reads are real,
+so it opens only web addresses it was given, and calls no database function that may have effects.
+
 ## Checks (what CI runs)
 
 ```bash

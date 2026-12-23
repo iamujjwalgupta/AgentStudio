@@ -72,6 +72,10 @@ async def list_approvals(
                     f"""select ap.id::text, ap.run_id::text, ap.org_id::text, ap.tool, ap.tool_use_id, ap.payload,
                                ap.impact, ap.status, ap.comment, ap.decided_by::text, ap.decided_at, ap.created_at,
                                ap.self_approved, ap.kind, r.agent_id::text, r.started_by::text, r.parent_run_id::text,
+                               -- Text from outside the run read before asking that tries to instruct the agent.
+                               (select jsonb_agg(jsonb_build_object('title', w.title, 'flags', w.flags) order by w.idx)
+                                  from run_steps w where w.run_id in (ap.run_id, r.parent_run_id)
+                                   and w.flags is not null and w.created_at <= ap.created_at) as warnings,
                                a.name as agent_name, left(r.input, 1200) as run_input, r.status as run_status,
                                us.name as started_by_name, ud.name as decided_by_name, pa.name as parent_agent_name
                           from approvals ap

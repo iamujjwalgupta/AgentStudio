@@ -344,3 +344,10 @@ test("a finished run can become an evaluation case; an evaluation's own run says
   expect(screen.getByRole("link", { name: "Back to the evaluations" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Save as evaluation case" })).toBeNull();
 });
+
+test("a step that brought in text trying to instruct the agent says so", async () => {
+  const steps = RUN.steps.map((s) => (s.id === "s2" ? { ...s, flags: ["contains hidden characters"] } : s));
+  fakeApi({ extra: { "GET /api/runs/r1": () => ({ body: { ...RUN, steps } }) } });
+  renderApp("/runs/r1");
+  expect(await screen.findByText("Reads like instructions to the agent: contains hidden characters. It was treated as data.")).toBeTruthy();
+});

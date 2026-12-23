@@ -12,6 +12,10 @@ ACCESS_AREAS = ("connections", "apps")
 ACCESS_LEVELS = ("admins", "builders")
 DEFAULT_ACCESS = {"connections": "admins", "apps": "admins"}
 
+# After a run has read text that tries to give the agent instructions (app/security/untrusted.py):
+# "given" opens only web addresses the run was given; "any" lets the agent open what it likes.
+URL_RULES = ("given", "any")
+
 
 class InvalidPolicy(ValueError):
     """What is wrong with a policy, in words for the admin saving it."""
@@ -21,6 +25,17 @@ def access_of(policy: Any) -> dict[str, str]:
     given = policy.get("access") if isinstance(policy, dict) else None
     given = given if isinstance(given, dict) else {}
     return {a: given[a] if given.get(a) in ACCESS_LEVELS else DEFAULT_ACCESS[a] for a in ACCESS_AREAS}
+
+
+def urls_of(policy: Any) -> str:
+    given = policy.get("urlsAfterWarning") if isinstance(policy, dict) else None
+    return given if given in URL_RULES else URL_RULES[0]
+
+
+def checked_urls(given: Any) -> str:
+    if given not in URL_RULES:
+        raise InvalidPolicy("Choose which addresses a warned run may open: given, or any.")
+    return str(given)
 
 
 def may_manage(area: str, *, is_admin: bool, role: str, policy: Any) -> bool:

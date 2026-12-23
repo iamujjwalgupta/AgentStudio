@@ -133,7 +133,12 @@ async def test_a_recorded_case_replays_to_the_same_run(pair: tuple[Case, str, st
     expected = json.loads(case.expected(recorded).read_text(encoding="utf-8"))
     shutil.copyfile(case.cassette(recorded), replaying / "cassettes" / "pending" / f"{case.id}-{recorded}.json")
     settings = make_settings(
-        database_url=TEST_DATABASE_URL, adk_runtime_enabled=True, storage_dir=str(replaying / "storage")
+        database_url=TEST_DATABASE_URL,
+        adk_runtime_enabled=True,
+        storage_dir=str(replaying / "storage"),
+        # The cassettes were recorded before text from outside was marked as data, and paid for:
+        # what marking changes is tested in test_untrusted_text.py, on both runtimes.
+        mark_untrusted_output=False,
     )
     engine = create_async_engine(TEST_DATABASE_URL)  # type: ignore[arg-type]
     try:

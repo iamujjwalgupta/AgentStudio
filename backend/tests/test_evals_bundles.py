@@ -32,7 +32,11 @@ async def replay(seed: Seed, tmp_path: Path, exported: dict[str, Any], runtime: 
     user = {"id": person["id"], "name": "Gate", "org_id": person["org"]}
     async with httpx.AsyncClient(transport=httpx.MockTransport(_refuse)) as http:
         settings = make_settings(
-            adk_runtime_enabled=True, allow_private_model_urls=True, storage_dir=str(tmp_path / "storage")
+            adk_runtime_enabled=True,
+            allow_private_model_urls=True,
+            storage_dir=str(tmp_path / "storage"),
+            # As when it was recorded: marked text is asked about differently.
+            mark_untrusted_output=exported.get("marks", False),
         )
         deps = Deps(async_sessionmaker(seed.engine, expire_on_commit=False), http, settings)
         agent, _case = await bundle.load(deps, user, exported)

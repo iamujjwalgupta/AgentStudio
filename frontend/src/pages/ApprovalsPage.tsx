@@ -6,6 +6,7 @@ import { useCurrentUser } from "@/app/RequireAuth";
 import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
 import { AlertIcon, BookIcon, CheckIcon, ClockIcon, CrossIcon, ShieldIcon } from "@/components/icons";
 import { OutcomeCheckCard, checkTitle, decisionLabel, isOutcomeCheck, isWithdrawn } from "@/components/OutcomeCheck";
+import { OutsideTextWarning } from "@/components/OutsideTextWarning";
 import { Pagination } from "@/components/Pagination";
 import SkillFromCorrectionModal, { type CorrectionModalContext } from "@/components/SkillFromCorrectionModal";
 import { SkillDownloadRequests } from "@/components/SkillDownloadRequests";
@@ -327,6 +328,7 @@ export function ApprovalsPage() {
 
                 <div className="apx-block">
                   <span className="apx-label">What would happen if you approve</span>
+                  <OutsideTextWarning warnings={current.warnings} />
                   <div className="apx-preview">
                     <ApprovalImpact tool={current.tool} payload={current.payload} impact={current.impact} toolLabel={current.tool_label} />
                   </div>

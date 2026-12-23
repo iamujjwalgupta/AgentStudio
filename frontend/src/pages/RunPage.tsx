@@ -6,6 +6,7 @@ import { runKey, useCancelRun, useDecideApproval, useRun } from "@/api/queries";
 import { ApprovalImpact, approvalTitle } from "@/components/ApprovalImpact";
 import { OutcomeCheckCard, checkTitle, decisionLabel, isOutcomeCheck, isWithdrawn } from "@/components/OutcomeCheck";
 import { DeliverableView } from "@/components/deliverable/DeliverableView";
+import { OutsideTextWarning } from "@/components/OutsideTextWarning";
 import { ResultSummary } from "@/components/ResultSummary";
 import { RunFiles } from "@/components/RunFiles";
 import { declaredExt } from "@/lib/builder/output";
@@ -446,6 +447,7 @@ export function RunPage() {
                     <h2>{approvalTitle(a)}</h2>
                   </div>
                 </div>
+                <OutsideTextWarning warnings={steps.filter((s) => s.flags?.length).map((s) => ({ title: s.title, flags: s.flags! }))} />
                 <div className="apx-preview">
                   <ApprovalImpact tool={a.tool} payload={a.payload} impact={a.impact} toolLabel={a.tool_label} />
                 </div>
@@ -557,6 +559,9 @@ export function RunPage() {
                         {text && <div className={`rv-thought ${long && !expanded ? "clamp" : ""}`}>{text}</div>}
                         {st.kind !== "model" && isErr && st.output?.error && (
                           <div className="rv-err">{String(st.output.error)}</div>
+                        )}
+                        {!!st.flags?.length && (
+                          <div className="rv-err">Reads like instructions to the agent: {st.flags.join(", ")}. It was treated as data.</div>
                         )}
                         {st.kind === "tool" && !isErr && st.input && <Fields obj={st.input} />}
                         {(long || (st.kind !== "model" && (st.input || st.output))) && (

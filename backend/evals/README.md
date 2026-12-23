@@ -77,6 +77,11 @@ agents that take files cannot be exported yet.
 
 ## Cassette policy
 
+- **Text from outside is not marked here.** Since Workstream D the platform marks what an agent
+  reads as data (`MARK_UNTRUSTED_OUTPUT`, `app/security/untrusted.py`), which changes what the
+  model is asked. These cassettes were recorded before and paid for, so the harness records and
+  replays with marking off; `tests/test_untrusted_text.py` and `tests/test_evals_platform.py`
+  cover it on, on both runtimes. A bundle says which it was recorded with (`marks`).
 - **Committed:** a cassette holds the provider's replies and, per request, only a digest, its
   canonical digest and a redacted summary: no prompt text, no file contents. Replies may hold
   figures from the eval data, which is synthetic. **Never record a run on real data here.**

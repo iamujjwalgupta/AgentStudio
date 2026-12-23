@@ -24,6 +24,7 @@ from app.llm.access import engine_access
 from app.llm.metering import Meter, assert_within_limits, record_usage
 from app.llm.step import model_step
 from app.sandbox.js import JsonError, json_parse
+from app.security import untrusted
 from app.security.ssrf import assert_safe_url
 from app.tools.actions_outbound import safe_fetch
 
@@ -320,6 +321,20 @@ async def _finish(deps: Deps, run_id: str, status: str, output: Any, error: Any,
     await finish(deps, run_id, status, output, error, u, announce=False)
 
 
+def _brought(run: dict[str, Any], w: dict[str, Any], res: dict[str, Any], key: str = "deliverable") -> Any:
+    """A worker's answer (or its error) as the team passes it on: an outside agent's is marked
+    as data; a workspace agent's is as it was, since it may be the plan the next one follows."""
+    said = res.get(key)
+    if not (_is_external(w) and truthy(said) and untrusted.marks(run["spec"])):
+        return said
+    return untrusted.wrap(f"agent {text(w.get('name'))}", text(said))
+
+
+def _flags(res: dict[str, Any]) -> list[str]:
+    said = "\n".join(text(res[k]) for k in ("deliverable", "error") if truthy(res.get(k)))
+    return untrusted.signals("agent", said)
+
+
 def _outcome(res: dict[str, Any], *keys: str) -> dict[str, Any]:
     """A worker's outcome as a step records it: a part the worker did not give is left out."""
     return {k: res.get(k, UNDEFINED) for k in keys}
@@ -419,6 +434,7 @@ async def _parallel(
             output=_outcome(res, "status", "deliverable", "error", "metadata"),
             status="ok" if res.get("status") == "completed" else "error",
             duration_ms=_ms(t0),
+            flags=_flags(res),
         )
         return res
 
@@ -429,9 +445,10 @@ async def _parallel(
         if isinstance(s, BaseException):
             findings.append(f"{head}[Execution Error: {message_of(s)}]")
         elif s.get("status") == "completed" and truthy(s.get("deliverable")):
-            findings.append(f"{head}{text(s['deliverable'])}")
+            findings.append(f"{head}{text(_brought(run, w, s))}")
         else:
-            findings.append(f"{head}[Failed/Incomplete: {text(s.get('error') or 'No deliverable returned')}]")
+            why = text(_brought(run, w, s, "error") or "No deliverable returned")
+            findings.append(f"{head}[Failed/Incomplete: {why}]")
 
     joined = "\n\n---\n\n".join(findings)
     prompt = f"""You are "{supervisor}", the Lead Supervisor Coordinator in Agent Studio.
@@ -450,7 +467,8 @@ Highlight key consensus findings, address discrepancies if any, and deliver the 
         deps,
         access,
         run,
-        "You consolidate the work of specialist agents into one deliverable.",
+        "You consolidate the work of specialist agents into one deliverable."
+        + (untrusted.RULE if untrusted.marks(run["spec"]) and any(map(_is_external, workers)) else ""),
         [{"role": "user", "content": prompt}],
         [],
         4000,
@@ -488,6 +506,7 @@ async def _sequential(
         status="ok",
     )
     current: Any = run["input"]
+    told: Any = current  # as the next stage reads it
     for i, w in enumerate(workers):
         if i == 0:
             prompt = f"{text(w['taskPrompt'])}\n\nTask:\n{text(current)}" if truthy(w.get("taskPrompt")) else current
@@ -501,7 +520,7 @@ async def _sequential(
                     "--- ORIGINAL OBJECTIVE ---",
                     text(run["input"]),
                     "--- PREVIOUS STAGE DELIVERABLE ---",
-                    text(current),
+                    text(told),
                     "Perform your designated stage operations and output your enhanced deliverable:",
                 )
                 if p
@@ -522,9 +541,10 @@ async def _sequential(
             },
             status="ok" if res.get("status") == "completed" else "error",
             duration_ms=_ms(t0),
+            flags=_flags(res),
         )
         if res.get("status") == "completed" and truthy(res.get("deliverable")):
-            current = res["deliverable"]
+            current, told = res["deliverable"], _brought(run, w, res)
         else:
             await _finish(
                 deps,
@@ -580,6 +600,8 @@ async def _router(
             "deliverable as the final message.",
         ]
     )
+    if untrusted.marks(run["spec"]) and any(map(_is_external, workers)):
+        system += untrusted.RULE
     names = ", ".join(f'"{text(w.get("name"))}"' for w in workers)
     tools = [
         {
@@ -675,13 +697,15 @@ async def _router(
                 },
                 status="ok" if got.get("status") == "completed" else "error",
                 duration_ms=_ms(t0),
+                flags=_flags(got),
             )
             results.append(
                 {
                     "type": "tool_result",
                     "tool_use_id": call.get("id"),
-                    "content": got.get("deliverable")
-                    or f"Worker status: {text(got.get('status'))}. Error: {text(got.get('error') or 'none')}",
+                    "content": _brought(run, matched, got)
+                    or f"Worker status: {text(got.get('status'))}. "
+                    f"Error: {text(_brought(run, matched, got, 'error') or 'none')}",
                 }
             )
         messages.append({"role": "user", "content": results})

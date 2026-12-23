@@ -305,3 +305,10 @@ test("a held database change leads with what it does to which records; the SQL i
   expect(tech.open).toBe(false);
   expect(within(tech).getByText(/update invoices set payment_hold = true/)).toBeTruthy();
 });
+
+test("text that tried to instruct the agent is said before what approving would do", async () => {
+  const warnings = [{ title: "Fetch a web page", flags: ["asks the reader to ignore its instructions"] }];
+  fakeApi({ extra: withDecisions(approvalsApi([approval({ warnings })])) });
+  renderApp("/approvals");
+  expect((await screen.findByRole("alert")).textContent).toContain("“Fetch a web page” asks the reader to ignore its instructions");
+});

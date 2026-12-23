@@ -325,7 +325,8 @@ async def test_an_ordinary_run_beside_an_evaluation_is_an_ordinary_run(ev):
 @pytest.mark.parametrize("made_on, replayed_on", [("classic", "adk"), ("adk", "classic"), ("classic", "classic")])
 async def test_a_live_run_is_replayed_at_no_cost_on_either_runtime(ev, made_on, replayed_on):
     agent = await ev["agent"](agent_spec("fetch_url", "write_file", "send_email"))
-    await ev["case"](agent, [{"type": "uses_tool", "tool": "fetch_url"}, {"type": "produces_file", "contains": "note"}])
+    checks = [{"type": "uses_tool", "tool": "fetch_url"}, {"type": "produces_file", "contains": "note"}]
+    await ev["case"](agent, checks, message="The rate is at https://example.com/rate.")
     ev["world"].answer = httpx.Response(200, text="Rate is 7 today.", headers={"content-type": "text/plain"})
     replies = [
         call(("fetch_url", {"url": "https://example.com/rate"})),

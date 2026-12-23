@@ -97,7 +97,9 @@ async def test_a_team_working_in_parallel(api, seed, monkeypatch):
     # One result written from all of theirs, in the order the workers are listed.
     synthesis = next(s for s in sent if "SPECIALIST FINDINGS" in json.dumps(s["body"]))
     prompt = synthesis["body"]["contents"][-1]["parts"][0]["text"]
-    assert prompt.index("Vendors (Checks vendors)\nVendors clean.") < prompt.index("Rates (FX)\nUSD/INR 83.2")
+    # The outside agent's answer is marked as data; the workspace's own agent's is as it was.
+    rates = prompt.index('Rates (FX)\n<untrusted-data source="agent Rates"')
+    assert prompt.index("Vendors (Checks vendors)\nVendors clean.") < rates < prompt.index("\nUSD/INR 83.2\n")
     assert 'Ghost (Nothing)\n[Failed/Incomplete: Worker "Ghost" is missing a valid agentId' in prompt
     a2a = next(s for s in sent if "example.com" in s["url"])
     assert a2a["headers"]["x-a2a-performative"] == "REQUEST" and a2a["body"]["payload"]["goal"].startswith(

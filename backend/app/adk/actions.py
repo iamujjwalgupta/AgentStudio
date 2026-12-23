@@ -30,9 +30,11 @@ from app.engine.orchestrator import (
     _runner,
     _with_impact,
     apply_dlp,
+    told_error,
 )
 from app.engine.orchestrator import told_of as orchestrator_told_of
 from app.export.js import stringify
+from app.security import untrusted
 from app.tools.call_class import call_class
 from app.tools.registry import ToolDef
 
@@ -80,13 +82,14 @@ async def carry_out(
     else:
         try:
             out = await d.run(args, r.ctx)
+            told = told_of(r, approval, d.id)(out)
             response = {
                 "result": out,
-                "_told": told_of(r, approval)(out),
-                "_step": {"title": title, "ms": _ms(t0), "status": "ok"},
+                "_told": told,
+                "_step": {"title": title, "ms": _ms(t0), "status": "ok", **flagged(d.id, told)},
             }
         except Exception as e:  # noqa: BLE001 - the model is told
-            response = _failed(d, approval, message_of(e), t0)
+            response = _failed(r, d, approval, message_of(e), t0)
     return response
 
 
@@ -103,7 +106,7 @@ async def _logged(
             call_id=call_id,
             args=args,
             execute=_runner(d, args, r.ctx),
-            told_of=told_of(r, approval),
+            told_of=told_of(r, approval, d.id),
             redact=lambda s: apply_dlp(s, r.spec),
             # What a person approved names the records it changes.
             hint_args=_with_impact(args, approval.get("impact")) if approval else None,
@@ -114,7 +117,7 @@ async def _logged(
     except NotYet:
         raise PutDown from None
     if done.error is not None:
-        return _failed(d, approval, done.error, t0)
+        return _failed(r, d, approval, done.error, t0)
     if done.from_log:
         told = done.told or CONFIRMED_DONE
         return {
@@ -126,27 +129,40 @@ async def _logged(
                 "status": "ok",
                 "input": args,
                 "output": {"recorded": told},
+                **flagged(d.id, told),
             },
         }
+    told = done.told or CONFIRMED_DONE
     return {
         "result": done.result,
-        "_told": done.told or CONFIRMED_DONE,
-        "_step": {"title": title, "ms": _ms(t0), "status": "ok"},
+        "_told": told,
+        "_step": {"title": title, "ms": _ms(t0), "status": "ok", **flagged(d.id, told)},
     }
 
 
-def told_of(r: AdkRun, approval: dict[str, Any] | None) -> Any:
+def flagged(tool: str, body: str) -> dict[str, Any]:
+    """What was noticed in the text an action brought in, for its step (as classic records it)."""
+    found = untrusted.signals(tool, body)
+    return {"flags": found} if found else {}
+
+
+def told_of(r: AdkRun, approval: dict[str, Any] | None, tool: str) -> Any:
     """What the model is told of an action's output, as classic tells it (orchestrator.told_of).
     Fixed when the call is answered and kept with the response ("_told"): the session store
     (jsonb) does not keep a result's key order, so the text is never made again from it."""
-    return orchestrator_told_of(r.spec, approved=approval is not None)
+    return orchestrator_told_of(r.spec, approved=approval is not None, tool=tool)
 
 
-def _failed(d: ToolDef, approval: dict[str, Any] | None, msg: str, t0: float) -> dict[str, Any]:
+def _failed(r: AdkRun, d: ToolDef, approval: dict[str, Any] | None, msg: str, t0: float) -> dict[str, Any]:
     return {
-        "error": msg,
+        "error": told_error(r.spec, d.id, msg),
         "_message": msg,
-        "_step": {"title": f"{d.label} — failed" if approval else d.label, "ms": _ms(t0), "status": "error"},
+        "_step": {
+            "title": f"{d.label} — failed" if approval else d.label,
+            "ms": _ms(t0),
+            "status": "error",
+            **flagged(d.id, msg),
+        },
     }
 
 

@@ -160,7 +160,11 @@ async def record(
     engine = create_async_engine(TEST_DATABASE_URL)
     with tempfile.TemporaryDirectory() as tmp:
         settings = make_settings(
-            database_url=TEST_DATABASE_URL, adk_runtime_enabled=True, storage_dir=str(Path(tmp) / "storage")
+            database_url=TEST_DATABASE_URL,
+            adk_runtime_enabled=True,
+            storage_dir=str(Path(tmp) / "storage"),
+            # As every cassette here was recorded and is replayed (evals/README.md).
+            mark_untrusted_output=False,
         )
         os.environ.update({"MODEL_MODE": "record", "MODEL_CASSETTES": str(Path(tmp) / "cassettes")})
         try:

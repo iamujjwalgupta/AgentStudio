@@ -58,6 +58,9 @@ async def export(deps: Deps, org_id: str, agent: dict[str, Any], case_id: Any, v
         "connections": connections,
         "skills": [{k: s[k] for k in ("id", "name", "label", "description", "instructions")} for s in skills],
         "recording": recording,
+        # Whether its model was told text from outside as marked data; a bundle that does not say
+        # was recorded before that existed (app/security/untrusted.py).
+        "marks": deps.settings.mark_untrusted_output,
     }
     return json.loads(_swap(stringify(body) or "{}", renamed))
 
