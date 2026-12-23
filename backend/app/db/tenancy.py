@@ -117,7 +117,8 @@ ROWS: dict[str, str] = {
         (
             "action_log", "agent_eval_runs", "agent_eval_suites", "agents", "api_keys", "approvals", "apps",
             "audit_events", "chats", "connections", "deliverables", "documents", "eval_batches", "eval_cases",
-            "invitations", "memberships", "notifications", "runs", "security_policies",
+            "invitations", "mcp_tools", "memberships", "notifications", "oauth_clients", "oauth_states",
+            "oauth_tokens", "runs", "security_policies",
             "skill_blobs", "skill_download_requests", "skill_versions", "skills", "usage_alerts", "usage_events",
             "usage_limits", "workspace_hidden_apps",
         ),
@@ -167,6 +168,10 @@ REFERENCES: dict[str, str] = {
     "join agents a on a.id = b.agent_id where b.org_id <> a.org_id",
     "versions of another workspace's skill": "select v.id from skill_versions v join skills k on k.id = v.skill_id "
     "where v.org_id <> k.org_id",
+    "tools of another workspace's MCP server": "select t.id from mcp_tools t "
+    "join connections c on c.id = t.connection_id where t.org_id <> c.org_id",
+    "sign-ins to another workspace's MCP server": "select t.id from oauth_tokens t "
+    "join connections c on c.id = t.connection_id where t.org_id <> c.org_id",
     "agents using another workspace's connection": "select a.id from agents a cross join lateral "
     "jsonb_array_elements(case jsonb_typeof(a.draft_spec -> 'sources') when 'array' then a.draft_spec -> 'sources' "
     "else '[]'::jsonb end) s join connections c on c.id::text = s ->> 'connectionId' where c.org_id <> a.org_id",

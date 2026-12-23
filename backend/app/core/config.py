@@ -113,6 +113,17 @@ class Settings(BaseSettings):
     # ADK run starts, no paused one resumes). docs/adr/evidence/phase-1a-plan.md, WS3.
     adk_runtime_enabled: bool = False
 
+    # MCP servers (app/tools/mcp_tools.py): tools other systems offer to agents. None is used until
+    # an admin adds the server and approves the tool. Off is the kill switch: no server is
+    # contacted, and a run whose agent uses one ends at once, saying so.
+    mcp_enabled: bool = True
+    # The servers this installation allows, separated by commas (mcp.example.com, *.example.com).
+    # Empty: any on the public internet that an admin of the workspace adds.
+    mcp_allowed_hosts: str = ""
+    # Lets a server, and its sign-in service, be on a private address or without https: for a
+    # developer's own machine, or a private network where that is meant.
+    mcp_allow_private_urls: bool = False
+
     # The action log on the classic engine (Phase 1b stage 3, ADR-006): a side-effecting call
     # is logged before it runs, and a tool turn is saved before each call, so a resumed run
     # carries on with the same calls and never repeats one that cannot safely be repeated.
@@ -201,6 +212,10 @@ class Settings(BaseSettings):
             self.auth_secret.get_secret_value(),
             self.encryption_keys.get_secret_value() if self.encryption_keys else "",
         )
+
+    @property
+    def mcp_hosts(self) -> tuple[str, ...]:
+        return tuple(h.strip().lower() for h in self.mcp_allowed_hosts.split(",") if h.strip())
 
     @property
     def server_gemini_key(self) -> str:

@@ -151,6 +151,35 @@ async def test_rotation_moves_every_secret_and_reports_what_it_cannot_open(seed)
 
 
 @needs_db
+async def test_rotation_moves_what_signing_in_to_a_server_keeps(seed):
+    ann = await seed.person("Ann", owns="Acme")
+    org, old, ring = ann["org"], keyring(AUTH, K1), keyring(AUTH, f"{K2},{K1}")
+    server = await _connection(seed, org, "Server", None)
+    await seed.sql(
+        """insert into oauth_clients (connection_id, org_id, url, redirect_uri, service, client_id, client_secret_enc,
+                                      auth_method)
+           values (cast(:c as uuid), cast(:o as uuid), 'u', 'r', '{}', 'i', :s, 'none')""",
+        c=server, o=org, s=encrypt("client", old),
+    )  # fmt: skip
+    await seed.sql(
+        """insert into oauth_tokens (org_id, connection_id, user_id, access_enc, refresh_enc)
+           values (cast(:o as uuid), cast(:c as uuid), cast(:u as uuid), :a, :r)""",
+        o=org, c=server, u=ann["id"], a=encrypt("access", old), r=encrypt("refresh", ring),
+    )  # fmt: skip
+    maker = async_sessionmaker(seed.engine, expire_on_commit=False)
+    looked = await rotation.rotate(maker, ring, apply=False, org_id=org)
+    assert looked.by_key == {"k1": 2, "k2": 1} and not looked.done
+    done = await rotation.rotate(maker, ring, apply=True, org_id=org)
+    assert (done.changed, done.failed, done.done) == (2, [], True)
+    [kept] = await seed.sql(
+        """select client_secret_enc, access_enc, refresh_enc from oauth_tokens join oauth_clients using (connection_id)
+            where oauth_tokens.org_id = cast(:o as uuid)""",
+        o=org,
+    )
+    assert [decrypt(x, keyring("x", K2)) for x in kept] == ["client", "access", "refresh"]
+
+
+@needs_db
 async def test_a_missing_key_is_said_when_the_app_starts(seed):
     org = (await seed.person("Ann", owns="Acme"))["org"]
     await _connection(seed, org, "x", encrypt("four", keyring(AUTH, f"start-check:{key(9)}")))

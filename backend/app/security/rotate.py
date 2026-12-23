@@ -125,6 +125,27 @@ class _Table:
         return f"update {table} t set {column} = cast(:s as jsonb) where t.id = cast(:i as uuid)"
 
 
+@dataclass(frozen=True)
+class _Sealed:
+    """A column that holds one sealed secret in each row, or nothing."""
+
+    what: str  # as a report names the row
+    table: str
+    column: str
+    key: str
+    audited: str
+
+
+SEALED = (
+    _Sealed("connection", "connections", "secret_enc", "id", "Re-encrypted connection secrets"),
+    _Sealed(
+        "sign-in client of connection", "oauth_clients", "client_secret_enc", "connection_id", "Re-encrypted sign-ins"
+    ),
+    _Sealed("sign-in", "oauth_tokens", "access_enc", "id", "Re-encrypted sign-ins"),
+    _Sealed("sign-in", "oauth_tokens", "refresh_enc", "id", "Re-encrypted sign-ins"),
+    # Not oauth_states.verifier_enc: a sign-in in progress is over in ten minutes, one way or another.
+)
+
 WORKER_KEYS = (
     _Table("agent", "agents t where", "t.draft_spec", "t.org_id"),
     _Table("agent version", "agent_versions t join agents a on a.id = t.agent_id where", "t.spec", "a.org_id"),
@@ -205,18 +226,20 @@ async def _each_leftover(
 async def keys_in_use(session: AsyncSession, org_id: str | None = None) -> Counter[str]:
     """How many stored secrets each key id seals. Read from the text's own prefix, so
     nothing is opened."""
-    rows = await session.execute(
-        text(
-            """select case when secret_enc like :v and array_length(string_to_array(secret_enc, '.'), 1) = 5
-                           then split_part(secret_enc, '.', 2)
-                           when array_length(string_to_array(secret_enc, '.'), 1) = 3 then 'auth-secret'
-                           else :unknown end, count(*)
-                 from connections where secret_enc is not null and secret_enc <> ''
-                  and (cast(:o as uuid) is null or org_id = cast(:o as uuid)) group by 1"""
-        ),
-        {"v": f"{VERSION}.%", "unknown": UNKNOWN, "o": org_id},
-    )
-    found = Counter({str(k): int(n) for k, n in rows.all()})
+    found: Counter[str] = Counter()
+    for c in SEALED:
+        rows = await session.execute(
+            text(
+                f"""select case when {c.column} like :v and array_length(string_to_array({c.column}, '.'), 1) = 5
+                               then split_part({c.column}, '.', 2)
+                               when array_length(string_to_array({c.column}, '.'), 1) = 3 then 'auth-secret'
+                               else :unknown end, count(*)
+                     from {c.table} where {c.column} is not null and {c.column} <> ''
+                      and (cast(:o as uuid) is null or org_id = cast(:o as uuid)) group by 1"""
+            ),
+            {"v": f"{VERSION}.%", "unknown": UNKNOWN, "o": org_id},
+        )
+        found.update({str(k): int(n) for k, n in rows.all()})
     for table in WORKER_KEYS:
         for (spec,) in await session.execute(text(table.keys), {"o": org_id}):
             found.update(worker_keys.key_of(stored) or UNKNOWN for stored in worker_keys.keys(spec))
@@ -247,49 +270,60 @@ async def rotate(
     if not apply:
         return report
     report.given_away.clear()
+    for column in SEALED:
+        await _rotate_sealed(sessionmaker, ring, column, report, org_id, batch)
+    for table in WORKER_KEYS:
+        await _rotate_worker_keys(sessionmaker, ring, table, report, org_id, batch)
+    await _each_leftover(sessionmaker, report, org_id, batch, apply=True)
+    return report
+
+
+async def _rotate_sealed(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    ring: Keyring,
+    c: _Sealed,
+    report: Report,
+    org_id: str | None,
+    batch: int,
+) -> None:
     after = "00000000-0000-0000-0000-000000000000"
     while True:
         async with sessionmaker() as s:
             rows = (
                 await s.execute(
                     text(
-                        """select id::text as id, org_id::text as org_id, name, secret_enc from connections
-                            where id > cast(:after as uuid) and secret_enc is not null and secret_enc <> ''
+                        f"""select {c.key}::text as id, org_id::text as org_id, {c.column} as sealed from {c.table}
+                            where {c.key} > cast(:after as uuid) and {c.column} is not null and {c.column} <> ''
                               and (cast(:o as uuid) is null or org_id = cast(:o as uuid))
-                            order by id limit :n for update"""
+                            order by {c.key} limit :n for update"""
                     ),
                     {"after": after, "n": batch, "o": org_id},
                 )
             ).all()
             if not rows:
-                break
+                return
             after = rows[-1].id
             moved: Counter[str] = Counter()
             for row in rows:
-                if key_id_of(row.secret_enc) == ring.current_id:
+                if key_id_of(row.sealed) == ring.current_id:
                     continue
-                plain = decrypt(row.secret_enc, ring)
+                plain = decrypt(row.sealed, ring)
                 sealed = encrypt(plain, ring) if plain else ""
                 # Read back before it replaces the only copy there is.
                 if not plain or decrypt(sealed, ring) != plain:
-                    report.failed.append(row.id)
+                    report.failed.append(row.id if c.table == "connections" else f"({c.what}) {row.id}")
                     continue
                 await s.execute(
-                    text("update connections set secret_enc = :e where id = cast(:i as uuid)"),
+                    text(f"update {c.table} set {c.column} = :e where {c.key} = cast(:i as uuid)"),
                     {"e": sealed, "i": row.id},
                 )
                 moved[row.org_id] += 1
             for org, n in moved.items():
                 await write_audit(
-                    s, org, None, "System", "Re-encrypted connection secrets", "org", org,
-                    {"key": ring.current_id, "count": n},
+                    s, org, None, "System", c.audited, "org", org, {"key": ring.current_id, "count": n}
                 )  # fmt: skip
             await s.commit()
             report.changed += sum(moved.values())
-    for table in WORKER_KEYS:
-        await _rotate_worker_keys(sessionmaker, ring, table, report, org_id, batch)
-    await _each_leftover(sessionmaker, report, org_id, batch, apply=True)
-    return report
 
 
 async def _rotate_worker_keys(
