@@ -130,6 +130,13 @@ class Settings(BaseSettings):
     a2a_allowed_hosts: str = ""
     a2a_allow_private_urls: bool = False
 
+    # Single sign-on (app/api/sso.py): a workspace's owner can connect its identity provider (OpenID
+    # Connect). Nothing changes until one does. Off is the kill switch: only passwords open a session.
+    sso_enabled: bool = True
+    # Lets an identity provider be on a private address or without https: for a developer's own
+    # machine, or a private network where that is meant.
+    sso_allow_private_urls: bool = False
+
     # The most one piece of work may start of other agents' runs, and spend across all of them,
     # when agents hand work to each other (app/engine/delegation.py). 0: no limit. What a run may
     # do itself is bounded by its own step and usage limits.

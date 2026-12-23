@@ -120,7 +120,7 @@ def _shadow(conn: Any, s: Scope, statement: str, given: Any) -> tuple[list[Any],
     try:
         cur.execute(
             "select set_config('app.org_id', $1, true), set_config('app.user_id', $2, true),"
-            " set_config('search_path', 'pg_temp, public', true)",
+            " set_config('search_path', 'pg_temp, ' || current_setting('search_path'), true)",
             (s.org_id, s.user_id or ""),
         )
         for parameters in given:
