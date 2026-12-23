@@ -134,7 +134,7 @@ export function SecurityPage() {
 
               <section className="mb-card" aria-labelledby="sec-inject">
                 <h2 id="sec-inject">When a page or file tries to give an agent instructions</h2>
-                <p className="mb-small" style={{ marginTop: 0 }}>
+                <p className="mb-small" style={{ marginTop: 0, marginBottom: 10 }}>
                   Whatever agents read is treated as data, and the run and its approver are warned. Actions that change
                   something always wait for a person.
                 </p>
