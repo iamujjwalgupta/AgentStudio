@@ -24,8 +24,11 @@ the claim is checked before every model call, every tool call, every event saved
 save. A worker that lost the run to another stops (LeaseLost) without writing anything more;
 a run someone cancelled ends cancelled at its next step boundary (RunCancelled); a process
 being stopped hands its runs back to recovery (hand_back_all). A call that may have happened
-and cannot be repeated waits for an outcome check, or fails the run closed (Uncertain); one
-waiting on a child run held elsewhere puts the run down for recovery (NotYet).
+and cannot be repeated waits for an outcome check, or fails the run closed (Uncertain). A run
+waiting for one it started (an agent it delegated to, a teammate) pauses until that one has ended
+(Held; app/engine/delegation.py carries it on).
+
+A team's run is driven here as well, with its own agents and its own ending (app/adk/teams.py).
 """
 
 import asyncio
@@ -40,15 +43,16 @@ from google.adk.events import Event
 from google.adk.runners import Runner
 from google.genai import types
 
-from app.adk import actions, compile, project
+from app.adk import actions, compile, project, teams
 from app.adk.governance import GovernancePlugin
 from app.adk.llm import to_messages, with_notes
 from app.adk.sessions import PlatformSessionService, dump
-from app.adk.state import AdkRun, PutDown, RunStopped, Uncertain
-from app.adk.tools import PlatformTool
+from app.adk.state import AdkRun, Held, PutDown, RunStopped, Uncertain
+from app.adk.tools import OwnTool, PlatformTool
 from app.domain.output import contract_of, missing_parts
 from app.domain.output import instruction as contract_instruction
 from app.domain.skills import skill_tools
+from app.engine import delegation
 from app.engine.context import Deps, message_of
 from app.engine.figures import refusal, run_known, untraced
 from app.engine.orchestrator import (
@@ -65,15 +69,19 @@ from app.engine.orchestrator import (
     _put_down,
     _save_state,
     announces_work,
+    apply_dlp,
+    dispatch,
     engine_of,
     finish,
     finish_cancelled,
     load_context,
     result_view,
+    resume_after_approvals,
     stopped_at_step,
     unused_actions,
 )
 from app.engine.run_input import effective_gate
+from app.engine.runtime_choice import team_of
 from app.export.js import stringify, text
 from app.export.prompt import build_system_prompt, normalise_inputs
 from app.llm import transport
@@ -119,10 +127,14 @@ def _approval_mechanism(state: dict[str, Any]) -> str:
 
 async def _setup(
     deps: Deps, run: dict[str, Any], user: dict[str, Any], owner: str | None
-) -> tuple[AdkRun, list[PlatformTool]]:
-    """Classic's setup (advance, up to its loop), for an ADK run."""
+) -> tuple[AdkRun, list[OwnTool], teams.Team | None]:
+    """Classic's setup (advance, up to its loop), for an ADK run: the run, its actions, and its
+    team when it is one's."""
     spec: dict[str, Any] = run["spec"] or {}
     org_id, agent_id, run_id = run["org_id"], run["agent_id"], run["id"]
+    team = team_of(spec)
+    if team:
+        spec = await teams.as_run(deps, org_id, spec, team)
     state = run["state"] if isinstance(run["state"], dict) else {}
     engine = engine_of(spec)
     async with deps.session() as s:
@@ -132,12 +144,14 @@ async def _setup(
     view = result_view(spec, text((asked or {}).get("message") or ""))
     ctx.extra["result_view"] = view
     names = {c["id"]: c["name"] for c in ctx.connections.values()}
-    system = build_system_prompt(spec, names, ctx.skills, present_result=True, follow_up=False, view=view)
-    if ctx.extra.get("queries_data"):
-        system += FIGURES_RULE
-    if untrusted.marks(spec):
-        system += untrusted.RULE
-    system += contract_instruction(contract_of(spec))
+    system = ""  # a team's own is its supervisor's (Team.system)
+    if not team:
+        system = build_system_prompt(spec, names, ctx.skills, present_result=True, follow_up=False, view=view)
+        if ctx.extra.get("queries_data"):
+            system += FIGURES_RULE
+        if untrusted.marks(spec):
+            system += untrusted.RULE
+        system += contract_instruction(contract_of(spec))
 
     spec_tools = [t for t in spec.get("tools") or [] if isinstance(t, dict)]
     takes_file = any(i["type"] == "file" for i in normalise_inputs(spec.get("inputs")))
@@ -167,14 +181,24 @@ async def _setup(
         # the log tells it which of them already happened.
         log_actions=True,
     )
-    tools = []
+    # A run handing work to another agent waits for it (app/tools/actions_agents.py).
+    ctx.extra.update(waits_for_runs=True, dry_run=r.dry_run)
+    if team:
+        acts_for = {"id": run["started_by"] or user["id"], "name": user["name"]}
+        mates = await teams.of(r, team, text(run["input"]), acts_for)
+        assert mates is not None
+        r.system = mates.system()
+        if mates.routed:
+            r.max_steps = min(teams.ROUTER_STEPS, r.max_steps if r.max_steps > 0 else teams.ROUTER_STEPS)
+        return r, mates.tools(), mates
+    tools: list[OwnTool] = []
     for t in model_tools(spec_tools, runtime_tools):
         d = tool_by_id(t["name"])
         assert d is not None
         spec_gate = next((x.get("gate") for x in spec_tools if x.get("id") == d.id), None)
         gate = effective_gate(d.risk, d.implicit, spec_gate, d.id in runtime_tools)
         tools.append(PlatformTool(d, r, gated=gate == "approval", spec_gate=spec_gate))
-    return r, tools
+    return r, tools, None
 
 
 def _usage(r: AdkRun) -> dict[str, Any]:
@@ -190,6 +214,8 @@ def _state(r: AdkRun, drv: Driver, events: list[Event]) -> dict[str, Any]:
         "runtime": "adk",
         **({"budgetExhausted": True} if r.budget_exhausted else {}),
         **drv.extra,
+        # The runs this one waits for (app/engine/delegation.py), while it does.
+        **({"waitingOn": list(dict.fromkeys(r.waiting_on))} if r.waiting_on else {}),
         "adk": {
             "events": [dump(e) for e in events],
             "approval": r.approval,
@@ -226,10 +252,10 @@ def _restore(r: AdkRun, state: dict[str, Any]) -> Driver:
     )
 
 
-def _runner(r: AdkRun, tools: list[PlatformTool], service: PlatformSessionService) -> Runner:
+def _runner(r: AdkRun, tools: list[OwnTool], service: PlatformSessionService, team: teams.Team | None) -> Runner:
     app = App(
         name=APP,
-        root_agent=compile.agent(r, tools),
+        root_agent=team.root() if team else compile.agent(r, tools),
         # The platform's governance at ADK's own hooks (app/adk/governance.py).
         plugins=[GovernancePlugin(r, [t.name for t in tools])],
         # Needed for a run to stop at a gated call and carry on later (both mechanisms).
@@ -257,9 +283,12 @@ async def _events(service: PlatformSessionService, run_id: str) -> list[Event]:
     return list(s.events) if s else []
 
 
-async def _pause(r: AdkRun, drv: Driver, events: list[Event], why: str) -> None:
+async def _pause(r: AdkRun, drv: Driver, events: list[Event], user: dict[str, Any]) -> None:
     """As classic at a gate: waiting, the lease released, and the approvers told. The run's
-    usage so far is already stored: each call was charged to it as it was metered."""
+    usage so far is already stored: each call was charged to it as it was metered. A run that
+    waits only for others it started (AdkRun.waiting_on) tells nobody: whoever they wait for has
+    been told by them."""
+    why = ", ".join(r.held) or ("" if r.waiting_on else "an action")
     deps = r.deps
     paused = await deps.one(
         """update runs set status = 'awaiting_approval', locked_at = null, state = cast(:s as jsonb),
@@ -278,6 +307,12 @@ async def _pause(r: AdkRun, drv: Driver, events: list[Event], why: str) -> None:
     if paused["cancelled"]:
         await finish_cancelled(deps, r.run_id, NO_USAGE, from_status=("awaiting_approval",))
         return
+    log.info("adk run %s paused (%s)", r.run_id, why or f"for {', '.join(r.waiting_on)}")
+    # The last of them may have ended while this one was still on its way to waiting.
+    if r.waiting_on and await delegation.ready(deps, r.run_id):
+        dispatch(resume_after_approvals(deps, r.run_id, user), r.run_id)
+    if not why:
+        return
     name = text(r.spec.get("name"))
     async with deps.session() as s:
         to = await approver_emails(s, r.org_id)
@@ -293,7 +328,6 @@ async def _pause(r: AdkRun, drv: Driver, events: list[Event], why: str) -> None:
             body=f'The agent "{name}" stopped before {why} and is holding until someone decides.\n\nReview it under '
             "Approvals. The run stays paused until then.",
         )
-    log.info("adk run %s paused (%s)", r.run_id, why)
 
 
 class _StillHeld(Exception):  # noqa: N818 - not an error: the run waits for a person
@@ -380,19 +414,20 @@ async def _turn(runner: Runner, r: AdkRun, message: types.Content | None, invoca
 
 async def _drive(
     r: AdkRun,
-    tools: list[PlatformTool],
+    tools: list[OwnTool],
     service: PlatformSessionService,
     user: dict[str, Any],
     drv: Driver,
     run: dict[str, Any],
     message: types.Content | None,
+    team: teams.Team | None = None,
 ) -> None:
     """Drives the run to its end or its next pause. `message`: the first message of a run with
     no events yet; None carries on from the stored session (_continuation)."""
     deps, run_id, spec = r.deps, r.run_id, r.spec
     contract = contract_of(spec)
     total_steps = len(spec.get("steps") or [])
-    runner = _runner(r, tools, service)
+    runner = _runner(r, tools, service, team)
     work = asyncio.current_task()
     assert work is not None
     lost = asyncio.Event()
@@ -406,15 +441,27 @@ async def _drive(
             try:
                 message, invocation = await _continuation(r, await _events(service, run_id))
             except _StillHeld:
-                await _pause(r, drv, await _events(service, run_id), ", ".join(r.held) or "an action")
+                await _pause(r, drv, await _events(service, run_id), user)
                 return
+        if team:
+            await team.opened()
         while True:
             await r.hold()
             last = await _turn(runner, r, message, invocation)
             message = invocation = None
             history = await _events(service, run_id)
             if _waiting(history):
-                await _pause(r, drv, history, ", ".join(r.held) or "an action")
+                await _pause(r, drv, history, user)
+                return
+            if team and not team.routed:
+                await r.hold()  # cancelled while its last teammate was at work: that is how it ends
+                status, result, why = await team.conclude(history)
+                await _save_state(deps, run_id, _state(r, drv, history), r.owner)
+                # As a team's run ends on classic: masked, and with no files of its own to build.
+                result, why = (apply_dlp(x, spec) if x else x for x in (result, why))
+                await finish(deps, run_id, status, result, why, _usage(r))
+                if status == "completed":
+                    await deps.audit(r.org_id, user, "Run completed", "run", run_id, {})
                 return
             if last is None:
                 raise RunStopped("The model gave no answer.")
@@ -432,7 +479,8 @@ async def _drive(
                 and (announces_work(reply) or reached is not None)
             )
             looks_final = not announcing and not drv.checked and not in_grace
-            untried = unused_actions(spec, messages) if looks_final else []
+            # Whom to ask is a supervisor's own choice: it is not reminded of those it did not.
+            untried = unused_actions(spec, messages) if looks_final and not team else []
             unmade: list[str] = []
             if not announcing and not untried and not in_grace and contract.required and not drv.reminded:
                 done = await deps.q(
@@ -508,6 +556,12 @@ async def _drive(
             )
         except LeaseLost:
             log.warning("adk run %s: another worker took it over; this one stops", run_id)
+    except Held:
+        heartbeat.cancel()
+        try:
+            await _pause(r, drv, await _events(service, run_id), user)
+        except LeaseLost:
+            log.warning("adk run %s: another worker took it over; this one stops", run_id)
     except PutDown:
         put_down = True
     except LeaseLost:
@@ -552,7 +606,7 @@ async def _carry_on(deps: Deps, run: dict[str, Any], user: dict[str, Any], owner
     run_id = run["id"]
     transport.bind_run(run_id)
     try:
-        r, tools = await _setup(deps, run, user, owner)
+        r, tools, team = await _setup(deps, run, user, owner)
     except Exception as e:  # noqa: BLE001 - as classic: setup failures fail the run rather than strand it
         await finish(deps, run_id, "failed", None, message_of(e), NO_USAGE)
         return
@@ -560,11 +614,11 @@ async def _carry_on(deps: Deps, run: dict[str, Any], user: dict[str, Any], owner
     drv = _restore(r, state)
     service = PlatformSessionService(deps, owner)
     if await _events(service, run_id):
-        await _drive(r, tools, service, user, drv, run, None)
+        await _drive(r, tools, service, user, drv, run, None, team)
         return
     await service.create_session(app_name=APP, user_id=USER, session_id=run_id)
     first = types.Content(role="user", parts=[types.Part(text=drv.first)])
-    await _drive(r, tools, service, user, drv, run, first)
+    await _drive(r, tools, service, user, drv, run, first, team)
 
 
 async def execute(deps: Deps, run: dict[str, Any], user: dict[str, Any], owner: str | None = None) -> None:

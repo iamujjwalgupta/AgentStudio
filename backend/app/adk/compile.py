@@ -11,10 +11,10 @@ from google.adk.agents import LlmAgent
 
 from app.adk.llm import PlatformLlm
 from app.adk.state import AdkRun
-from app.adk.tools import PlatformTool
+from app.adk.tools import OwnTool
 
 
-def agent(run: AdkRun, tools: list[PlatformTool]) -> LlmAgent:
+def agent(run: AdkRun, tools: list[OwnTool]) -> LlmAgent:
     def instruction(_ctx: Any) -> str:
         return run.system
 

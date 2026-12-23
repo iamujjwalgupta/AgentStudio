@@ -49,6 +49,8 @@ class AdkRun:
     dry_run: bool = False
     # Gated actions held in this pass (for the approvers' notice).
     held: list[str] = field(default_factory=list)
+    # Runs this one started that have not ended, when it has to wait for them (Held).
+    waiting_on: list[str] = field(default_factory=list)
     # This worker's claim on the run (runs.lease_owner): checked before every model call,
     # every tool call, every saved event and every save, as in classic.
     owner: str | None = None
@@ -79,6 +81,12 @@ class Interrupted(BaseException):  # noqa: N818 - not an error: the run stops wh
 class PutDown(Interrupted):
     """A call that cannot finish yet (actions.NotYet: a child run held by another worker):
     the run is put down for recovery to take up again."""
+
+
+class Held(Interrupted):
+    """A call whose answer waits for a person: a run it started has not ended (AdkRun.waiting_on),
+    or a team's own hand-over waits for approval (AdkRun.held). The run pauses, and makes the call
+    again when it is carried on."""
 
 
 class Uncertain(Interrupted):

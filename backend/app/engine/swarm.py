@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from app.domain.mcp import is_mcp
+from app.engine import delegation
 from app.engine.context import Deps, message_of
 from app.evals import session as evals
 from app.export.js import UNDEFINED, stringify, text, truthy
@@ -198,6 +200,8 @@ async def invoke_worker(
     if await cancel_requested(deps, parent_run_id):
         raise RunCancelled(parent_run_id)
 
+    if is_mcp(worker.get("toolId")):
+        return {"status": "failed", "error": delegation.ON_ADK_ONLY.format(name=text(worker.get("name")))}
     endpoint = worker.get("endpointUrl")
     evaluation = evals.current()
     if evaluation is not None and (worker.get("type") == "external" or truthy(endpoint)):
@@ -243,6 +247,10 @@ async def invoke_worker(
             "error": f'Internal agent "{text(worker.get("name"))}" ({text(worker["agentId"])}) was not found in this '
             "workspace.",
         }
+    try:
+        await delegation.check(deps, parent_run_id, target, repeats=True)
+    except delegation.Refused as e:
+        return {"status": "failed", "error": str(e)}
     spec, ver = await _published_spec(deps, target)
     t0 = time.monotonic()
     try:
@@ -359,6 +367,89 @@ def _texts(content: list[dict[str, Any]]) -> str:
     return "\n\n".join(text(b.get("text")) for b in content if b.get("type") == "text")
 
 
+# ── what a team's agents are asked, on both runtimes (app/adk/teams.py) ──
+
+
+def parallel_task(w: dict[str, Any], task: Any) -> str:
+    """A specialist's part when all of them work at once."""
+    if truthy(w.get("taskPrompt")):
+        return f"{text(w['taskPrompt'])}\n\nTask Context:\n{text(task)}"
+    return (
+        f'You are specialist "{text(w.get("name"))}" ({text(w.get("role"))}). Execute your portion of this '
+        f"objective:\n{text(task)}"
+    )
+
+
+def stage_task(i: int, w: dict[str, Any], task: Any, told: Any) -> Any:
+    """Stage `i` (from 0) of a pipeline: the task itself for the first, and for the others what
+    the stage before made (`told`)."""
+    if i == 0:
+        return f"{text(w['taskPrompt'])}\n\nTask:\n{text(task)}" if truthy(w.get("taskPrompt")) else task
+    return "\n\n".join(
+        p
+        for p in (
+            f"You are executing Step {i + 1} of a multi-agent sequential pipeline.",
+            f"Your Role: {text(w.get('name'))} ({text(w.get('role'))})",
+            f"Role Specific Directives: {text(w['taskPrompt'])}" if truthy(w.get("taskPrompt")) else "",
+            "--- ORIGINAL OBJECTIVE ---",
+            text(task),
+            "--- PREVIOUS STAGE DELIVERABLE ---",
+            text(told),
+            "Perform your designated stage operations and output your enhanced deliverable:",
+        )
+        if p
+    )
+
+
+MERGE_SYSTEM = "You consolidate the work of specialist agents into one deliverable."
+
+
+def contribution_head(w: dict[str, Any]) -> str:
+    return f"### Specialist Contribution: {text(w.get('name'))} ({text(w.get('role'))})\n"
+
+
+def contribution(w: dict[str, Any], said: str, made: bool) -> str:
+    """What one specialist made, or why it made nothing, as the supervisor reads it."""
+    return contribution_head(w) + (said if made else f"[Failed/Incomplete: {said}]")
+
+
+def merge_request(supervisor: str, task: Any, findings: list[str]) -> str:
+    joined = "\n\n---\n\n".join(findings)
+    return f"""You are "{supervisor}", the Lead Supervisor Coordinator in Agent Studio.
+Your swarm of {len(findings)} specialist agents has concluded its concurrent execution for the following task:
+
+ORIGINAL TASK:
+{text(task)}
+
+SPECIALIST FINDINGS & DELIVERABLES:
+{joined}
+
+SUPERVISOR OBJECTIVE:
+Synthesize, verify, and consolidate the specialists' contributions into a unified, high-quality, professional deliverable that comprehensively answers the original user request.
+Highlight key consensus findings, address discrepancies if any, and deliver the final result in clear GitHub-flavored Markdown."""  # noqa: E501
+
+
+def router_system(supervisor: str, roster: str, how: str) -> str:
+    """The instruction of a supervisor that decides whom to ask, and does so with `how`."""
+    return "\n".join(
+        [
+            f'You are "{supervisor}", Lead Coordinator for an autonomous Multi-Agent Swarm in Agent Studio.',
+            "Your role is to triage, delegate, and coordinate with your specialist workers to resolve the user's "
+            "objective.",
+            "",
+            "AVAILABLE SWARM WORKER ROSTER:",
+            roster,
+            "",
+            "OPERATING PROCEDURE:",
+            "- Analyze the user's task and determine which specialist(s) are needed.",
+            f"- Use {how} to send tasks, instructions, or queries to any worker.",
+            "- You may call workers sequentially or multiple times as needed based on their findings.",
+            "- When you have gathered sufficient information and verified the results, produce your comprehensive "
+            "deliverable as the final message.",
+        ]
+    )
+
+
 async def execute_swarm_run(deps: Deps, run: dict[str, Any], user: dict[str, Any]) -> None:
     from app.engine.orchestrator import NO_USAGE, RunCancelled, engine_of, finish_cancelled
 
@@ -425,12 +516,7 @@ async def _parallel(
     )
 
     async def one(w: dict[str, Any]) -> dict[str, Any]:
-        prompt = (
-            f"{text(w['taskPrompt'])}\n\nTask Context:\n{text(run['input'])}"
-            if truthy(w.get("taskPrompt"))
-            else f'You are specialist "{text(w.get("name"))}" ({text(w.get("role"))}). Execute your portion of this '
-            f"objective:\n{text(run['input'])}"
-        )
+        prompt = parallel_task(w, run["input"])
         t0 = time.monotonic()
         res = await invoke_worker(deps, run["org_id"], run["agent_id"], supervisor, run_id, w, prompt, user)
         await add_step(
@@ -456,34 +542,19 @@ async def _parallel(
     settled = await asyncio.gather(*(one(w) for w in workers), return_exceptions=True)
     findings = []
     for w, s in zip(workers, settled, strict=True):
-        head = f"### Specialist Contribution: {text(w.get('name'))} ({text(w.get('role'))})\n"
         if isinstance(s, BaseException):
-            findings.append(f"{head}[Execution Error: {message_of(s)}]")
+            findings.append(f"{contribution_head(w)}[Execution Error: {message_of(s)}]")
         elif s.get("status") == "completed" and truthy(s.get("deliverable")):
-            findings.append(f"{head}{text(_brought(run, w, s))}")
+            findings.append(contribution(w, text(_brought(run, w, s)), True))
         else:
-            why = text(_brought(run, w, s, "error") or "No deliverable returned")
-            findings.append(f"{head}[Failed/Incomplete: {why}]")
+            findings.append(contribution(w, text(_brought(run, w, s, "error") or "No deliverable returned"), False))
 
-    joined = "\n\n---\n\n".join(findings)
-    prompt = f"""You are "{supervisor}", the Lead Supervisor Coordinator in Agent Studio.
-Your swarm of {len(workers)} specialist agents has concluded its concurrent execution for the following task:
-
-ORIGINAL TASK:
-{text(run["input"])}
-
-SPECIALIST FINDINGS & DELIVERABLES:
-{joined}
-
-SUPERVISOR OBJECTIVE:
-Synthesize, verify, and consolidate the specialists' contributions into a unified, high-quality, professional deliverable that comprehensively answers the original user request.
-Highlight key consensus findings, address discrepancies if any, and deliver the final result in clear GitHub-flavored Markdown."""  # noqa: E501
+    prompt = merge_request(supervisor, run["input"], findings)
     out = await _metered_step(
         deps,
         access,
         run,
-        "You consolidate the work of specialist agents into one deliverable."
-        + (untrusted.RULE if untrusted.marks(run["spec"]) and any(map(_is_external, workers)) else ""),
+        MERGE_SYSTEM + (untrusted.RULE if untrusted.marks(run["spec"]) and any(map(_is_external, workers)) else ""),
         [{"role": "user", "content": prompt}],
         [],
         4000,
@@ -523,23 +594,7 @@ async def _sequential(
     current: Any = run["input"]
     told: Any = current  # as the next stage reads it
     for i, w in enumerate(workers):
-        if i == 0:
-            prompt = f"{text(w['taskPrompt'])}\n\nTask:\n{text(current)}" if truthy(w.get("taskPrompt")) else current
-        else:
-            prompt = "\n\n".join(
-                p
-                for p in (
-                    f"You are executing Step {i + 1} of a multi-agent sequential pipeline.",
-                    f"Your Role: {text(w.get('name'))} ({text(w.get('role'))})",
-                    f"Role Specific Directives: {text(w['taskPrompt'])}" if truthy(w.get("taskPrompt")) else "",
-                    "--- ORIGINAL OBJECTIVE ---",
-                    text(run["input"]),
-                    "--- PREVIOUS STAGE DELIVERABLE ---",
-                    text(told),
-                    "Perform your designated stage operations and output your enhanced deliverable:",
-                )
-                if p
-            )
+        prompt = stage_task(i, w, run["input"], told)
         t0 = time.monotonic()
         res = await invoke_worker(deps, run["org_id"], run["agent_id"], supervisor, run_id, w, prompt, user)
         await add_step(
@@ -598,23 +653,7 @@ async def _router(
         + (f" Guidelines: {text(w['taskPrompt'])}" if truthy(w.get("taskPrompt")) else "")
         for i, w in enumerate(workers)
     )
-    system = "\n".join(
-        [
-            f'You are "{supervisor}", Lead Coordinator for an autonomous Multi-Agent Swarm in Agent Studio.',
-            "Your role is to triage, delegate, and coordinate with your specialist workers to resolve the user's "
-            "objective.",
-            "",
-            "AVAILABLE SWARM WORKER ROSTER:",
-            roster,
-            "",
-            "OPERATING PROCEDURE:",
-            "- Analyze the user's task and determine which specialist(s) are needed.",
-            "- Use the 'a2a_dispatch' tool to send tasks, instructions, or queries to any worker.",
-            "- You may call workers sequentially or multiple times as needed based on their findings.",
-            "- When you have gathered sufficient information and verified the results, produce your comprehensive "
-            "deliverable as the final message.",
-        ]
-    )
+    system = router_system(supervisor, roster, "the 'a2a_dispatch' tool")
     if untrusted.marks(run["spec"]) and any(map(_is_external, workers)):
         system += untrusted.RULE
     names = ", ".join(f'"{text(w.get("name"))}"' for w in workers)

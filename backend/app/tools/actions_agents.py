@@ -8,11 +8,10 @@ from app.engine.context import ToolContext
 from app.export.js import text, trim
 from app.tools.registry import action
 
-MAX_DEPTH = 3
-
 
 @action("invoke_agent")
 async def invoke_agent(input: dict[str, Any], ctx: ToolContext) -> Any:
+    from app.engine import delegation
     from app.engine.orchestrator import advance, start_run
     from app.engine.swarm import _published_spec
 
@@ -40,25 +39,30 @@ async def invoke_agent(input: dict[str, Any], ctx: ToolContext) -> Any:
     if ctx.agent_id and ctx.agent_id == target["id"]:
         raise RuntimeError(f'Self-delegation blocked: agent "{target["name"]}" cannot delegate to itself.')
 
-    # At most three levels: an agent, the one it asks, and the one that one asks.
-    if ctx.run_id:
-        depth = 0
-        current: str | None = ctx.run_id
-        while current and depth < 5:
-            parent = await deps.one("select parent_run_id::text as p from runs where id = cast(:r as uuid)", r=current)
-            if parent and parent["p"]:
-                depth += 1
-                current = parent["p"]
-            else:
-                break
-        if depth >= MAX_DEPTH:
-            raise RuntimeError(
-                "Maximum delegation depth of 3 levels exceeded (Parent -> Child -> Grandchild). Halting to prevent "
-                "runaway recursion."
-            )
+    delegating = {"id": ctx.user_id, "name": "Delegating Agent"}
+    if ctx.extra.get("waits_for_runs") and ctx.run_id:
+        # On ADK: the call waits until the other agent has ended, whoever that one waits for.
+        done = await delegation.delegate(
+            deps,
+            org_id=ctx.org_id,
+            run_id=ctx.run_id,
+            key=ctx.extra["action_key"],
+            agent_id=target["id"],
+            name=target["name"],
+            input=text(input.get("input") or "Perform delegated task."),
+            user=delegating,
+            trigger=f"delegation:{ctx.agent_id or 'parent'}",
+            dry_run=bool(ctx.extra.get("dry_run")),
+        )
+        return {
+            "status": "completed",
+            "agent": done["agent"],
+            "version": done["version"],
+            "childRunId": done["id"],
+            "deliverable": delegation.answer(done),
+        }
 
     spec, ver = await _published_spec(deps, target)
-    delegating = {"id": ctx.user_id, "name": "Delegating Agent"}
     # Under the action log (ACTION_LOG_ENABLED) the call carries its key: a call repeated
     # after the run stopped finds the child run it already started instead of starting
     # another, and carries that one on if it stopped too (once its lease has run out).
@@ -84,6 +88,9 @@ async def invoke_agent(input: dict[str, Any], ctx: ToolContext) -> Any:
 
             raise NotYet(f"The delegated run {child_id} is still being worked on.")
     else:
+        # At most three levels, and no more runs or money than one piece of work may take.
+        if ctx.run_id:
+            await delegation.check(deps, ctx.run_id, target, repeats=True)
         child_id = await start_run(
             deps,
             org_id=ctx.org_id,

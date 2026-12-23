@@ -10,7 +10,9 @@ crashed, whatever ADK does on the way out.
 Fenced by the run's lease: given the worker's lease owner, an event is written only while
 that worker still holds the run (runs.lease_owner). A worker that stalled past its lease and
 lost the run to another raises LeaseLost instead of writing into the session the new worker
-is carrying on. App- and user-scoped state ("app:", "user:") is not kept apart from session
+is carrying on. An event's place is counted in the table, not in the session in memory: ADK puts
+events there that it never stores (what a workflow hands to an agent) and takes them out again.
+App- and user-scoped state ("app:", "user:") is not kept apart from session
 state; the platform's agents do not use ADK state.
 """
 
@@ -30,6 +32,9 @@ from app.export.js import stringify
 #: abort marker and the "aborted" answers to the calls left under way). Part of the events'
 #: stored form, read by ADK's own A2A layer (google.adk.events._abort_events).
 ABORTED = "INVOCATION_ABORTED"
+
+#: The place of a session's next event.
+_NEXT = "(select coalesce(max(seq), -1) + 1 from adk_events where session_id = :id)"
 
 
 def dump(event: Event) -> dict[str, Any]:
@@ -138,25 +143,23 @@ class PlatformSessionService(BaseSessionService):
         # Written before ADK moves on: what the run has done is never only in memory.
         if self._owner is None:
             await self._deps.q(
-                """with e as (insert into adk_events (session_id, seq, event)
-                              values (:id, :seq, cast(:event as jsonb)))
+                f"""with e as (insert into adk_events (session_id, seq, event)
+                              values (:id, {_NEXT}, cast(:event as jsonb)))
                    update adk_sessions set state = cast(:state as jsonb), updated_at = now() where id = :id""",
                 id=session.id,
-                seq=len(session.events) - 1,
                 event=stringify(dump(event)),
                 state=stringify(session.state),
             )
         else:
             written = await self._deps.one(
-                """with held as (select 1 from runs where id = cast(:run as uuid) and lease_owner = cast(:o as uuid)),
+                f"""with held as (select 1 from runs where id = cast(:run as uuid) and lease_owner = cast(:o as uuid)),
                         e as (insert into adk_events (session_id, seq, event)
-                              select :id, :seq, cast(:event as jsonb) from held returning 1)
+                              select :id, {_NEXT}, cast(:event as jsonb) from held returning 1)
                    update adk_sessions set state = cast(:state as jsonb), updated_at = now()
                     where id = :id and exists (select 1 from e) returning 1 as written""",
                 id=session.id,
                 run=session.id,
                 o=self._owner,
-                seq=len(session.events) - 1,
                 event=stringify(dump(event)),
                 state=stringify(session.state),
             )

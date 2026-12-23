@@ -146,7 +146,7 @@ async def get_run(run_id: str, request: Request, user: CurrentUser, session: Ses
     )
     if not run:
         return JSONResponse({"error": "Not found"}, status_code=404)
-    run.pop("state", None)
+    state = run.pop("state", None)
     steps = await _rows(session, "select * from run_steps where run_id = cast(:r as uuid) order by idx asc", r=run_id)
     # The same rule as the Approvals page: who may decide, and why not when they cannot.
     eligible = can_decide(user.is_owner, user.role)
@@ -183,6 +183,8 @@ async def get_run(run_id: str, request: Request, user: CurrentUser, session: Ses
             where r.parent_run_id = cast(:r as uuid) order by r.started_at asc""",
         r=run_id,
     )
+    # A run waiting for runs it started, and not for a decision about itself (app/adk/teams.py).
+    waiting = state.get("waitingOn") if run["status"] == "awaiting_approval" and isinstance(state, dict) else None
     # The run's presented result, the latest when it presented more than once.
     deliverable = await _one(
         session,
@@ -191,15 +193,17 @@ async def get_run(run_id: str, request: Request, user: CurrentUser, session: Ses
         r=run_id,
     )
     # The files it wrote: its deliverables, shown first (documents first).
-    outputs = (await run_outputs(session, user.org_id, [run_id])).get(run_id, [])
+    files = await run_outputs(session, user.org_id, [run_id, *(str(c["id"]) for c in children)])
     return {
         "run": {**run, "spec": worker_keys.without(run["spec"])},
         "steps": steps,
         "approvals": approvals,
         "parentRun": parent,
-        "childRuns": children,
+        # Each with the files it wrote: a team's own run writes none.
+        "childRuns": [{**c, "outputs": files.get(str(c["id"]), [])} for c in children],
+        "waitingOn": waiting or [],
         "deliverable": deliverable,
-        "outputs": outputs,
+        "outputs": files.get(run_id, []),
         # What the run was to hand back (app/domain/output.py): its main deliverable is shown first.
         "contract": contract_of(run["spec"] if isinstance(run["spec"], dict) else {}).as_json(),
     }

@@ -420,7 +420,18 @@ async def finish_cancelled(
     await add_step(deps, run_id, kind="output", title="Run cancelled", output={"text": message})
     await deps.audit(row["org_id"], {"name": "agent"}, "Run cancelled", "run", run_id, {"withdrawn": len(withdrawn)})
     await _cancel_children(deps, run_id)
+    await _ended(deps, run_id)
     return True
+
+
+async def _ended(deps: Deps, run_id: str) -> None:
+    """A run has ended: one that waited for it goes on. Should this fail, recovery does it."""
+    from app.engine.delegation import carry_on_parent
+
+    try:
+        await carry_on_parent(deps, run_id)
+    except Exception:  # noqa: BLE001 - this run has ended, whatever becomes of the other
+        log.exception("run.parent_not_carried_on child=%s", run_id)
 
 
 async def _cancel_children(deps: Deps, run_id: str) -> None:
@@ -899,9 +910,11 @@ async def start_run(
 def resumable(deps: Deps, spec: dict[str, Any]) -> bool:
     """Whether a run started now can be carried on by automatic recovery (runs.resumable,
     app/engine/recovery.py): every call it makes is logged, so none is repeated. On either
-    runtime (ADK carries on from its stored session); not a team run (swarm.py keeps no turn)."""
+    runtime (ADK carries on from its stored session, a team's too); not a team run on classic
+    (swarm.py keeps no turn)."""
     swarm = spec.get("swarm")
-    return deps.settings.action_log_enabled and not (isinstance(swarm, dict) and truthy(swarm.get("enabled")))
+    classic_team = runtime_of(spec) == CLASSIC and isinstance(swarm, dict) and truthy(swarm.get("enabled"))
+    return deps.settings.action_log_enabled and not classic_team
 
 
 def dispatch(work: Any, run_id: str) -> asyncio.Task[Any]:
@@ -1069,8 +1082,9 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         await finish(deps, run_id, "failed", None, EVAL_ONLY, NO_USAGE, announce=False)
         return
 
-    # A team of agents works differently: see app/engine/swarm.py.
-    swarm = spec.get("swarm")
+    # A team of agents works differently: see app/engine/swarm.py. One on ADK is ADK's to run
+    # (app/adk/teams.py).
+    swarm = spec.get("swarm") if runtime_of(spec) == CLASSIC else None
     workers = swarm.get("workers") if isinstance(swarm, dict) else None
     if isinstance(swarm, dict) and truthy(swarm.get("enabled")) and isinstance(workers, (list, str)) and workers:
         from app.engine.swarm import execute_swarm_run
@@ -2011,6 +2025,8 @@ async def finish(
     # A team run's own ending (app/engine/swarm.py) is not announced, as in the TypeScript.
     if row and status == "failed" and announce:
         await announce_failure(deps, run_id, error)
+    if row:
+        await _ended(deps, run_id)
 
 
 async def _review(deps: Deps, run_id: str, output: str | None) -> dict[str, Any] | None:

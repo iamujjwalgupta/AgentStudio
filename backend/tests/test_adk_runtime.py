@@ -18,6 +18,7 @@ from typing import Any
 import httpx
 import pytest
 
+from app.engine import orchestrator
 from app.engine.orchestrator import (
     CANCELLED,
     advance,
@@ -518,7 +519,7 @@ async def test_an_adk_parent_and_child_stopped_together_are_carried_on_by_the_pa
     assert (await attempts(ws, parent), await attempts(ws, child)) == (1, 0)
 
 
-async def test_an_adk_parent_that_reaches_a_child_still_held_is_put_down(ws):
+async def test_an_adk_parent_that_reaches_a_child_still_held_waits_for_it(ws):
     model = family_model()
     parent, child = await family(ws, model)
     await stale(ws, parent)
@@ -529,12 +530,17 @@ async def test_an_adk_parent_that_reaches_a_child_still_held_is_put_down(ws):
     await ws["lease_runs_out"](parent)
     await advance(ws["deps"](model, **ADK), parent, ws["user"])
 
-    assert (await ws["row"](parent))["status"] == "running", "put down where it was"
+    row = await ws["row"](parent)
+    assert (row["status"], row["state"]["waitingOn"]) == ("awaiting_approval", [child]), "it waits where it was"
     assert (await run_of(ws, parent))["locked"] is None, "its lease given up"
     assert len(model.sent) == sent, "the model was not told anything"
     assert [(t, s) for t, _c, _k, s in await ws["log"](parent)] == [("invoke_agent", "intended")]
+    assert await recover(ws, model) == {}, "nothing to carry on while the child is held"
 
+    # The child's worker dies: the child is carried on, and the parent goes on once it has ended.
     await stale(ws, child)
     await ws["seed"].sql("update runs set started_at = now() - interval '1 hour' where id = cast(:r as uuid)", r=parent)
-    assert await recover(ws, model) == {parent: "resumed"}
+    assert await recover(ws, model) == {child: "resumed"}
+    while tasks := [t for t in orchestrator._running if not t.done()]:
+        await asyncio.wait(tasks, timeout=20)
     await finished_once(ws, parent, child, model)

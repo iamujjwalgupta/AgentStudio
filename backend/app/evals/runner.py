@@ -66,9 +66,10 @@ def _hash(v: Any) -> str:
 
 
 def spec_hash(spec: dict[str, Any]) -> str:
-    """What a recording was made with, whichever runtime ran it: both ask the model the same.
+    """What a recording was made with, whichever runtime ran it: both ask the model the same,
+    but for a team, whose supervisor has other actions on ADK.
     Nor is an outside agent's key part of it: it is never called, and its sealed text changes."""
-    return _hash({k: v for k, v in worker_keys.without(spec).items() if k != "runtime"})
+    return _hash({k: v for k, v in worker_keys.without(spec).items() if k != "runtime" or is_team(spec)})
 
 
 CASE_FIELDS = ("message", "inputs", "on_approval", "approval_note", "answers")
@@ -120,8 +121,6 @@ async def resolve_variant(deps: Deps, agent: dict[str, Any], v: Any, key: str) -
     if not isinstance(spec, dict) or not (is_team(spec) or (isinstance(spec.get("steps"), list) and spec["steps"])):
         raise Refused(f"{name} has no instructions yet. Add them before evaluating it.")
     runtime = v.get("runtime") or runtime_of(spec)
-    if runtime == ADK and is_team(spec):
-        raise Refused("A team of agents always runs on Classic, so it cannot be evaluated on ADK.")
     spec = {**spec, "runtime": runtime} if runtime != CLASSIC else {k: x for k, x in spec.items() if k != "runtime"}
     if runtime == ADK and not deps.settings.adk_runtime_enabled:
         raise Refused("ADK is not enabled in this installation, so nothing can be evaluated on it here.")

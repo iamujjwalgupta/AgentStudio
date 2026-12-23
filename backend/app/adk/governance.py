@@ -28,7 +28,7 @@ from google.adk.tools.tool_context import ToolContext
 
 from app.adk import project
 from app.adk.state import AdkRun
-from app.adk.tools import PlatformTool
+from app.adk.tools import OwnTool
 from app.export.js import text
 
 #: The third made-up action ends the run, as in classic.
@@ -44,7 +44,7 @@ class GovernancePlugin(BasePlugin):
     async def on_tool_error_callback(
         self, *, tool: BaseTool, tool_args: dict[str, Any], tool_context: ToolContext, error: Exception
     ) -> dict[str, Any] | None:
-        if isinstance(tool, PlatformTool):
+        if isinstance(tool, OwnTool):
             return None  # one of the run's actions: its own handling stands (PlatformTool)
         r, name = self._run, text(tool.name)
         r.unknown_calls += 1

@@ -536,9 +536,6 @@ async def test_what_may_not_be_evaluated_is_refused_with_the_reason(ev):
     other = await ev["seed"].person("Bob")
     with pytest.raises(Refused, match="not found"):
         await start_batch(ev["deps"](), {**ev["user"], "org_id": other["org"]}, agent)
-    team = agent_spec(swarm={"enabled": True, "workers": [{"name": "w", "role": "r"}]})
-    with pytest.raises(Refused, match="always runs on Classic"):
-        await ev["run"](await ev["agent"](team), variants=[{"version": 1, "runtime": "adk"}])
 
 
 async def test_one_evaluation_of_an_agent_at_a_time_and_a_dead_one_is_cleared(ev):

@@ -124,6 +124,18 @@ class Settings(BaseSettings):
     # developer's own machine, or a private network where that is meant.
     mcp_allow_private_urls: bool = False
 
+    # Agents that run somewhere else, reached over A2A (app/integrations/a2a.py): the same three
+    # settings. Off, none is contacted, and a run that uses one ends at once, saying so.
+    a2a_enabled: bool = True
+    a2a_allowed_hosts: str = ""
+    a2a_allow_private_urls: bool = False
+
+    # The most one piece of work may start of other agents' runs, and spend across all of them,
+    # when agents hand work to each other (app/engine/delegation.py). 0: no limit. What a run may
+    # do itself is bounded by its own step and usage limits.
+    delegation_max_runs: int = 25
+    delegation_max_usd: float = 10.0
+
     # The action log on the classic engine (Phase 1b stage 3, ADR-006): a side-effecting call
     # is logged before it runs, and a tool turn is saved before each call, so a resumed run
     # carries on with the same calls and never repeats one that cannot safely be repeated.
@@ -216,6 +228,10 @@ class Settings(BaseSettings):
     @property
     def mcp_hosts(self) -> tuple[str, ...]:
         return tuple(h.strip().lower() for h in self.mcp_allowed_hosts.split(",") if h.strip())
+
+    @property
+    def a2a_hosts(self) -> tuple[str, ...]:
+        return tuple(h.strip().lower() for h in self.a2a_allowed_hosts.split(",") if h.strip())
 
     @property
     def server_gemini_key(self) -> str:

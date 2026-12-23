@@ -13,12 +13,14 @@ RECOVERY_INTERVAL_SECONDS and carries each on:
                                     the log, safe ones are repeated under the same key, and one
                                     that cannot be repeated asks "Did this happen?" (or fails
                                     closed with outcome checks off). Nothing runs twice.
-    awaiting_approval, all decided  resume_after_approvals()
+    awaiting_approval, all decided, resume_after_approvals()
+      or every run it waited for has
+      ended (delegation.py)
     awaiting_outcome_check,         resume_after_outcome_check(), or stop_at_outcome_check()
       the check answered              when the answer was "stop"
 
-Only runs.resumable runs: started by this engine with the action log on, not a team run,
-on either runtime (an ADK run carries on from its stored session, app/adk/runtime.py; while
+Only runs.resumable runs: started by this engine with the action log on, not a team run on
+classic, on either runtime (an ADK run carries on from its stored session, app/adk/runtime.py; while
 ADK_RUNTIME_ENABLED is off, one is failed with the reason rather than carried on). Runs the
 legacy Next.js app starts on a shared database are never touched (Decision 6), nor runs from
 before the log was on (their last turn may not be saved).
@@ -27,7 +29,8 @@ Recovery runs only while ACTION_LOG_ENABLED is on.
 Parents and children (invoke_agent): a child whose parent is still running is left to its
 parent, which carries it on through the action log (actions_agents.py); a parent waits while
 one of its children is held under a live lease. Should the parent reach a child that is still
-held, the parent is put down (actions.NotYet) and taken up again on a later pass.
+held, the parent is put down (actions.NotYet) and taken up again on a later pass. On ADK it
+waits instead (awaiting_approval, state.waitingOn) and goes on when the child ends.
 
 Every takeover is one atomic claim (FOR UPDATE SKIP LOCKED), so several app instances share a
 backlog without two taking the same run, and each claim writes a new lease owner: a stopped
@@ -46,6 +49,7 @@ from typing import Any
 import structlog
 
 from app.engine.context import Deps, message_of
+from app.engine.delegation import CHILD_OPEN, READY, WAITS
 from app.engine.orchestrator import (
     LEASE,
     NO_USAGE,
@@ -91,13 +95,17 @@ returning r.id::text as id, r.org_id::text as org_id, r.started_by::text as star
           r.recovery_attempts, r.lease_owner::text as owner
 """
 
-# Runs whose decisions (or outcome-check answer) were recorded but never acted on.
+# Runs whose decisions (or outcome-check answer) were recorded but never acted on, and those that
+# waited for the runs they had started, all of which have ended (delegation.carry_on_parent).
 DECIDED = f"""
 select r.id::text as id, r.status, r.org_id::text as org_id, r.started_by::text as started_by
   from runs r
  where r.resumable and r.status in ('awaiting_approval', 'awaiting_outcome_check')
    and not exists (select 1 from approvals a where a.run_id = r.id and a.status = 'pending')
-   and (select max(a.decided_at) from approvals a where a.run_id = r.id) < now() - interval '{GRACE}'
+   and greatest((select max(a.decided_at) from approvals a where a.run_id = r.id),
+                (select max(c.ended_at) from runs c where c.parent_run_id = r.id and {READY}))
+       < now() - interval '{GRACE}'
+   and not ({WAITS} and {CHILD_OPEN})
    and {_NO_CHILD_HELD}
  order by r.started_at
  limit :n

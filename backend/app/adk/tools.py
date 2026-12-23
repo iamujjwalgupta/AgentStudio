@@ -42,7 +42,12 @@ from app.export.js import slice16, stringify
 from app.tools.registry import ToolDef
 
 
-class PlatformTool(BaseTool):
+class OwnTool(BaseTool):
+    """Something the platform offers the model on ADK. A call to anything else is answered as one
+    to an action that does not exist (app/adk/governance.py)."""
+
+
+class PlatformTool(OwnTool):
     def __init__(self, d: ToolDef, run: AdkRun, gated: bool = False, spec_gate: str | None = None):
         long_running = gated and run.approval == "long_running"
         super().__init__(name=d.id, description=d.description, is_long_running=long_running)

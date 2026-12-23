@@ -9,6 +9,8 @@ later phases: turned off, no new ADK run starts and no paused one resumes
 
 from typing import Any
 
+from app.export.js import truthy
+
 CLASSIC = "classic"
 ADK = "adk"
 RUNTIMES = (CLASSIC, ADK)
@@ -28,6 +30,22 @@ ADK_NOT_HERE = (
     "ADK is not enabled in this installation, so an agent cannot be switched to it here. Keep it on the classic "
     "runtime."
 )
+
+
+def team_of(spec: Any) -> dict[str, Any] | None:
+    """The team a spec asks for, when it is switched on and has anyone in it: its workers, and how
+    they work together ("parallel", "sequential" or "router")."""
+    swarm = spec.get("swarm") if isinstance(spec, dict) else None
+    workers = swarm.get("workers") if isinstance(swarm, dict) else None
+    if not isinstance(swarm, dict) or not truthy(swarm.get("enabled")) or not isinstance(workers, list):
+        return None
+    workers = [w for w in workers if isinstance(w, dict)]
+    how = swarm.get("strategy")
+    return (
+        {**swarm, "workers": workers, "strategy": how if how in ("parallel", "sequential") else "router"}
+        if workers
+        else None
+    )
 
 
 def switch_problem(spec: Any, before: Any, adk_enabled: bool) -> str | None:

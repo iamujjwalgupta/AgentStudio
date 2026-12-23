@@ -21,9 +21,10 @@ import time
 from typing import Any
 
 from app.adk import project
-from app.adk.state import AdkRun, PutDown, Uncertain
+from app.adk.state import AdkRun, Held, PutDown, Uncertain
 from app.engine.actions import ActionUncertain, NotYet, is_logged, perform
 from app.engine.context import message_of
+from app.engine.delegation import WaitingOnChild
 from app.engine.orchestrator import (
     ALREADY_DONE,
     CONFIRMED_DONE,
@@ -73,8 +74,8 @@ async def carry_out(
 ) -> dict[str, Any]:
     """Runs one call, through the action log when it changes anything, and gives the response
     ADK keeps: {"result": ...} or {"error": ...}, plus the step ("_step"). A failure is
-    returned, not raised. Raises Uncertain (the run waits or fails closed) and PutDown (the
-    run is put down until what it waits on is free)."""
+    returned, not raised. Raises Uncertain (the run waits or fails closed), Held (it waits for a
+    run it started) and PutDown (it is put down until what it waits on is free)."""
     t0 = time.monotonic()
     title = f"{d.label} — approved and executed" if approval else d.label
     if r.log_actions and is_logged(d.id, args):
@@ -114,6 +115,9 @@ async def _logged(
         )
     except ActionUncertain as e:
         raise Uncertain(e, d.id, call_id, args, approval) from None
+    except WaitingOnChild as w:
+        r.waiting_on.append(w.child_id)
+        raise Held from None
     except NotYet:
         raise PutDown from None
     if done.error is not None:
