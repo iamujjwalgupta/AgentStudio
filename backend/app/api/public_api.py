@@ -21,11 +21,12 @@ from fastapi.responses import JSONResponse, Response
 from app.api.deps import Session, optional_user
 from app.domain.schedule import to_iso_string
 from app.engine.context import Deps, message_of
-from app.engine.guardrails import check_rate_limit, dlp_options, mask_pii
+from app.engine.guardrails import dlp_options, mask_pii
 from app.engine.orchestrator import start_run
 from app.engine.run_start import budget_check
 from app.export.js import number, text, truthy
 from app.repositories.api_keys import PREFIX, hash_key
+from app.security.limits import check_rate_limit
 from app.tools.catalog import TOOLS
 
 router = APIRouter(tags=["public api"])
@@ -426,12 +427,14 @@ async def invoke(agent_id: str, request: Request, session: Session) -> JSONRespo
     guardrails: dict[str, Any] = spec["guardrails"] if isinstance(spec.get("guardrails"), dict) else {}
 
     rpm = guardrails.get("rateLimitRpm") or 60
-    check = check_rate_limit(agent_id, rpm, guardrails.get("rateLimitTpm"))
+    check = await check_rate_limit(deps.sessionmaker, agent_id, rpm, guardrails.get("rateLimitTpm"))
     if not check["allowed"]:
+        over_tokens = check["remainingTpm"] == 0
+        limit = f"{text(guardrails['rateLimitTpm'])} tokens a minute" if over_tokens else f"{text(rpm)} RPM"
         return JSONResponse(
             {
                 "error": "Too Many Requests",
-                "message": f"Rate limit of {text(rpm)} RPM exceeded for {agent['name']}.",
+                "message": f"Rate limit of {limit} exceeded for {agent['name']}.",
                 "retryAfterSeconds": check["retryAfterSeconds"],
             },
             status_code=429,

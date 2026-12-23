@@ -50,7 +50,7 @@ from app.engine.outcome_checks import reminders_running
 from app.engine.recovery import recovery_running
 from app.engine.scheduler import scheduler_running
 from app.observability.langfuse import Tracing
-from app.security.login_limit import LoginLimiter
+from app.security.limits import LoginLimiter
 from app.security.rotate import warn_of_missing_keys
 from app.spa import mount_frontend
 
@@ -77,7 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.build = _build_fingerprint()
         app.state.engine = build_engine(settings.database_url)
         app.state.sessionmaker = build_sessionmaker(app.state.engine)
-        app.state.login_limiter = LoginLimiter()
+        app.state.login_limiter = LoginLimiter(app.state.sessionmaker, settings.auth_secret.get_secret_value())
         app.state.tracing = Tracing(settings)
         app.state.tracing.start()
         # To outside services: model providers, tools, connection tests. Follows

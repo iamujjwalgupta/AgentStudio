@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.security.crypto import Keyring, keyring, parse_keys
@@ -65,6 +65,12 @@ class Settings(BaseSettings):
         if v is not None:
             parse_keys(v.get_secret_value())
         return v
+
+    # How many proxies of ours stand in front of the API: Cloud Run alone is 1, a load balancer
+    # in front of it makes 2, none is 0. The caller's address, which sign-in lock-outs use, is
+    # read that many entries from the end of X-Forwarded-For; anything before was sent by the
+    # caller and is not believed.
+    trusted_proxy_hops: int = Field(default=1, ge=0)
 
     # LLM tracing (Langfuse Cloud by default). Off unless both keys are set.
     langfuse_public_key: str | None = None

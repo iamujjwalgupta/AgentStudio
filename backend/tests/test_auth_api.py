@@ -1,6 +1,7 @@
 """Sign-in, sign-out and /api/me against a real database (TEST_DATABASE_URL)."""
 
 import json
+import uuid
 from pathlib import Path
 
 from tests.conftest import PASSWORD, needs_db
@@ -45,7 +46,9 @@ async def test_wrong_password_and_unknown_email_get_the_same_answer(api, seed):
     ann = await seed.person("Ann")
     async with api() as client:
         a = await client.post("/api/auth/login", json={"email": ann["email"], "password": "wrong-password"})
-        b = await client.post("/api/auth/login", json={"email": "nobody@example.test", "password": "wrong-password"})
+        b = await client.post(
+            "/api/auth/login", json={"email": f"nobody-{uuid.uuid4().hex}@example.test", "password": "wrong-password"}
+        )
     assert a.status_code == b.status_code == 401
     assert a.json() == b.json() == {"error": "That email and password do not match."}
     assert "set-cookie" not in a.headers

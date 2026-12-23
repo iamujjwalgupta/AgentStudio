@@ -11,7 +11,6 @@ from typing import Any
 import httpx
 import pytest
 
-from app.engine import guardrails
 from app.llm import step
 from app.repositories.api_keys import hash_key
 from app.security.crypto import encrypt
@@ -34,7 +33,6 @@ SPEC: dict[str, Any] = {
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
     monkeypatch.setattr(step, "BACKOFF_SECONDS", 0)
-    guardrails._buckets.clear()
 
 
 def reply(text: str) -> httpx.Response:

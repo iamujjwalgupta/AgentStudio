@@ -1,15 +1,12 @@
-"""Masking personal data and secrets, and the per-agent rate limit: a port of
-src/lib/guardrails.ts (maskPII, checkRateLimit).
+"""Masking personal data and secrets: a port of src/lib/guardrails.ts (maskPII). The
+per-agent rate limit is in app/security/limits.py.
 
 The patterns are the TypeScript's own regular expressions, read with JavaScript's
 rules (app.sandbox.js.rx), so a run masks exactly what it masked before.
 """
 
 import logging
-import math
 import re
-import time
-from dataclasses import dataclass, field
 from typing import Any
 
 from app.export.js import truthy
@@ -128,59 +125,4 @@ def dlp_options(guardrails: Any) -> dict[str, Any]:
         "redactCredentials": g.get("redactCredentials"),
         "redactPhoneNumbers": g.get("redactPhoneNumbers"),
         "customPatterns": g.get("customDlpPatterns"),
-    }
-
-
-# ── the per-agent rate limit ─────────────────────────────────────────────────────
-
-
-@dataclass
-class _Bucket:
-    timestamps: list[float] = field(default_factory=list)
-    token_count: float = 0
-    last_reset: float = 0
-
-
-_buckets: dict[str, _Bucket] = {}
-
-
-def _now_ms() -> float:
-    return time.time() * 1000
-
-
-def check_rate_limit(agent_id: str, limit_rpm: Any = 60, limit_tpm: Any = None, estimated_tokens: float = 0) -> dict:
-    """A sliding one-minute window per agent, in this process's memory, as in the
-    TypeScript: {allowed, remainingRpm, remainingTpm?, retryAfterSeconds}."""
-    now = _now_ms()
-    window = 60_000
-    bucket = _buckets.get(agent_id)
-    if bucket is None:
-        bucket = _buckets[agent_id] = _Bucket(last_reset=now)
-    bucket.timestamps = [t for t in bucket.timestamps if now - t < window]
-    if now - bucket.last_reset >= window:
-        bucket.token_count = 0
-        bucket.last_reset = now
-    requests, tokens = len(bucket.timestamps), bucket.token_count
-
-    if limit_rpm and limit_rpm > 0 and requests >= limit_rpm:
-        oldest = bucket.timestamps[0] if bucket.timestamps else now
-        return {
-            "allowed": False,
-            "remainingRpm": 0,
-            "retryAfterSeconds": max(1, math.ceil((oldest + window - now) / 1000)),
-        }
-    if limit_tpm and limit_tpm > 0 and tokens + estimated_tokens > limit_tpm:
-        return {
-            "allowed": False,
-            "remainingRpm": max(0, limit_rpm - requests),
-            "remainingTpm": 0,
-            "retryAfterSeconds": max(1, math.ceil((bucket.last_reset + window - now) / 1000)),
-        }
-    bucket.timestamps.append(now)
-    bucket.token_count += estimated_tokens
-    return {
-        "allowed": True,
-        "remainingRpm": max(0, limit_rpm - len(bucket.timestamps)),
-        "remainingTpm": max(0, limit_tpm - bucket.token_count) if limit_tpm else None,
-        "retryAfterSeconds": 0,
     }

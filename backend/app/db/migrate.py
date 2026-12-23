@@ -155,6 +155,12 @@ AFTER_BASELINE: Schema = {
         "data": {"type": "json", "nullable": "NO"},
         "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
     },
+    "limit_counters": {  # 0014
+        "key": {"type": "text", "nullable": "NO"},
+        "hits": {"type": "ARRAY", "nullable": "NO"},
+        "locked_until": {"type": "timestamp with time zone", "nullable": "YES"},
+        "expires_at": {"type": "timestamp with time zone", "nullable": "NO"},
+    },
 }
 
 

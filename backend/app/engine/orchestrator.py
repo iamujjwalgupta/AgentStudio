@@ -30,7 +30,7 @@ from app.domain.providers import DEFAULT_PROVIDER, PROVIDER_LABEL
 from app.engine.actions import ActionUncertain, NotYet, is_logged, perform
 from app.engine.context import Deps, ToolContext, message_of
 from app.engine.figures import queries_data, refusal, run_known, untraced
-from app.engine.guardrails import check_rate_limit, dlp_options, mask_pii
+from app.engine.guardrails import dlp_options, mask_pii
 from app.engine.review import review_run
 from app.engine.run_input import effective_gate, raised_by_floor
 from app.engine.runtime_choice import CLASSIC, runtime_of, runtime_problem
@@ -44,6 +44,7 @@ from app.llm.step import model_step
 from app.notify import approver_emails, notify
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.sandbox.js import len16, rx
+from app.security.limits import check_rate_limit
 from app.tools.call_class import call_class
 from app.tools.registry import model_tools, tool_by_id
 
@@ -790,13 +791,13 @@ async def start_run(
     on by recovery."""
     evaluation = evals.current()
     g = _guardrails(spec)
-    if truthy(g.get("rateLimitRpm")) and not rate_counted and evaluation is None:
-        check = check_rate_limit(agent_id, g["rateLimitRpm"], g.get("rateLimitTpm"))
+    limited = truthy(g.get("rateLimitRpm")) or truthy(g.get("rateLimitTpm"))
+    if limited and not rate_counted and evaluation is None:
+        check = await check_rate_limit(deps.sessionmaker, agent_id, g.get("rateLimitRpm"), g.get("rateLimitTpm"))
         if not check["allowed"]:
-            raise RunRefused(
-                f"Rate limit exceeded for agent ({text(g['rateLimitRpm'])} RPM). Please retry in "
-                f"{check['retryAfterSeconds']}s."
-            )
+            over_tokens = check["remainingTpm"] == 0
+            limit = f"{text(g['rateLimitTpm'])} tokens a minute" if over_tokens else f"{text(g['rateLimitRpm'])} RPM"
+            raise RunRefused(f"Rate limit exceeded for agent ({limit}). Please retry in {check['retryAfterSeconds']}s.")
     effective = mask_pii(input, dlp_options(g))["text"] if truthy(g.get("dlpEnabled")) else input
     state: dict[str, Any] = {
         "messages": [{"role": "user", "content": effective or "Begin."}],

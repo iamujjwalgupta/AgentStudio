@@ -14,7 +14,6 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.engine import guardrails
 from app.llm import step
 from app.repositories.usage import used_since
 from tests.conftest import PASSWORD, needs_db
@@ -48,7 +47,6 @@ def answer(text: str | None = None, calls: list[tuple[str, dict]] | None = None)
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch):
     monkeypatch.setattr(step, "BACKOFF_SECONDS", 0)
-    guardrails._buckets.clear()
 
 
 def _seal(secret: str) -> str:

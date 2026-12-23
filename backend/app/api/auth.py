@@ -22,7 +22,8 @@ from app.export.js import text as js_text
 from app.repositories.identity import memberships_of, user_by_email, write_audit
 from app.repositories.members import decide_invitation
 from app.schemas.identity import Me, Ok
-from app.security.passwords import hash_password, verify_password
+from app.security.limits import client_ip
+from app.security.passwords import NO_ACCOUNT_HASH, hash_password, verify_password
 from app.security.sessions import clear_session_cookie, set_session_cookie
 
 log = structlog.get_logger(__name__)
@@ -33,11 +34,6 @@ _PENDING = """select i.id::text as id, i.org_id::text as org_id, i.email, i.role
                      o.name as org_name
                 from invitations i join orgs o on o.id = i.org_id
                where i.token = :t and i.status = 'pending' and i.expires_at > now()"""
-
-
-def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "local")
 
 
 def _len16(s: str) -> int:
@@ -73,15 +69,16 @@ async def _sign_in(body: AuthIn, request: Request, session: Any) -> JSONResponse
         return _error(400, NEED_BOTH)
     email = _str(body.email).strip().lower()
     limiter = request.app.state.login_limiter
-    key = f"{_client_ip(request)}:{email}"
-    wait = limiter.retry_after(key)
+    ip = client_ip(request, request.app.state.settings.trusted_proxy_hops)
+    wait = await limiter.attempt(ip, email)
     if wait:
         return _error(429, f"Too many failed attempts. Please try again in {wait} seconds.")
 
     user = await user_by_email(session, email)
-    if not user or not verify_password(_str(body.password), user.password_hash):
-        limiter.failed(key)
+    # An address with no account takes as long to refuse as one with the wrong password.
+    if not verify_password(_str(body.password), user.password_hash if user else NO_ACCOUNT_HASH) or not user:
         return _error(401, "That email and password do not match.")
+    await limiter.succeeded(ip, email)
 
     token = _str(body.invite) if body.invite else None
     invited = (
@@ -97,7 +94,6 @@ async def _sign_in(body: AuthIn, request: Request, session: Any) -> JSONResponse
         # signing them in to nothing. An invitation brings them back in.
         return _error(403, "This account isn't a member of any workspace. Ask a workspace admin to invite you again.")
 
-    limiter.succeeded(key)
     # Recorded in a workspace they belong to (the one they are viewing), or the one
     # they are joining.
     org_id = (

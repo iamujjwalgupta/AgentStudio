@@ -14,6 +14,10 @@ def _bytes(password: str) -> bytes:
     return password.encode("utf-8")[:_MAX_BYTES]
 
 
+# Matches no password. Checked when there is no account, so the answer takes as long either way.
+NO_ACCOUNT_HASH = "$2b$10$" + "." * 53
+
+
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(_bytes(password), bcrypt.gensalt(rounds=ROUNDS)).decode()
 
