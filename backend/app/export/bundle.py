@@ -13,6 +13,7 @@ assembles them exactly as it does. Checked file by file against the TypeScript
 (tests/fixtures/export_vectors.json, and every agent in a real workspace).
 """
 
+import contextlib
 import copy
 import io
 import json
@@ -72,7 +73,9 @@ def export_actions(spec: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def tool_definitions(actions: list[dict[str, Any]], has_skills: bool) -> list[dict[str, Any]]:
+def tool_definitions(
+    actions: list[dict[str, Any]], has_skills: bool, skill_files: bool = False
+) -> list[dict[str, Any]]:
     """Tool definitions for the model, without Agent Studio's own arguments."""
     out = []
     for a in actions:
@@ -87,13 +90,17 @@ def tool_definitions(actions: list[dict[str, Any]], has_skills: bool) -> list[di
             schema["required"] = [r for r in schema["required"] if r != "connection"]
         out.append({"name": d["id"], "description": d["description"], "input_schema": schema})
     if has_skills:
+        a_file = {"type": "string", "description": "To read one of the skill's files: its path as listed"}
         out.append(
             {
                 "name": "load_skill",
                 "description": "Read the full instructions of one of your skills before doing the work it covers.",
                 "input_schema": {
                     "type": "object",
-                    "properties": {"name": {"type": "string", "description": "The skill's name"}},
+                    "properties": {
+                        "name": {"type": "string", "description": "The skill's name"},
+                        **({"file": a_file} if skill_files else {}),
+                    },
                     "required": ["name"],
                 },
             }
@@ -179,7 +186,63 @@ def _version_label(version: int | None) -> str:
 
 
 def _skill_dict(skills: list[dict[str, Any]]) -> dict[str, Any]:
-    return {s["name"]: {"name": s["name"], "label": s["label"], "instructions": s["instructions"]} for s in skills}
+    return {
+        s["name"]: {
+            "name": s["name"],
+            "label": s["label"],
+            "instructions": s["instructions"],
+            **({"files": files} if (files := _text_files(s)) else {}),
+        }
+        for s in skills
+    }
+
+
+def _text_files(skill: dict[str, Any]) -> dict[str, str]:
+    """The files of a skill that an agent can read."""
+    out = {}
+    for path, data in (skill.get("contents") or {}).items():
+        with contextlib.suppress(UnicodeDecodeError):
+            out[path] = data.decode("utf-8")
+    return out
+
+
+# How an exported agent reads a skill's files: load_skill lists them, and gives one when asked.
+# Only in an agent whose skills have files, so every other export stays as it was.
+_READS_FILES = {
+    "NODE_CORE": (
+        "  return { skill: skill.label, instructions: skill.instructions };\n",
+        "  const files = skill.files || {};\n"
+        "  if (input.file) return Object.hasOwn(files, input.file) ? { file: input.file, content: files[input.file] }"
+        ' : { error: "No such file. Available: " + Object.keys(files).join(", ") };\n'
+        "  return { skill: skill.label, instructions: skill.instructions, files: Object.keys(files) };\n",
+    ),
+    "PY_CORE": (
+        '    return {"skill": skill["label"], "instructions": skill["instructions"]}\n',
+        '    files = skill.get("files", {})\n'
+        '    if inp.get("file"):\n'
+        '        if inp["file"] in files:\n'
+        '            return {"file": inp["file"], "content": files[inp["file"]]}\n'
+        '        return {"error": f"No such file. Available: {\', \'.join(files)}"}\n'
+        '    return {"skill": skill["label"], "instructions": skill["instructions"], "files": list(files)}\n',
+    ),
+}
+
+
+def _has_files(skills: list[dict[str, Any]]) -> bool:
+    return any(_text_files(s) for s in skills)
+
+
+def _agent_tools(b: dict[str, Any]) -> list[dict[str, Any]]:
+    return tool_definitions(b["actions"], len(b["skills"]) > 0, _has_files(b["skills"]))
+
+
+def _core(which: str, skills: list[dict[str, Any]]) -> str:
+    core: str = T[which]
+    if not _has_files(skills):
+        return core
+    before, after = _READS_FILES[which]
+    assert core.count(before) == 1, which
+    return core.replace(before, after)
 
 
 def _action_meta(actions: list[dict[str, Any]]) -> dict[str, Any]:
@@ -238,8 +301,8 @@ def build_node_runner(b: dict[str, Any]) -> str:
             "// The actions this agent may take, and whether each waits for a person's approval.",
             f"export const ACTIONS = {stringify(_action_meta(b['actions']), 2)};",
             "",
-            f"export const TOOLS = {stringify(tool_definitions(b['actions'], len(b['skills']) > 0), 2)};",
-            T["NODE_CORE"],
+            f"export const TOOLS = {stringify(_agent_tools(b), 2)};",
+            _core("NODE_CORE", b["skills"]),
             T["NODE_JIRA"] if has("jira_create_issue", "jira_search_issues") else "",
             T["NODE_REDIS"] if has("kv_get", "kv_set") else "",
             # Array.join writes a missing entry as nothing.
@@ -325,8 +388,8 @@ def build_python_runner(b: dict[str, Any]) -> str:
             f"SKILLS = {_py_value(_skill_dict(b['skills']))}",
             "# The actions this agent may take, and whether each waits for a person's approval.",
             f"ACTIONS = {_py_value(_action_meta(b['actions']))}",
-            f"TOOLS = {_py_value(tool_definitions(b['actions'], len(b['skills']) > 0))}",
-            T["PY_CORE"],
+            f"TOOLS = {_py_value(_agent_tools(b))}",
+            _core("PY_CORE", b["skills"]),
             T["PY_JIRA"] if has("jira_create_issue", "jira_search_issues") else "",
             T["PY_GITHUB"] if has("github_create_issue", "github_read_file") else "",
             T["PY_REDIS"] if has("kv_get", "kv_set") else "",
@@ -838,6 +901,12 @@ def generate_export_bundle(
             f"Skill: {label}",
             f"# {label}\n\n{desc}{text(s.get('instructions'))}\n",
         )
+        readable = _text_files(s)
+        for path, body in readable.items():
+            add(f"skills/{s['name']}/{path}", "text", f"A file of the skill {label}", body)
+        left = [p for p in s.get("contents") or {} if p not in readable]
+        if left:
+            files[-1 - len(readable)]["content"] += f"\nNot in this package, as they are not text: {', '.join(left)}\n"
     ignore = ".env\nnode_modules/\n.venv/\n__pycache__/\noutput/\n.aws-sam/\n"
     add(".gitignore", "text", "Keeps settings and build output out of version control", ignore)
     add(".dockerignore", "text", "Keeps settings out of the container image", ignore + ".git/\n")

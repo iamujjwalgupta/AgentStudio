@@ -229,7 +229,8 @@ async def test_a_past_run_becomes_a_case_that_asks_for_the_same(ws):
 
 
 @needs_db
-async def test_an_exported_case_replays_elsewhere_and_only_publishers_export(ws, tmp_path):
+@pytest.mark.parametrize("with_file", [False, True])
+async def test_an_exported_case_replays_elsewhere_and_only_publishers_export(ws, tmp_path, with_file):
     """The way a workspace's case becomes a CI gate: exported, then replayed in an empty
     workspace on both runtimes (tests/test_evals_bundles.py)."""
     from tests.test_evals_bundles import replay
@@ -241,13 +242,19 @@ async def test_an_exported_case_replays_elsewhere_and_only_publishers_export(ws,
     agent = await seed.agent(org, "Reporter", spec=spec)
     base = f"/api/agents/{agent}/evals"
     async with ws["client"]() as c:
+        if with_file:
+            r = await c.post(f"/api/skills/{skill}/files", files={"files": ("tone.md", b"Plain words.")})
+            assert r.is_success, r.text
         checks = [{"type": "uses_tool", "tool": "load_skill"}, {"type": "asks_approval", "tool": "send_email"}]
+        read = ("load_skill_resource", {"skill_name": "house-style", "file_path": "references/tone.md"})
+        checks += [{"type": "uses_tool", "tool": read[0]}] if with_file else []
         case = (await c.post(f"{base}/cases", json={"name": "Style", "message": "Go.", "checks": checks})).json()[
             "case"
         ]
         assert "live once first" in (await c.get(f"{base}/cases/{case['id']}/export?version=1")).json()["error"]
         ws["replies"][:] = [
             call(("load_skill", {"name": "house-style"})),
+            *([call(read)] if with_file else []),
             call(("send_email", {"to": "a@b.c", "connection": db})),
             say("Done."), say("Done."),
         ]  # fmt: skip
@@ -256,6 +263,7 @@ async def test_an_exported_case_replays_elsewhere_and_only_publishers_export(ws,
         out = await c.get(f"{base}/cases/{case['id']}/export?version=1")
     assert out.is_success
     assert db not in out.text and skill not in out.text
+    assert ("files" in out.json()["skills"][0]) is with_file
     for runtime in ("classic", "adk"):
         result = await replay(seed, tmp_path, out.json(), runtime)
         assert result["status"] == "passed", result

@@ -18,6 +18,7 @@ from app.export.prompt import SpecError
 from app.repositories import agent_detail as detail
 from app.repositories.agents import ListQuery, list_agents_page
 from app.repositories.identity import write_audit
+from app.repositories.skill_versions import contents
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.schemas.agents import AgentListPage
 from app.security.passwords import verify_password
@@ -183,7 +184,9 @@ async def export_agent(
     granted = await skills_for(session, user.org_id, spec_skill_ids(spec))
     withheld = not user.can_publish and len(granted) > 0
     skills = (
-        granted if user.can_publish else [{**s, "instructions": WITHHELD.format(label=s["label"])} for s in granted]
+        [{**s, "contents": await contents(session, user.org_id, s["files"])} for s in granted]
+        if user.can_publish
+        else [{**s, "files": [], "instructions": WITHHELD.format(label=s["label"])} for s in granted]
     )
     connections = [
         dict(r)

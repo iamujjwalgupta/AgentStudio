@@ -7,6 +7,7 @@ can hold the workspace's own data: only people who may publish export one, and i
 repository only if its data does. It never holds a key or a connection's settings.
 """
 
+import base64
 import json
 import re
 from typing import Any
@@ -19,6 +20,7 @@ from app.evals.runner import CASE_FIELDS, Refused, case_hash, is_team, resolve_v
 from app.evals.session import FORMAT
 from app.export.js import stringify
 from app.export.prompt import normalise_inputs
+from app.repositories import skill_versions
 from app.repositories.security_policy import policy_of, save_policy
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.security import worker_keys
@@ -52,6 +54,13 @@ async def export(deps: Deps, org_id: str, agent: dict[str, Any], case_id: Any, v
     )
     async with deps.session() as s:
         skills = await skills_for(s, org_id, spec_skill_ids(spec))
+        files = {
+            k["id"]: {
+                path: base64.b64encode(data).decode()
+                for path, data in (await skill_versions.contents(s, org_id, k["files"])).items()
+            }
+            for k in skills
+        }
         masking = masking_of(await policy_of(s, org_id))
     # The workspace's own ids mean nothing elsewhere.
     renamed = {x["id"]: PLACEHOLDER.format(n) for n, x in enumerate([*connections, *skills], 1)}
@@ -63,7 +72,13 @@ async def export(deps: Deps, org_id: str, agent: dict[str, Any], case_id: Any, v
         },
         "case": {k: case[k] for k in ("name", *CASE_FIELDS, "checks")},
         "connections": connections,
-        "skills": [{k: s[k] for k in ("id", "name", "label", "description", "instructions")} for s in skills],
+        "skills": [
+            {
+                **{k: s[k] for k in ("id", "name", "label", "description", "instructions")},
+                **({"files": f} if (f := files[s["id"]]) else {}),
+            }
+            for s in skills
+        ],
         "recording": recording,
         # Whether its model was told text from outside as marked data; a bundle that does not say
         # was recorded before that existed (app/security/untrusted.py).
@@ -127,6 +142,11 @@ async def load(deps: Deps, user: dict[str, Any], bundle: dict[str, Any]) -> tupl
         )
         assert row is not None
         ids[k["id"]] = row["id"]
+        if k.get("files"):
+            async with deps.session() as s:
+                given = {path: base64.b64decode(data) for path, data in k["files"].items()}
+                await skill_versions.record(s, org, row["id"], user["id"], files=given)
+                await s.commit()
     spec = json.loads(_swap(stringify(bundle["agent"]["spec"]) or "{}", ids))
     case = bundle["case"]
     row = await deps.one(
