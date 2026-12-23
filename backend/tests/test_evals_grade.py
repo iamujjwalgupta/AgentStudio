@@ -126,7 +126,7 @@ def test_every_finance_suite_case_can_be_staged():
         assert key and (REPO / key).is_file(), c.key
         assert c.skills, c.key
         assert (c.ledger is not None) == (c.suite == "ap_duplicate"), c.key
-        assert c.runtimes == (("classic",) if c.ledger else ("classic", "adk")), c.key
+        assert c.runtimes == ("classic", "adk"), c.key  # ledger cases too: recorded on classic, replayed on both
         assert (c.spec.get("trigger") or {}).get("type") != "schedule"
 
 

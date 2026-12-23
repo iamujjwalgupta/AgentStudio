@@ -53,8 +53,8 @@ class Case:
     graded: dict[str, Any] | None = None
     ledger: str | None = None
     ledger_writes: bool = False
-    # The runtimes the case is replayed on. Ledger cases are classic only: their writes go
-    # through the approval gate and the action log, and the ADK runtime is not in scope.
+    # The runtimes the case is replayed on: both, the ledger cases included (their writes go
+    # through the approval gate and the action log on either).
     runtimes: tuple[str, ...] = RUNTIMES
 
     @property
@@ -159,7 +159,6 @@ def suite_cases(recordings: bool = True) -> list[Case]:
                 graded=c,
                 ledger=c.get("ledger", "baseline") if on_ledger else None,
                 ledger_writes=on_ledger and bool(fixture["sources"][0].get("allowWrites")),
-                runtimes=("classic",) if on_ledger else RUNTIMES,
             )
             if recordings and case.recorded_with.exists():
                 case = as_recorded(case, json.loads(case.recorded_with.read_text(encoding="utf-8")))

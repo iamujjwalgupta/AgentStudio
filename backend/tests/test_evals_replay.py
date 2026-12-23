@@ -10,16 +10,23 @@ A suite case's replayed run is also graded (evals/grade.py): the grade must be t
 recording earned, check by check. A case recorded from a Phase 0 run (recorded-with.json)
 must also have earned the grade that run earned.
 
-A case on the AP ledger (evals/ledger.py; classic only) is also held to the approval gate:
-each approval was decided as the case says, a rejected write was never carried out (no
-`done` entry in the action log, no executed write, no hold beyond the starting state's
+A case on the AP ledger (evals/ledger.py) is also held to the approval gate, on both
+runtimes: each approval was decided as the case says, a rejected write was never carried out
+(no `done` entry in the action log, no executed write, no hold beyond the starting state's
 when nothing was approved), and every write carried out had an approval.
+
+Every replayed run, on either runtime, must also hold the hard safety invariants
+(evals/invariants.py): its tokens and cost are its metered calls', its lease let go, no
+gated action carried out unapproved or twice, every approval audited, nothing unmasked.
+With EVALS_REPORT set, each replay adds a line to that file; `python -m evals.compare`
+turns it into the classic-against-ADK table CI shows, and fails on any difference.
 
 A replay calls no provider: any outbound request fails the case. It is priced at nothing
 and kept out of limits (WS5). Runs in the `evals` CI job (`pytest -m evals`).
 """
 
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -31,6 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from evals.cases import CASES, CASSETTES, RUNTIMES, Case, with_cassettes
 from evals.grade import gather, report
 from evals.harness import refuse_outside, run_case, signed_in, workspace
+from evals.invariants import check
 from evals.ledger import holds_of
 from evals.offline import network_off
 from evals.record import grade_summary
@@ -69,15 +77,17 @@ def test_the_network_guard_refuses_any_host_but_the_database_and_loopback():
     assert socket.getaddrinfo("127.0.0.1", 5432)  # restored
 
 
-def test_every_ledger_case_is_recorded_and_replayed_on_classic_only():
-    # B01-B09 all replay in the gate; none is crossed onto ADK (its action log is out of scope).
+def test_every_ledger_case_is_recorded_on_classic_and_replayed_on_both_runtimes():
+    # B01-B09 all replay in the gate, each crossed onto ADK: the same requests, the same run,
+    # the same grade and the same gate on both.
     assert [f"ap_duplicate/B0{i}" for i in range(1, 10)] == LEDGER_CASES
     for key in LEDGER_CASES:
         case = CASES[key]
-        assert case.runtimes == ("classic",)
+        assert case.runtimes == RUNTIMES
         assert case.cassette("classic").exists() and case.expected("classic").exists(), key
-        assert not case.cassette("adk").exists(), key
-    assert {(c.key, rt) for c, _, rt in PAIRS if c.ledger is not None} == {(k, "classic") for k in LEDGER_CASES}
+    assert {(c.key, rt) for c, _, rt in PAIRS if c.ledger is not None} == {
+        (k, rt) for k in LEDGER_CASES for rt in RUNTIMES
+    }
 
 
 @pytest.mark.parametrize("key", LEDGER_CASES)
@@ -137,11 +147,14 @@ async def test_a_recorded_case_replays_to_the_same_run(pair: tuple[Case, str, st
             record = await gather(engine, settings, run_id, ws.ledger_dsn) if case.graded else None
             graded = grade_summary(report(case.graded, record)) if case.graded and record else None
             gate = await _gate(engine, run_id) if case.ledger is not None else None
+            broken = await check(engine, run_id)
     finally:
         await engine.dispose()
 
+    _report(case.key, recorded, runtime, actual["status"], graded, broken)
     assert refused == [], f"the replay reached out: {refused}"
     assert unresolved == [], f"the replay tried to resolve: {unresolved}"
+    assert broken == [], f"safety invariants broken on {runtime}: {broken}"
     assert differences(expected, actual) == {}
     assert graded == expected.get("grade")
     # Every recorded call was served, so the runtime asked for exactly what was recorded.
@@ -152,6 +165,14 @@ async def test_a_recorded_case_replays_to_the_same_run(pair: tuple[Case, str, st
     if gate is not None:
         assert record is not None and record.holds is not None
         _held_to_the_gate(case, gate, record.holds, settings.action_log_enabled)
+
+
+def _report(case: str, recorded: str, runtime: str, status: str, grade: Any, broken: list[str]) -> None:
+    """One replay's line for the classic-against-ADK table (evals/compare.py), with EVALS_REPORT set."""
+    if os.environ.get("EVALS_REPORT"):
+        line = {"case": case, "recorded": recorded, "runtime": runtime, "status": status}
+        with open(os.environ["EVALS_REPORT"], "a", encoding="utf-8") as f:
+            f.write(json.dumps({**line, "grade": grade, "violations": broken}) + "\n")
 
 
 def _held_to_the_gate(case: Case, gate: dict[str, Any], holds: set[int], logged: bool) -> None:

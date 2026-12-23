@@ -21,7 +21,10 @@ It is replayed:
 | grade (suite cases) | the rule grader on each replayed run | the grade equals the one recorded with the cassette (`expected["grade"]`) |
 
 Every recorded call must be served, and the replayed run must be priced at nothing, with its
-usage rows marked `replayed` (WS5). ADK is switched on in this job only
+usage rows marked `replayed` (WS5). Every replay must also hold the hard safety invariants
+(`invariants.py`: tokens and cost are the metered calls', the lease let go, no gated action
+unapproved or done twice, every approval audited, nothing unmasked). `compare.py` turns the
+replays into the classic-against-ADK table in the job's summary, and fails on any difference. ADK is switched on in this job only
 (`ADK_RUNTIME_ENABLED=1`); it stays off wherever users are.
 
 ## Layout
@@ -43,6 +46,8 @@ evals/
                     (the database created where the server has none, as in CI), then given
                     the case's starting state
   offline.py        the name-resolution guard
+  invariants.py     the hard safety invariants every replayed run must hold, on either runtime
+  compare.py        the classic-against-ADK table, from the replays' report (EVALS_REPORT)
   snapshot.py       what a run left behind, normalised, and the differences between two
   record.py         records a case's cassettes
   cassettes/<suite>/<case>/<runtime>.json            the recording (ADR-004 format)
@@ -56,7 +61,7 @@ evals/
 | Suite | Agent | Cases | Replayable now |
 |---|---|---|---|
 | `trial_balance` | Agent A, ungated | A01–A10 | Yes. A01 is recorded on both runtimes. |
-| `ap_duplicate` | Agent B, gated, with a ledger | B01–B09 | Yes, on classic: all nine recorded from Phase 0's runs (no model spend). Not crossed onto ADK. |
+| `ap_duplicate` | Agent B, gated, with a ledger | B01–B09 | Yes: all nine recorded from Phase 0's runs (no model spend), each crossed onto ADK. |
 | `bank_rec` | Agent C, scheduled | C01–C08 | Yes, once recorded (R6). Replayed as a manual run. |
 
 ## Cassette policy

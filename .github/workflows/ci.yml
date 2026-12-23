@@ -1,7 +1,8 @@
 # Checks every push and pull request. Nothing is deployed from here.
 #   build     the current Next.js app: clean install, unit tests, production build, type check
 #   backend   the new Python API (backend/): lint, types, migrations on a real Postgres, tests
-#   evals     the replay gate: every recorded eval case replayed (both runtimes; ledger cases on classic) (backend/evals/)
+#   evals     the replay gate: every recorded eval case replayed on both runtimes, held to the safety
+#             invariants, and compared classic against ADK (backend/evals/)
 #   frontend  the new React app (frontend/): type check, tests, production build
 name: CI
 
@@ -157,12 +158,26 @@ jobs:
         run: uv run alembic upgrade head
 
       - name: Replay every recorded case on both runtimes
+        env:
+          EVALS_REPORT: ${{ runner.temp }}/evals-log-off.jsonl
         run: uv run pytest -q -m evals -rA
 
       - name: Replay every recorded case with the action log on
         env:
           ACTION_LOG_ENABLED: "1"
+          EVALS_REPORT: ${{ runner.temp }}/evals-log-on.jsonl
         run: uv run pytest -q -m evals -rA
+
+      # Classic against ADK, case by case (outcome, grade, safety invariants), in the job's
+      # summary. Fails on any difference, so it is a gate as well as a table.
+      - name: Classic against ADK
+        if: always()
+        run: |
+          set -o pipefail
+          echo "## Action log off" >> "$GITHUB_STEP_SUMMARY"
+          uv run python -m evals.compare "$RUNNER_TEMP/evals-log-off.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "## Action log on" >> "$GITHUB_STEP_SUMMARY"
+          uv run python -m evals.compare "$RUNNER_TEMP/evals-log-on.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
 
   frontend:
     name: Frontend (React)
