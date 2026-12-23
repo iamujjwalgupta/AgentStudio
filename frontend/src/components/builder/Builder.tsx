@@ -26,7 +26,10 @@ import {
 } from "./agent-ui";
 import type { SkillUsageRow, TaxonomyRow } from "@/lib/builder/agentList";
 
-type ToolInfo = { id: string; label: string; description: string; risk: "low" | "medium" | "high"; needs: string | null };
+type ToolInfo = { id: string; label: string; description: string; risk: "low" | "medium" | "high"; needs: string | null; connectionId?: string };
+/** Whether a connection is one the action can use: an MCP tool uses its own server and no other. */
+const serves = (t: ToolInfo, c: { id: string; kind: string } | undefined) =>
+  !!c && (t.connectionId ? c.id === t.connectionId : c.kind === t.needs);
 type Conn = { id: string; name: string; kind: string; config: any };
 type SkillInfo = { id: string; name: string; label: string; description: string; instructions?: string; status?: string };
 type SetSpec = (p: Partial<AgentSpec>) => void;
@@ -177,14 +180,17 @@ export default function Builder({
 
   // ---- checks: one list drives the stepper marks, the Review step and Publish ----
   const checks = useMemo(() => {
-    const kindOf = (id: string) => connections.find((c) => c.id === id)?.kind;
+    const conn = (id: string) => connections.find((c) => c.id === id);
     return [
+      ...spec.tools
+        .filter((t) => t.id.startsWith("mcp__") && !tools.some((x) => x.id === t.id))
+        .map((t) => ({ ok: false, label: `The tool ${t.id} can no longer be used: an admin has to approve it, or take it off`, step: 3 })),
       { ok: !!spec.name.trim(), label: "The agent has a name", step: 0 },
       { ok: spec.steps.length > 0 && spec.steps.every((s) => s.trim()), label: "Every instruction step is filled in", step: 1 },
       {
         ok: spec.tools.every((t) => {
-          const needs = tools.find((x) => x.id === t.id)?.needs;
-          return !needs || spec.sources.some((s) => kindOf(s.connectionId) === needs);
+          const tool = tools.find((x) => x.id === t.id);
+          return !tool?.needs || spec.sources.some((s) => serves(tool, conn(s.connectionId)));
         }),
         label: "Every action has the connection it needs",
         step: 2,
@@ -2776,12 +2782,20 @@ function Data({ spec, set, connections, tools }: { spec: AgentSpec; set: SetSpec
     return KIND_WORDS.find((k) => k.kind === kind && k.words.test(corpus))?.why ?? "";
   };
 
+  // An MCP server is needed by its own tools, not by those of another one.
+  const needsServer = (c: Conn) => spec.tools.map((t) => tools.find((x) => x.id === t.id)).filter((t) => t?.connectionId === c.id).map((t) => t!.label);
+  const whyThis = (c: Conn): string => {
+    if (c.kind !== "mcp") return why(c.kind);
+    const n = needsServer(c);
+    return n.length ? `Needed by “${n.join("”, “")}”` : "";
+  };
+
   const usable = connections.filter((c) => usableKinds.has(c.kind));
   const hiddenNames = [...new Set(connections.filter((c) => !usableKinds.has(c.kind)).map((c) => c.name))];
   const attachedConns = usable.filter(isOn);
-  const suggestedConns = usable.filter((c) => !isOn(c) && why(c.kind));
+  const suggestedConns = usable.filter((c) => !isOn(c) && whyThis(c));
   const otherConns = usable
-    .filter((c) => !isOn(c) && !why(c.kind))
+    .filter((c) => !isOn(c) && !whyThis(c))
     .filter((c) => !connQuery.trim() || `${c.name} ${kindLabel(c.kind)}`.toLowerCase().includes(connQuery.toLowerCase().trim()));
   // Attached sources the agent cannot use: an unusable kind, or a connection since deleted.
   const deadSources = spec.sources.filter((s) => {
@@ -2793,8 +2807,8 @@ function Data({ spec, set, connections, tools }: { spec: AgentSpec; set: SetSpec
 
   const tile = (c: Conn) => {
     const on = isOn(c);
-    const reason = why(c.kind);
-    const where = c.config?.host || c.config?.baseUrl || kindLabel(c.kind);
+    const reason = whyThis(c);
+    const where = c.config?.host || c.config?.baseUrl || c.config?.url || kindLabel(c.kind);
     return (
       <button key={c.id} type="button" className={`ab-conn ${on ? "on" : ""}`} onClick={() => toggle(c)} aria-pressed={on}>
         <span className="ab-conn-check">{on && <CheckIcon size={12} />}</span>
@@ -2802,7 +2816,7 @@ function Data({ spec, set, connections, tools }: { spec: AgentSpec; set: SetSpec
         <span className="ab-conn-body">
           <b>{c.name}</b>
           <span className="where">{where}</span>
-          {reason && <span className={`why ${neededBy(c.kind).length ? "need" : ""}`}>{reason}</span>}
+          {reason && <span className={`why ${(c.kind === "mcp" ? needsServer(c) : neededBy(c.kind)).length ? "need" : ""}`}>{reason}</span>}
         </span>
       </button>
     );
@@ -3129,7 +3143,7 @@ function Data({ spec, set, connections, tools }: { spec: AgentSpec; set: SetSpec
 /* ── step 4: actions and safety ───────────────────────────── */
 
 function isToolRecommended(t: ToolInfo, spec: AgentSpec, connections: Conn[]): boolean {
-  if (t.needs && spec.sources.some((s) => connections.find((c) => c.id === s.connectionId)?.kind === t.needs)) return true;
+  if (t.needs && spec.sources.some((s) => serves(t, connections.find((c) => c.id === s.connectionId)))) return true;
   const corpus = `${spec.brief || ""} ${spec.purpose || ""} ${(spec.steps || []).join(" ")}`.toLowerCase();
   const rules: [string[], RegExp][] = [
     [["web_search", "fetch_url"], /search|web|google|internet|research|lookup|browse|fetch|url|article|news/],
@@ -3228,7 +3242,7 @@ function Actions({
   };
 
   // An action needing a kind of connection nobody has set up cannot work here.
-  const available = (t: ToolInfo) => !t.needs || connections.some((c) => c.kind === t.needs);
+  const available = (t: ToolInfo) => !t.needs || connections.some((c) => serves(t, c));
   const tileTools = tools.filter((t) => t.id !== DELEGATE_TOOL);
   const unavailable = tileTools.filter((t) => !available(t) && !granted(t.id));
   const grantedTiles = spec.tools.filter((x) => x.id !== DELEGATE_TOOL);
@@ -3238,8 +3252,8 @@ function Actions({
   const tile = (t: ToolInfo) => {
     const sel = granted(t.id);
     const locked = t.risk !== "low";
-    const attachedConn = t.needs ? connections.find((c) => c.kind === t.needs && spec.sources.some((s) => s.connectionId === c.id)) : null;
-    const spare = t.needs && !attachedConn ? connections.find((c) => c.kind === t.needs) : null;
+    const attachedConn = t.needs ? connections.find((c) => serves(t, c) && spec.sources.some((s) => s.connectionId === c.id)) : null;
+    const spare = t.needs && !attachedConn ? connections.find((c) => serves(t, c)) : null;
     const rec = !sel && isToolRecommended(t, spec, connections);
     return (
       <div
@@ -3374,7 +3388,7 @@ function Actions({
         {/* Anything not in a group still gets offered. */}
         {(() => {
           const known = new Set(ACTION_GROUPS.flatMap((x) => x.ids));
-          const rest = tileTools.filter((t) => !known.has(t.id) && (available(t) || granted(t.id)));
+          const rest = tileTools.filter((t) => !known.has(t.id) && !t.connectionId && (available(t) || granted(t.id)));
           return rest.length ? (
             <div className="ab-act-group">
               <div className="ab-act-group-head"><b>Other</b></div>
@@ -3382,6 +3396,15 @@ function Actions({
             </div>
           ) : null;
         })()}
+
+        {connections
+          .filter((c) => c.kind === "mcp" && tileTools.some((t) => t.connectionId === c.id))
+          .map((c) => (
+            <div key={c.id} className="ab-act-group">
+              <div className="ab-act-group-head"><b>{c.name}</b><span>Tools of this MCP server that an admin approved</span></div>
+              <div className="ab-acts">{tileTools.filter((t) => t.connectionId === c.id).map(tile)}</div>
+            </div>
+          ))}
 
         {unavailable.length > 0 && (
           <>

@@ -203,3 +203,30 @@
   .cx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cx-cards, .cx-types { grid-template-columns: 1fr; }
 }
+
+/* An MCP server's tools, and your sign-in to it. */
+.mcp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.mcp-head h3 { margin: 0; }
+.mcp-wait { margin: 0 0 8px; font-size: 12.5px; color: #7a4a00; }
+.mcp-tools { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mcp-tool { border: 1px solid var(--line-soft); border-radius: 12px; overflow: hidden; background: #fff; }
+.mcp-tool.changed { border-color: rgba(214,137,16,.5); }
+.mcp-tool-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: 0; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.mcp-tool-head:hover { background: #f7f9fd; }
+.mcp-tool-head .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
+.mcp-tool-head .grow .mono { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.mcp-effect { flex: none; font-size: 11.5px; color: var(--muted); }
+.mcp-st { flex: none; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #eef2f8; color: var(--muted-2); }
+.mcp-st.approved { background: var(--ok-bg); color: #007a78; }
+.mcp-st.blocked { background: #fdecef; color: #b02a49; }
+.mcp-st.changed { background: #fff8ea; color: #7a4a00; }
+.mcp-tool-body { display: grid; gap: 10px; padding: 10px 12px 12px; border-top: 1px solid var(--line-soft); }
+.mcp-says { font-size: 12.5px; }
+.mcp-says > span { display: block; margin-bottom: 3px; color: var(--muted); }
+.mcp-says ul { margin: 0; padding-left: 16px; }
+.mcp-tool-body pre { margin: 0; padding: 8px 10px; max-height: 220px; overflow: auto; border-radius: 8px; background: #f7f9fd; font: inherit; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mcp-change { display: grid; gap: 4px; font-size: 12.5px; }
+.mcp-change pre.was { background: #fdecef; }
+.mcp-change pre.now { background: var(--ok-bg); }
+.mcp-rate { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.mcp-rate-foot { display: flex; justify-content: flex-end; gap: 8px; }

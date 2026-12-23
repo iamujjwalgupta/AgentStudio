@@ -12,6 +12,10 @@ import {
   type Connection,
   type ConnectionActivity,
   type ConnectionTypes,
+  type McpEffect,
+  type McpFound,
+  type McpServer,
+  type McpTool,
   auditQuery,
   type DecisionResult,
   type OutcomeAnswer,
@@ -42,6 +46,7 @@ import {
   type UsageOverview,
   type WorkspaceKeyState,
 } from "./client";
+import { goTo } from "@/lib/goTo";
 
 export const ME_KEY = ["me"] as const;
 
@@ -517,6 +522,49 @@ export function useTestConnection() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api<{ ok: boolean; detail: string }>(`/connections/${id}`, { method: "POST" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: CONNECTIONS_KEY }),
+  });
+}
+
+/** An MCP server's tools and your sign-in to it. `settings`: read again when they change. */
+export function useMcpServer(id: string, settings: string) {
+  return useQuery({
+    queryKey: [...CONNECTIONS_KEY, id, "mcp", settings],
+    queryFn: () => api<McpServer>(`/connections/${id}/mcp`),
+  });
+}
+
+/** Ask the server what it offers now. */
+export function useFindMcpTools(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<McpFound>(`/connections/${id}/mcp/tools`, { method: "POST" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: CONNECTIONS_KEY }),
+  });
+}
+
+/** Approve a tool, saying what it does, or block it (owner and admins). */
+export function useRateMcpTool(connId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; status: "approved" | "blocked"; effect: McpEffect; repeatable: boolean; digest: string }) =>
+      api<{ tool: McpTool }>(`/connections/${connId}/mcp/tools/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: CONNECTIONS_KEY }),
+  });
+}
+
+/** Leaves for the server's own sign-in page, which sends you back to Connections. */
+export function useMcpSignIn(id: string) {
+  return useMutation({
+    mutationFn: () => api<{ url: string }>(`/connections/${id}/oauth`, { method: "POST" }),
+    onSuccess: ({ url }) => goTo(url),
+  });
+}
+
+export function useMcpSignOut(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ ok: boolean }>(`/connections/${id}/oauth`, { method: "DELETE" }),
     onSettled: () => qc.invalidateQueries({ queryKey: CONNECTIONS_KEY }),
   });
 }

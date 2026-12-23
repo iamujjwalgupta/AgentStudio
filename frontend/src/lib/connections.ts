@@ -9,11 +9,16 @@ import type { Connection, ConnectionType, LastTest } from "@/api/client";
 export type Health = "ready" | "attention" | "failing";
 export const HEALTH_LABEL: Record<Health, string> = { ready: "Ready", attention: "Needs attention", failing: "Last test failed" };
 
+/** Whether a setting is asked for, given the others. */
+export const asked = (f: { when?: Record<string, string[]> }, config: Record<string, unknown>) =>
+  Object.entries(f.when ?? {}).every(([k, values]) => values.includes(String(config?.[k] ?? "")));
+
 /** What is still missing for a connection of this kind, or "" when it is complete. */
 export function missingFor(t: ConnectionType | undefined, config: Record<string, unknown>, hasSecret: boolean): string {
   if (!t) return "";
   const field = t.fields.find((f) => !f.optional && f.kind !== "checkbox" && !String(config?.[f.key] ?? "").trim());
   if (field) return `Fill in ${field.label.toLowerCase()}.`;
+  if (t.kind === "mcp" && config?.auth === "token" && !hasSecret) return "Paste the access token agents use.";
   if (!t.secret.optional && !hasSecret) return `Paste the ${t.secret.label.toLowerCase()}.`;
   return "";
 }
@@ -22,7 +27,7 @@ export function missingFor(t: ConnectionType | undefined, config: Record<string,
 export function whereOf(c: Connection): string {
   const k = c.config || {};
   return (
-    k.baseUrl || k.endpoint || k.host || (k.bucket ? `${k.bucket}${k.region ? ` · ${k.region}` : ""}` : "") || k.channel || k.repo || k.email || k.model || ""
+    k.baseUrl || k.url || k.endpoint || k.host || (k.bucket ? `${k.bucket}${k.region ? ` · ${k.region}` : ""}` : "") || k.channel || k.repo || k.email || k.model || ""
   );
 }
 

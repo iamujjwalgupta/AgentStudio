@@ -14,7 +14,9 @@ import {
 import { useCurrentUser } from "@/app/RequireAuth";
 import { KindIcon } from "@/components/ConnectorIcons";
 import { AlertIcon, CheckIcon, ClockIcon, CrossIcon, GridIcon, ListIcon, PencilIcon, SearchIcon, TrashIcon } from "@/components/icons";
-import { HEALTH_LABEL, type Health, ago, healthOf, problemOf, whereOf } from "@/lib/connections";
+import { McpServerPanel } from "@/components/McpServerPanel";
+import { HEALTH_LABEL, type Health, ago, asked, healthOf, problemOf, whereOf } from "@/lib/connections";
+import { SIGN_IN_RESULT } from "@/lib/mcp";
 
 /**
  * Connections: the systems agents reach through their actions, and the model keys
@@ -73,6 +75,18 @@ export function ConnectionsPage() {
       setParams({}, { replace: true });
     }
   }, [params, types, conns.data, setParams]);
+
+  // /connections?open=<id>&signin=done: back from an MCP server's sign-in page.
+  const [signIn, setSignIn] = useState<{ id: string | null; ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    const open = params.get("open");
+    const result = params.get("signin");
+    if (!open && !result) return;
+    const said = result ? SIGN_IN_RESULT[result] : undefined;
+    if (said) setSignIn({ id: open, ...said });
+    if (open) setSelected(open);
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   function test(c: { id: string }) {
     setTesting((t) => ({ ...t, [c.id]: true }));
@@ -188,6 +202,11 @@ export function ConnectionsPage() {
         )}
       </header>
 
+      {signIn && !signIn.id && (
+        <div className={signIn.ok ? "note" : "error"} role="status" style={{ marginBottom: 14 }}>
+          {signIn.text}
+        </div>
+      )}
       {!mayManage && (
         <p className="note" role="note">
           The workspace owner and admins add and change connections. You can attach them to your agents and test them.
@@ -366,9 +385,13 @@ export function ConnectionsPage() {
           conn={current}
           type={typeOf(current.kind)}
           powers={types.powers[current.kind] ?? []}
+          signIn={signIn?.id === current.id ? signIn : null}
           testing={!!testing[current.id]}
           canEdit={mayManage}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null);
+            setSignIn(null);
+          }}
           onTest={() => test(current)}
           onEdit={() => {
             const t = typeOf(current.kind);
@@ -520,6 +543,7 @@ function ConnectionDrawer({
   conn,
   type: t,
   powers,
+  signIn,
   testing,
   canEdit,
   onClose,
@@ -530,6 +554,8 @@ function ConnectionDrawer({
   conn: Connection;
   type: ConnectionType | undefined;
   powers: string[];
+  /** What came of the sign-in the person is just back from. */
+  signIn: { ok: boolean; text: string } | null;
   testing: boolean;
   canEdit: boolean;
   onClose: () => void;
@@ -549,6 +575,7 @@ function ConnectionDrawer({
   }, [onClose]);
 
   const settings = (t?.fields ?? [])
+    .filter((f) => asked(f, conn.config ?? {}))
     .map((f) => {
       const v = conn.config?.[f.key];
       if (f.kind === "checkbox") return { label: f.label, value: v ? "Yes" : "No" };
@@ -603,7 +630,7 @@ function ConnectionDrawer({
                   <dd className="mono">{s.value}</dd>
                 </div>
               ))}
-              {t && (
+              {t && asked(t.secret, conn.config ?? {}) && (
                 <div>
                   <dt>{t.secret.label}</dt>
                   <dd>
@@ -629,6 +656,8 @@ function ConnectionDrawer({
               </p>
             )}
           </section>
+
+          {conn.kind === "mcp" && <McpServerPanel conn={conn} canEdit={canEdit} result={signIn} />}
 
           {t?.group !== "model" && (
             <section className="cx-dsec">
@@ -860,7 +889,7 @@ function ConnectionForm({
             <span className="cx-label">Name</span>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="How it is listed, e.g. SAP ERP ledger" />
           </label>
-          {type.fields.map((f) => {
+          {type.fields.filter((f) => asked(f, config)).map((f) => {
             const locked = !!f.admin && !canManage;
             const lockNote = locked && <small className="cx-check-hint">Set by a workspace owner or admin.</small>;
             // A preset picker (its choices fill other fields) also names the connection after the choice.
@@ -921,7 +950,7 @@ function ConnectionForm({
               </label>
             );
           })}
-          <label className="field">
+          {asked(type.secret, config) && <label className="field">
             <span className="cx-label">
               {type.secret.label}
               {type.secret.optional && <em> — optional</em>}
@@ -937,7 +966,7 @@ function ConnectionForm({
             <span className="sub-line" style={{ marginTop: 4, display: "block" }}>
               Stored encrypted. Nobody, including agents, can read it back.
             </span>
-          </label>
+          </label>}
         </div>
         {save.isError && (
           <div className="error" role="alert" style={{ marginTop: 12 }}>

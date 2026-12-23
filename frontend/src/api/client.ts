@@ -524,15 +524,17 @@ export type FieldDef = {
   options?: { value: string; label: string; fill?: Record<string, string> }[];
   /** Whether calls on the connection are safe to repeat: set by owners and admins only. */
   admin?: boolean;
+  /** Asked for only while another setting has one of these values. */
+  when?: Record<string, string[]>;
 };
 
 export type ConnectionType = {
   kind: string;
   label: string;
-  group: "data" | "messaging" | "work" | "model";
+  group: "data" | "messaging" | "work" | "mcp" | "model";
   description: string;
   fields: FieldDef[];
-  secret: { label: string; hint: string; optional?: boolean };
+  secret: { label: string; hint: string; optional?: boolean; when?: Record<string, string[]> };
   /** What the Test button says, when there is one. */
   test?: string;
 };
@@ -560,6 +562,51 @@ export type Connection = {
 };
 
 export type ConnectionActivity = { action: string; actor_name: string; detail: unknown; at: string };
+
+// ---- MCP servers (/api/connections/{id}/mcp, /api/connections/{id}/oauth) ------------
+
+export type McpEffect = "read" | "write" | "destructive";
+
+export type McpTool = {
+  id: string;
+  toolId: string;
+  name: string;
+  title: string;
+  description: string;
+  schema: Record<string, any>;
+  annotations: Record<string, boolean>;
+  /** Of the whole description: a decision is about exactly this one. */
+  digest: string;
+  status: "new" | "approved" | "blocked" | "changed";
+  offered: boolean;
+  effect: McpEffect | null;
+  suggested: McpEffect;
+  repeatable: boolean;
+  /** What was approved, when the server has changed it since. */
+  previous: { title: string; description: string; input_schema: unknown; annotations: unknown } | null;
+  warnings: string[];
+  ratedBy: string | null;
+  ratedAt: string | null;
+};
+
+export type McpServer = {
+  enabled: boolean;
+  auth: "none" | "token" | "oauth";
+  /** Your own, and nobody else's. The tokens never come here. */
+  signIn: {
+    scope: string | null;
+    wanted_scope: string | null;
+    expires_at: string | null;
+    created_at: string;
+    renews: boolean;
+    ended: boolean | null;
+  } | null;
+  redirect: string | null;
+  canRate: boolean;
+  tools: McpTool[];
+};
+
+export type McpFound = { new: number; changed: number; gone: number; refused: { name: string; why: string }[]; tools: McpTool[] };
 
 export type WorkspaceKeyOption = { value: string; provider: string; label: string; model: string };
 export type WorkspaceKeyState = { value: string; broken: boolean; options: WorkspaceKeyOption[] };
