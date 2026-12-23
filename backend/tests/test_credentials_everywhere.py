@@ -100,6 +100,40 @@ async def with_key(seed, org: str, kind: str, name: str, secret: str) -> str:
     return i
 
 
+async def with_server(seed, org: str, person: str, name: str, secret: str) -> dict[str, str]:
+    """An MCP server somebody is signed in to, one of its tools, and a sign-in not yet finished."""
+    server = await with_key(seed, org, "mcp", name, f"{secret}-client")
+    state = f"state-{uuid.uuid4().hex}"
+    await seed.sql(
+        """update connections set config = '{"url": "https://mcp.example.com/mcp", "auth": "oauth"}'
+            where id = cast(:c as uuid)""",
+        c=server,
+    )
+    [(row,)] = await seed.sql(
+        """insert into mcp_tools (org_id, connection_id, name, tool_id, title, description, input_schema, digest)
+           values (cast(:o as uuid), cast(:c as uuid), 't', 'mcp__s__t', :n, :n, '{}', 'd') returning id::text""",
+        o=org, c=server, n=name,
+    )  # fmt: skip
+    await seed.sql(
+        """insert into oauth_clients (connection_id, org_id, url, redirect_uri, service, client_id, client_secret_enc,
+                                      auth_method)
+           values (cast(:c as uuid), cast(:o as uuid), 'https://mcp.example.com/mcp', 'x', '{}', :n, :s, 'none')""",
+        o=org, c=server, n=name, s=encrypt(f"{secret}-client", RING),
+    )  # fmt: skip
+    await seed.sql(
+        """insert into oauth_tokens (org_id, connection_id, user_id, access_enc, refresh_enc)
+           values (cast(:o as uuid), cast(:c as uuid), cast(:u as uuid), :a, :r)""",
+        o=org, c=server, u=person, a=encrypt(f"{secret}-access", RING), r=encrypt(f"{secret}-refresh", RING),
+    )  # fmt: skip
+    await seed.sql(
+        """insert into oauth_states (state_digest, org_id, user_id, connection_id, verifier_enc, expires_at)
+           values (encode(sha256(cast(cast(:s as text) as bytea)), 'hex'), cast(:o as uuid), cast(:u as uuid),
+                   cast(:c as uuid), :v, now() + interval '10 minutes')""",
+        s=state, o=org, u=person, c=server, v=encrypt(f"{secret}-verifier", RING),
+    )  # fmt: skip
+    return {"connection_id": server, "row_id": row, "state": state}
+
+
 async def finished(client: httpx.AsyncClient, run_id: str) -> dict[str, Any]:
     for _ in range(400):
         run = (await client.get(f"/api/runs/{run_id}")).json()["run"]
@@ -113,11 +147,13 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
     n = uuid.uuid4().hex[:10]
     # Agents saved before keys were sealed, a key given today, a database password, and an AI key.
     old, new, db, ai = f"oldkey-{n}", f"newkey-{n}", f"dbpass-{n}", f"aikey-{n}"
+    mcp = f"mcpsecret-{n}"  # an MCP server's client secret, and a person's sign-in to it
     pw = f"pass{n}"  # written into an outside agent's address
     ann, bob = await seed.person("Ann", owns="A"), await seed.person("Bob", owns="B")
     org = ann["org"]
     await with_key(seed, org, "gemini", "Gemini", ai)
     conn = await with_key(seed, org, "postgres", "DB", f"postgresql://u:{db}@h/db")
+    server = await with_server(seed, org, ann["id"], "Desk server", mcp)
     agents = {}
     for strategy in ("parallel", "sequential", "router"):
         spec = team(old, strategy)
@@ -147,7 +183,7 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
         async def ask(method: str, path: str, **k: Any) -> httpx.Response:
             r = await client.request(method, path, **k)
             assert r.status_code < 400, (method, path, r.status_code, r.text[:300])
-            for w in (old, new, db, ai, pw):
+            for w in (old, new, db, ai, pw, mcp):
                 assert w.encode() not in said(r), (method, path)
             return r
 
@@ -203,7 +239,7 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
                     continue  # an app's page comes from that app's own address
                 at = path.format_map(_Ids(ids))
                 r = await client.get(at, params={"agentId": ids["agent_id"], "format": "zip"}, timeout=20)
-                for w in (old, new, db, ai, pw):
+                for w in (old, new, db, ai, pw, mcp):
                     assert w.encode() not in said(r), path
                 assert r.status_code < 500, (path, r.text[:300])
                 if r.is_success:
@@ -212,6 +248,7 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
 
         answered = await every_get(ids)
         await every_get({**ids, "agent_id": made})
+        assert "/api/connections/{connection_id}/mcp" in await every_get({**ids, **server})
 
         # An older agent with a password in the address: never shown, and saving what was shown keeps it.
         spec = team(None)
@@ -250,7 +287,7 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
             assert "Rates" in page.text and "apiKey" not in page.text
 
     # In the database: today's key nowhere, the older one only where it was put before.
-    assert await everywhere(seed.engine, [new, db, ai]) == []
+    assert await everywhere(seed.engine, [new, db, ai, mcp]) == []
     left = {x.split(":")[0] for x in await everywhere(seed.engine, [old])}
     assert left <= {"agents", "agent_versions", "agent_shares"}
 
@@ -260,7 +297,7 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
         async_sessionmaker(seed.engine, expire_on_commit=False), ring, apply=True, org_id=org
     )
     assert report.done and len(report.given_away) == 1, report.lines(ring)
-    assert await everywhere(seed.engine, [old, new, db, ai]) == []
+    assert await everywhere(seed.engine, [old, new, db, ai, mcp]) == []
     async with client_for(database_url=TEST_DATABASE_URL, encryption_keys=K2, outside=outside) as client:
         await client.post("/api/auth/login", json={"email": ann["email"], "password": PASSWORD})
         for agent, key in ((agents["parallel"], old), (agents["router"], old), (made, new)):
@@ -293,6 +330,7 @@ async def test_another_workspace_reaches_nothing_through_any_route(client_for, s
     cat = await seed.person("Cat", owns="C")
     org = ann["org"]
     conn = await with_key(seed, org, "postgres", f"DB {mark}", f"postgresql://u:{key}@h/db")
+    server = await with_server(seed, org, ann["id"], f"Server {mark}", key)
     agent = await seed.agent(org, f"Desk {mark}", spec=team(key, purpose=mark))
     run = await seed.run(org, agent)
     await seed.sql(
@@ -401,6 +439,8 @@ async def test_another_workspace_reaches_nothing_through_any_route(client_for, s
         "description": "x",
         "decision": "approve",
         "status": "approved",
+        "effect": "write",
+        "digest": "d",
         "token": n,
     }
     tried = 0
@@ -419,10 +459,12 @@ async def test_another_workspace_reaches_nothing_through_any_route(client_for, s
         made = r.json()
         bobs = next(v for v in _strings(made) if v.startswith("ask_") or len(v) > 30)
         for method, path in routes():
-            at = path.format_map(_Ids({**ids, "fmt": "json"}))
+            theirs = server if path.startswith("/api/connections/") and ("/mcp" in path or "/oauth" in path) else {}
+            at = path.format_map(_Ids({**ids, **theirs, "fmt": "json"}))
             actions = ("accept", "approve", "delete") if method in ("POST", "PUT", "PATCH") else ("",)
             for action in actions:
                 k: dict[str, Any] = {"params": {"agentId": agent, "orgId": org, "runId": run, "format": "zip"}}
+                k["params"] |= {"state": server["state"], "code": "x"}
                 if action:
                     k["json"] = {**body, "action": action}
                 r = await client.request(method, at, timeout=20, **k)

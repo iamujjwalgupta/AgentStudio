@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain import mcp
 from app.domain.providers import PROVIDER_LABEL
 from app.domain.spec import empty_spec
 from app.export.js import get, or_, trim, truthy
@@ -19,6 +20,7 @@ from app.export.js import text as js_text
 from app.llm.access import AccessError, Keys, engine_access, gemini_access
 from app.llm.drafting import draft_text, extract_json
 from app.llm.metering import Meter
+from app.repositories import mcp as mcp_store
 from app.repositories.agents import BASE
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.repositories.workspace_key import DEFAULT_MODEL
@@ -39,6 +41,26 @@ def selectable_tools() -> list[dict[str, Any]]:
         d = tool_by_id(tid)
         assert d is not None
         out.append({"id": t.id, "label": t.label, "description": d.description, "risk": t.risk, "needs": t.needs})
+    return out
+
+
+async def grantable_tools(session: AsyncSession, org_id: str) -> list[dict[str, Any]]:
+    """selectable_tools, and the MCP tools an admin of this workspace has approved: each with the
+    server it belongs to, which the agent has to be given as well."""
+    own = [r for r in await mcp_store.workspace_tools(session, org_id) if not mcp_store.problem_of(r, r["tool_id"])]
+    out = selectable_tools()
+    for r in own:
+        t = mcp.as_tool(r)
+        out.append(
+            {
+                "id": t.id,
+                "label": t.label,
+                "description": r["description"],
+                "risk": t.risk,
+                "needs": "mcp",
+                "connectionId": r["connection_id"],
+            }
+        )
     return out
 
 
@@ -264,7 +286,7 @@ async def page_data(
         "status": agent["status"],
         "publishedVer": agent["published_ver"],
         "updatedAt": agent["updated_at"],
-        "tools": selectable_tools(),
+        "tools": await grantable_tools(session, org_id),
         "connections": connections,
         "skills": skills,
         "versions": versions,
@@ -381,7 +403,7 @@ async def start_data(
         "templates": templates,
         "defaultKey": default_key,
         "ctx": {
-            "tools": selectable_tools(),
+            "tools": await grantable_tools(session, org_id),
             "connections": connections,
             "skills": skills,
             "workspaceAgents": workspace_agents,
@@ -398,8 +420,11 @@ async def start_data(
 # ── publishing ───────────────────────────────────────────────────────────────────
 
 
-def publish_problems(spec: Any, conn_kind_by_id: dict[str, str] | None = None) -> list[str]:
-    """Why a spec may not be published yet: the same checks the Review step shows."""
+def publish_problems(
+    spec: Any, conn_kind_by_id: dict[str, str] | None = None, own_tools: dict[str, dict[str, Any]] | None = None
+) -> list[str]:
+    """Why a spec may not be published yet: the same checks the Review step shows. `own_tools`:
+    the workspace's MCP tools among those it was granted."""
     fails: list[str] = []
     if not truthy(trim(js_text(get(spec, "name") or ""))):
         fails.append("The agent needs a name.")
@@ -411,6 +436,9 @@ def publish_problems(spec: Any, conn_kind_by_id: dict[str, str] | None = None) -
         fails.append("Grant the agent at least one tool.")
     sources = get(spec, "sources")
     for t in tools if isinstance(tools, list) else []:
+        if mcp.is_mcp(get(t, "id")):
+            fails += _mcp_problems(t, sources, own_tools or {})
+            continue
         d = tool_by_id(get(t, "id"))
         if d is None:
             fails.append(f"Unknown tool {js_text(get(t, 'id'))}.")
@@ -429,6 +457,19 @@ def publish_problems(spec: Any, conn_kind_by_id: dict[str, str] | None = None) -
     return fails
 
 
+def _mcp_problems(t: Any, sources: Any, own: dict[str, dict[str, Any]]) -> list[str]:
+    row = own.get(get(t, "id"))
+    problem = mcp_store.problem_of(row, get(t, "id"))
+    if problem or row is None:
+        return [problem]
+    d = mcp.as_tool(row)
+    if d.risk != "low" and get(t, "gate") != "approval":
+        return [f"{d.label} is {d.risk} risk and must require approval."]
+    if not any(get(s, "connectionId") == row["connection_id"] for s in (sources if isinstance(sources, list) else [])):
+        return [f"{d.label} needs {row['connection']} attached."]
+    return []
+
+
 async def publish_checks(
     session: AsyncSession, org_id: str, spec: Any, keys: Keys, *, adk_runtime_enabled: bool = False
 ) -> list[str]:
@@ -443,7 +484,9 @@ async def publish_checks(
             session, "select id::text as id, kind from connections where org_id = cast(:o as uuid)", o=org_id
         )
     }  # noqa: E501
-    fails = publish_problems(spec, kinds)
+    granted = get(spec, "tools")
+    ids = [get(t, "id") for t in granted] if isinstance(granted, list) else []
+    fails = publish_problems(spec, kinds, await mcp_store.tools_by_id(session, org_id, ids))
     runtime = runtime_problem(spec, adk_runtime_enabled)
     if runtime:
         fails.insert(0, runtime)

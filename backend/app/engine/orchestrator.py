@@ -51,6 +51,7 @@ from app.security import masking, untrusted, worker_keys
 from app.security.limits import check_rate_limit
 from app.tools.call_class import call_class
 from app.tools.registry import model_tools, tool_by_id
+from app.tools.scope import with_own_tools
 
 log = logging.getLogger(__name__)
 
@@ -939,6 +940,10 @@ async def load_context(
     # reaches every agent that holds it without republishing each one.
     async with deps.session() as s:
         skills = await skills_for(s, org_id, spec_skill_ids(spec))
+    # The MCP tools it was given, as this person: ends the run here if one cannot be used.
+    from app.tools.mcp_tools import grant
+
+    await grant(deps, org_id, user_id, spec, {r["id"]: r for r in rows})
     pc = spec.get("providerConnectionId")
     return ToolContext(
         deps=deps,
@@ -1020,6 +1025,7 @@ async def _refused_runtime(deps: Deps, run: dict[str, Any], user: dict[str, Any]
 
 
 @tenancy.driving_a_run
+@with_own_tools
 async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: bool | str = False) -> None:
     """Drives the plan–act–observe loop until the run completes or reaches an
     approval gate. `held_lease`: set by a caller that has already claimed the run
@@ -1754,6 +1760,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
 
 
 @tenancy.driving_a_run
+@with_own_tools
 async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
     """Called once every approval on a paused run has a decision."""
     pending = await deps.one(
@@ -1859,6 +1866,7 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
 
 
 @tenancy.driving_a_run
+@with_own_tools
 async def resume_after_outcome_check(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
     """Called once an outcome check is answered "happened" or "did not happen": the run
     carries on with the turn it stopped in, and the action log answers the call."""

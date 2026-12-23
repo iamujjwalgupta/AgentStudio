@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.schedule import describe_schedule, next_run, parse_schedule, unattended_notes
-from app.tools.catalog import TOOLS
+from app.repositories.mcp import tools_named
 
 UNPARSEABLE = "This schedule could not be understood, so the agent will not run on its own."
 
@@ -80,8 +80,10 @@ async def summary(session: AsyncSession, org_id: str, agent: dict[str, Any]) -> 
 
     tools = []
     raw_tools = spec.get("tools")
-    for t in raw_tools if isinstance(raw_tools, list) else []:
-        tool = TOOLS.get(t.get("id"))
+    given = [t for t in raw_tools if isinstance(t, dict)] if isinstance(raw_tools, list) else []
+    named = await tools_named(session, org_id, [t.get("id") for t in given])
+    for t in given:
+        tool = named.get(str(t.get("id")))
         risk = tool.risk if tool else "low"
         tools.append(
             {

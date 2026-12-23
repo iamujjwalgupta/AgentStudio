@@ -16,8 +16,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, Session, require
+from app.api.mcp import probe
 from app.domain.connection_types import CONNECTION_GROUPS, CONNECTION_TYPES, SINGLE_KINDS, powers
 from app.domain.providers import PROVIDER_LABEL
+from app.engine.context import Deps
 from app.integrations.testers import test_connection
 from app.llm.access import AccessError, Keys, workspace_key_access
 from app.llm.calls import test_workspace_key
@@ -34,6 +36,7 @@ from app.repositories.connections import (
     remove_connection,
 )
 from app.repositories.identity import write_audit
+from app.repositories.mcp import address_check, ask_again
 from app.repositories.workspace_key import (
     set_workspace_key,
     value_of,
@@ -43,6 +46,7 @@ from app.repositories.workspace_key import (
 )
 from app.schemas.identity import Me, Permission
 from app.security.crypto import decrypt
+from app.security.ssrf import UnsafeUrl
 
 router = APIRouter(tags=["connections"])
 
@@ -65,6 +69,16 @@ def _uuid_or_none(value: str) -> str | None:
 
 def _refused(e: ConnectionRefused) -> HTTPException:
     return HTTPException(status_code=e.status, detail=e.message)
+
+
+async def _server_address(request: Request, config: Any) -> None:
+    """An MCP server's address, refused when it is saved rather than on an agent's first run."""
+    url = config.get("url") if isinstance(config, dict) else None
+    if isinstance(url, str) and url.strip():
+        try:
+            await address_check(request.app.state.settings, server=True)(url.strip())
+        except UnsafeUrl as e:
+            raise HTTPException(status_code=400, detail=str(e)) from None
 
 
 async def _is_workspace_key(request: Request, session: Session, user: Me, connection_id: str) -> bool:
@@ -101,6 +115,8 @@ class AddIn(BaseModel):
 async def post_connection(body: AddIn, request: Request, user: CurrentUser, session: Session) -> dict:
     """Add a connection ({name, kind, config, secret}). The secret is encrypted."""
     _may_manage(user)
+    if body.kind == "mcp":
+        await _server_address(request, body.config)
     try:
         row = await add_connection(
             session,
@@ -138,6 +154,8 @@ async def patch_connection(
         raise HTTPException(status_code=404, detail="Not found")
     if not user.can_manage_members and await _is_workspace_key(request, session, user, conn["id"]):
         raise HTTPException(status_code=403, detail=IN_USE)
+    if conn["kind"] == "mcp":
+        await _server_address(request, body.config)
     try:
         row = await edit_connection(
             session,
@@ -153,6 +171,12 @@ async def patch_connection(
         )
     except ConnectionRefused as e:
         raise _refused(e) from None
+    if conn["kind"] == "mcp":
+        was, now = conn["config"] or {}, row["config"] or {}
+        moved = any((was.get(k) or "") != (now.get(k) or "") for k in ("url", "auth", "clientId"))
+        if moved or (isinstance(body.secret, str) and body.secret.strip() and now.get("clientId")):
+            # Whoever answers there now has been approved for nothing, and gets nobody's sign-in.
+            await ask_again(session, user.org_id, conn["id"], tools=(was.get("url") or "") != (now.get("url") or ""))
     await session.commit()
     return {"connection": row}
 
@@ -201,8 +225,11 @@ async def post_test(connection_id: str, request: Request, user: CurrentUser, ses
     if not conn:
         raise HTTPException(status_code=404, detail="Not found")
     keys = _keys(request)
-    secret = decrypt(conn["secret_enc"], keys.secret) if conn["secret_enc"] else ""
-    result = await test_connection(session, request.app.state.http, keys, user.org_id, conn, secret)
+    if conn["kind"] == "mcp":
+        result = await probe(Deps.of(request.app), user, conn)
+    else:
+        secret = decrypt(conn["secret_enc"], keys.secret) if conn["secret_enc"] else ""
+        result = await test_connection(session, request.app.state.http, keys, user.org_id, conn, secret)
     await record_test(
         session,
         org_id=user.org_id,

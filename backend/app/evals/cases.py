@@ -3,12 +3,14 @@ Evals tab shows about them."""
 
 from typing import Any
 
+from app.domain.mcp import is_mcp
 from app.engine.context import Deps
 from app.engine.run_input import compose_run_input
 from app.engine.run_start import is_uuid
 from app.evals.grade import clean_checks
 from app.evals.runner import CASE_FIELDS, Refused, case_hash, spec_hash
 from app.export.js import stringify, text, trim
+from app.repositories.mcp import tools_by_id, tools_named
 from app.tools.catalog import TOOLS
 from app.tools.classes import class_of
 
@@ -38,7 +40,7 @@ def _answers(raw: Any) -> dict[str, str]:
         raise Refused("The pretend answers are not in the expected form.")
     out: dict[str, str] = {}
     for tool, v in raw.items():
-        known = tool in TOOLS and class_of(tool).effect != "internal"
+        known = is_mcp(tool) or (tool in TOOLS and class_of(tool).effect != "internal")
         if not (known or tool == "a2a" or tool.startswith("a2a:")):
             raise Refused(f"A pretend answer cannot be given for “{text(tool)[:60]}”.")
         s = v if isinstance(v, str) else stringify(v) or ""
@@ -156,7 +158,7 @@ async def case_from_run(deps: Deps, agent: dict[str, Any], run_id: Any) -> dict[
     person reads it and saves it."""
     run = (
         await deps.one(
-            """select id::text as id, status, input, inputs, spec, started_at from runs
+            """select id::text as id, org_id::text as org_id, status, input, inputs, spec, started_at from runs
                 where id = cast(:r as uuid) and agent_id = cast(:a as uuid) and eval_result_id is null""",
             r=run_id,
             a=agent["id"],
@@ -184,9 +186,13 @@ async def case_from_run(deps: Deps, agent: dict[str, Any], run_id: Any) -> dict[
     files = await deps.q("select name from documents where run_id = cast(:r as uuid) order by created_at", r=run["id"])
     checks: list[dict[str, Any]] = []
     answers: dict[str, str] = {}
+    async with deps.session() as session:
+        used = {s["tool"] for s in steps if s["tool"]}
+        named = await tools_named(session, run["org_id"], used)
+        reads = {t for t, row in (await tools_by_id(session, run["org_id"], used)).items() if row["effect"] == "read"}
     for s in steps:
         tool = s["tool"]
-        if tool not in TOOLS or s["kind"] != "tool" or s["status"] in ("error", "skipped"):
+        if tool not in named or s["kind"] != "tool" or s["status"] in ("error", "skipped"):
             continue
         if tool == "present_result":
             check = {"type": "presents_result"}
@@ -197,9 +203,9 @@ async def case_from_run(deps: Deps, agent: dict[str, Any], run_id: Any) -> dict[
         if check not in checks:
             checks.append(check)
         answer = stringify(s["output"]) or ""
-        if class_of(tool).effect == "external" and tool not in answers and 2 < len(answer) <= 2000:
+        if class_of(tool).effect == "external" and tool not in {*answers, *reads} and 2 < len(answer) <= 2000:
             answers[tool] = answer
-    for tool in dict.fromkeys(s["tool"] for s in steps if s["kind"] == "approval" and s["tool"] in TOOLS):
+    for tool in dict.fromkeys(s["tool"] for s in steps if s["kind"] == "approval" and s["tool"] in named):
         checks.append({"type": "asks_approval", "tool": tool})
     if files:
         ends = {f["name"].rsplit(".", 1)[-1] for f in files if "." in f["name"]}

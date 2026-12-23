@@ -28,6 +28,7 @@ from app.engine.runtime_choice import ADK, CLASSIC, runtime_of, runtime_problem
 from app.evals import grade
 from app.evals.session import Budget, EvalSession, EvalStopped, bound
 from app.export.js import stringify, truthy
+from app.repositories.mcp import tools_by_id, tools_named
 from app.repositories.usage import period_starts
 from app.security import worker_keys
 from app.tools.classes import class_of
@@ -558,7 +559,8 @@ def _verdict(session: EvalSession, e: grade.Evidence, outcomes: list[dict[str, A
 async def gather(deps: Deps, session: EvalSession, seconds: float) -> tuple[grade.Evidence, dict[str, Any] | None]:
     """What the evaluation's runs left behind: the first run's, and those it started."""
     runs = await deps.q(
-        """select id::text as id, status, error, output, review, parent_run_id is null as top from runs
+        """select id::text as id, org_id::text as org_id, status, error, output, review, parent_run_id is null as top
+             from runs
             where eval_result_id = cast(:i as uuid) order by (parent_run_id is null) desc, started_at""",
         i=session.result_id,
     )
@@ -579,12 +581,18 @@ async def gather(deps: Deps, session: EvalSession, seconds: float) -> tuple[grad
              where run_id = any(cast(:r as uuid[]))""",
         r=ids,
     )
+    async with deps.session() as s:
+        used = {x["tool"] for x in steps if x["tool"]}
+        named = await tools_named(s, top["org_id"], used)
+        own = await tools_by_id(s, top["org_id"], used)
     evidence = grade.Evidence(
         status=top["status"],
         error=top["error"],
         answer=top["output"] or "",
         steps=steps,
         files=[f["name"] for f in files],
+        named=named,
+        only_read=frozenset(t for t, row in own.items() if row["effect"] == "read"),
         logged_external=[x["tool"] for x in logged if class_of(x["tool"]).effect == "external"],
         approvals_raised=int((held or {}).get("n") or 0),
         review=top["review"] if isinstance(top["review"], dict) else None,

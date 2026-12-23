@@ -47,6 +47,8 @@ SERVER_KEYS = frozenset({"health", "lastTest"})
 def _settings(kind: str, given: dict[str, Any]) -> dict[str, Any]:
     """The settings as stored: the repeat settings trimmed (retries in lower case)."""
     out = dict(given)
+    if kind == "mcp":
+        out = {k: v.strip() if isinstance(v, str) else v for k, v in out.items()}
     for k in ("retries", "idempotencyHeader"):
         if isinstance(out.get(k), str):
             out[k] = out[k].strip().lower() if k == "retries" else out[k].strip()
@@ -198,7 +200,8 @@ async def edit_connection(
     agents attached. Settings not sent are kept, a setting sent as null is removed, and
     only the old health cache goes. The change is merged into what is stored in one
     statement, so nothing written meanwhile (a test result) is lost. An empty secret keeps
-    the stored one."""
+    the stored one, except for an MCP server that is now somewhere else or signed in to
+    another way: a secret given for one server is never sent to another."""
     given = config if isinstance(config, dict) else {}
     kind = conn["kind"]
     put = _settings(kind, {k: v for k, v in given.items() if v is not None and k not in SERVER_KEYS})
@@ -207,11 +210,15 @@ async def edit_connection(
     merged = {k: v for k, v in {**before, **put}.items() if k not in drop and k != "health"}
     new_secret = trim(secret) if isinstance(secret, str) and trim(secret) else None
     changed = sorted(k for k in {*put, *drop} if before.get(k) != merged.get(k))
+    forget = kind == "mcp" and not new_secret and bool({"url", "auth", "clientId"}.intersection(changed))
+    has_secret = bool(new_secret) or (bool(conn["secret_enc"]) and not forget)
+    if forget and conn["secret_enc"] and merged.get("auth") == "token":
+        raise ConnectionRefused(
+            400, "Paste the access token again: it was given for how this server was set up before."
+        )
     # Only what changes is checked: a value stored before these checks, sent back as it was,
     # is kept rather than refused.
-    missing = missing_for(kind, merged, bool(new_secret) or bool(conn["secret_enc"])) or bad_setting(
-        kind, {k: put[k] for k in changed if k in put}
-    )
+    missing = missing_for(kind, merged, has_secret) or bad_setting(kind, {k: put[k] for k in changed if k in put})
     if missing:
         raise ConnectionRefused(400, missing)
     if REPEAT_SETTINGS.intersection(changed) and not can_manage:
@@ -220,7 +227,7 @@ async def edit_connection(
         session,
         """update connections set name = coalesce(nullif(:n, ''), name),
                   config = (coalesce(config, '{}'::jsonb) || cast(:c as jsonb)) - cast(:d as text[]) - 'health',
-                  secret_enc = coalesce(:s, secret_enc)
+                  secret_enc = case when :f then null else coalesce(:s, secret_enc) end
             where id = cast(:i as uuid) and org_id = cast(:o as uuid)
             returning id::text, name, kind, config, created_at""",
         i=conn["id"],
@@ -229,6 +236,7 @@ async def edit_connection(
         c=json.dumps(put),
         d=drop,
         s=encrypt(new_secret, secret_key) if new_secret else None,
+        f=forget,
     )
     assert row is not None
     repeat = {k: merged.get(k) for k in changed if k in REPEAT_SETTINGS}

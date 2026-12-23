@@ -19,9 +19,9 @@ from app.export.js import text as js_text
 from app.export.js import trim as js_trim
 from app.export.prompt import normalise_inputs
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, other_approver_count
+from app.repositories.mcp import tools_named
 from app.repositories.run_outputs import run_outputs
 from app.repositories.runs import stuck_sql
-from app.tools.catalog import TOOLS
 
 # JavaScript's \s, for `.replace(/\s+/g, " ")`.
 _JS_WS = re.compile("[\t\n\x0b\x0c\r \xa0  -     　﻿]+")
@@ -140,6 +140,7 @@ async def chat_turns(
         else 0
     )
 
+    named = await tools_named(session, user.org_id, [a["tool"] for a in approvals])
     before: dict[str, Any] = {}
     out = []
     for r in runs:
@@ -192,8 +193,8 @@ async def chat_turns(
                         # answered on the Approvals page, never approved or rejected.
                         "kind": a["kind"],
                         "tool": a["tool"],
-                        "label": TOOLS[a["tool"]].label if a["tool"] in TOOLS else a["tool"],
-                        "risk": TOOLS[a["tool"]].risk if a["tool"] in TOOLS else "medium",
+                        "label": named[a["tool"]].label if a["tool"] in named else a["tool"],
+                        "risk": named[a["tool"]].risk if a["tool"] in named else "medium",
                         "payload": a["payload"],
                         # What it would do, worked out by the platform (app/tools/impact.py).
                         "impact": a["impact"],

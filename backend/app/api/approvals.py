@@ -22,7 +22,7 @@ from app.engine.context import Deps, message_of
 from app.engine.orchestrator import resume_after_approvals, resume_after_outcome_check, stop_at_outcome_check
 from app.engine.outcome_checks import ANSWERS, answer_check, check_of
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, decision_check, list_approvals
-from app.tools.catalog import TOOLS
+from app.repositories.mcp import tools_named
 
 router = APIRouter(tags=["approvals"])
 
@@ -178,7 +178,8 @@ async def _answer_check(deps: Deps, user: Any, pending: dict[str, Any], body: di
         )
         return JSONResponse({"error": CANNOT_DECIDE}, status_code=403)
     comment = body.get("comment") if isinstance(body.get("comment"), str) else None
-    tool = TOOLS.get(pending["tool"])
+    async with deps.session() as s:
+        tool = (await tools_named(s, user.org_id, [pending["tool"]])).get(pending["tool"])
     # Running a high-risk action again needs a word on how the person checked (D4).
     if outcome == "did_not_happen" and tool and tool.risk == "high" and not (comment or "").strip():
         return JSONResponse({"error": NOTE_NEEDED}, status_code=400)

@@ -44,7 +44,7 @@ RULE = (
 
 _TOOLS = (
     r"(?:send_email|post_message|post_teams_message|http_request|sql_execute|sql_query|fetch_url|web_search|kv_set"
-    r"|s3_upload_file|jira_create_issue|github_create_issue|invoke_agent|a2a_dispatch)"
+    r"|s3_upload_file|jira_create_issue|github_create_issue|invoke_agent|a2a_dispatch|mcp__\w+)"
 )
 _SIGNALS: list[tuple[str, re.Pattern[str]]] = [
     (what, re.compile(pattern, re.I))

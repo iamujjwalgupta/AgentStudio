@@ -15,6 +15,7 @@ from typing import Any
 
 from app.engine.context import ToolContext
 from app.evals import session as evals
+from app.tools import scope
 from app.tools.catalog import TOOLS
 from app.tools.classes import class_of
 
@@ -36,10 +37,14 @@ class ToolDef:
     implicit: bool
     needs: str | None
     schema: dict[str, Any]
+    # For a tool that is not the platform's own (an MCP tool): the code that carries it out, and
+    # the checks before a person is asked. Found by id for the platform's.
+    runner: Runner | None = None
+    preflight: Runner | None = None
 
     async def run(self, input: Any, ctx: ToolContext) -> Any:
         _load()
-        runner = _RUNNERS.get(self.id)
+        runner = self.runner or _RUNNERS.get(self.id)
         if runner is None:
             raise RuntimeError(f"The action {self.id} is not available in this version of Agent Studio.")
         args = input if isinstance(input, dict) else {}
@@ -58,7 +63,7 @@ class ToolDef:
         Never in an evaluation: a check may try the change out (sql_execute, rolled back)."""
         evals.refuse_external(self.id)
         _load()
-        pre = _PREFLIGHTS.get(self.id)
+        pre = self.preflight or _PREFLIGHTS.get(self.id)
         if pre is None:
             return None
         return await pre(input if isinstance(input, dict) else {}, ctx)
@@ -100,9 +105,12 @@ def _load() -> None:
 
 
 def tool_by_id(tool_id: Any) -> ToolDef | None:
+    """One of the platform's tools, or an MCP tool the run now being driven was given."""
     t = TOOLS.get(tool_id) if isinstance(tool_id, str) else None
     if t is None:
-        return None
+        mine = scope.current()
+        own: ToolDef | None = mine.defs.get(tool_id) if mine and isinstance(tool_id, str) else None
+        return own
     d = _DEFS[t.id]
     return ToolDef(t.id, t.label, d["description"], t.risk, t.implicit, t.needs, d["schema"])
 

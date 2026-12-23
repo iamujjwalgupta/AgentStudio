@@ -178,6 +178,12 @@ async def remove_member(
     )
     if not gone:
         raise MemberRefused(404, "Not found")
+    # Their sign-ins to this workspace's MCP servers go with their place in it.
+    for table in ("oauth_tokens", "oauth_states"):
+        await session.execute(
+            text(f"delete from {table} where user_id = cast(:u as uuid) and org_id = cast(:o as uuid)"),
+            {"u": member_id, "o": org_id},
+        )
     # Somewhere they still belong on their next request.
     await session.execute(
         text(

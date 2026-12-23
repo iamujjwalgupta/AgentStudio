@@ -23,10 +23,10 @@ from app.engine.run_start import Refused, is_uuid, start_agent_run
 from app.export.js import stringify
 from app.export.prompt import normalise_inputs
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, other_approver_count, own_run_reason
+from app.repositories.mcp import tools_named
 from app.repositories.run_outputs import run_outputs
 from app.repositories.runs import RunFilters, list_runs, recovers, run_summary, stuck_sql
 from app.security import worker_keys
-from app.tools.catalog import TOOLS
 
 router = APIRouter(tags=["runs"])
 
@@ -154,8 +154,10 @@ async def get_run(run_id: str, request: Request, user: CurrentUser, session: Ses
     mine = run["started_by"] == user.id
     blocked = CANNOT_DECIDE if not eligible else own_run_reason(others) if mine and others > 0 else None
     approvals = []
-    for a in await _approvals(session, run_id):
-        tool = TOOLS.get(a["tool"])
+    asked = await _approvals(session, run_id)
+    named = await tools_named(session, user.org_id, [a["tool"] for a in asked])
+    for a in asked:
+        tool = named.get(a["tool"])
         approvals.append(
             {
                 **a,

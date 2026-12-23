@@ -27,8 +27,8 @@ from app.engine.orchestrator import start_run
 from app.engine.run_start import budget_check
 from app.export.js import number, text, truthy
 from app.repositories.api_keys import PREFIX, hash_key
+from app.repositories.mcp import tools_named
 from app.security.limits import check_rate_limit
-from app.tools.catalog import TOOLS
 
 router = APIRouter(tags=["public api"])
 
@@ -117,7 +117,8 @@ async def run_result(deps: Deps, run_id: str, origin: str) -> dict[str, Any] | N
     """A run as another application sees it: where it has got to, its answer once there
     is one, and what it is waiting for when an action is held for a person."""
     run = await deps.one(
-        """select r.id::text as id, r.agent_id::text as agent_id, a.name as agent_name, r.version, r.status, r.spec,
+        """select r.id::text as id, r.org_id::text as org_id, r.agent_id::text as agent_id, a.name as agent_name,
+                  r.version, r.status, r.spec,
                   r.output, r.error, r.review, r.dry_run, r.model, r.input_tokens, r.output_tokens, r.cost_usd,
                   r.started_at, r.ended_at
              from runs r join agents a on a.id = r.agent_id where r.id = cast(:r as uuid)""",
@@ -136,6 +137,10 @@ async def run_result(deps: Deps, run_id: str, origin: str) -> dict[str, Any] | N
         if run["status"] == "awaiting_approval"
         else []
     )
+    named = {}
+    if held:
+        async with deps.session() as s:
+            named = await tools_named(s, run["org_id"], [h["tool"] for h in held])
     output = run["output"]
     guardrails = spec.get("guardrails") if isinstance(spec, dict) else None
     if output and isinstance(guardrails, dict) and truthy(guardrails.get("dlpEnabled")):
@@ -160,7 +165,7 @@ async def run_result(deps: Deps, run_id: str, origin: str) -> dict[str, Any] | N
         ),
         "waitingFor": [
             {
-                "action": TOOLS[h["tool"]].label if h["tool"] in TOOLS else h["tool"],
+                "action": named[h["tool"]].label if h["tool"] in named else h["tool"],
                 "since": to_iso_string(h["created_at"]),
             }
             for h in held

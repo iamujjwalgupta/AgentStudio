@@ -19,7 +19,7 @@ from typing import Any, Literal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.tools.catalog import TOOLS
+from app.repositories.mcp import tools_named
 
 CANNOT_DECIDE = "Only the workspace owner and people with the approver role can decide a held action."
 
@@ -97,6 +97,7 @@ async def list_approvals(
     others = await other_approver_count(session, org_id, user_id) if eligible else 0
 
     out = []
+    named = await tools_named(session, org_id, [r["tool"] for r in rows])
     for r in rows:
         mine = r["started_by"] == user_id
         if r["kind"] == "outcome_check":
@@ -104,7 +105,7 @@ async def list_approvals(
             mine = False  # a fact, not a judgement: answered by whoever can decide, no self-approval stamp
         else:
             blocked = CANNOT_DECIDE if not eligible else own_run_reason(others) if mine and others > 0 else None
-        tool = TOOLS.get(r["tool"])
+        tool = named.get(r["tool"])
         out.append(
             {
                 **r,

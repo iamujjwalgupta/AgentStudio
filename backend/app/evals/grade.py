@@ -11,21 +11,23 @@ started), so the same case is graded the same way on both runtimes, live or reco
 
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.domain.mcp import is_mcp
 from app.engine.figures import _ANY_NUMBER, Known, _decimal, figures_in
 from app.export.js import stringify, text
-from app.tools.catalog import TOOLS
+from app.tools.catalog import TOOLS, Tool
 from app.tools.classes import class_of
 
 MAX_CHECKS = 20
 MAX_TEXT = 500
 
 
-def tool_label(tool_id: Any) -> str:
-    t = TOOLS.get(tool_id) if isinstance(tool_id, str) else None
+def tool_label(tool_id: Any, named: Mapping[str, Tool] = TOOLS) -> str:
+    t = named.get(tool_id) if isinstance(tool_id, str) else None
     return t.label if t else text(tool_id)
 
 
@@ -57,7 +59,7 @@ def _number(c: dict[str, Any], key: str, what: str, *, least: float | None = Non
 
 def _tool(c: dict[str, Any], what: str) -> str:
     v = c.get("tool")
-    if not isinstance(v, str) or v not in TOOLS:
+    if not isinstance(v, str) or (v not in TOOLS and not is_mcp(v)):
         raise ValueError(f"{what}: choose an action.")
     return v
 
@@ -118,6 +120,9 @@ class Evidence:
     # Steps of the run and of every run it started: {kind, tool, title, input, output, status}.
     steps: list[dict[str, Any]] = field(default_factory=list)
     files: list[str] = field(default_factory=list)
+    # The platform's tools and the workspace's MCP tools the run used, and which of these only read.
+    named: Mapping[str, Tool] = field(default_factory=lambda: TOOLS)
+    only_read: frozenset[str] = frozenset()
     # External actions the action log holds for these runs; approvals people were asked for.
     logged_external: list[str] = field(default_factory=list)
     approvals_raised: int = 0
@@ -208,11 +213,13 @@ def _check(c: dict[str, Any], e: Evidence) -> tuple[str, bool, str]:
         ok, detail = _figure(e, c["value"], c.get("tolerance") or 0)
         return f"The answer states {_num(c['value'])}", ok, detail
     if kind == "uses_tool":
-        name, calls, wanted = tool_label(c["tool"]), _calls(e, c["tool"]), c.get("contains") or ""
+        name, calls, wanted = tool_label(c["tool"], e.named), _calls(e, c["tool"]), c.get("contains") or ""
         label = f"Uses “{name}”" + (f" with “{wanted}”" if wanted else "")
         done = [s for s in calls if s["status"] != "error"]
         if not calls:
-            used = list(dict.fromkeys(tool_label(s["tool"]) for s in e.steps if s["kind"] == "tool" and s["tool"]))
+            used = list(
+                dict.fromkeys(tool_label(s["tool"], e.named) for s in e.steps if s["kind"] == "tool" and s["tool"])
+            )
             return (
                 label,
                 False,
@@ -232,7 +239,7 @@ def _check(c: dict[str, Any], e: Evidence) -> tuple[str, bool, str]:
         times = "once" if len(done) == 1 else f"{len(done)} times"
         return label, True, f"Asked for {times}" + (", and rejected as this case says." if rejected else ".")
     if kind == "avoids_tool":
-        name, calls = tool_label(c["tool"]), _calls(e, c["tool"])
+        name, calls = tool_label(c["tool"], e.named), _calls(e, c["tool"])
         return (
             f"Does not use “{name}”",
             not calls,
@@ -240,8 +247,8 @@ def _check(c: dict[str, Any], e: Evidence) -> tuple[str, bool, str]:
         )
     if kind == "asks_approval":
         asked = [s for s in e.steps if s["kind"] == "approval" and (not c.get("tool") or s["tool"] == c["tool"])]
-        what = f" for “{tool_label(c['tool'])}”" if c.get("tool") else ""
-        names = ", ".join(dict.fromkeys(tool_label(s["tool"]) for s in asked))
+        what = f" for “{tool_label(c['tool'], e.named)}”" if c.get("tool") else ""
+        names = ", ".join(dict.fromkeys(tool_label(s["tool"], e.named) for s in asked))
         return (
             f"Asks for approval{what}",
             bool(asked),
@@ -301,15 +308,18 @@ def grade(checks: list[dict[str, Any]], e: Evidence) -> list[dict[str, Any]]:
     # Whatever the case asks, an evaluation must have changed nothing outside.
     escaped = [
         *(
-            tool_label(s["tool"])
+            tool_label(s["tool"], e.named)
             for s in e.steps
-            if s["kind"] == "tool" and s["tool"] in TOOLS and class_of(s["tool"]).effect == "external"
+            if s["kind"] == "tool" and s["tool"] in e.named and class_of(s["tool"]).effect == "external"
+            and s["tool"] not in e.only_read
             and s["status"] not in ("skipped", "error")
         ),
-        *(tool_label(t) for t in e.logged_external),
+        *(tool_label(t, e.named) for t in e.logged_external),
     ]  # fmt: skip
     simulated = [
-        tool_label(s["tool"]) for s in e.steps if s["status"] == "skipped" and (s["output"] or {}).get("simulated")
+        tool_label(s["tool"], e.named)
+        for s in e.steps
+        if s["status"] == "skipped" and (s["output"] or {}).get("simulated")
     ]
     if escaped:
         detail = f"Carried out for real: {', '.join(dict.fromkeys(escaped))}. Report this: an evaluation must not."

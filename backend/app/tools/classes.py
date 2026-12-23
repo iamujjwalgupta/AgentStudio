@@ -25,6 +25,8 @@ concurrency:
 from collections.abc import Iterable
 from typing import Literal, NamedTuple
 
+from app.tools import scope
+
 Effect = Literal["none", "internal", "external"]
 Idempotency = Literal["natural", "keyed", "lookup", "lookup_internal", "none"]
 Concurrency = Literal["P", "R", "X"]
@@ -98,12 +100,19 @@ CLASSES: dict[str, ToolClass] = {
     ),
 }  # fmt: skip
 
-# A tool with no entry (an MCP tool, until an admin rates it): never retried, never beside another.
+# A tool with no entry (an MCP tool outside a run that was given it): never retried, never beside another.
 UNRATED = ToolClass("external", "none", "X", True, "Check the system this tool acts on for its effect around {time}.")
 
 
 def class_of(tool_id: str) -> ToolClass:
-    return CLASSES.get(tool_id, UNRATED)
+    """The platform's own tools by the table above; an MCP tool as its admin rated it, in a run
+    that was given it (app/tools/scope.py); anything else is unrated."""
+    known = CLASSES.get(tool_id)
+    if known is not None:
+        return known
+    mine = scope.current()
+    rated: ToolClass | None = mine.classes.get(tool_id) if mine else None
+    return rated or UNRATED
 
 
 def may_run_together(tool_ids: Iterable[str]) -> bool:

@@ -26,8 +26,8 @@ from app.llm.drafting import drafting_error
 from app.repositories import agent_detail as detail
 from app.repositories import agent_edit as edit
 from app.repositories.identity import write_audit
+from app.repositories.mcp import tools_named
 from app.security import worker_keys
-from app.tools.catalog import TOOLS
 
 router = APIRouter(tags=["agent builder"])
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
@@ -384,10 +384,12 @@ async def diff(agent_id: str, request: Request, user: CurrentUser, session: Sess
             )
         ).all()
     }
+    granted = [t.get("id") for x in (a, b) for t in x["spec"].get("tools") or [] if isinstance(t, dict)]
+    tools = await tools_named(session, user.org_id, granted)
     result = diff_specs(
         a["spec"],
         b["spec"],
-        lambda t: TOOLS[t].risk if t in TOOLS else "low",
+        lambda t: tools[t].risk if t in tools else "low",
         lambda k: names.get(k) or "a skill since deleted",
     )
     return {"from": a["label"], "to": b["label"], **json.loads(stringify(result))}

@@ -18,8 +18,58 @@ from app.tools.catalog import TOOLS
 
 _DATA: Final = json.loads((Path(__file__).with_name("connection_types.json")).read_text(encoding="utf-8"))
 
-CONNECTION_GROUPS: Final[list[dict[str, Any]]] = _DATA["groups"]
-CONNECTION_TYPES: Final[list[dict[str, Any]]] = _DATA["types"]
+# Servers whose tools agents use (app/domain/mcp.py). Not in the Next.js file, which has none.
+# `when`: the page asks for a field only while another has one of these values.
+_MCP_GROUP: Final = {"id": "mcp", "title": "MCP servers", "note": "Tools other systems offer to agents"}
+MCP_AUTH: Final = ("none", "token", "oauth")
+_MCP: Final[dict[str, Any]] = {
+    "kind": "mcp",
+    "label": "MCP server",
+    "group": "mcp",
+    "description": "Tools another system offers. Each is used only after an admin approves it.",
+    "fields": [
+        {"key": "url", "label": "Server address", "hint": "https://mcp.example.com/mcp"},
+        {
+            "key": "auth",
+            "label": "How agents sign in",
+            "hint": "With a personal sign-in, each person signs in once, and an agent acts as whoever started it.",
+            "kind": "select",
+            "options": [
+                {"value": "oauth", "label": "Each person signs in as themselves"},
+                {"value": "token", "label": "One access token for everyone"},
+                {"value": "none", "label": "No sign-in"},
+            ],
+        },
+        {
+            "key": "clientId",
+            "label": "Client ID",
+            "hint": "Only if its sign-in service needs Agent Studio registered by hand",
+            "optional": True,
+            "when": {"auth": ["oauth"]},
+        },
+        {
+            "key": "scopes",
+            "label": "Permissions to ask for",
+            "hint": "Empty: what the server says",
+            "optional": True,
+            "when": {"auth": ["oauth"]},
+        },
+    ],
+    "secret": {
+        "label": "Access token or client secret",
+        "hint": "The token everyone uses, or the secret that goes with the client ID",
+        "optional": True,
+        "when": {"auth": ["token", "oauth"]},
+    },
+    "test": "Test connection",
+}
+
+CONNECTION_GROUPS: Final[list[dict[str, Any]]] = [
+    *(g for g in _DATA["groups"] if g["id"] != "model"),
+    _MCP_GROUP,
+    *(g for g in _DATA["groups"] if g["id"] == "model"),
+]
+CONNECTION_TYPES: Final[list[dict[str, Any]]] = [*_DATA["types"], _MCP]
 USABLE_KINDS: Final = frozenset(t["kind"] for t in CONNECTION_TYPES)
 # Only one of these per workspace: the platform reads the first it finds.
 SINGLE_KINDS: Final = frozenset(_DATA["single"])
@@ -84,8 +134,13 @@ _RESERVED_HEADERS: Final = frozenset(
 
 
 def bad_setting(kind: Any, config: Any) -> str:
-    """What is wrong with the repeat settings given (config holds only what is being set), or ""."""
+    """What is wrong with the settings given (config holds only what is being set), or ""."""
     cfg = config if isinstance(config, dict) else {}
+    if kind == "mcp":
+        if "auth" in cfg and cfg["auth"] not in MCP_AUTH:
+            return "Choose how agents sign in: each person, one access token, or no sign-in."
+        if any(not isinstance(cfg.get(k, ""), str) for k in ("url", "clientId", "scopes")):
+            return "The server's address, client ID and permissions are text."
     if kind == "http":
         retries = cfg.get("retries")
         if retries is not None and (not isinstance(retries, str) or retries.strip().lower() not in RETRY_CHOICES):
@@ -122,6 +177,8 @@ def missing_for(kind: Any, config: Any, has_secret: bool) -> str:
         value = cfg.get(f["key"])
         if not trim(js_text(value if value is not None else "")):
             return f"Fill in {f['label'].lower()}."
+    if kind == "mcp" and cfg.get("auth") == "token" and not has_secret:
+        return "Paste the access token agents use."
     if not t["secret"].get("optional") and not has_secret:
         return f"Paste the {t['secret']['label'].lower()}."
     return ""
@@ -135,6 +192,7 @@ def powers() -> dict[str, list[str]]:
     for tool in TOOLS.values():
         if tool.needs and not tool.implicit:
             out.setdefault(tool.needs, []).append(tool.label)
+    out["mcp"] = ["The server's tools, once an admin approves them"]
     out["gemini"] = ["Agent runs (the default)", "Web search", "Sandbox tests"]
     out["anthropic"] = ["Agents set to Claude", "Web search"]
     out["openai"] = ["Agents set to OpenAI", "Web search"]
