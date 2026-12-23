@@ -30,6 +30,7 @@ from app.api import (
     deliverables,
     dev,
     documents,
+    evals,
     health,
     members,
     public_api,
@@ -125,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(workspace.router, prefix="/api")
     app.include_router(agents.router, prefix="/api")
     app.include_router(agent_edit.router, prefix="/api")
+    app.include_router(evals.router, prefix="/api")
     app.include_router(shares.router, prefix="/api")
     app.include_router(approvals.router, prefix="/api")
     app.include_router(runs.router, prefix="/api")
