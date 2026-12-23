@@ -30,6 +30,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 
 from app.api.deps import CurrentUser, Session
+from app.api.sso import COOKIE as SSO_COOKIE
 from app.repositories.apps import get_app
 from app.security.sessions import COOKIE as SESSION_COOKIE
 from app.security.ssrf import UnsafeUrl, assert_safe_url
@@ -49,7 +50,7 @@ _METADATA = {"metadata-flavor", "x-google-metadata-request", "metadata"}
 _DROP_RESPONSE = {"x-frame-options", "content-security-policy", "transfer-encoding", "content-encoding",
                   "content-length", "set-cookie"}  # fmt: skip
 # Our own cookies: kept from the app in both directions.
-_OURS = {SESSION_COOKIE, APP_COOKIE}
+_OURS = {SESSION_COOKIE, APP_COOKIE, SSO_COOKIE}
 # The Next.js routes that win over its /api/v1 catch-all; they move with the public API.
 _PUBLIC_API = re.compile(r"^(agents/[^/]+/invoke|runs/[^/]+)$")
 

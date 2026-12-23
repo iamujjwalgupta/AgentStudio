@@ -21,7 +21,7 @@ from app.domain.spec import empty_spec
 from app.llm import step
 from app.main import create_app
 from app.security import rotate as rotation
-from app.security.crypto import encrypt, keyring
+from app.security.crypto import decrypt, encrypt, keyring
 from tests.conftest import PASSWORD, TEST_DATABASE_URL, make_settings, needs_db
 from tests.test_encryption_keys import K1, K2
 
@@ -134,6 +134,15 @@ async def with_server(seed, org: str, person: str, name: str, secret: str) -> di
     return {"connection_id": server, "row_id": row, "state": state}
 
 
+async def with_identity(seed, org: str, name: str, secret: str) -> None:
+    """The workspace's own sign-in, with its client secret."""
+    await seed.sql(
+        """insert into workspace_identity (org_id, sign_in_name, issuer, client_id, client_secret_enc, enabled)
+           values (cast(:o as uuid), :n, 'https://idp.example.com', :n, :s, true)""",
+        o=org, n=name, s=encrypt(secret, RING),
+    )  # fmt: skip
+
+
 async def finished(client: httpx.AsyncClient, run_id: str) -> dict[str, Any]:
     for _ in range(400):
         run = (await client.get(f"/api/runs/{run_id}")).json()["run"]
@@ -149,11 +158,13 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
     old, new, db, ai = f"oldkey-{n}", f"newkey-{n}", f"dbpass-{n}", f"aikey-{n}"
     mcp = f"mcpsecret-{n}"  # an MCP server's client secret, and a person's sign-in to it
     pw = f"pass{n}"  # written into an outside agent's address
+    sso = f"ssosecret-{n}"  # the workspace's own at its identity provider
     ann, bob = await seed.person("Ann", owns="A"), await seed.person("Bob", owns="B")
     org = ann["org"]
     await with_key(seed, org, "gemini", "Gemini", ai)
     conn = await with_key(seed, org, "postgres", "DB", f"postgresql://u:{db}@h/db")
     server = await with_server(seed, org, ann["id"], "Desk server", mcp)
+    await with_identity(seed, org, f"a-{n}", sso)
     agents = {}
     for strategy in ("parallel", "sequential", "router"):
         spec = team(old, strategy)
@@ -183,7 +194,7 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
         async def ask(method: str, path: str, **k: Any) -> httpx.Response:
             r = await client.request(method, path, **k)
             assert r.status_code < 400, (method, path, r.status_code, r.text[:300])
-            for w in (old, new, db, ai, pw, mcp):
+            for w in (old, new, db, ai, pw, mcp, sso):
                 assert w.encode() not in said(r), (method, path)
             return r
 
@@ -239,7 +250,7 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
                     continue  # an app's page comes from that app's own address
                 at = path.format_map(_Ids(ids))
                 r = await client.get(at, params={"agentId": ids["agent_id"], "format": "zip"}, timeout=20)
-                for w in (old, new, db, ai, pw, mcp):
+                for w in (old, new, db, ai, pw, mcp, sso):
                     assert w.encode() not in said(r), path
                 assert r.status_code < 500, (path, r.text[:300])
                 if r.is_success:
@@ -278,6 +289,7 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
         assert {f"/api/agents/{{agent_id}}{p}" for p in agent_paths} <= answered
         assert {"/api/runs/{run_id}", "/api/connections", "/api/connections/{connection_id}", "/api/shares"} <= answered
         assert "/api/agents/{agent_id}/evals/batches/{batch_id}" in answered and "/api/audit" in answered
+        assert {"/api/workspace/identity", "/api/account/sessions"} <= answered
 
         # The person the agents are offered to, before and after accepting.
         await client.post("/api/auth/login", json={"email": bob["email"], "password": PASSWORD})
@@ -287,7 +299,7 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
             assert "Rates" in page.text and "apiKey" not in page.text
 
     # In the database: today's key nowhere, the older one only where it was put before.
-    assert await everywhere(seed.engine, [new, db, ai, mcp]) == []
+    assert await everywhere(seed.engine, [new, db, ai, mcp, sso]) == []
     left = {x.split(":")[0] for x in await everywhere(seed.engine, [old])}
     assert left <= {"agents", "agent_versions", "agent_shares"}
 
@@ -297,7 +309,11 @@ async def test_no_credential_is_in_any_answer_any_table_or_anything_sent_out(cli
         async_sessionmaker(seed.engine, expire_on_commit=False), ring, apply=True, org_id=org
     )
     assert report.done and len(report.given_away) == 1, report.lines(ring)
-    assert await everywhere(seed.engine, [old, new, db, ai, mcp]) == []
+    assert await everywhere(seed.engine, [old, new, db, ai, mcp, sso]) == []
+    [(sealed,)] = await seed.sql(
+        "select client_secret_enc from workspace_identity where org_id = cast(:o as uuid)", o=org
+    )
+    assert decrypt(sealed, keyring(make_settings().auth_secret.get_secret_value(), K2)) == sso
     async with client_for(database_url=TEST_DATABASE_URL, encryption_keys=K2, outside=outside) as client:
         await client.post("/api/auth/login", json={"email": ann["email"], "password": PASSWORD})
         for agent, key in ((agents["parallel"], old), (agents["router"], old), (made, new)):
@@ -345,7 +361,35 @@ async def test_another_workspace_reaches_nothing_through_any_route(client_for, s
     async def one(sql: str, **p: Any) -> str:
         return (await seed.sql(sql + " returning id::text", o=org, **p))[0][0]
 
+    await with_identity(seed, org, f"x{mark}", key)
     ids = {
+        "org_id": org,
+        "user_id": ann["id"],
+        "session_id": (
+            await seed.sql(
+                """insert into auth_sessions (id, user_id, method, everywhere, expires_at, user_agent)
+                   values (gen_random_uuid(), cast(:u as uuid), 'password', true, now() + interval '1 day', :m)
+                   returning id::text""",
+                u=ann["id"],
+                m=mark,
+            )
+        )[0][0],
+        "link_id": await one(
+            "insert into sso_identities (org_id, issuer, subject, user_id, email)"
+            " values (cast(:o as uuid), 'https://idp.example.com', :m, cast(:u as uuid), :m)",
+            m=mark,
+            u=ann["id"],
+        ),
+        "token_id": await one(
+            "insert into scim_tokens (org_id, name, prefix, token_hash) values (cast(:o as uuid), :m, 'x', :m)", m=mark
+        ),
+        "scim_id": await one(
+            "insert into scim_users (org_id, user_id, user_name, email)"
+            " values (cast(:o as uuid), cast(:u as uuid), :m, :m)",
+            m=mark,
+            u=ann["id"],
+        ),
+        "group_id": await one("insert into scim_groups (org_id, display_name) values (cast(:o as uuid), :m)", m=mark),
         "agent_id": agent,
         "run_id": run,
         "connection_id": conn,
@@ -399,6 +443,12 @@ async def test_another_workspace_reaches_nothing_through_any_route(client_for, s
             "insert into apps (org_id, name, url) values (cast(:o as uuid), :m, 'https://example.com')", m=mark
         ),
     }
+    support = await one(
+        "insert into support_access (org_id, reason, requested_by, requested_by_name)"
+        " values (cast(:o as uuid), :m, cast(:u as uuid), 'Bob')",
+        m=mark,
+        u=bob["id"],
+    )
     engine = seed.engine
     before, crossing = await _rows_of(engine, org), set(await audit_data(engine))
     # Everything a request might name, in every spelling the API reads.
@@ -460,6 +510,8 @@ async def test_another_workspace_reaches_nothing_through_any_route(client_for, s
         bobs = next(v for v in _strings(made) if v.startswith("ask_") or len(v) > 30)
         for method, path in routes():
             theirs = server if path.startswith("/api/connections/") and ("/mcp" in path or "/oauth" in path) else {}
+            if "/support-access/" in path:
+                theirs = {"request_id": support}
             at = path.format_map(_Ids({**ids, **theirs, "fmt": "json"}))
             actions = ("accept", "approve", "delete") if method in ("POST", "PUT", "PATCH") else ("",)
             for action in actions:

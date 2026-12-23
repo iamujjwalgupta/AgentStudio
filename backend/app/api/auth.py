@@ -18,21 +18,25 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from app.api.deps import CurrentUser, Session
+from app.api.signing import give, open_session
 from app.domain.security_policy import NEW_WORKSPACE
 from app.export.js import text as js_text
+from app.repositories import sessions
 from app.repositories.identity import memberships_of, user_by_email, write_audit
-from app.repositories.members import decide_invitation
+from app.repositories.members import ENDED, access_ended, decide_invitation, take_ownership
+from app.repositories.platform import policy as platform_policy
 from app.repositories.security_policy import save_policy
 from app.schemas.identity import Me, Ok
 from app.security.limits import client_ip
 from app.security.passwords import NO_ACCOUNT_HASH, hash_password, verify_password
-from app.security.sessions import clear_session_cookie, set_session_cookie
+from app.security.sessions import COOKIE, clear_session_cookie, read_session
 
 log = structlog.get_logger(__name__)
 router = APIRouter(tags=["auth"])
 
 NEED_BOTH = "Enter an email address and a password."
-_PENDING = """select i.id::text as id, i.org_id::text as org_id, i.email, i.role, i.invited_by_name,
+OFF = "This account has been switched off by the platform administrator."
+_PENDING = """select i.id::text as id, i.org_id::text as org_id, i.email, i.role, i.invited_by_name, i.as_owner,
                      o.name as org_name
                 from invitations i join orgs o on o.id = i.org_id
                where i.token = :t and i.status = 'pending' and i.expires_at > now()"""
@@ -81,6 +85,8 @@ async def _sign_in(body: AuthIn, request: Request, session: Any) -> JSONResponse
     if not verify_password(_str(body.password), user.password_hash if user else NO_ACCOUNT_HASH) or not user:
         return _error(401, "That email and password do not match.")
     await limiter.succeeded(ip, email)
+    if user.disabled_at is not None:
+        return _error(403, OFF)
 
     token = _str(body.invite) if body.invite else None
     invited = (
@@ -116,9 +122,10 @@ async def _sign_in(body: AuthIn, request: Request, session: Any) -> JSONResponse
             action="accept",
         )
         out["joined"] = joined["orgName"]
+    signed = await open_session(request, session, user.id, method="password")
     await session.commit()
     resp = JSONResponse(out)
-    set_session_cookie(resp, user.id, request.app.state.settings)
+    give(resp, request, user.id, signed)
     return resp
 
 
@@ -150,6 +157,12 @@ async def _register(body: AuthIn, request: Request, session: Any) -> JSONRespons
         return _error(400, "That invitation is no longer valid. Ask for a new one.")
     if inv and inv["email"].lower() != addr:
         return _error(400, f"That invitation was sent to {inv['email']}. Sign up with that address.")
+    if inv and await access_ended(session, inv["org_id"], email=addr):
+        return _error(403, ENDED)
+    if not inv:
+        closed = (await platform_policy(session)).may_sign_up(addr)
+        if closed:
+            return _error(403, closed)
 
     role = inv["role"] if inv else "admin"
     try:
@@ -182,6 +195,8 @@ async def _register(body: AuthIn, request: Request, session: Any) -> JSONRespons
                 ),
                 {"u": user_id, "i": inv["id"]},
             )
+            if inv["as_owner"]:
+                await take_ownership(session, org_id, user_id)
         else:
             await session.execute(
                 text("update orgs set owner_id = cast(:u as uuid) where id = cast(:o as uuid)"),
@@ -203,9 +218,10 @@ async def _register(body: AuthIn, request: Request, session: Any) -> JSONRespons
         user_id if inv else org_id,
         {"role": role, **({"invitedBy": inv["invited_by_name"]} if inv else {})},
     )
+    signed = await open_session(request, session, user_id, method="password")
     await session.commit()
     resp = JSONResponse({"ok": True, **({"joined": inv["org_name"]} if inv else {})})
-    set_session_cookie(resp, user_id, request.app.state.settings)
+    give(resp, request, user_id, signed)
     return resp
 
 
@@ -223,7 +239,12 @@ async def register(body: AuthIn, request: Request, session: Session) -> JSONResp
 
 
 @router.post("/auth/logout", operation_id="logout", response_model=Ok)
-async def logout(response: Response) -> Ok:
+async def logout(request: Request, response: Response, session: Session) -> Ok:
+    """Ends the session itself, not only this browser's cookie: a copy of it is no use to anyone."""
+    token = read_session(request.cookies.get(COOKIE) or "", request.app.state.settings.auth_secret.get_secret_value())
+    if token:
+        await sessions.end(session, token, "Signed out")
+        await session.commit()
     clear_session_cookie(response)
     return Ok()
 
@@ -232,7 +253,7 @@ async def logout(response: Response) -> Ok:
 async def auth_legacy(body: AuthIn, request: Request, response: Response, session: Session) -> Any:
     """The Next.js app's request shape: {"action": "login" | "register" | "logout", ...}."""
     if body.action == "logout":
-        return await logout(response)
+        return await logout(request, response, session)
     if body.action == "register":
         return await _register(body, request, session)
     return await _sign_in(body, request, session)
@@ -264,7 +285,14 @@ async def lookup(request: Request, session: Session) -> dict:
     return {"db": len(rows) == 1}
 
 
-@router.get("/me", operation_id="me", response_model=Me)
+@router.get("/auth/options", operation_id="signInOptions")
+async def options(session: Session) -> dict:
+    """What the sign-in page offers: whether an account can be made without an invitation."""
+    p = await platform_policy(session)
+    return {"signUps": p.sign_ups, "signUpDomains": list(p.sign_up_domains) if p.sign_ups == "domains" else []}
+
+
+@router.get("/me", operation_id="me", response_model=Me, response_model_exclude_none=True)
 async def me(user: CurrentUser) -> Me:
     """The signed-in person, their workspaces, and what they may do in the one they are viewing."""
     return user

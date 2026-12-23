@@ -54,7 +54,9 @@ class NavCounts:
     running: int
 
 
-async def nav_counts(session: AsyncSession, user_id: str, org_id: str, include_downloads: bool) -> NavCounts:
+async def nav_counts(
+    session: AsyncSession, user_id: str, org_id: str, include_downloads: bool, *, here_only: bool = False
+) -> NavCounts:
     row = (
         await session.execute(
             text(
@@ -64,13 +66,14 @@ async def nav_counts(session: AsyncSession, user_id: str, org_id: str, include_d
                      (select count(*) from skill_download_requests
                        where org_id = cast(:o as uuid) and status = 'pending')::int,
                      (select count(*) from agent_shares
-                       where to_user_id = cast(:u as uuid) and status = 'pending')::int,
+                       where to_user_id = cast(:u as uuid) and status = 'pending'
+                         and (not :here or to_org_id = cast(:o as uuid)))::int,
                      -- A run "running" for longer than half an hour has stopped (see lib/run-list).
                      (select count(*) from runs
                        where org_id = cast(:o as uuid) and status = 'running' and eval_result_id is null
                          and started_at >= now() - interval '30 minutes')::int"""
             ),
-            {"o": org_id, "u": user_id},
+            {"o": org_id, "u": user_id, "here": here_only},
         )
     ).one()
     approvals, downloads, shares, running = row

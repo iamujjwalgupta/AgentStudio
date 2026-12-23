@@ -135,8 +135,9 @@ async def offer_agent(
 # ---- the Shares page ------------------------------------------------------------------
 
 
-async def list_shares(session: AsyncSession, user_id: str, org_id: str) -> dict[str, Any]:
-    """Everything sent to this person, and everything this workspace has sent."""
+async def list_shares(session: AsyncSession, user_id: str, org_id: str, *, here_only: bool = False) -> dict[str, Any]:
+    """Everything sent to this person (`here_only`: in this workspace), and everything this
+    workspace has sent."""
     incoming = [
         dict(r)
         for r in (
@@ -144,9 +145,11 @@ async def list_shares(session: AsyncSession, user_id: str, org_id: str) -> dict[
                 text(
                     """select id::text, agent_name, spec, note, status, from_user_name, from_org_name, created_at,
                               decided_at, accepted_agent_id::text, source_version
-                         from agent_shares where to_user_id = cast(:u as uuid) order by created_at desc"""
+                         from agent_shares
+                        where to_user_id = cast(:u as uuid) and (not :here or to_org_id = cast(:o as uuid))
+                        order by created_at desc"""
                 ),
-                {"u": user_id},
+                {"u": user_id, "here": here_only, "o": org_id},
             )
         ).mappings()
     ]
@@ -185,7 +188,7 @@ async def _share(session: AsyncSession, share_id: str, column: str, value: str) 
     return await _one(
         session,
         "select id::text as id, agent_id::text as agent_id, agent_name, spec, status, from_user_name,"
-        " from_org_name, from_org_id::text as from_org_id"
+        " from_org_name, from_org_id::text as from_org_id, to_org_id::text as to_org_id"
         f" from agent_shares where id = cast(:id as uuid) and {column} = cast(:v as uuid)",
         id=share_id,
         v=value,
@@ -193,13 +196,21 @@ async def _share(session: AsyncSession, share_id: str, column: str, value: str) 
 
 
 async def decide(
-    session: AsyncSession, *, share_id: str, action: str, user_id: str, user_name: str, user_email: str, org_id: str
+    session: AsyncSession,
+    *,
+    share_id: str,
+    action: str,
+    user_id: str,
+    user_name: str,
+    user_email: str,
+    org_id: str,
+    here_only: bool = False,
 ) -> dict[str, Any]:
     """Accept or decline an offer; only the person it was sent to may. Accepting copies
     the snapshotted spec into their workspace as a draft with its sources and skills
     cleared: those ids belong to the sending workspace and mean nothing here."""
     share = await _share(session, share_id, "to_user_id", user_id)
-    if not share:
+    if not share or (here_only and share["to_org_id"] != org_id):
         raise ShareRefused(404, "Not found")
     if share["status"] != "pending":
         raise ShareRefused(409, f"This share was already {share['status']}.")

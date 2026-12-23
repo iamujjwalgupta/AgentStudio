@@ -5,6 +5,7 @@ The same queries as the Next.js app (src/lib/auth.ts getUser, src/lib/ai.ts audi
 
 import json
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import text
@@ -18,6 +19,9 @@ class UserRow:
     name: str
     password_hash: str
     active_org_id: str | None
+    disabled_at: datetime | None = None
+    # Sessions that name none of ours (sessions.py) and were made before this are over.
+    sessions_valid_from: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -28,9 +32,14 @@ class MembershipRow:
     owner_id: str | None
     timezone: str | None
     policy: Any = None  # security_policies.policy, or None
+    suspended: bool = False
+    suspended_why: str = ""
+    # The workspace's own sign-in: its name on the sign-in page, and whether its people must use it.
+    sso_name: str | None = None
+    sso_required: bool = False
 
 
-_USER_COLUMNS = "id::text, email, name, password_hash, active_org_id::text"
+_USER_COLUMNS = "id::text, email, name, password_hash, active_org_id::text, disabled_at, sessions_valid_from"
 
 
 async def user_by_id(session: AsyncSession, user_id: str) -> UserRow | None:
@@ -52,8 +61,12 @@ async def memberships_of(session: AsyncSession, user_id: str) -> list[Membership
     rows = await session.execute(
         text(
             """select m.org_id::text, o.name, m.role, o.owner_id::text, o.timezone,
-                      (select p.policy from security_policies p where p.org_id = m.org_id)
+                      (select p.policy from security_policies p where p.org_id = m.org_id),
+                      c.suspended_at is not null, coalesce(c.suspended_why, ''),
+                      case when i.enabled then i.sign_in_name end, coalesce(i.enabled and i.required, false)
                  from memberships m join orgs o on o.id = m.org_id
+                 left join org_controls c on c.org_id = m.org_id
+                 left join workspace_identity i on i.org_id = m.org_id
                 where m.user_id = cast(:uid as uuid)
                 order by (o.owner_id = cast(:uid as uuid)) desc, o.name"""
         ),

@@ -28,6 +28,7 @@ from app.engine.run_start import budget_check
 from app.export.js import number, text, truthy
 from app.repositories.api_keys import PREFIX, hash_key
 from app.repositories.mcp import tools_named
+from app.repositories.platform import controls
 from app.security.limits import check_rate_limit
 
 router = APIRouter(tags=["public api"])
@@ -61,15 +62,24 @@ async def resolve_caller(request: Request, session: Session) -> Caller | str:
         if not raw.startswith(PREFIX):
             return "That is not an Agent Studio API key. Keys start with as_live_."
         key = await deps.one(
-            """select id::text as id, org_id::text as org_id, name, prefix, agent_ids::text[] as agent_ids,
-                      created_by::text as created_by, created_by_name
-                 from api_keys where key_hash = :h and revoked_at is null""",
+            """select k.id::text as id, k.org_id::text as org_id, k.name, k.prefix, k.agent_ids::text[] as agent_ids,
+                      k.created_by::text as created_by, k.created_by_name,
+                      (u.disabled_at is not null
+                       or exists (select 1 from scim_users s
+                                   where s.org_id = k.org_id and s.user_id = k.created_by and not s.active)) as ended
+                 from api_keys k left join users u on u.id = k.created_by
+                where k.key_hash = :h and k.revoked_at is null""",
             h=hash_key(raw),
         )
         if not key:
             return "That API key is not valid, or has been revoked."
         if not key["created_by"]:
             return "The account that created this API key no longer exists. Ask an admin for a new key."
+        if key["ended"]:
+            return "The person who created this API key no longer has access here. Ask an admin for a new key."
+        platform = await controls(session, key["org_id"])
+        if platform.suspended:
+            return platform.why_suspended
         # Recorded at most once a minute, so a busy integration does not write on every call.
         with contextlib.suppress(Exception):  # a missed timestamp must not refuse the call
             await deps.q(

@@ -88,7 +88,7 @@ def _share_id(share_id: str) -> str:
 async def get_shares(user: CurrentUser, session: Session) -> dict:
     """Everything the signed-in person has been sent, and everything their workspace has
     sent. `workspace` names where an accepted agent would land: the one being viewed."""
-    return {**await list_shares(session, user.id, user.org_id), "workspace": user.org_name}
+    return {**await list_shares(session, user.id, user.org_id, here_only=user.limited), "workspace": user.org_name}
 
 
 class DecideIn(BaseModel):
@@ -110,6 +110,7 @@ async def decide_share(share_id: str, body: DecideIn, user: CurrentUser, session
             user_name=user.name,
             user_email=user.email,
             org_id=user.org_id,
+            here_only=user.limited,
         )
     except ShareRefused as e:
         raise HTTPException(status_code=e.status, detail=e.message) from None

@@ -32,19 +32,23 @@ from app.api import (
     documents,
     evals,
     health,
+    identity,
     mcp,
     members,
     public_api,
     runs,
     sandbox,
+    scim,
     security_settings,
     shares,
     skill_feedback,
     skill_packages,
     skills,
+    sso,
     usage,
     workspace,
 )
+from app.api.deps import install_blocked
 from app.core.config import Settings, get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
@@ -129,8 +133,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/api/openapi.json" if settings.dev_routes_enabled else None,
     )
     app.add_middleware(RequestIdMiddleware)
+    install_blocked(app)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
+    app.include_router(sso.router, prefix="/api")
+    app.include_router(identity.router, prefix="/api")
+    app.include_router(scim.router, prefix="/api")
     app.include_router(workspace.router, prefix="/api")
     app.include_router(agents.router, prefix="/api")
     app.include_router(agent_edit.router, prefix="/api")

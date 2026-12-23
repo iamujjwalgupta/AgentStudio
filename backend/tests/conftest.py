@@ -212,6 +212,8 @@ class Seed:
                     ),
                     {"o": org},
                 )
+                # Accounts its own sign-in or directory made.
+                await c.execute(text("delete from users where managed_by_org = cast(:o as uuid)"), {"o": org})
             for uid in self.users:
                 await c.execute(text("delete from users where id = cast(:u as uuid)"), {"u": uid})
             for org in self.orgs:
@@ -369,6 +371,40 @@ async def seed() -> AsyncIterator[Seed]:
     finally:
         await s.cleanup()
         await engine.dispose()
+
+
+@pytest.fixture
+async def own_platform(monkeypatch, seed) -> AsyncIterator[str]:
+    """The platform's settings, administrators and trail are one for the whole installation, and
+    other tests use the same database at the same time: this test's app has its own of each, in a
+    schema of its own (whose name this is) that its connections look in first."""
+    from sqlalchemy import event
+
+    import app.main
+
+    name = f"t_{uuid.uuid4().hex[:16]}"
+    await seed.sql(f"create schema {name}")
+    for table in ("platform_settings", "platform_admins", "platform_audit_events"):
+        await seed.sql(f"create table {name}.{table} (like public.{table} including all)")
+    build = app.main.build_engine
+
+    def with_own(*a: Any, **k: Any) -> AsyncEngine:
+        engine = build(*a, **k)
+
+        @event.listens_for(engine.sync_engine, "connect")
+        def look_there_first(connection: Any, _record: Any) -> None:
+            cursor = connection.cursor()
+            cursor.execute(f"set search_path to {name}, public, pg_temp")
+            cursor.close()
+            connection.commit()
+
+        return engine
+
+    monkeypatch.setattr(app.main, "build_engine", with_own)
+    try:
+        yield name
+    finally:
+        await seed.sql(f"drop schema {name} cascade")
 
 
 @pytest.fixture

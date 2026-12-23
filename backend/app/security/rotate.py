@@ -141,6 +141,9 @@ SEALED = (
     _Sealed(
         "sign-in client of connection", "oauth_clients", "client_secret_enc", "connection_id", "Re-encrypted sign-ins"
     ),
+    _Sealed(
+        "single sign-on of workspace", "workspace_identity", "client_secret_enc", "org_id", "Re-encrypted sign-ins"
+    ),
     _Sealed("sign-in", "oauth_tokens", "access_enc", "id", "Re-encrypted sign-ins"),
     _Sealed("sign-in", "oauth_tokens", "refresh_enc", "id", "Re-encrypted sign-ins"),
     # Not oauth_states.verifier_enc: a sign-in in progress is over in ten minutes, one way or another.

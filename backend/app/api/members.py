@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, Session
+from app.api.workspace import LIMITED
 from app.notify import notify
 from app.repositories.members import (
     INVITE_DAYS,
@@ -162,7 +163,10 @@ async def delete_invitation(invitation_id: str, user: CurrentUser, session: Sess
 
 @router.get("/invitations", operation_id="myInvitations")
 async def get_my_invitations(user: CurrentUser, session: Session) -> dict:
-    """Invitations waiting for the signed-in person, addressed by their email."""
+    """Invitations waiting for the signed-in person, addressed by their email. Not shown to
+    someone a workspace's own provider vouched for: that address is only its word."""
+    if user.limited:
+        return {"invitations": []}
     return {"invitations": await my_invitations(session, user_id=user.id, email=user.email)}
 
 
@@ -178,6 +182,8 @@ async def post_invitation(body: DecideIn, user: CurrentUser, session: Session) -
     Accepting drops you straight into the workspace you just joined."""
     if body.action not in ("accept", "decline"):
         raise HTTPException(status_code=400, detail="Choose accept or decline.")
+    if user.limited:
+        raise HTTPException(status_code=403, detail=LIMITED)
     invitation_id = _uuid_or_none(body.id) if body.id else None
     if body.id and invitation_id is None:
         raise HTTPException(status_code=404, detail="That invitation is no longer valid.")

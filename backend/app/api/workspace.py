@@ -13,11 +13,16 @@ from pydantic import BaseModel, Field
 from app.api.deps import CurrentUser, Session
 from app.db.tenancy import cross_workspace
 from app.repositories.identity import write_audit
+from app.repositories.platform import policy as platform_policy
 from app.repositories.workspace import create_org, is_member, nav_counts, set_active_org
 
 router = APIRouter(tags=["workspace"])
 
 NAME_MAX = 80
+LIMITED = (
+    "You are signed in through this workspace's own sign-in, which opens this workspace only. Sign in with your "
+    "password to do this."
+)
 
 
 class WorkspaceIn(BaseModel):
@@ -51,6 +56,10 @@ async def workspace(body: WorkspaceIn, user: CurrentUser, session: Session) -> W
         # Starting a workspace is an admin's call: admin (or owner) where you are now.
         if not (user.is_owner or user.role == "admin"):
             raise HTTPException(status_code=403, detail="Only workspace admins can create a workspace.")
+        if user.limited:
+            raise HTTPException(status_code=403, detail=LIMITED)
+        if (await platform_policy(session)).creators != "admins" and not user.platform_admin:
+            raise HTTPException(status_code=403, detail="Only platform administrators can create a workspace here.")
         name = (body.name or "").strip()[:NAME_MAX]
         if not name:
             raise HTTPException(status_code=400, detail="Give the workspace a name.")
@@ -65,6 +74,10 @@ async def workspace(body: WorkspaceIn, user: CurrentUser, session: Session) -> W
     target = _uuid_or_none(body.org_id)
     if not target or not await is_member(session, user.id, target):
         raise HTTPException(status_code=403, detail="You are not a member of that workspace.")
+    place = next((m for m in user.memberships if m.org_id == target), None)
+    if place is None or place.blocked:
+        why = "It is suspended." if place and place.blocked == "suspended" else "Sign in to it with its own sign-in."
+        raise HTTPException(status_code=403, detail=f"That workspace cannot be opened with this sign-in. {why}")
     await set_active_org(session, user.id, target)
     await session.commit()
     return WorkspaceOut()
@@ -73,5 +86,5 @@ async def workspace(body: WorkspaceIn, user: CurrentUser, session: Session) -> W
 @router.get("/nav-counts", operation_id="navCounts", response_model=NavCountsOut)
 async def get_nav_counts(user: CurrentUser, session: Session) -> NavCountsOut:
     """What is waiting, for the sidebar's badges, in the workspace being viewed."""
-    c = await nav_counts(session, user.id, user.org_id, include_downloads=user.can_publish)
+    c = await nav_counts(session, user.id, user.org_id, include_downloads=user.can_publish, here_only=user.limited)
     return NavCountsOut(approvals=c.approvals, shares=c.shares, running=c.running)

@@ -13,8 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.tenancy import across_workspaces
 from app.domain.schedule import to_iso_string
 from app.repositories.identity import write_audit
+from app.repositories.sessions import end_for_workspace
 
 ROLES = ("admin", "builder", "approver")
+ENDED = "Your organisation's directory has ended this person's access to the workspace. Restore it there first."
 INVITE_DAYS = 14
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
@@ -94,6 +96,8 @@ async def invite(
         )
         if already:
             raise MemberRefused(409, f"{existing['name']} is already in this workspace.")
+    if await access_ended(session, org_id, email=addr):
+        raise MemberRefused(409, ENDED)
 
     pending = await _one(
         session,
@@ -124,6 +128,47 @@ async def invite(
         {"email": addr, "role": role},
     )  # fmt: skip
     return {"invitation": _iso(inv, "expires_at"), "token": token, "has_account": bool(existing)}
+
+
+async def access_ended(session: AsyncSession, org_id: str, *, email: str) -> bool:
+    """Whether the workspace's directory (SCIM) has ended the access of whoever has this address."""
+    row = await _one(
+        session,
+        """select 1 as x from scim_users s join users u on u.id = s.user_id
+            where s.org_id = cast(:o as uuid) and not s.active
+              and (lower(u.email) = lower(:e) or lower(s.email) = lower(:e))
+            limit 1""",
+        o=org_id,
+        e=email,
+    )
+    return row is not None
+
+
+async def leave(session: AsyncSession, org_id: str, member_id: str) -> bool:
+    """Takes someone out of a workspace with what they had in it: their sign-ins to its MCP servers,
+    their sessions through its own provider. False when they were not in it."""
+    gone = await _one(
+        session,
+        "delete from memberships where user_id = cast(:u as uuid) and org_id = cast(:o as uuid) returning id",
+        u=member_id,
+        o=org_id,
+    )
+    for table in ("oauth_tokens", "oauth_states"):
+        await session.execute(
+            text(f"delete from {table} where user_id = cast(:u as uuid) and org_id = cast(:o as uuid)"),
+            {"u": member_id, "o": org_id},
+        )
+    await end_for_workspace(session, member_id, org_id, "Removed from the workspace")
+    # Somewhere they still belong on their next request.
+    await session.execute(
+        text(
+            """update users
+                  set active_org_id = (select org_id from memberships where user_id = cast(:u as uuid) limit 1)
+                where id = cast(:u as uuid) and active_org_id = cast(:o as uuid)"""
+        ),
+        {"u": member_id, "o": org_id},
+    )
+    return gone is not None
 
 
 async def _owner_of(session: AsyncSession, org_id: str) -> str | None:
@@ -170,29 +215,8 @@ async def remove_member(
     if member_id is None:
         raise MemberRefused(404, "Not found")
     who = await _one(session, "select name, email from users where id = cast(:u as uuid)", u=member_id)
-    gone = await _one(
-        session,
-        "delete from memberships where user_id = cast(:u as uuid) and org_id = cast(:o as uuid) returning id",
-        u=member_id,
-        o=org_id,
-    )
-    if not gone:
+    if not await leave(session, org_id, member_id):
         raise MemberRefused(404, "Not found")
-    # Their sign-ins to this workspace's MCP servers go with their place in it.
-    for table in ("oauth_tokens", "oauth_states"):
-        await session.execute(
-            text(f"delete from {table} where user_id = cast(:u as uuid) and org_id = cast(:o as uuid)"),
-            {"u": member_id, "o": org_id},
-        )
-    # Somewhere they still belong on their next request.
-    await session.execute(
-        text(
-            """update users
-                  set active_org_id = (select org_id from memberships where user_id = cast(:u as uuid) limit 1)
-                where id = cast(:u as uuid) and active_org_id = cast(:o as uuid)"""
-        ),
-        {"u": member_id, "o": org_id},
-    )
     await write_audit(
         session, org_id, user_id, user_name, "Removed a member", "user", member_id,
         {"member": who["email"] if who else None},
@@ -218,6 +242,15 @@ async def withdraw_invitation(
         raise MemberRefused(404, "Not found, or already decided.")
     await write_audit(
         session, org_id, user_id, user_name, "Withdrew an invitation", "user", None, {"email": inv["email"]}
+    )
+
+
+async def take_ownership(session: AsyncSession, org_id: str, user_id: str) -> None:
+    """For the first person into a workspace a platform administrator made for them: its owner,
+    unless it has one by now."""
+    await session.execute(
+        text("update orgs set owner_id = cast(:u as uuid) where id = cast(:o as uuid) and owner_id is null"),
+        {"u": user_id, "o": org_id},
     )
 
 
@@ -255,7 +288,7 @@ async def decide_invitation(
     by link token. Accepting joins the workspace and makes it the one they view."""
     inv = await _one(
         session,
-        """select i.id::text, i.org_id::text, i.role, i.invited_by_name, o.name as org_name
+        """select i.id::text, i.org_id::text, i.role, i.invited_by_name, i.as_owner, o.name as org_name
              from invitations i join orgs o on o.id = i.org_id
             where (cast(:i as uuid) is null or i.id = cast(:i as uuid))
               and (cast(:t as text) is null or i.token = cast(:t as text))
@@ -275,6 +308,10 @@ async def decide_invitation(
         )
         return {"ok": True, "status": "declined"}
 
+    if await access_ended(session, inv["org_id"], email=email):
+        raise MemberRefused(403, ENDED)
+    if inv["as_owner"]:
+        await take_ownership(session, inv["org_id"], user_id)
     await session.execute(
         text(
             """insert into memberships (user_id, org_id, role) values (cast(:u as uuid), cast(:o as uuid), :r)

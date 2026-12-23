@@ -26,6 +26,10 @@ class Membership(BaseModel):
     org_name: str
     role: str
     is_owner: bool
+    blocked: str | None = Field(
+        default=None, description="Why it cannot be opened now: suspended, or sso (its own sign-in is required)."
+    )
+    sso: str | None = Field(default=None, description="When that is sso: the name to start its sign-in with.")
 
 
 class Me(BaseModel):
@@ -41,6 +45,11 @@ class Me(BaseModel):
     permissions: list[Permission]
     can_manage_members: bool
     can_publish: bool
+    platform_admin: bool = Field(default=False, description="Runs the installation: the platform's own pages.")
+    signed_in_with: str = Field(default="password", description="password, or sso (the workspace's own provider).")
+    limited: bool = Field(
+        default=False, description="Signed in through one workspace's provider: this session opens only that one."
+    )
 
 
 class LoginIn(BaseModel):
