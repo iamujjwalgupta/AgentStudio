@@ -72,6 +72,8 @@ select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM", "TID251"]
 "google.genai".msg = "Only app/adk/ may import google.genai (ADR-002 §2.1)."
 
 [tool.ruff.lint.per-file-ignores]
+# Phase 0's one-off check of the ADK itself, so it imports the ADK directly.
+"phase0/adk_check.py" = ["TID251"]
 "app/adk/**" = ["TID251"]
 "tests/test_adk*.py" = ["TID251"]
 
