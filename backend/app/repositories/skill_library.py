@@ -13,9 +13,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.schedule import to_iso_string
+from app.domain.skill_package import Package
 from app.domain.skills import DESCRIPTION_MAX, INSTRUCTIONS_MAX, LABEL_MAX, skill_name
 from app.export.js import slice16, trim, truthy
 from app.export.js import text as js_text
+from app.repositories import skill_versions as versions
 from app.repositories.identity import write_audit
 
 # Agents holding the skill (:s) in their draft or in the version that is live. Both
@@ -66,7 +68,9 @@ async def list_skills(session: AsyncSession, org_id: str) -> list[dict[str, Any]
             await session.execute(
                 text(
                     f"""select s.id::text, s.name, s.label, s.description, s.instructions, s.created_at, s.updated_at,
-                               s.status, s.retired_at, us.name as author,
+                               s.status, s.retired_at, us.name as author, s.version,
+                               coalesce((select jsonb_array_length(v.files) from skill_versions v
+                                          where v.skill_id = s.id and v.version = s.version), 0) as files,
                                (select count(*)::int from agents a
                                  where a.org_id = s.org_id and {_held("s.id::text")}) as used_by
                           from skills s
@@ -84,13 +88,23 @@ async def list_skills(session: AsyncSession, org_id: str) -> list[dict[str, Any]
 
 
 async def create_skill(
-    session: AsyncSession, *, org_id: str, user_id: str, user_name: str, label: Any, description: Any, instructions: Any
+    session: AsyncSession,
+    *,
+    org_id: str,
+    user_id: str,
+    user_name: str,
+    label: Any,
+    description: Any,
+    instructions: Any,
+    package: Package | None = None,
 ) -> dict[str, Any]:
+    """A new skill, version 1. With `package`, one brought in: its name is its own, and its front
+    matter and files come with it."""
     if not trim(_or(label)):
         raise SkillRefused(400, "Give the skill a name.")
     if not trim(_or(instructions)):
         raise SkillRefused(400, "A skill with no instructions has nothing to teach. Write the body.")
-    name = skill_name(label)
+    name = package.name if package else skill_name(label)
     if not name:
         raise SkillRefused(400, "The name needs at least one letter or digit.")
     clash = await _one(
@@ -121,19 +135,142 @@ async def create_skill(
         u=user_id,
     )
     assert row is not None
-    await write_audit(
-        session, org_id, user_id, user_name, "Created skill", "skill", row["id"], {"name": name, "label": row["label"]}
+    row["version"] = await versions.record(
+        session,
+        org_id,
+        row["id"],
+        user_id,
+        "Imported" if package else "",
+        extra=package.extra if package else None,
+        files=package.files if package else None,
     )
+    await write_audit(
+        session, org_id, user_id, user_name, "Imported skill" if package else "Created skill", "skill", row["id"],
+        {"name": name, "label": row["label"], **({"files": len(package.files)} if package else {})},
+    )  # fmt: skip
     return _times(row, "created_at", "updated_at")
+
+
+async def named(session: AsyncSession, org_id: str, name: str) -> dict[str, Any] | None:
+    """The skill that answers to this name, and how many agents hold it."""
+    return await _one(
+        session,
+        f"""select s.id::text, s.label, s.status, s.version,
+                   (select count(*)::int from agents a where a.org_id = s.org_id and {_held("s.id::text")}) as used_by
+              from skills s where s.org_id = cast(:o as uuid) and s.name = :n""",
+        o=org_id,
+        n=name,
+    )
+
+
+async def import_over(
+    session: AsyncSession, *, org_id: str, user_id: str, user_name: str, skill_id: str, package: Package
+) -> dict[str, Any]:
+    """The package as the next version of the skill that has its name."""
+    await versions.record(session, org_id, skill_id, None, versions.OUTSIDE)
+    row = await _one(
+        session,
+        """update skills set label = :l, description = :d, instructions = :b, updated_at = now()
+            where id = cast(:i as uuid) and org_id = cast(:o as uuid)
+            returning id::text, name, label, description, instructions, created_at, updated_at""",
+        i=skill_id,
+        o=org_id,
+        l=package.label,
+        d=package.description,
+        b=package.instructions,
+    )
+    assert row is not None
+    row["version"] = await versions.record(
+        session, org_id, skill_id, user_id, "Imported", extra=package.extra, files=package.files
+    )
+    await write_audit(
+        session, org_id, user_id, user_name, "Imported skill", "skill", skill_id,
+        {"name": row["name"], "label": row["label"], "version": row["version"], "files": len(package.files)},
+    )  # fmt: skip
+    return _times(row, "created_at", "updated_at")
+
+
+async def restore_version(
+    session: AsyncSession, *, org_id: str, user_id: str, user_name: str, skill_id: str, number: int
+) -> dict[str, Any]:
+    """What an earlier version was, as a new one: nothing in the history changes."""
+    await versions.record(session, org_id, skill_id, None, versions.OUTSIDE)
+    old = await versions.version(session, org_id, skill_id, number)
+    if not old:
+        raise SkillRefused(404, "That version does not exist.")
+    clash = await _one(
+        session,
+        "select label from skills where org_id = cast(:o as uuid) and name = :n and id <> cast(:i as uuid)",
+        o=org_id,
+        n=old["name"],
+        i=skill_id,
+    )
+    if clash:
+        raise SkillRefused(409, f'"{clash["label"]}" now answers to the name "{old["name"]}". Rename it first.')
+    row = await _one(
+        session,
+        """update skills set name = :n, label = :l, description = :d, instructions = :b, updated_at = now()
+            where id = cast(:i as uuid) and org_id = cast(:o as uuid)
+            returning id::text, name, label, description, instructions, created_at, updated_at""",
+        i=skill_id,
+        o=org_id,
+        n=old["name"],
+        l=old["label"],
+        d=old["description"],
+        b=old["instructions"],
+    )
+    assert row is not None
+    row["version"] = await versions.record(
+        session, org_id, skill_id, user_id, f"Version {number} brought back", extra=old["extra"], files=old["files"]
+    )
+    await write_audit(
+        session, org_id, user_id, user_name, "Restored skill version", "skill", skill_id,
+        {"label": row["label"], "from": number, "version": row["version"]},
+    )  # fmt: skip
+    return _times(row, "created_at", "updated_at")
+
+
+async def change_files(
+    session: AsyncSession,
+    *,
+    org_id: str,
+    user_id: str,
+    user_name: str,
+    skill_id: str,
+    add: dict[str, bytes],
+    remove: list[str],
+) -> int:
+    """Files put into a skill or taken out of it, as its next version; the version's number."""
+    await versions.record(session, org_id, skill_id, None, versions.OUTSIDE)
+    listed = await versions.change_files(session, org_id, skill_id, add, remove)
+    said = [*(f"added {p}" for p in add), *(f"removed {p}" for p in remove)]
+    note = ", ".join(said[:3]) + (f" and {len(said) - 3} more" if len(said) > 3 else "")
+    number = await versions.record(session, org_id, skill_id, user_id, note[:1].upper() + note[1:], files=listed)
+    await session.execute(
+        text("update skills set updated_at = now() where id = cast(:i as uuid) and org_id = cast(:o as uuid)"),
+        {"i": skill_id, "o": org_id},
+    )
+    await write_audit(
+        session, org_id, user_id, user_name, "Changed a skill's files", "skill", skill_id,
+        {"version": number, "added": [*add][:20], "removed": remove[:20]},
+    )  # fmt: skip
+    return number
 
 
 async def get_skill(session: AsyncSession, org_id: str, skill_id: str | None) -> dict[str, Any] | None:
     """The skill and the agents holding it, saying where: draft, live version, or both."""
     if skill_id is None:
         return None
+    if await _one(
+        session,
+        "select id from skills where id = cast(:i as uuid) and org_id = cast(:o as uuid)",
+        i=skill_id,
+        o=org_id,
+    ):
+        await versions.record(session, org_id, skill_id, None, versions.OUTSIDE)
     skill = await _one(
         session,
-        """select id::text, name, label, description, instructions, created_at, updated_at
+        """select id::text, name, label, description, instructions, created_at, updated_at, version
              from skills where id = cast(:i as uuid) and org_id = cast(:o as uuid)""",
         i=skill_id,
         o=org_id,
@@ -157,7 +294,15 @@ async def get_skill(session: AsyncSession, org_id: str, skill_id: str | None) ->
         .mappings()
         .all()
     )
-    return {"skill": _times(skill, "created_at", "updated_at"), "agents": [dict(a) for a in agents]}
+    history = await versions.history(session, org_id, skill_id)
+    held = await versions.version(session, org_id, skill_id, skill["version"])
+    return {
+        "skill": _times(skill, "created_at", "updated_at"),
+        "agents": [dict(a) for a in agents],
+        "versions": history,
+        "files": [{"path": f["path"], "size": f["size"]} for f in (held or {}).get("files") or []],
+        "extra": (held or {}).get("extra") or {},
+    }
 
 
 async def edit_skill(
@@ -170,6 +315,7 @@ async def edit_skill(
     label: Any,
     description: Any,
     instructions: Any,
+    note: Any = None,
 ) -> dict[str, Any]:
     """Fields left out keep their value (`label ?? current.label`)."""
     current = (
@@ -182,12 +328,16 @@ async def edit_skill(
         if skill_id
         else None
     )
-    if not current:
+    if not current or not skill_id:
         raise SkillRefused(404, "Not found")
+    # Written by the Next.js app since the last version here, or before there were versions.
+    await versions.record(session, org_id, skill_id, None, versions.OUTSIDE)
     next_label = slice16(trim(_js(label if label is not None else current["label"])), LABEL_MAX)
     if not next_label:
         raise SkillRefused(400, "Give the skill a name.")
-    next_name = skill_name(next_label)
+    # A skill brought in has its own name, which need not follow from its label: it changes only
+    # when the label does.
+    next_name = current["name"] if next_label == current["label"] else skill_name(next_label)
     if not next_name:
         raise SkillRefused(400, "The name needs at least one letter or digit.")
     if next_name != current["name"]:
@@ -219,6 +369,7 @@ async def edit_skill(
     if next_name != current["name"]:
         detail["renamedFrom"] = current["name"]
     detail["instructionsChanged"] = body != current["instructions"]
+    detail["version"] = row["version"] = await versions.record(session, org_id, skill_id, user_id, _or(note))
     await write_audit(session, org_id, user_id, user_name, "Edited skill", "skill", skill_id, detail)
     return _times(row, "created_at", "updated_at")
 
@@ -247,6 +398,7 @@ async def delete_skill(
         text("delete from skills where id = cast(:i as uuid) and org_id = cast(:o as uuid)"),
         {"i": skill_id, "o": org_id},
     )
+    await versions.forget_unused(session, org_id)
     await write_audit(
         session, org_id, user_id, user_name, "Deleted skill", "skill", skill_id,
         {"name": skill["name"], "label": skill["label"], "agentsAffected": affected},

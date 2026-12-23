@@ -25,8 +25,12 @@ async def skills_for(session: AsyncSession, org_id: str, ids: list[str]) -> list
         (
             await session.execute(
                 text(
-                    """select id::text, name, label, description, instructions from skills
-                        where org_id = cast(:o as uuid) and id = any(cast(:ids as uuid[])) and status = 'active'"""
+                    """select s.id::text, s.name, s.label, s.description, s.instructions,
+                              coalesce(v.files, '[]'::jsonb) as files
+                         from skills s left join skill_versions v
+                           on v.skill_id = s.id and v.version = s.version and v.org_id = s.org_id
+                        where s.org_id = cast(:o as uuid) and s.id = any(cast(:ids as uuid[]))
+                          and s.status = 'active'"""
                 ),
                 {"o": org_id, "ids": wanted},
             )

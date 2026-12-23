@@ -126,8 +126,8 @@ async def test_editing_is_for_admins_and_records_what_changed(ws, seed):
     edits = await audit(seed, ann["org"], "Edited skill")
     assert [e.detail for e in edits] == [
         {"name": "invoice-duplicates", "label": "Invoice Duplicates", "renamedFrom": "duplicate-invoices-ap",
-         "instructionsChanged": False},
-        {"name": "invoice-duplicates", "label": "Invoice Duplicates", "instructionsChanged": True},
+         "instructionsChanged": False, "version": 2},
+        {"name": "invoice-duplicates", "label": "Invoice Duplicates", "instructionsChanged": True, "version": 3},
     ]  # fmt: skip
 
 

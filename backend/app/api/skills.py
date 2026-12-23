@@ -86,6 +86,7 @@ class SkillIn(BaseModel):
     label: Any = None
     description: Any = None
     instructions: Any = None
+    note: Any = None
 
 
 @router.post("/skills", operation_id="createSkill")
@@ -141,6 +142,7 @@ async def get_one(skill_id: str, user: CurrentUser, session: Session) -> dict:
     found = await get_skill(session, user.org_id, _uuid_or_none(skill_id))
     if not found:
         raise HTTPException(status_code=404, detail="Not found")
+    await session.commit()  # a change made outside the version history is in it now
     return found
 
 
@@ -160,6 +162,7 @@ async def patch_skill(skill_id: str, body: SkillIn, user: CurrentUser, session: 
             label=body.label,
             description=body.description,
             instructions=body.instructions,
+            note=body.note,
         )
     except SkillRefused as e:
         raise HTTPException(status_code=e.status, detail=e.message) from None
@@ -337,4 +340,10 @@ async def get_file(request_id: str, user: CurrentUser, session: Session) -> Resp
     except DownloadRefused as e:
         raise HTTPException(status_code=e.status, detail=e.message) from None
     await session.commit()
+    if isinstance(body, bytes):
+        return Response(
+            body,
+            media_type="application/zip",
+            headers={"content-disposition": f'attachment; filename="{filename}"', "cache-control": "no-store"},
+        )
     return _markdown(body, re.sub(r"[^A-Za-z0-9_.-]+", "-", filename), no_store=True)

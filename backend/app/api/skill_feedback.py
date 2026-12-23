@@ -22,6 +22,7 @@ from app.export.js import slice16, stringify, trim, truthy
 from app.export.js import text as js_text
 from app.llm.drafting import draft_skill_from_correction, drafting_error
 from app.repositories.identity import write_audit
+from app.repositories.skill_versions import record
 
 router = APIRouter(tags=["skills"])
 
@@ -164,6 +165,8 @@ async def save_and_attach(body: SaveIn, user: CurrentUser, session: Session) -> 
         .mappings()
         .one()
     )
+
+    await record(session, user.org_id, str(skill["id"]), user.id, "From a correction")
 
     attached = False
     agent_name: str | None = None

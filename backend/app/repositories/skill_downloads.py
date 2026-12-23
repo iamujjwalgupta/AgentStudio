@@ -14,11 +14,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.schedule import to_iso_string
+from app.domain.skill_package import write_zip
 from app.domain.skills import skill_markdown
 from app.export.js import text as js_text
 from app.export.js import trim
 from app.notify import admin_emails, notify
 from app.repositories.identity import write_audit
+from app.repositories.skill_versions import contents
 from app.security.crypto import Secret
 
 DOWNLOAD_WINDOW_DAYS = 7
@@ -218,8 +220,9 @@ async def decide_request(
         snapshot = (
             await _one(
                 session,
-                """select name, label, description, instructions from skills
-                    where id = cast(:s as uuid) and org_id = cast(:o as uuid)""",
+                """select k.name, k.label, k.description, k.instructions, v.extra, v.files
+                     from skills k left join skill_versions v on v.skill_id = k.id and v.version = k.version
+                    where k.id = cast(:s as uuid) and k.org_id = cast(:o as uuid)""",
                 s=req["skill_id"],
                 o=org_id,
             )
@@ -278,9 +281,10 @@ async def decide_request(
 
 async def consume_download(
     session: AsyncSession, *, org_id: str, user: dict[str, str], request_id: str | None
-) -> tuple[str, str]:
+) -> tuple[str, str | bytes]:
     """The one download an approval allows: one conditional update, so two clicks
-    (or two tabs) cannot both get the file. Returns (filename, markdown)."""
+    (or two tabs) cannot both get the file. Returns (filename, markdown),
+    or a .zip when the skill has files."""
     await expire_stale(session, org_id)
     claimed = (
         await _one(
@@ -324,4 +328,6 @@ async def consume_download(
         {"label": claimed["skill_label"], "requestId": request_id},
     )  # fmt: skip
     snap = claimed["snapshot"] or {}
+    if snap.get("files"):
+        return f"{snap['name']}.zip", write_zip(snap, await contents(session, org_id, snap["files"]))
     return f"{snap.get('name') or 'skill'}.md", skill_markdown(snap)

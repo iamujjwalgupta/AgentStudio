@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 LABEL_MAX = 80
-DESCRIPTION_MAX = 400
+DESCRIPTION_MAX = 1024  # the Agent Skills format's own limit
 INSTRUCTIONS_MAX = 20000
 
 
@@ -18,6 +18,16 @@ def skill_name(raw: Any) -> str:
     back out of a model's output."""
     s = re.sub(r"[^a-z0-9]+", "-", str(raw or "").lower())
     return s.strip("-")[:60]
+
+
+def skill_tools(skills: list[dict[str, Any]]) -> list[str]:
+    """The actions the runtime adds for an agent's skills. A skill is given to the model in three
+    steps: its name and summary in the prompt, its instructions when it opens the skill, and each
+    of its files when the instructions call for it. An agent whose skills have no files is given
+    nothing new."""
+    if not skills:
+        return []
+    return ["load_skill", *(["load_skill_resource"] if any(s.get("files") for s in skills) else [])]
 
 
 def skill_markdown(skill: dict[str, Any]) -> str:

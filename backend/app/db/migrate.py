@@ -67,6 +67,28 @@ AFTER_BASELINE: Schema = {
     "deliverables": {"action_key": {"type": "text", "nullable": "YES"}},  # 0010
     "run_steps": {"flags": {"type": "jsonb", "nullable": "YES"}},  # 0016
     "usage_events": {"replayed": {"type": "boolean", "nullable": "NO"}},  # 0005
+    "skills": {"version": {"type": "integer", "nullable": "NO"}},  # 0017
+    "skill_versions": {  # 0017
+        "id": {"type": "uuid", "nullable": "NO"},
+        "org_id": {"type": "uuid", "nullable": "NO"},
+        "skill_id": {"type": "uuid", "nullable": "NO"},
+        "version": {"type": "integer", "nullable": "NO"},
+        "name": {"type": "text", "nullable": "NO"},
+        "label": {"type": "text", "nullable": "NO"},
+        "description": {"type": "text", "nullable": "NO"},
+        "instructions": {"type": "text", "nullable": "NO"},
+        "extra": {"type": "jsonb", "nullable": "NO"},
+        "files": {"type": "jsonb", "nullable": "NO"},
+        "note": {"type": "text", "nullable": "NO"},
+        "created_by": {"type": "uuid", "nullable": "YES"},
+        "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
+    },
+    "skill_blobs": {  # 0017
+        "org_id": {"type": "uuid", "nullable": "NO"},
+        "sha256": {"type": "text", "nullable": "NO"},
+        "content": {"type": "bytea", "nullable": "NO"},
+        "created_at": {"type": "timestamp with time zone", "nullable": "NO"},
+    },
     "adk_sessions": {  # 0006
         "id": {"type": "text", "nullable": "NO"},
         "app_name": {"type": "text", "nullable": "NO"},
