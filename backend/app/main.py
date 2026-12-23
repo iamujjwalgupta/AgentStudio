@@ -51,6 +51,7 @@ from app.engine.recovery import recovery_running
 from app.engine.scheduler import scheduler_running
 from app.observability.langfuse import Tracing
 from app.security.login_limit import LoginLimiter
+from app.security.rotate import warn_of_missing_keys
 from app.spa import mount_frontend
 
 log = structlog.get_logger(__name__)
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             drills.install(
                 app.state, settings.storage_root, settings.staging_drill_delay_seconds, httpx.Timeout(30, connect=10)
             )
+        await warn_of_missing_keys(app.state.sessionmaker, settings.secrets)
         log.info("app.started", env=settings.env, build=app.state.build)
         try:
             # Scheduled agents, fired from here when SCHEDULER_ENABLED is set; interrupted runs

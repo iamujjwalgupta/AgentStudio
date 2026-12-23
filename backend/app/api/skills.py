@@ -37,6 +37,7 @@ from app.repositories.skill_library import (
     set_retired,
 )
 from app.schemas.identity import Me
+from app.security.crypto import Secret
 from app.security.passwords import verify_password
 
 router = APIRouter(tags=["skills"])
@@ -55,8 +56,8 @@ def _user(u: Me) -> dict[str, str]:
     return {"id": u.id, "name": u.name}
 
 
-def _secret(request: Request) -> str:
-    return request.app.state.settings.auth_secret.get_secret_value()
+def _secret(request: Request) -> Secret:
+    return request.app.state.settings.secrets
 
 
 def _markdown(body: str, filename: str, *, no_store: bool = False) -> Response:
@@ -119,7 +120,7 @@ async def post_draft(body: BriefIn, request: Request, user: CurrentUser, session
         raise HTTPException(status_code=400, detail="Describe the skill you want drafted.")
     settings = request.app.state.settings
     keys = Keys(
-        secret=settings.auth_secret.get_secret_value(),
+        secret=settings.secrets,
         server_gemini_key=settings.server_gemini_key,
         allow_private_model_urls=settings.allow_private_model_urls,
     )

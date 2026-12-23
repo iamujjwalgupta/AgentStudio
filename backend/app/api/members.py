@@ -79,7 +79,7 @@ async def invite_member(body: InviteIn, request: Request, user: CurrentUser, ses
     link = (settings.app_url or "http://localhost:5190").rstrip("/") + path
     await notify(
         session,
-        settings.auth_secret.get_secret_value(),
+        settings.secrets,
         user.org_id,
         http=request.app.state.http,
         event="invitation",

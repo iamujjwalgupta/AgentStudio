@@ -21,7 +21,7 @@ import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.security.crypto import decrypt
+from app.security.crypto import Secret, decrypt
 from app.staging import sink
 
 log = structlog.get_logger()
@@ -142,7 +142,7 @@ def _send_mail(config: dict[str, Any], password: str, to: list[str], subject: st
 
 async def _send_email(
     session: AsyncSession,
-    secret: str,
+    secret: Secret,
     org_id: str,
     event: str,
     subject: str,
@@ -181,7 +181,7 @@ async def _send_email(
 
 async def _send_slack(
     session: AsyncSession,
-    secret: str,
+    secret: Secret,
     org_id: str,
     event: str,
     subject: str,
@@ -216,7 +216,7 @@ async def _send_slack(
 
 async def notify(
     session: AsyncSession,
-    secret: str,
+    secret: Secret,
     org_id: str,
     *,
     event: Event,

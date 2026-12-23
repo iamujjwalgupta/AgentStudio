@@ -19,7 +19,7 @@ from app.llm.calls import Usage
 from app.llm.metering import Meter, assert_within_limits, record_usage
 from app.sandbox.js import clean, length, opt, prop, replace, string, test
 from app.sandbox.readers import DATA, SELECTABLE_TOOLS, parse_adk, parse_foundry, parse_langchain, parse_openai
-from app.security.crypto import decrypt
+from app.security.crypto import Secret, decrypt
 
 FRAMEWORK_LABEL = {
     "adk": "Google ADK",
@@ -174,7 +174,9 @@ def all_examples() -> list[dict[str, Any]]:
 # ── models ──────────────────────────────────────────────────────────────────────────
 
 
-async def _gemini_key(session: AsyncSession, secret: str, server_key: str | None, org_id: str) -> dict[str, str] | None:
+async def _gemini_key(
+    session: AsyncSession, secret: Secret, server_key: str | None, org_id: str
+) -> dict[str, str] | None:
     row = (
         await session.execute(
             text(
@@ -192,7 +194,7 @@ async def _gemini_key(session: AsyncSession, secret: str, server_key: str | None
 
 
 async def available_engines(
-    session: AsyncSession, secret: str, server_key: str | None, org_id: str
+    session: AsyncSession, secret: Secret, server_key: str | None, org_id: str
 ) -> list[dict[str, str]]:
     """The model this workspace can test with: Gemini, when it has the key."""
     g = await _gemini_key(session, secret, server_key, org_id)
@@ -245,7 +247,7 @@ async def bench_step(
     session: AsyncSession,
     http: httpx.AsyncClient,
     *,
-    secret: str,
+    secret: Secret,
     server_key: str | None,
     org_id: str,
     user_id: str | None,

@@ -99,6 +99,34 @@ approved action and resumes the run, and the run engine has not moved yet, so
 person's own session and passes its answer back. In production `LEGACY_APP_URL`
 must be reachable from this service.
 
+## Encryption keys
+
+Connection secrets are sealed with AES-256-GCM. With `ENCRYPTION_KEYS` empty the key is derived
+from `AUTH_SECRET`, which is what the Next.js app does. With it set, they are sealed with a key of
+their own, so sessions and stored secrets no longer depend on the same value. **The Next.js app
+cannot read secrets sealed that way: set it only where that app no longer uses the database.**
+
+To start using a key, or to replace one:
+
+1. `python -m app.security.rotate --new-key` prints a new `id:key`. Keep it in the secret manager.
+2. Add it **after** the key in use and deploy: `ENCRYPTION_KEYS=k1:...,k2:...`. Every instance can
+   now read it and none writes with it yet. The very first key goes after the word
+   `auth-secret`, which stands for the key derived from `AUTH_SECRET`:
+   `ENCRYPTION_KEYS=auth-secret,k1:...`.
+3. Put it **first** and deploy: `ENCRYPTION_KEYS=k2:...,k1:...`. New secrets use it.
+4. `python -m app.security.rotate` shows how many secrets each key still seals, and changes
+   nothing. Add `--apply` to move them. It can run while people work, and be stopped and repeated.
+5. When it ends with "Everything is on the current key" (exit code 0), remove the old key.
+
+To go back to the Next.js format, put `auth-secret` first again and run the same command.
+
+A key removed too early is reported when the API starts (`encryption_keys.missing`) and the
+secrets it sealed can be opened again as soon as it is put back. Database backups still hold
+secrets sealed with older keys: keep a retired key for as long as you keep backups made with it.
+
+`AUTH_SECRET` can be replaced once no secret is sealed with it (step 4 lists it as `auth-secret`).
+That signs everyone out.
+
 ## Checks (what CI runs)
 
 ```bash

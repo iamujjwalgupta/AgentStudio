@@ -24,6 +24,7 @@ from app.export.js import num_str
 from app.llm.calls import Usage
 from app.notify import approver_emails, notify
 from app.repositories.usage import limits_for, period_starts, share_of, used_since
+from app.security.crypto import Secret
 
 log = structlog.get_logger()
 
@@ -83,7 +84,7 @@ async def _applying(session: AsyncSession, org_id: str, provider: str, agent_id:
 
 async def _announce(
     session: AsyncSession,
-    secret: str,
+    secret: Secret,
     org_id: str,
     limit: dict[str, Any],
     level: int,
@@ -140,7 +141,7 @@ async def _announce(
 
 
 async def assert_within_limits(
-    session: AsyncSession, secret: str, org_id: str, provider: str, agent_id: str | None = None
+    session: AsyncSession, secret: Secret, org_id: str, provider: str, agent_id: str | None = None
 ) -> None:
     """Raises LimitError when a call on this key, by this agent, must not go ahead.
     Checked before every model call, so a long run cannot carry the workspace past one."""
@@ -171,7 +172,7 @@ def priced(model: str, u: Usage, replayed: bool = False) -> float:
 
 
 async def record_usage(
-    session: AsyncSession, secret: str, meter: Meter, provider: str, model: str, u: Usage, replayed: bool = False
+    session: AsyncSession, secret: Secret, meter: Meter, provider: str, model: str, u: Usage, replayed: bool = False
 ) -> None:
     """Records one model call, then sends the 80% warning when it crossed it. Never
     raises: metering must not break the work it measures. A replayed call is recorded at

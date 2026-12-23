@@ -33,7 +33,7 @@ from app.domain.schedule import to_iso_string
 from app.export.js import slice16, trim
 from app.export.js import text as js_text
 from app.repositories.identity import write_audit
-from app.security.crypto import encrypt
+from app.security.crypto import Secret, encrypt
 
 IN_USE = "This connection is in use by the workspace. Ask a workspace admin to change or remove it."
 IS_WORKSPACE_KEY = (
@@ -115,7 +115,7 @@ async def add_connection(
     org_id: str,
     user_id: str,
     user_name: str,
-    secret_key: str,
+    secret_key: Secret,
     name: Any,
     kind: Any,
     config: Any,
@@ -188,7 +188,7 @@ async def edit_connection(
     org_id: str,
     user_id: str,
     user_name: str,
-    secret_key: str,
+    secret_key: Secret,
     name: Any,
     config: Any,
     secret: Any,

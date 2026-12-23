@@ -19,6 +19,7 @@ from app.export.js import text as js_text
 from app.export.js import trim
 from app.notify import admin_emails, notify
 from app.repositories.identity import write_audit
+from app.security.crypto import Secret
 
 DOWNLOAD_WINDOW_DAYS = 7
 REASON_MAX = 500
@@ -61,7 +62,7 @@ async def create_request(
     user: dict[str, str],
     skill_id: str | None,
     reason: Any,
-    secret: str,
+    secret: Secret,
     app_url: str,
     http: httpx.AsyncClient | None = None,
 ) -> dict[str, Any]:
@@ -188,7 +189,7 @@ async def decide_request(
     request_id: str | None,
     decision: str,
     note: str,
-    secret: str,
+    secret: Secret,
     app_url: str,
     http: httpx.AsyncClient | None = None,
 ) -> None:

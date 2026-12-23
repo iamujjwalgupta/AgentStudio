@@ -14,7 +14,7 @@ from app.domain.providers import PROVIDER_LABEL
 from app.export.js import text as js_text
 from app.export.js import trim
 from app.repositories.workspace_key import DEFAULT_MODEL, GEMINI_MODEL
-from app.security.crypto import decrypt
+from app.security.crypto import Secret, decrypt
 from app.security.ssrf import UnsafeUrl, assert_safe_url
 
 NO_GEMINI_KEY = "No Gemini key is available to this workspace. An admin can add one under Connections."
@@ -41,7 +41,7 @@ class Keys:
     """What access needs from the app: the secret that unlocks stored keys, the
     server's own Gemini key, and whether private model addresses are allowed."""
 
-    secret: str
+    secret: Secret
     server_gemini_key: str = ""
     allow_private_model_urls: bool = False
 

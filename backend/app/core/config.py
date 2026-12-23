@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, urlsplit, urlunsplit
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.security.crypto import Keyring, keyring, parse_keys
+
 Environment = Literal["local", "test", "staging", "production"]
 
 
@@ -49,6 +51,20 @@ class Settings(BaseSettings):
     # Shared with the current Next.js app: the same value lets both read the same
     # session cookie while features move across.
     auth_secret: SecretStr
+
+    # The keys connection secrets are sealed with: "id:key,id:key", each 32 bytes in base64
+    # (`python -m app.security.rotate --new-key` makes one). The first seals everything new;
+    # the others are only read, so a key can be replaced without a moment when something cannot
+    # be opened. Unset: sealed with a key derived from AUTH_SECRET, as the Next.js app does.
+    # Set it only once the Next.js app no longer uses the same database: it cannot read these.
+    encryption_keys: SecretStr | None = None
+
+    @field_validator("encryption_keys")
+    @classmethod
+    def _usable_keys(cls, v: SecretStr | None) -> SecretStr | None:
+        if v is not None:
+            parse_keys(v.get_secret_value())
+        return v
 
     # LLM tracing (Langfuse Cloud by default). Off unless both keys are set.
     langfuse_public_key: str | None = None
@@ -158,6 +174,14 @@ class Settings(BaseSettings):
         if self.migration_database_url:
             return self.migration_database_url
         return self.database_url.replace("+asyncpg", "+psycopg", 1)
+
+    @property
+    def secrets(self) -> Keyring:
+        """What stored connection secrets are sealed and opened with."""
+        return keyring(
+            self.auth_secret.get_secret_value(),
+            self.encryption_keys.get_secret_value() if self.encryption_keys else "",
+        )
 
     @property
     def server_gemini_key(self) -> str:

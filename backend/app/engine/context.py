@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.llm.access import Keys
 from app.repositories.identity import write_audit
+from app.security.crypto import Secret
 
 
 def message_of(e: BaseException) -> str:
@@ -51,8 +52,8 @@ class Deps:
         return cls(app.state.sessionmaker, app.state.http, app.state.settings, getattr(app.state, "fault", None))
 
     @property
-    def secret(self) -> str:
-        return self.settings.auth_secret.get_secret_value()
+    def secret(self) -> Secret:
+        return self.settings.secrets
 
     @property
     def keys(self) -> Keys:

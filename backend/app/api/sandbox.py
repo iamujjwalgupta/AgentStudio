@@ -28,6 +28,7 @@ from app.sandbox.bench import (
 )
 from app.sandbox.js import clean, len16, length, lower, opt, prop, string
 from app.sandbox.readers import spread
+from app.security.crypto import Secret
 
 router = APIRouter(tags=["sandbox"])
 
@@ -57,9 +58,9 @@ async def _body(request: Request) -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
-def _keys(request: Request) -> tuple[str, str | None]:
+def _keys(request: Request) -> tuple[Secret, str | None]:
     s = request.app.state.settings
-    return s.auth_secret.get_secret_value(), s.server_gemini_key
+    return s.secrets, s.server_gemini_key
 
 
 def _slice(v: Any, n: int) -> str:

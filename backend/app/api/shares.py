@@ -56,7 +56,7 @@ async def share_agent(body: ShareIn, request: Request, user: CurrentUser, sessio
     # To the recipient's own workspace, since that is where they will accept it.
     await notify(
         session,
-        request.app.state.settings.auth_secret.get_secret_value(),
+        request.app.state.settings.secrets,
         to["org_id"],
         http=request.app.state.http,
         event="share_received",

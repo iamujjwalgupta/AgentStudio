@@ -95,7 +95,7 @@ async def post_connection(body: AddIn, request: Request, user: CurrentUser, sess
             org_id=user.org_id,
             user_id=user.id,
             user_name=user.name,
-            secret_key=request.app.state.settings.auth_secret.get_secret_value(),
+            secret_key=request.app.state.settings.secrets,
             name=body.name,
             kind=body.kind,
             config=body.config,
@@ -132,7 +132,7 @@ async def patch_connection(
             org_id=user.org_id,
             user_id=user.id,
             user_name=user.name,
-            secret_key=request.app.state.settings.auth_secret.get_secret_value(),
+            secret_key=request.app.state.settings.secrets,
             name=body.name,
             config=body.config,
             secret=body.secret,
@@ -172,7 +172,7 @@ async def get_history(connection_id: str, user: CurrentUser, session: Session) -
 def _keys(request: Request) -> Keys:
     settings = request.app.state.settings
     return Keys(
-        secret=settings.auth_secret.get_secret_value(),
+        secret=settings.secrets,
         server_gemini_key=settings.server_gemini_key,
         allow_private_model_urls=settings.allow_private_model_urls,
     )
