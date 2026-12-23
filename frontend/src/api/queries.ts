@@ -37,6 +37,7 @@ import {
   type StartRun,
   type ShareResult,
   type SharesList,
+  type SecuritySettings,
   type SkillDownloadRequest,
   type UsageOverview,
   type WorkspaceKeyState,
@@ -293,6 +294,23 @@ export function useRunList(params: RunListParams) {
     },
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (q.state.data?.runs.some((r) => r.status === "running" && !r.stuck) ? 5000 : false),
+  });
+}
+
+const SECURITY_KEY = ["security"] as const;
+
+/** The workspace's security settings; only its owner and admins may read them. */
+export function useSecurity(enabled: boolean) {
+  return useQuery({ queryKey: SECURITY_KEY, queryFn: () => api<SecuritySettings>("/workspace/security"), enabled });
+}
+
+/** Changes only what is sent; the answer is all of it as it now stands. */
+export function useSaveSecurity() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<SecuritySettings>) =>
+      api<SecuritySettings>("/workspace/security", { method: "PUT", body: JSON.stringify(body) }),
+    onSuccess: (now) => qc.setQueryData(SECURITY_KEY, now),
   });
 }
 

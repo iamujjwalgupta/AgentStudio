@@ -17,6 +17,7 @@ import { RunFormPage } from "@/pages/RunFormPage";
 import { RunPage } from "@/pages/RunPage";
 import { RunsPage } from "@/pages/RunsPage";
 import { SandboxPage } from "@/pages/SandboxPage";
+import { SecurityPage } from "@/pages/SecurityPage";
 import { SharesPage } from "@/pages/SharesPage";
 import { SkillsPage } from "@/pages/SkillsPage";
 import { StatusPage } from "@/pages/StatusPage";
@@ -56,6 +57,7 @@ export const routes: RouteObject[] = [
           { path: "/deliverables/:id", element: <DeliverablePage /> },
           { path: "/members", element: <MembersPage /> },
           { path: "/api-keys", element: <ApiKeysPage /> },
+          { path: "/security", element: <SecurityPage /> },
           { path: "/audit", element: <AuditPage /> },
           { path: "/usage", element: <UsagePage /> },
           // Spend became Usage & limits; old links and bookmarks land there.

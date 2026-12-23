@@ -346,6 +346,16 @@ export type Invitation = {
   expired: boolean;
 };
 
+// ---- Security settings (/api/workspace/security), for the owner and admins -----------------
+
+export type MaskKind = "cards" | "credentials" | "national_ids" | "phones" | "emails";
+export type SecuritySettings = {
+  access: Record<"connections" | "apps", "admins" | "builders">;
+  masking: Record<MaskKind, boolean>;
+  /** After text that tries to instruct the agent: only addresses the run was given, or any. */
+  urlsAfterWarning: "given" | "any";
+};
+
 export type MembersList = {
   members: Member[];
   /** Only for the owner and admins; never with their tokens. */
