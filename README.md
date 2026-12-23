@@ -84,6 +84,20 @@ They reach the agent by **progressive disclosure**. Each attached skill's name a
 
 Write a skill by hand, or describe it and have it drafted — the draft lands in the editor and nothing is stored until you save it.
 
+A skill is also a **package** in the open Agent Skills format, so it can move to and from other platforms that read it, Google ADK among them:
+
+```
+invoice-matching/          named as the skill: small letters, digits, single hyphens
+  SKILL.md                 name and description between two --- lines, then the instructions
+  references/  assets/     files the instructions point to
+  scripts/                 kept with the skill and never run here
+```
+
+- **Import** takes a `.zip` or a `SKILL.md`, and shows what is in it, and what to look at first, before anything is stored. Admins download a skill with files as the same `.zip`. At most 100 files, 1 MB each, 5 MB together.
+- An agent opens a file with `load_skill_resource`, only when the instructions call for it. A skill without files works exactly as before.
+- **Every change is a version**, and any earlier one can be brought back. Agents always use the latest.
+- `allowed-tools` in a `SKILL.md` is kept for other platforms and gives an agent nothing here.
+
 Two consequences worth knowing:
 
 - **An edit to a skill reaches every agent holding it on its next run, without going through publish.** That is the point of shared know-how, but it means skill writes are audited, and attaching or removing one shows in an agent's version diff.

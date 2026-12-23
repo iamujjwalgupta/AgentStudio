@@ -13,11 +13,12 @@ import { Link } from "react-router-dom";
 import { api } from "@/api/client";
 import {
   AlertIcon, ArchiveIcon, BookIcon, CheckIcon, ClockIcon, CopyIcon, CrossIcon, EyeIcon, GridIcon, ListIcon,
-  PencilIcon, RestoreIcon, SearchIcon, SparkIcon, TrashIcon,
+  PencilIcon, RestoreIcon, SearchIcon, SparkIcon, TrashIcon, UploadIcon,
 } from "@/components/icons";
 import { Pagination } from "@/components/Pagination";
 import { SkillMarkdown } from "@/components/SkillMarkdown";
 import { downloadSkillMarkdown } from "@/lib/skillExport";
+import { ImportSkill, type SkillFile, SkillFiles, type SkillVersion, SkillVersions, packageUrl } from "@/pages/SkillPackages";
 
 /**
  * Skills: how the team does a piece of work, written once and attached to any agent
@@ -42,6 +43,9 @@ type Skill = {
   updated_at: string;
   status: "active" | "retired";
   retired_at: string | null;
+  /** The latest version, and how many files it has besides its instructions. */
+  version?: number;
+  files?: number;
   /** Non-admins only: this person's latest download request for the skill. */
   myRequest?: {
     id: string;
@@ -52,14 +56,14 @@ type Skill = {
   } | null;
 };
 type HolderAgent = { id: string; name: string; status: string; published_ver: number | null; in_draft: boolean; in_live: boolean };
-type Draft = { id: string | null; label: string; description: string; instructions: string };
+type Draft = { id: string | null; name?: string; label: string; description: string; instructions: string };
 type Filter = "active" | "used" | "unused" | "retired";
 type Sort = "name" | "updated" | "used";
 type View = "list" | "grid";
 
 const STORE_KEY = "agent-studio.skills.view";
 const LABEL_MAX = 80;
-const DESCRIPTION_MAX = 400;
+const DESCRIPTION_MAX = 1024;
 const INSTRUCTIONS_MAX = 20000;
 const BLANK: Draft = { id: null, label: "", description: "", instructions: "" };
 
@@ -134,6 +138,8 @@ export function SkillsPage() {
   const [retiring, setRetiring] = useState<Skill | null>(null);
   const [deleting, setDeleting] = useState<Skill | null>(null);
   const [requesting, setRequesting] = useState<Skill | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
   const [working, setWorking] = useState("");
 
   const load = useCallback(async () => {
@@ -216,13 +222,17 @@ export function SkillsPage() {
 
   /** Download: direct for admins; request-and-approve for everyone else. */
   function download(s: Skill) {
+    if (canEdit && s.files) {
+      window.location.href = packageUrl(s.id);
+      return;
+    }
     if (canEdit) return downloadSkillMarkdown(s);
     if (s.myRequest?.status === "approved") return downloadApproved(s);
     if (s.myRequest?.status === "pending") return;
     setRequesting(s);
   }
   function downloadHint(s: Skill) {
-    if (canEdit) return "Download as Markdown";
+    if (canEdit) return s.files ? "Download as a package (.zip)" : "Download as Markdown";
     const r = s.myRequest;
     if (r?.status === "pending") return "Download requested — waiting for an admin";
     if (r?.status === "approved") return `Approved by ${r.decided_by_name ?? "an admin"} — download once${r.expires_at ? `, by ${fmtDate(r.expires_at)}` : ""}`;
@@ -248,7 +258,7 @@ export function SkillsPage() {
   }
 
   function startEdit(s: Skill) {
-    setEditing({ id: s.id, label: s.label, description: s.description, instructions: s.instructions });
+    setEditing({ id: s.id, name: s.name, label: s.label, description: s.description, instructions: s.instructions });
   }
 
   const actions = (s: Skill, stop = false) => {
@@ -308,9 +318,12 @@ export function SkillsPage() {
             what an agent may do; a skill tells it how the work is done here.
           </p>
         </div>
-        <button className="btn btn-primary" onClick={() => setEditing({ ...BLANK })}>
-          <SparkIcon size={13} /> Write a skill
-        </button>
+        <div className="sk-head-acts">
+          <button className="btn" onClick={() => setImporting(true)}><UploadIcon size={13} /> Import</button>
+          <button className="btn btn-primary" onClick={() => setEditing({ ...BLANK })}>
+            <SparkIcon size={13} /> Write a skill
+          </button>
+        </div>
       </header>
 
       {error && <div className="error" style={{ marginBottom: 14 }}>{error}</div>}
@@ -471,7 +484,18 @@ export function SkillsPage() {
           onRetire={() => setRetiring(open)}
           onRestore={() => restore(open)}
           onDelete={() => setDeleting(open)}
+          onChanged={(said) => { if (said) flash(said); load(); }}
         />
+      )}
+
+      {importing && (
+        <Dialog kicker="Skills" title="Import a skill" width={600} busy={importBusy} onClose={() => setImporting(false)}>
+          <ImportSkill
+            setBusy={setImportBusy}
+            onClose={() => setImporting(false)}
+            onDone={(said) => { setImporting(false); flash(said); load(); }}
+          />
+        </Dialog>
       )}
 
       {editing && (
@@ -535,23 +559,32 @@ export function SkillsPage() {
 /* ================================================================================== */
 
 function SkillDrawer({
-  skill: s, canEdit, canRestore, working, downloadHint, onClose, onEdit, onDownload, onRetire, onRestore, onDelete,
+  skill: s, canEdit, canRestore, working, downloadHint, onClose, onEdit, onDownload, onRetire, onRestore, onDelete, onChanged,
 }: {
   skill: Skill; canEdit: boolean; canRestore: boolean; working: boolean; downloadHint: string;
-  onClose: () => void; onEdit: () => void; onDownload: () => void; onRetire: () => void; onRestore: () => void; onDelete: () => void;
+  onClose: () => void; onEdit: () => void; onDownload: () => void; onRetire: () => void; onRestore: () => void; onDelete: () => void; onChanged: (note?: string) => void;
 }) {
-  const [tab, setTab] = useState<"instructions" | "agents" | "history">("instructions");
+  const [tab, setTab] = useState<"instructions" | "files" | "agents" | "versions" | "history">("instructions");
   const [agents, setAgents] = useState<HolderAgent[] | null>(null);
   const [history, setHistory] = useState<any[] | null>(null);
+  const [files, setFiles] = useState<SkillFile[] | null>(null);
+  const [versions, setVersions] = useState<SkillVersion[] | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    setAgents(null);
-    setHistory(null);
-    setTab("instructions");
-    call(`/skills/${s.id}`).then((j) => setAgents(j.agents ?? [])).catch(() => setAgents([]));
+  const read = useCallback(() => {
+    call(`/skills/${s.id}`)
+      .then((j) => { setAgents(j.agents ?? []); setFiles(j.files ?? []); setVersions(j.versions ?? []); })
+      .catch(() => { setAgents([]); setFiles([]); setVersions([]); });
     call(`/audit?days=0&limit=30&entity=skill&entityId=${s.id}`).then((j) => setHistory(j.events ?? [])).catch(() => setHistory([]));
   }, [s.id]);
+  useEffect(() => {
+    setAgents(null);
+    setFiles(null);
+    setVersions(null);
+    setHistory(null);
+    setTab("instructions");
+    read();
+  }, [read]);
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -569,7 +602,7 @@ function SkillDrawer({
           <SkillTile s={s} size={44} />
           <div className="grow">
             <div className="sk-drawer-kicker">
-              Skill {s.status === "retired" ? <span className="sk-pill grey">Retired</span> : s.used_by ? <span className="sk-pill green">In use</span> : <span className="sk-pill muted">Unattached</span>}
+              Skill {s.version ? `· version ${s.version} ` : ""}{s.status === "retired" ? <span className="sk-pill grey">Retired</span> : s.used_by ? <span className="sk-pill green">In use</span> : <span className="sk-pill muted">Unattached</span>}
             </div>
             <h2 id="sk-drawer-title">{s.label}</h2>
             <button
@@ -591,9 +624,13 @@ function SkillDrawer({
 
         <div className="sk-tabs" role="tablist">
           <button role="tab" aria-selected={tab === "instructions"} className={tab === "instructions" ? "on" : ""} onClick={() => setTab("instructions")}>Instructions</button>
+          <button role="tab" aria-selected={tab === "files"} className={tab === "files" ? "on" : ""} onClick={() => setTab("files")}>
+            Files <span>{files ? files.length : s.files ?? 0}</span>
+          </button>
           <button role="tab" aria-selected={tab === "agents"} className={tab === "agents" ? "on" : ""} onClick={() => setTab("agents")}>
             Agents <span>{agents ? agents.length : s.used_by}</span>
           </button>
+          <button role="tab" aria-selected={tab === "versions"} className={tab === "versions" ? "on" : ""} onClick={() => setTab("versions")}>Versions</button>
           <button role="tab" aria-selected={tab === "history"} className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>History</button>
         </div>
 
@@ -611,6 +648,17 @@ function SkillDrawer({
               </div>
               <SkillMarkdown source={s.instructions} className="sk-md" />
             </div>
+          )}
+
+          {tab === "files" && (
+            files === null ? <p className="dim">Loading…</p>
+            : <SkillFiles skillId={s.id} files={files} canEdit={canEdit} usedBy={s.used_by} protect={protect} onChanged={() => { read(); onChanged(); }} />
+          )}
+
+          {tab === "versions" && (
+            versions === null ? <p className="dim">Loading…</p>
+            : !versions.length ? <p className="dim">No versions recorded.</p>
+            : <SkillVersions skillId={s.id} versions={versions} canEdit={canEdit} usedBy={s.used_by} protect={protect} onChanged={(said) => { read(); onChanged(said); }} />
           )}
 
           {tab === "agents" && (
@@ -670,7 +718,7 @@ function SkillDrawer({
             <button className={`btn btn-sm ${!canEdit && req === "approved" ? "sk-approved-btn" : ""}`} onClick={onDownload} disabled={!canEdit && req === "pending"} title={downloadHint}>
               {!canEdit && req === "pending" ? <><ClockIcon size={13} /> Download requested</>
                 : !canEdit && req === "approved" ? <><DownloadIcon size={13} /> Download (approved)</>
-                : canEdit ? <><DownloadIcon size={13} /> Download .md</>
+                : canEdit ? <><DownloadIcon size={13} /> Download {s.files ? ".zip" : ".md"}</>
                 : <><DownloadIcon size={13} /> Request download</>}
             </button>
             {canEdit && <button className="btn btn-sm btn-primary" onClick={onEdit}><PencilIcon size={13} /> Edit skill</button>}
@@ -691,6 +739,7 @@ function SkillEditor({
   initial: Draft; usedBy: number; canDownload: boolean; onClose: () => void; onSaved: (label: string, created: boolean) => void;
 }) {
   const [d, setD] = useState<Draft>(initial);
+  const [changed, setChanged] = useState("");
   const [brief, setBrief] = useState("");
   const [drafting, setDrafting] = useState(false);
   const [aiOpen, setAiOpen] = useState(!initial.id && !initial.instructions);
@@ -739,6 +788,7 @@ function SkillEditor({
         label: d.label,
         description: d.description,
         instructions: d.instructions,
+        ...(d.id && changed.trim() ? { note: changed.trim() } : {}),
       });
       onSaved(j.skill.label, !d.id);
     } catch (e: any) {
@@ -747,8 +797,10 @@ function SkillEditor({
     }
   }
 
-  const id = slug(d.label);
-  const renamed = !isNew && initial.label && slug(initial.label) !== id;
+  // An imported skill has a name of its own; it changes only when the title does.
+  const was = initial.name || slug(initial.label);
+  const id = !isNew && d.label.trim() === initial.label.trim() ? was : slug(d.label);
+  const renamed = !isNew && was !== id;
   const descLeft = DESCRIPTION_MAX - d.description.length;
   const summaryHint =
     !d.description.trim() ? "Agents decide from this line alone whether to load the skill. Write it."
@@ -804,7 +856,7 @@ function SkillEditor({
               <span className="sk-label">Name</span>
               <input className="input" value={d.label} maxLength={LABEL_MAX} placeholder="Invoice reconciliation" onChange={(e) => setD({ ...d, label: e.target.value })} />
               <span className="sk-under">
-                <span>{id ? <>Agents load it as <code>{id}</code>{renamed && <em> · renamed from {slug(initial.label)}</em>}</> : "Agents load a skill by a handle made from its name."}</span>
+                <span>{id ? <>Agents load it as <code>{id}</code>{renamed && <em> · renamed from {was}</em>}</> : "Agents load a skill by a handle made from its name."}</span>
               </span>
             </label>
 
@@ -871,6 +923,9 @@ function SkillEditor({
               <button className="btn btn-ghost" onClick={() => downloadSkillMarkdown(d)}><DownloadIcon size={13} /> Download .md</button>
             )}
           </div>
+          {!isNew && dirty && (
+            <input className="input sk-changed" value={changed} maxLength={200} onChange={(e) => setChanged(e.target.value)} placeholder="What changed? (optional, kept with the version)" aria-label="What changed" />
+          )}
           <button className="btn btn-primary" onClick={save} disabled={saving || !dirty}>
             {saving ? "Saving…" : isNew ? "Create skill" : "Save changes"}
           </button>

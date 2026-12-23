@@ -155,7 +155,7 @@ export function emptyCase(): EvalCaseInput {
 }
 
 /** Actions that only touch the workspace. They really run in an evaluation, so they take no pretend answer. */
-export const NO_PRETEND = new Set(["write_file", "present_result", "invoke_agent", "query_files", "load_skill"]);
+export const NO_PRETEND = new Set(["write_file", "present_result", "invoke_agent", "query_files", "load_skill", "load_skill_resource"]);
 
 export type Change = "worse" | "better" | "same" | "both_fail" | "unknown";
 
