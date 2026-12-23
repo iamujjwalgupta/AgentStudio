@@ -124,6 +124,12 @@ A key removed too early is reported when the API starts (`encryption_keys.missin
 secrets it sealed can be opened again as soon as it is put back. Database backups still hold
 secrets sealed with older keys: keep a retired key for as long as you keep backups made with it.
 
+The keys a team's outside agents are called with are sealed the same way, inside the agent
+(`app/security/worker_keys.py`), and moved by the same command. Each opens only for its workspace
+and the address it was entered for, and is left out of shared and exported agents. Keys saved
+before this are plain text and still work; the command lists them as `not encrypted`, and
+`--apply` seals them. The Next.js app cannot call an outside agent whose key is sealed.
+
 `AUTH_SECRET` can be replaced once no secret is sealed with it (step 4 lists it as `auth-secret`).
 That signs everyone out.
 

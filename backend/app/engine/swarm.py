@@ -24,7 +24,7 @@ from app.llm.access import engine_access
 from app.llm.metering import Meter, assert_within_limits, record_usage
 from app.llm.step import model_step
 from app.sandbox.js import JsonError, json_parse
-from app.security import untrusted
+from app.security import untrusted, worker_keys
 from app.security.ssrf import assert_safe_url
 from app.tools.actions_outbound import safe_fetch
 
@@ -210,7 +210,11 @@ async def invoke_worker(
             f"swarm_{parent_run_id}",
             60_000,
         )
-        return await dispatch_a2a(deps, text(endpoint), envelope, worker.get("apiKey"), 60_000)
+        try:
+            key = worker_keys.open_key(worker.get("apiKey"), deps.settings.secrets, org_id, endpoint)
+        except worker_keys.KeyUnreadable as e:
+            return {"status": "failed", "error": f'Worker "{text(worker.get("name"))}" was not called. {e}'}
+        return await dispatch_a2a(deps, text(endpoint), envelope, key, 60_000)
 
     if not truthy(worker.get("agentId")):
         return {

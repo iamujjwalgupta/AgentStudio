@@ -21,6 +21,7 @@ from app.export.js import stringify
 from app.export.prompt import normalise_inputs
 from app.repositories.security_policy import policy_of, save_policy
 from app.repositories.skills import skills_for, spec_skill_ids
+from app.security import worker_keys
 from app.security.crypto import encrypt
 
 PLACEHOLDER = "00000000-0000-4000-8000-{:012d}"
@@ -56,7 +57,10 @@ async def export(deps: Deps, org_id: str, agent: dict[str, Any], case_id: Any, v
     renamed = {x["id"]: PLACEHOLDER.format(n) for n, x in enumerate([*connections, *skills], 1)}
     body = {
         "format": FORMAT,
-        "agent": {"name": agent["name"], "spec": {k: v for k, v in spec.items() if k != "providerConnectionId"}},
+        "agent": {
+            "name": agent["name"],
+            "spec": {k: v for k, v in worker_keys.without(spec).items() if k != "providerConnectionId"},
+        },
         "case": {k: case[k] for k in ("name", *CASE_FIELDS, "checks")},
         "connections": connections,
         "skills": [{k: s[k] for k in ("id", "name", "label", "description", "instructions")} for s in skills],

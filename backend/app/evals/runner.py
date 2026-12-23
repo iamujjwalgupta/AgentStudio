@@ -29,6 +29,7 @@ from app.evals import grade
 from app.evals.session import Budget, EvalSession, EvalStopped, bound
 from app.export.js import stringify, truthy
 from app.repositories.usage import period_starts
+from app.security import worker_keys
 from app.tools.classes import class_of
 
 log = logging.getLogger(__name__)
@@ -64,8 +65,9 @@ def _hash(v: Any) -> str:
 
 
 def spec_hash(spec: dict[str, Any]) -> str:
-    """What a recording was made with, whichever runtime ran it: both ask the model the same."""
-    return _hash({k: v for k, v in spec.items() if k != "runtime"})
+    """What a recording was made with, whichever runtime ran it: both ask the model the same.
+    Nor is an outside agent's key part of it: it is never called, and its sealed text changes."""
+    return _hash({k: v for k, v in worker_keys.without(spec).items() if k != "runtime"})
 
 
 CASE_FIELDS = ("message", "inputs", "on_approval", "approval_note", "answers")

@@ -17,6 +17,7 @@ backend/README.md, "Encryption keys".
 import argparse
 import asyncio
 import base64
+import json
 import os
 import secrets
 import sys
@@ -32,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings, get_settings
 from app.db.session import build_engine, build_sessionmaker
 from app.repositories.identity import write_audit
+from app.security import worker_keys
 from app.security.crypto import KEY_BYTES, VERSION, Keyring, decrypt, encrypt, key_id_of
 
 log = structlog.get_logger(__name__)
@@ -49,6 +51,8 @@ class Report:
     changed: int = 0
     # Connections whose secret could not be opened, by id (never by content).
     failed: list[str] = field(default_factory=list)
+    # Agents, versions and runs with an outside agent's key that could not be opened.
+    failed_agents: list[str] = field(default_factory=list)
 
     @property
     def outstanding(self) -> int:
@@ -57,22 +61,75 @@ class Report:
 
     @property
     def done(self) -> bool:
-        return self.outstanding == 0 and not self.failed
+        return self.outstanding == 0 and not self.failed and not self.failed_agents
 
     def lines(self, ring: Keyring) -> list[str]:
         out = [f"New secrets are sealed with: {self.current}"]
         for key_id, n in sorted(self.by_key.items()):
-            note = "" if key_id == UNKNOWN or ring.reads(key_id) else "  <- THIS KEY IS NOT IN ENCRYPTION_KEYS"
+            note = (
+                ""
+                if key_id in (UNKNOWN, worker_keys.PLAIN) or ring.reads(key_id)
+                else "  <- THIS KEY IS NOT IN ENCRYPTION_KEYS"
+            )
             out.append(f"  {key_id}: {n}{note}")
         if self.changed:
             out.append(f"Re-encrypted: {self.changed}")
         for cid in self.failed:
             out.append(f"Could not be opened, left as it was: connection {cid}")
+        for what in self.failed_agents:
+            out.append(f"Could not be opened, left as it was: an outside agent's key in {what}")
         if self.done:
             out.append("Everything is on the current key.")
         else:
             out.append(f"Not on the current key: {self.outstanding}")
         return out
+
+
+@dataclass(frozen=True)
+class _Table:
+    """Where agents' definitions are kept, with their outside agents' keys inside them."""
+
+    what: str
+    source: str  # the rows, as "t", and their workspace
+    column: str
+    org: str
+
+    @property
+    def _where(self) -> str:
+        return (
+            f"{self.column} @? '$.swarm.workers[*].apiKey'"
+            f" and (cast(:o as uuid) is null or {self.org} = cast(:o as uuid))"
+        )
+
+    @property
+    def keys(self) -> str:
+        path = f"jsonb_path_query({self.column}, '$.swarm.workers[*].apiKey') #>> '{{}}'"
+        return f"select {path} from {self.source} {self._where}"
+
+    @property
+    def rows(self) -> str:
+        return (
+            f"select t.id::text as id, {self.org}::text as org_id, {self.column} as spec from {self.source}"
+            f" {self._where} and t.id > cast(:after as uuid) order by t.id limit :n for update of t"
+        )
+
+    @property
+    def store(self) -> str:
+        table, column = self.source.split()[0], self.column.removeprefix("t.")
+        return f"update {table} t set {column} = cast(:s as jsonb) where t.id = cast(:i as uuid)"
+
+
+WORKER_KEYS = (
+    _Table("agent", "agents t where", "t.draft_spec", "t.org_id"),
+    _Table("agent version", "agent_versions t join agents a on a.id = t.agent_id where", "t.spec", "a.org_id"),
+    # A finished run calls nobody again.
+    _Table(
+        "run",
+        "runs t where t.status in ('running', 'awaiting_approval', 'awaiting_outcome_check') and",
+        "t.spec",
+        "t.org_id",
+    ),
+)
 
 
 async def keys_in_use(session: AsyncSession, org_id: str | None = None) -> Counter[str]:
@@ -89,7 +146,12 @@ async def keys_in_use(session: AsyncSession, org_id: str | None = None) -> Count
         ),
         {"v": f"{VERSION}.%", "unknown": UNKNOWN, "o": org_id},
     )
-    return Counter({str(k): int(n) for k, n in rows.all()})
+    found = Counter({str(k): int(n) for k, n in rows.all()})
+    for table in WORKER_KEYS:
+        for (stored,) in await session.execute(text(table.keys), {"o": org_id}):
+            if isinstance(stored, str) and stored.strip():
+                found[worker_keys.key_of(stored) or UNKNOWN] += 1
+    return found
 
 
 async def rotate(
@@ -119,7 +181,7 @@ async def rotate(
                 )
             ).all()
             if not rows:
-                return report
+                break
             after = rows[-1].id
             moved: Counter[str] = Counter()
             for row in rows:
@@ -136,9 +198,44 @@ async def rotate(
                     {"e": sealed, "i": row.id},
                 )
                 moved[row.org_id] += 1
-            for org_id, n in moved.items():
+            for org, n in moved.items():
                 await write_audit(
-                    s, org_id, None, "System", "Re-encrypted connection secrets", "org", org_id,
+                    s, org, None, "System", "Re-encrypted connection secrets", "org", org,
+                    {"key": ring.current_id, "count": n},
+                )  # fmt: skip
+            await s.commit()
+            report.changed += sum(moved.values())
+    for table in WORKER_KEYS:
+        await _rotate_worker_keys(sessionmaker, ring, table, report, org_id, batch)
+    return report
+
+
+async def _rotate_worker_keys(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    ring: Keyring,
+    table: _Table,
+    report: Report,
+    org_id: str | None,
+    batch: int,
+) -> None:
+    after = "00000000-0000-0000-0000-000000000000"
+    while True:
+        async with sessionmaker() as s:
+            rows = (await s.execute(text(table.rows), {"after": after, "n": batch, "o": org_id})).all()
+            if not rows:
+                return
+            after = rows[-1].id
+            moved: Counter[str] = Counter()
+            for row in rows:
+                spec, changed, failed = worker_keys.reseal(row.spec, ring, row.org_id, ring.current_id)
+                if failed:
+                    report.failed_agents.append(f"{table.what} {row.id}")
+                if changed:
+                    await s.execute(text(table.store), {"s": json.dumps(spec), "i": row.id})
+                    moved[row.org_id] += changed
+            for org, n in moved.items():
+                await write_audit(
+                    s, org, None, "System", "Re-encrypted outside agents' keys", "org", org,
                     {"key": ring.current_id, "count": n},
                 )  # fmt: skip
             await s.commit()
@@ -150,7 +247,7 @@ async def warn_of_missing_keys(sessionmaker: async_sessionmaker[AsyncSession], r
     too early is said here, not first by an agent whose connection stopped working."""
     try:
         async with sessionmaker() as s:
-            missing = [k for k in await keys_in_use(s) if k != UNKNOWN and not ring.reads(k)]
+            missing = [k for k in await keys_in_use(s) if k not in (UNKNOWN, worker_keys.PLAIN) and not ring.reads(k)]
     except Exception as e:  # noqa: BLE001 - the app starts, and answers its health check, without a database
         log.warning("encryption_keys.not_checked", error=type(e).__name__)
         return []

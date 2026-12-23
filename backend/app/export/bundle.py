@@ -24,6 +24,7 @@ from typing import Any, Literal
 
 from app.export.js import UNDEFINED, get, nullish, num_str, number, or_, stringify, text, truthy
 from app.export.prompt import build_system_prompt
+from app.security import worker_keys
 
 T = json.loads((Path(__file__).with_name("templates.json")).read_text(encoding="utf-8"))
 TOOL_DEFS: dict[str, dict[str, Any]] = {t["id"]: t for t in T["TOOLS"]}
@@ -746,6 +747,7 @@ def generate_export_bundle(
     """The package as files and a summary of what it does and needs. `token` fixes the
     access token written into .env.example (random otherwise, as in the TypeScript)."""
     runtime = runtime_for(target, runtime)
+    spec = worker_keys.without(spec)
     name = text(or_(agent_name, get(spec, "name"), "Agent"))
     slug = slugify(name)
     connection_names = {c["id"]: c["name"] for c in connections}

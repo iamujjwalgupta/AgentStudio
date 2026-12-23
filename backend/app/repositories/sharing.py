@@ -13,6 +13,7 @@ from app.db.tenancy import cross_workspace
 from app.domain.spec import empty_spec
 from app.export.js import or_, stringify
 from app.repositories.identity import write_audit
+from app.security import worker_keys
 from app.tools.catalog import TOOLS
 
 
@@ -111,7 +112,7 @@ async def offer_agent(
             {
                 "a": agent_id,
                 "name": agent["name"],
-                "spec": json.dumps(spec),
+                "spec": json.dumps(worker_keys.without(spec)),
                 "ver": source_version,
                 "fo": org_id,
                 "fu": user_id,
@@ -220,7 +221,8 @@ async def decide(
         return {"ok": True, "status": "declined"}
 
     incoming = share["spec"] if isinstance(share["spec"], dict) else {}
-    spec = {**empty_spec(), **incoming, "sources": [], "skills": []}
+    # Offers made before keys were left out may still carry one.
+    spec = worker_keys.without({**empty_spec(), **incoming, "sources": [], "skills": []})
     copy_id = (
         await session.execute(
             text(

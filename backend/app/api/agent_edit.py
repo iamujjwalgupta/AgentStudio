@@ -26,6 +26,7 @@ from app.llm.drafting import drafting_error
 from app.repositories import agent_detail as detail
 from app.repositories import agent_edit as edit
 from app.repositories.identity import write_audit
+from app.security import worker_keys
 from app.tools.catalog import TOOLS
 
 router = APIRouter(tags=["agent builder"])
@@ -117,6 +118,7 @@ async def create(request: Request, user: CurrentUser, session: Session) -> dict 
     refused = switch_problem(spec, None, Deps.of(request.app).settings.adk_runtime_enabled)
     if refused:
         return JSONResponse({"error": refused}, status_code=400)
+    spec = worker_keys.seal(spec, request.app.state.settings.secrets, user.org_id)
     row = (
         (
             await session.execute(
@@ -224,6 +226,7 @@ async def save(agent_id: str, request: Request, user: CurrentUser, session: Sess
     if refused:
         return JSONResponse({"error": refused}, status_code=400)
     spec["skills"] = await edit.granted_skills(session, user.org_id, spec)
+    spec = worker_keys.seal(spec, request.app.state.settings.secrets, user.org_id, before["draft_spec"])
     row = (
         (
             await session.execute(
@@ -413,7 +416,7 @@ async def save_team(agent_id: str, request: Request, user: CurrentUser, session:
     swarm, action = body.get("swarm"), body.get("action")
     spec = agent["draft_spec"] if isinstance(agent["draft_spec"], dict) else {}
     if swarm:
-        spec = {**spec, "swarm": swarm}
+        spec = worker_keys.seal({**spec, "swarm": swarm}, request.app.state.settings.secrets, user.org_id, spec)
         await session.execute(
             text(
                 """update agents set draft_spec = cast(:s as jsonb), updated_at = now()

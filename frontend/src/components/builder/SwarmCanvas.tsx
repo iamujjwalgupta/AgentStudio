@@ -108,10 +108,16 @@ export default function SwarmCanvas({ agentId, agentName, initialSwarm, availabl
   async function pingEndpoint(workerKey: string, endpointUrl: string, apiKey?: string) {
     setPingStatus((prev) => ({ ...prev, [workerKey]: { status: "testing" } }));
     try {
-      const res = await fetch(endpointUrl, { method: "GET", headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {} });
+      // A saved key is sealed: only the server can open it, so the address is tried without it.
+      const sealed = !!apiKey?.startsWith("sealed:");
+      const res = await fetch(endpointUrl, { method: "GET", headers: apiKey && !sealed ? { Authorization: `Bearer ${apiKey}` } : {} });
       setPingStatus((prev) => ({
         ...prev,
-        [workerKey]: res.ok ? { status: "ok", msg: "Reachable" } : { status: "err", msg: `HTTP ${res.status}` },
+        [workerKey]: res.ok
+          ? { status: "ok", msg: "Reachable" }
+          : sealed && (res.status === 401 || res.status === 403)
+            ? { status: "ok", msg: "Reachable. It asks for a key; the saved one is used when the team runs." }
+            : { status: "err", msg: `HTTP ${res.status}` },
       }));
     } catch (e: any) {
       setPingStatus((prev) => ({ ...prev, [workerKey]: { status: "err", msg: e.message || "Not reachable" } }));
