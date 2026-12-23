@@ -692,15 +692,18 @@ function SandboxWorkbench({ initialFramework = "" }: { initialFramework?: string
               steps,
               tools,
             };
-            const j = await api<{ agentId?: string }>("/sandbox/promote", {
+            const j = await api<{ agentId?: string; changes?: string[] }>("/sandbox/promote", {
               method: "POST",
               body: JSON.stringify({ name: name.trim(), spec, sourceCode: code, framework: agent.framework }),
             }).catch((e: any) => {
               throw new Error(e.message || "The draft could not be created.");
             });
             if (!j?.agentId) throw new Error("The draft could not be created.");
-            navigate(`/agents/${j.agentId}`);
+            // What the server put right is said before moving on; nothing changed, straight there.
+            if (!j.changes?.length) navigate(`/agents/${j.agentId}`);
+            return { agentId: j.agentId, changes: j.changes ?? [] };
           }}
+          onOpen={(id) => navigate(`/agents/${id}`)}
         />
       )}
     </div>
@@ -708,7 +711,7 @@ function SandboxWorkbench({ initialFramework = "" }: { initialFramework?: string
 }
 
 function AddDialog({
-  name, framework, steps, mapped, needMissing, onClose, onAdd,
+  name, framework, steps, mapped, needMissing, onClose, onAdd, onOpen,
 }: {
   name: string;
   framework: Framework;
@@ -716,15 +719,30 @@ function AddDialog({
   mapped: { tool: ImportedTool; target: CatalogTool | null }[];
   needMissing: string[];
   onClose: () => void;
-  onAdd: () => Promise<void>;
+  onAdd: () => Promise<{ agentId: string; changes: string[] }>;
+  onOpen: (agentId: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [made, setMade] = useState<{ agentId: string; changes: string[] } | null>(null);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [busy, onClose]);
+  if (made)
+    return (
+      <div className="modal-back">
+        <div className="panel modal sb-add" role="dialog" aria-modal="true" aria-labelledby="sb-made-title">
+          <div className="eyebrow">Added to Agent Studio</div>
+          <h2 id="sb-made-title" style={{ margin: "2px 0 6px", fontSize: 17 }}>“{name}” is a draft, with these changes</h2>
+          <ul>{made.changes.map((c) => <li key={c}>{c}</li>)}</ul>
+          <div className="panel-foot">
+            <button className="btn btn-primary" onClick={() => onOpen(made.agentId)}>Open the draft</button>
+          </div>
+        </div>
+      </div>
+    );
   const kept = mapped.filter((m) => m.target);
   const dropped = mapped.filter((m) => !m.target);
   return (
@@ -765,7 +783,8 @@ function AddDialog({
               setBusy(true);
               setErr("");
               try {
-                await onAdd();
+                const done = await onAdd();
+                if (done.changes.length) setMade(done);
               } catch (e: any) {
                 setErr(e.message);
                 setBusy(false);

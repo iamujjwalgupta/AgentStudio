@@ -152,6 +152,24 @@ test("adding it as a draft opens the draft in the builder", async () => {
   });
 });
 
+test("what the server changed is said before the draft opens", async () => {
+  const change = "Send an email now waits for approval: it is a medium-risk action.";
+  const { calls } = fakeApi({
+    extra: {
+      ...sandboxApi().handlers,
+      "POST /api/sandbox/promote": () => ({ body: { ok: true, agentId: "a-77", name: "Order helper", changes: [change] } }),
+    },
+  });
+  renderApp("/sandbox");
+  await readExample();
+  fireEvent.click(screen.getByRole("button", { name: "Add to Agent Studio" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create draft and open it" }));
+  expect(await screen.findByText(change)).toBeTruthy();
+  expect(calls).not.toContain("GET /api/agents/a-77/page");
+  fireEvent.click(screen.getByRole("button", { name: "Open the draft" }));
+  await waitFor(() => expect(calls).toContain("GET /api/agents/a-77/page"));
+});
+
 test("an exported package: the agent's file is read out of the zip", async () => {
   const api = sandboxApi();
   fakeApi({ extra: api.handlers });

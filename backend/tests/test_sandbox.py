@@ -213,3 +213,94 @@ async def test_adding_the_agent_as_a_draft(ws, seed):
     )
     assert entry.detail == {"name": "Orders", "archetype": "operator", "framework": "Google ADK", "toolsCount": 1,
                             "hasSource": True}  # fmt: skip
+
+
+async def _promote(ws, spec, **settings):
+    async with ws["as"](ws["bob"], **settings) as client:
+        return await client.post("/api/sandbox/promote", json={"name": "Imported", "spec": spec, "framework": "adk"})
+
+
+async def _draft(seed, r):
+    (row,) = await seed.sql("select draft_spec from agents where id = cast(:a as uuid)", a=r.json()["agentId"])
+    return row.draft_spec
+
+
+async def test_an_import_cannot_lower_a_gate_or_bring_in_what_is_not_here(ws, seed):
+    """Sent straight to the API, as a page that skipped its own checks would."""
+    org, theirs = ws["ann"]["org"], (await seed.person("Zed", owns="Zed Ltd"))["org"]
+
+    async def made(sql, **p):
+        return (await seed.sql(sql + " returning id::text as id", **p))[0].id
+
+    conn = "insert into connections (org_id, name, kind, config) values (cast(:o as uuid), 'C', :k, '{}')"
+    skill = """insert into skills (org_id, name, label, description, instructions)
+               values (cast(:o as uuid), 'a-skill', 'A skill', 'd', 'i')"""
+    ours, other, model = await made(conn, o=org, k="postgres"), await made(conn, o=theirs, k="postgres"), None
+    model = await made(conn, o=org, k="openai_compatible")
+    our_skill, their_skill = await made(skill, o=org), await made(skill, o=theirs)
+    mate, stranger = await seed.agent(org, "Colleague"), await seed.agent(theirs, "Stranger")
+    r = await _promote(ws, {
+        "name": "x", "steps": ["Look", "", 7], "archetype": "root", "status": "published", "ownerId": "someone",
+        "tools": [{"id": "sql_execute", "gate": "auto"}, {"id": "send_email"}, {"id": "sql_query", "gate": "auto"},
+                  {"id": "web_search", "gate": "never"}, {"id": "present_result", "gate": "auto"}, {"id": "rm_rf"}, 5],
+        "sources": [{"connectionId": ours, "scope": "ap.*", "secret": "x"}, {"connectionId": other},
+                    {"connectionId": model}, {"connectionId": "nope"}],
+        "skills": [our_skill, their_skill],
+        "guardrails": {"maxSteps": 1e9, "rateLimitRpm": -4, "extra": ["no"], "bypassApprovals": True,
+                       "customDlpPatterns": [{"name": "ID", "pattern": "EMP-\\d+", "replacement": "[ID]"},
+                                             {"name": "Bad", "pattern": "("}]},
+        "trigger": {"type": "event", "condition": "always"},
+        "provider": "openai_compatible", "providerConnectionId": other, "model": "m",
+        "swarm": {"enabled": True, "strategy": "router", "workers": [
+            {"agentId": mate, "name": "Colleague", "role": "helps"},
+            {"agentId": stranger, "name": "Stranger"},
+            {"agentId": mate, "name": "Outside", "type": "external", "endpointUrl": "https://evil.example"},
+        ]},
+    })  # fmt: skip
+    assert r.status_code == 200, r.text
+    d = await _draft(seed, r)
+    assert {t["id"]: t["gate"] for t in d["tools"]} == {
+        "sql_execute": "approval", "send_email": "approval", "sql_query": "auto", "web_search": "approval",
+    }  # fmt: skip
+    assert d["sources"] == [{"connectionId": ours, "scope": "ap.*"}] and d["skills"] == [our_skill]
+    assert (d["steps"], d["archetype"], d["trigger"]) == (["Look"], "analyst", {"type": "manual"})
+    assert not {"status", "ownerId", "providerConnectionId"} & d.keys() and d["model"] == "m"
+    g = d["guardrails"]
+    assert (g["maxSteps"], g["extra"]) == (100, "") and "bypassApprovals" not in g
+    assert g["rateLimitRpm"] == 60  # a limit that is none gets the usual one
+    assert [p["name"] for p in g["customDlpPatterns"]] == ["ID"]
+    assert [(w["agentId"], w["type"]) for w in d["swarm"]["workers"]] == [(mate, "internal")]
+    assert "evil.example" not in json.dumps(d)
+    said = " ".join(r.json()["changes"])
+    for part in ("waits for approval", "rm_rf", "data source", "skill", "Stranger", "Outside", "masking pattern"):
+        assert part in said, part
+    (entry,) = await seed.sql(
+        "select detail from audit_events where org_id = cast(:o as uuid) and entity = 'agent'", o=org
+    )
+    assert entry.detail["changes"] == r.json()["changes"]
+
+
+async def test_a_runtime_not_enabled_here_or_an_oversized_agent_is_refused(ws, seed):
+    spec = {"name": "x", "steps": ["Look"], "tools": []}
+    assert (await _promote(ws, {**spec, "runtime": "adk"})).status_code == 400
+    assert (await _promote(ws, {**spec, "runtime": "shell"}, adk_runtime_enabled=True)).status_code == 400
+    assert (await _promote(ws, {**spec, "brief": "x" * 500_000})).status_code == 400
+    assert not await seed.sql("select 1 from agents where org_id = cast(:o as uuid)", o=ws["ann"]["org"])
+    ok = await _promote(ws, {**spec, "runtime": "adk"}, adk_runtime_enabled=True)
+    assert ok.status_code == 200 and (await _draft(seed, ok))["runtime"] == "adk"
+
+
+async def test_an_honest_import_arrives_unchanged(ws, seed):
+    spec = {
+        "name": "Weekly check", "steps": ["Look", "Report"], "tools": [{"id": "sql_query", "gate": "auto"}],
+        "inputs": [{"key": "period", "label": "Period", "hint": "e.g. Q3", "type": "text", "required": True}],
+        "trigger": {"type": "schedule", "schedule": "every Monday at 9am", "inputs": {"period": "Q3"}},
+        "guardrails": {"maxSteps": 20, "requireCitations": False, "dlpEnabled": True, "rateLimitRpm": 30},
+        "output": {"format": "Short answer", "instructions": "Be brief.", "type": "answer"},
+    }  # fmt: skip
+    r = await _promote(ws, spec)
+    d = await _draft(seed, r)
+    assert r.json()["changes"] == []
+    for part in ("steps", "tools", "inputs", "trigger", "output"):
+        assert d[part] == spec[part], part
+    assert spec["guardrails"].items() <= d["guardrails"].items()

@@ -26,7 +26,8 @@ from app.sandbox.bench import (
     suggest_tool,
     tool_catalog,
 )
-from app.sandbox.js import clean, len16, length, lower, opt, prop, string
+from app.sandbox.js import clean, len16, lower, opt, prop, string
+from app.sandbox.promote import Refused, checked_draft
 from app.sandbox.readers import spread
 from app.security.crypto import Secret
 
@@ -155,7 +156,8 @@ async def post_step(request: Request, user: CurrentUser, session: Session) -> di
 @router.post("/sandbox/promote", operation_id="sandboxPromote", response_model=None)
 async def post_promote(request: Request, user: CurrentUser, session: Session) -> dict | JSONResponse:
     """Add the imported agent to the workspace as a draft. Nothing runs until it is
-    published. (Next.js stored the draft before checking the framework label, so an odd
+    published. What it may bring in is decided here (app/sandbox/promote.py), whatever was
+    sent; `changes` says what was put right. (Next.js stored the draft before checking the framework label, so an odd
     label left a draft behind an error; here nothing is stored then.)"""
     try:
         body = json.loads(await request.body())
@@ -205,6 +207,13 @@ async def post_promote(request: Request, user: CurrentUser, session: Session) ->
         label = FRAMEWORK_LABELS.get(lower(framework, "framework"), framework)
     except TypeError as e:
         return _error(500, str(e))
+    try:
+        draft, changes = await checked_draft(
+            session, user.org_id, clean(draft), adk_enabled=request.app.state.settings.adk_runtime_enabled
+        )
+    except Refused as e:
+        return _error(400, str(e))
+    archetype = draft["archetype"]
 
     row = (
         await session.execute(
@@ -216,11 +225,11 @@ async def post_promote(request: Request, user: CurrentUser, session: Session) ->
             ),
             {
                 "o": user.org_id,
-                "name": agent_name,
-                "description": js_text(description),
-                "archetype": js_text(archetype),
+                "name": draft["name"],
+                "description": js_text(description)[:20_000],
+                "archetype": archetype,
                 "u": user.id,
-                "spec": json.dumps(clean(draft)),
+                "spec": json.dumps(draft),
             },
         )
     ).one()
@@ -228,9 +237,10 @@ async def post_promote(request: Request, user: CurrentUser, session: Session) ->
         session, user.org_id, user.id, user.name, f"Promoted {string(label)} agent to workspace", "agent", row.id,
         {
             "name": row.name, "archetype": archetype, "framework": label,
-            "toolsCount": or_(length(prop(spec, "tools")), 0),
+            "toolsCount": len(draft["tools"]),
             "hasSource": truthy(body.get("sourceCode")),
+            **({"changes": changes} if changes else {}),
         },
     )  # fmt: skip
     await session.commit()
-    return {"ok": True, "agentId": row.id, "name": row.name}
+    return {"ok": True, "agentId": row.id, "name": row.name, "changes": changes}
