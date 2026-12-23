@@ -191,7 +191,7 @@ async def get_run(run_id: str, request: Request, user: CurrentUser, session: Ses
     # The files it wrote: its deliverables, shown first (documents first).
     outputs = (await run_outputs(session, user.org_id, [run_id])).get(run_id, [])
     return {
-        "run": run,
+        "run": {**run, "spec": worker_keys.without(run["spec"])},
         "steps": steps,
         "approvals": approvals,
         "parentRun": parent,

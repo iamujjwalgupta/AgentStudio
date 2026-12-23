@@ -121,7 +121,9 @@ async def create(request: Request, user: CurrentUser, session: Session) -> dict 
     from sqlalchemy import text
 
     spec = (await _body(request)).get("spec") or empty_spec()
-    refused = switch_problem(spec, None, Deps.of(request.app).settings.adk_runtime_enabled)
+    refused = switch_problem(
+        spec, None, Deps.of(request.app).settings.adk_runtime_enabled
+    ) or worker_keys.address_problem(spec)
     if refused:
         return JSONResponse({"error": refused}, status_code=400)
     spec = worker_keys.seal(spec, request.app.state.settings.secrets, user.org_id)
@@ -176,6 +178,7 @@ async def page(agent_id: str, request: Request, user: CurrentUser, session: Sess
     ring = request.app.state.settings.secrets
     data["initialSpec"] = worker_keys.seal(data["initialSpec"], ring, user.org_id)
     data["publishedSpec"] = worker_keys.seal(data["publishedSpec"], ring, user.org_id, data["initialSpec"])
+    data["initialSpec"], data["publishedSpec"] = (worker_keys.shown(data[k]) for k in ("initialSpec", "publishedSpec"))
     return _plain(data)
 
 
@@ -214,6 +217,7 @@ async def get_one(agent_id: str, request: Request, user: CurrentUser, session: S
         .mappings()
         .all()
     )
+    agent["draft_spec"] = worker_keys.shown(agent["draft_spec"])
     return {"agent": agent, "versions": [js_row(v) for v in versions], "runs": [js_row(r) for r in runs]}
 
 
@@ -233,7 +237,9 @@ async def save(agent_id: str, request: Request, user: CurrentUser, session: Sess
     before = await _agent_row(request, session, user.org_id, agent_id)
     if not before:
         return JSONResponse({"error": "Not found"}, status_code=404)
-    refused = switch_problem(spec, before["draft_spec"], Deps.of(request.app).settings.adk_runtime_enabled)
+    refused = switch_problem(
+        spec, before["draft_spec"], Deps.of(request.app).settings.adk_runtime_enabled
+    ) or worker_keys.address_problem(spec, before["draft_spec"])
     if refused:
         return JSONResponse({"error": refused}, status_code=400)
     spec["skills"] = await edit.granted_skills(session, user.org_id, spec)
@@ -267,6 +273,7 @@ async def save(agent_id: str, request: Request, user: CurrentUser, session: Sess
         session, user.org_id, user.id, user.name, "Saved draft", "agent", agent_id, {"name": agent["name"]}
     )
     await session.commit()
+    agent["draft_spec"] = worker_keys.shown(agent["draft_spec"])
     return {"agent": agent}
 
 
@@ -330,7 +337,7 @@ async def publish(agent_id: str, request: Request, user: CurrentUser, session: S
     )  # fmt: skip
     await session.commit()
     out = js_row(updated)
-    out["draft_spec"] = worker_keys.seal(out["draft_spec"], deps.settings.secrets, user.org_id, spec)
+    out["draft_spec"] = worker_keys.shown(worker_keys.seal(out["draft_spec"], deps.settings.secrets, user.org_id, spec))
     return {"agent": out, "version": nxt, "schedule": _plain(sched)}
 
 
@@ -407,7 +414,7 @@ async def team(agent_id: str, request: Request, user: CurrentUser, session: Sess
         .mappings()
         .all()
     )
-    spec = agent["draft_spec"] if isinstance(agent["draft_spec"], dict) else {}
+    spec = worker_keys.shown(agent["draft_spec"]) if isinstance(agent["draft_spec"], dict) else {}
     swarm = spec.get("swarm") or {
         "enabled": False,
         "strategy": "router",
@@ -429,6 +436,9 @@ async def save_team(agent_id: str, request: Request, user: CurrentUser, session:
     swarm, action = body.get("swarm"), body.get("action")
     spec = agent["draft_spec"] if isinstance(agent["draft_spec"], dict) else {}
     if swarm:
+        refused = worker_keys.address_problem({"swarm": swarm}, spec)
+        if refused:
+            return JSONResponse({"error": refused}, status_code=400)
         spec = worker_keys.seal({**spec, "swarm": swarm}, request.app.state.settings.secrets, user.org_id, spec)
         await session.execute(
             text(

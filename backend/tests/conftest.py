@@ -201,6 +201,7 @@ class Seed:
                 # Connections name who created them (no cascade on that).
                 await c.execute(text("delete from connections where org_id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("delete from skills where org_id = cast(:o as uuid)"), {"o": org})
+                await c.execute(text("delete from apps where org_id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("update orgs set owner_id = null where id = cast(:o as uuid)"), {"o": org})
                 await c.execute(text("update agents set owner_id = null where org_id = cast(:o as uuid)"), {"o": org})
                 # A version names who published it.

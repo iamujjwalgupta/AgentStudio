@@ -51,7 +51,11 @@ def task_envelope(
         "conversationId": conversation_id,
         "timestamp": _iso_now(),
         "sender": {"id": supervisor["id"], "name": supervisor["name"], "role": "Supervisor Coordinator"},
-        "recipient": {"id": worker["id"], "name": worker["name"], "endpoint": worker.get("endpoint")},
+        "recipient": {
+            "id": worker["id"],
+            "name": worker["name"],
+            "endpoint": worker_keys.public_address(worker.get("endpoint")),
+        },
         "performative": "REQUEST",
         "payload": {"goal": goal},
         "metadata": {"traceId": str(uuid.uuid4()), "timeoutMs": timeout_ms},
@@ -71,7 +75,7 @@ async def dispatch_a2a(
         if not parsed.scheme or not parsed.netloc:
             raise ValueError
     except ValueError:
-        raise RuntimeError(f'Invalid A2A endpoint URL: "{endpoint}"') from None
+        raise RuntimeError(f'Invalid A2A endpoint URL: "{worker_keys.public_address(endpoint)}"') from None
     if parsed.scheme not in ("http", "https"):
         raise RuntimeError(f'Forbidden protocol "{parsed.scheme}:". Only HTTP and HTTPS are permitted for A2A.')
     # An agent on this machine is allowed while developing; on the servers every address
@@ -214,7 +218,8 @@ async def invoke_worker(
             key = worker_keys.open_key(worker.get("apiKey"), deps.settings.secrets, org_id, endpoint)
         except worker_keys.KeyUnreadable as e:
             return {"status": "failed", "error": f'Worker "{text(worker.get("name"))}" was not called. {e}'}
-        return await dispatch_a2a(deps, text(endpoint), envelope, key, 60_000)
+        answer = await dispatch_a2a(deps, text(endpoint), envelope, key, 60_000)
+        return worker_keys.scrub(answer, key, endpoint)
 
     if not truthy(worker.get("agentId")):
         return {
@@ -438,7 +443,7 @@ async def _parallel(
                 "workerName": w.get("name"),
                 "role": w.get("role"),
                 "type": _kind(w),
-                "endpoint": w.get("endpointUrl") or "workspace_agent",
+                "endpoint": worker_keys.public_address(w.get("endpointUrl")) or "workspace_agent",
                 "prompt": prompt,
             },
             output=_outcome(res, "status", "deliverable", "error", "metadata"),

@@ -56,6 +56,8 @@ class Report:
     failed_agents: list[str] = field(default_factory=list)
     # Outside agents whose key went to another workspace with an offered agent, before keys were left out.
     given_away: list[str] = field(default_factory=list)
+    # Agents with a password or key inside an outside agent's address, which cannot be sealed there.
+    in_address: list[str] = field(default_factory=list)
 
     @property
     def outstanding(self) -> int:
@@ -83,6 +85,8 @@ class Report:
             out.append(f"Could not be opened, left as it was: an outside agent's key in {what}")
         for what in sorted(set(self.given_away)):
             out.append(f"REPLACE THIS KEY at the outside agent, another workspace was offered it: {what}")
+        for what in self.in_address:
+            out.append(f"MOVE THIS KEY out of the address and into the key field, then publish: {what}")
         if self.done:
             out.append("Everything is on the current key.")
         else:
@@ -101,15 +105,12 @@ class _Table:
 
     @property
     def _where(self) -> str:
-        return (
-            f"{self.column} @? '$.swarm.workers[*].apiKey'"
-            f" and (cast(:o as uuid) is null or {self.org} = cast(:o as uuid))"
-        )
+        # Looked for in the text, so that a definition stored as JSON text is found as well.
+        return f"{self.column}::text like '%apiKey%' and (cast(:o as uuid) is null or {self.org} = cast(:o as uuid))"
 
     @property
     def keys(self) -> str:
-        path = f"jsonb_path_query({self.column}, '$.swarm.workers[*].apiKey') #>> '{{}}'"
-        return f"select {path} from {self.source} {self._where}"
+        return f"select {self.column} from {self.source} {self._where}"
 
     @property
     def rows(self) -> str:
@@ -138,18 +139,11 @@ WORKER_KEYS = (
 
 
 # Copies nobody calls an outside agent with again. Plain keys in them are not sealed but removed.
-_PLAIN = 'swarm.workers[*] ? (exists(@.apiKey) && !(@.apiKey starts with "sealed:"))'
 LEFTOVERS = (
-    # (table, column, path to the plain keys, workspace, only these rows)
-    (
-        "runs",
-        "spec",
-        f"$.{_PLAIN}",
-        "org_id",
-        "status not in ('running', 'awaiting_approval', 'awaiting_outcome_check')",
-    ),
-    ("agent_shares", "spec", f"$.{_PLAIN}", "from_org_id", "true"),
-    ("eval_batches", "variants", f"$[*].spec.{_PLAIN}", "org_id", "true"),
+    # (table, column, workspace, only these rows)
+    ("runs", "spec", "org_id", "status not in ('running', 'awaiting_approval', 'awaiting_outcome_check')"),
+    ("agent_shares", "spec", "from_org_id", "true"),
+    ("eval_batches", "variants", "org_id", "true"),
 )
 
 
@@ -158,12 +152,12 @@ def _specs(column: str, value: Any) -> list[Any]:
 
 
 async def _leftovers(session: AsyncSession, org_id: str | None, after: str, n: int, which: Any) -> Sequence[Any]:
-    table, column, path, org, only = which
+    table, column, org, only = which
     return (
         await session.execute(
             text(
                 f"select id::text as id, {org}::text as org_id, {column} as v from {table}"
-                f" where {column} @? '{path}' and {only} and id > cast(:after as uuid)"
+                f" where {column}::text like '%endpointUrl%' and {only} and id > cast(:after as uuid)"
                 f" and (cast(:o as uuid) is null or {org} = cast(:o as uuid)) order by id limit :n for update"
             ),
             {"after": after, "n": n, "o": org_id},
@@ -187,7 +181,9 @@ async def _each_leftover(
                     break
                 after = rows[-1].id
                 for row in rows:
-                    held = [k for spec in _specs(column, row.v) for k in worker_keys.plain_keys(spec)]
+                    held = [k for spec in _specs(column, row.v) for k in worker_keys.in_the_open(spec)]
+                    if not held:
+                        continue
                     if table == "agent_shares":
                         report.given_away += [f'"{name}" at {at} (workspace {row.org_id})' for name, at in held]
                     if not apply:
@@ -222,9 +218,8 @@ async def keys_in_use(session: AsyncSession, org_id: str | None = None) -> Count
     )
     found = Counter({str(k): int(n) for k, n in rows.all()})
     for table in WORKER_KEYS:
-        for (stored,) in await session.execute(text(table.keys), {"o": org_id}):
-            if isinstance(stored, str) and stored.strip():
-                found[worker_keys.key_of(stored) or UNKNOWN] += 1
+        for (spec,) in await session.execute(text(table.keys), {"o": org_id}):
+            found.update(worker_keys.key_of(stored) or UNKNOWN for stored in worker_keys.keys(spec))
     return found
 
 
@@ -239,6 +234,16 @@ async def rotate(
     async with sessionmaker() as s:
         report = Report(current=ring.current_id, by_key=await keys_in_use(s, org_id))
     await _each_leftover(sessionmaker, report, org_id, batch, apply=False)
+    async with sessionmaker() as s:
+        drafts = await s.execute(
+            text(
+                "select id::text, draft_spec from agents where draft_spec::text like '%endpointUrl%'"
+                " and (cast(:o as uuid) is null or org_id = cast(:o as uuid)) order by id"
+            ),
+            {"o": org_id},
+        )
+        for agent, spec in drafts:
+            report.in_address += [f'"{n}" in agent {agent}' for n in worker_keys.addresses_with_a_key(spec)]
     if not apply:
         return report
     report.given_away.clear()

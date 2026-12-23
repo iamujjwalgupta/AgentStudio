@@ -362,3 +362,139 @@ async def test_plain_keys_are_removed_from_finished_work_and_given_away_ones_nam
     assert kept == offered == team(None) and tried == [{**variants[0], "spec": team(None)}, variants[1]]
     again = await rotation.rotate(maker, ring, apply=True, org_id=org)
     assert again.changed == 0 and again.done and not again.by_key
+
+
+@pytest.mark.parametrize(
+    ("address", "shown"),
+    [
+        ("https://user:pw@example.com/a2a", "https://example.com/a2a"),
+        ("https://example.com/a2a?code=abc&version=2", "https://example.com/a2a?version=2"),
+        ("https://example.com/a2a?api_key=abc", "https://example.com/a2a"),
+        ("https://example.com/a2a?author=ann", "https://example.com/a2a?author=ann"),
+        # Exactly as it was, down to how it is written.
+        ("https://example.com/a2a?version=2&q=a%20b&", "https://example.com/a2a?version=2&q=a%20b&"),
+        (AT, AT),
+        (None, None),
+        ("http://[bad", "http://[bad"),
+    ],
+)
+def test_a_key_in_an_address_leaves_with_nothing(address, shown):
+    assert wk.public_address(address) == shown
+    left = wk.without(team(None, at=address))
+    assert left["swarm"]["workers"][0]["endpointUrl"] == shown
+
+
+def test_a_key_in_an_address_cannot_be_added_but_an_agent_that_has_one_can_be_saved():
+    secret = team(None, at="https://user:pw@example.com/a2a")
+    assert "key field" in wk.address_problem(secret) and "pw" not in wk.address_problem(secret)
+    assert wk.address_problem(secret, secret) == wk.address_problem(team()) == wk.address_problem({}) == ""
+
+
+@needs_db
+@pytest.mark.parametrize(
+    ("strategy", "at", "signs_in_with"),
+    [
+        ("parallel", "http://localhost:9000/a2a?code=c0de99", f"Bearer {KEY}"),
+        ("sequential", "http://localhost:9000/a2a?code=c0de99", f"Bearer {KEY}"),
+        ("parallel", "http://user:hunter2@localhost:9000/a2a", "Basic dXNlcjpodW50ZXIy"),
+    ],
+)
+async def test_an_outside_agent_that_repeats_its_key_does_not_put_it_in_the_run(
+    client_for, seed, strategy, at, signs_in_with
+):
+    ann = await seed.person("Ann", owns="A")
+    spec = {**team(at=at), "steps": ["Check."]}
+    spec["swarm"]["strategy"] = strategy
+    agent = await seed.agent(ann["org"], "Desk", spec=spec)
+    await seed.sql(
+        "insert into connections (org_id, name, kind, config, secret_enc) values (cast(:o as uuid), 'Gemini', 'gemini',"
+        " '{}', :s) returning id",
+        o=ann["org"],
+        s=encrypt("model-key", keyring(AUTH, K1)),
+    )
+    called = []
+
+    def outside(req):
+        if req.url.host != "localhost":
+            return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "Done."}]}}]})
+        called.append(req)
+        return httpx.Response(401, text=f"No: {req.headers['authorization']} at {req.url} {req.url.password}")
+
+    async with client_for(database_url=TEST_DATABASE_URL, encryption_keys=K1, outside=outside) as client:
+        await client.post("/api/auth/login", json={"email": ann["email"], "password": PASSWORD})
+        run = (await client.post("/api/runs", json={"agentId": agent, "input": "Go."})).json()["runId"]
+        for _ in range(200):
+            got = await client.get(f"/api/runs/{run}")
+            if got.json()["run"]["status"] != "running":
+                break
+            await asyncio.sleep(0.05)
+    assert called and called[0].headers["authorization"] == signs_in_with  # as it always did
+    kept = got.text + str(await seed.sql("select output, error from runs where id = cast(:r as uuid)", r=run))
+    kept += str(await seed.sql("select * from run_steps where run_id = cast(:r as uuid)", r=run))
+    assert "HTTP 401" in kept
+    for secret in (KEY, "hunter2", "c0de99", "dXNlcjpodW50ZXIy"):
+        assert secret not in kept, kept[max(0, kept.find(secret) - 150) :][:300]
+
+
+def test_an_address_shown_without_its_key_gets_it_back_until_a_new_key_is_given():
+    ring, at = keyring(AUTH, K1), "https://user:hunter2@example.com/a2a"
+    kept = wk.seal(team(at=at), ring, "o")
+    seen = wk.shown(kept)
+    assert "hunter2" not in json.dumps(seen) and key_in(seen).startswith("sealed:")
+    assert wk.address_problem(seen, kept) == ""
+    assert wk.seal(seen, ring, "o", kept) == kept  # saved as it was shown: nothing changes
+    seen["swarm"]["workers"][0]["apiKey"] = "a new key"
+    moved = wk.seal(seen, ring, "o", kept)
+    assert moved["swarm"]["workers"][0]["endpointUrl"] == "https://example.com/a2a"
+    assert wk.open_key(key_in(moved), ring, "o", "https://example.com/a2a") == "a new key"
+    # Another outside agent at the same address does not get it.
+    other = team(None, at="https://example.com/a2a")
+    other["swarm"]["workers"][0] |= {"id": "other", "name": "Other"}
+    assert "hunter2" not in json.dumps(wk.seal(other, ring, "o", kept))
+
+
+def test_a_definition_kept_as_text_is_protected_as_well():
+    ring = keyring(AUTH, K1)
+    kept = json.dumps(team())
+    sealed = wk.seal(kept, ring, "o")
+    assert isinstance(sealed, str) and KEY not in sealed and key_in(json.loads(sealed)).startswith("sealed:")
+    assert KEY not in wk.without(kept) and wk.in_the_open(kept) == [("Rates", AT)] and wk.in_the_open(sealed) == []
+    assert wk.seal("not json", ring, "o") == "not json" and wk.without('"x"') == '"x"'
+
+
+@needs_db
+async def test_the_api_refuses_a_key_in_an_address_and_rotation_finds_older_ones(client_for, seed):
+    ann = await seed.person("Ann", owns="A")
+    secret = team(None, at="https://user:hunter2@example.com/a2a")
+    as_text = await seed.agent(ann["org"], "Kept as text")
+    await seed.sql(
+        "update agents set draft_spec = to_jsonb(cast(:s as text)) where id = cast(:a as uuid) returning id",
+        s=json.dumps(team()),
+        a=as_text,
+    )
+    async with client_for(database_url=TEST_DATABASE_URL, encryption_keys=K1) as client:
+        assert (await client.post("/api/auth/login", json={"email": ann["email"], "password": PASSWORD})).is_success
+        assert KEY not in (await client.get(f"/api/agents/{as_text}")).text
+        agent = (await client.post("/api/agents", json={"spec": team()})).json()["agent"]["id"]
+        for method, path, body in (
+            ("POST", "/api/agents", {"spec": secret}),
+            ("PATCH", f"/api/agents/{agent}", {"spec": secret}),
+            ("POST", f"/api/agents/{agent}/swarm", {"swarm": secret["swarm"]}),
+        ):
+            r = await client.request(method, path, json=body)
+            assert r.status_code == 400 and "key field" in r.json()["error"], path
+        # One that already has it is still saved, and shown without it where it is not edited.
+        await seed.sql(
+            "update agents set draft_spec = cast(:s as jsonb) where id = cast(:a as uuid) returning id",
+            s=json.dumps(secret),
+            a=agent,
+        )
+        assert (await client.patch(f"/api/agents/{agent}", json={"spec": secret})).status_code == 200
+        assert "hunter2" not in (await client.get(f"/api/agents/{agent}/run-form")).text
+        assert b"hunter2" not in (await client.get(f"/api/agents/{agent}/export")).content
+    maker, ring = async_sessionmaker(seed.engine, expire_on_commit=False), keyring(AUTH, K1)
+    report = await rotation.rotate(maker, ring, apply=True, org_id=ann["org"])
+    assert report.changed == 1 and report.in_address == [f'"Rates" in agent {agent}']
+    assert any("MOVE THIS KEY" in x for x in report.lines(ring)) and "hunter2" not in "".join(report.lines(ring))
+    [(kept,)] = await seed.sql("select draft_spec from agents where id = cast(:a as uuid)", a=as_text)
+    assert isinstance(kept, str) and wk.open_key(key_in(json.loads(kept)), ring, ann["org"], AT) == KEY
