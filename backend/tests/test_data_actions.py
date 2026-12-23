@@ -132,13 +132,22 @@ async def test_a_run_over_an_uploaded_file(api, seed, tmp_path):
     # The agent was told it reads files, and was given the tools for them.
     tools = [t["name"] for t in sent[0]["tools"][0]["functionDeclarations"]]
     assert tools == ["write_file", "present_result", "read_document", "query_files"]
-    listed = json.loads(sent[1]["contents"][-1]["parts"][0]["functionResponse"]["response"]["result"])
+
+    def brought(request: dict) -> dict:
+        """What the last action brought back. A file is someone else's words: marked as data."""
+        told = request["contents"][-1]["parts"][0]["functionResponse"]["response"]["result"]
+        opening, rest = told.split("\n", 1)
+        content, closing = rest.rsplit("\n", 1)
+        assert opening.startswith('<untrusted-data source="query_files"') and closing.startswith("</untrusted-data")
+        return json.loads(content)
+
+    listed = brought(sent[1])
     [table] = listed["tables"]
     assert table["table"] == "payment_run" and table["input"] == "Payment run" and table["rows"] == 3
     amount = 'amount decimal(18,2) (header "Amount") — amounts with commas, ₹ or brackets read as numbers'
     assert amount in table["columns"]
     assert 'invoice_date date (header "Invoice Date") — read as day/month/year' in table["columns"]
-    saved = json.loads(sent[2]["contents"][-1]["parts"][0]["functionResponse"]["response"]["result"])
+    saved = brought(sent[2])
     assert saved == {"saved": "dups", "rows": 1, "columns": ["invoice_no"], "sample": [{"invoice_no": "INV-3"}]}
     assert result["spec"]["kpis"][0]["value"] == 1
     assert result["spec"]["tables"][0]["rows"] == [{"invoice_no": "INV-3"}]

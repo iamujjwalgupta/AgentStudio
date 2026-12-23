@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUser, Session
+from app.db.tenancy import cross_workspace
 from app.repositories.identity import write_audit
 from app.repositories.workspace import create_org, is_member, nav_counts, set_active_org
 
@@ -54,9 +55,10 @@ async def workspace(body: WorkspaceIn, user: CurrentUser, session: Session) -> W
         if not name:
             raise HTTPException(status_code=400, detail="Give the workspace a name.")
         org_id = await create_org(session, user.id, name)
-        await write_audit(
-            session, org_id, user.id, user.name, "Created workspace", "org", org_id, {"role": "admin", "name": name}
-        )
+        with cross_workspace("the new workspace's own trail"):
+            await write_audit(
+                session, org_id, user.id, user.name, "Created workspace", "org", org_id, {"role": "admin", "name": name}
+            )
         await session.commit()
         return WorkspaceOut(org_id=org_id, name=name)
 

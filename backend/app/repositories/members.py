@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.tenancy import across_workspaces
 from app.domain.schedule import to_iso_string
 from app.repositories.identity import write_audit
 
@@ -217,6 +218,7 @@ async def withdraw_invitation(
 # ── invitations addressed to the signed-in person ──────────────────────────────
 
 
+@across_workspaces("invitations come from workspaces the person is not in yet")
 async def my_invitations(session: AsyncSession, *, user_id: str, email: str) -> list[dict[str, Any]]:
     """Waiting, unexpired, and for a workspace they are not already in."""
     rows = await _all(
@@ -232,6 +234,7 @@ async def my_invitations(session: AsyncSession, *, user_id: str, email: str) -> 
     return [_iso(r, "created_at", "expires_at") for r in rows]
 
 
+@across_workspaces("a person answers an invitation from another workspace")
 async def decide_invitation(
     session: AsyncSession,
     *,

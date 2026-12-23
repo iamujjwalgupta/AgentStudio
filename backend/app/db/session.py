@@ -11,8 +11,8 @@ from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
 
-def build_engine(url: str) -> AsyncEngine:
-    return create_async_engine(
+def build_engine(url: str, *, rls_audit: bool = False) -> AsyncEngine:
+    engine = create_async_engine(
         url,
         pool_size=5,
         max_overflow=5,
@@ -20,6 +20,11 @@ def build_engine(url: str) -> AsyncEngine:
         # A slow query must not hold a request (or a pooled connection) indefinitely.
         connect_args={"server_settings": {"statement_timeout": "30000"}, "timeout": 5},
     )
+    if rls_audit:
+        from app.db.rls_audit import install
+
+        install(engine.sync_engine)
+    return engine
 
 
 def build_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

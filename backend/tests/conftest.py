@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import uuid
@@ -11,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.core.config import Settings
+from app.db import rls_audit
 from app.main import create_app
 from app.security.passwords import hash_password
 
@@ -41,9 +43,29 @@ def make_settings(**overrides: Any) -> Settings:
         "database_url": UNREACHABLE_DB,
         "auth_secret": "test-auth-secret-0123456789-abcdefghijklmnop",
     }
+    # RLS_AUDIT=1 runs every test with the row-level audit on (app/db/rls_audit.py).
+    # Production refuses it, so those tests run without (and don't read the variable either).
+    values["rls_audit"] = bool(os.environ.get("RLS_AUDIT")) and overrides.get("env") != "production"
     values.update(overrides)
     # _env_file=None: tests never read backend/.env.
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]
+
+
+@pytest.fixture(autouse=True)
+def workspaces_kept_apart():
+    """With RLS_AUDIT=1, a test fails when the app touched another workspace's rows without
+    saying why (app/db/tenancy.cross_workspace)."""
+    rls_audit.violations.clear()
+    yield
+    found, rls_audit.violations[:] = list(rls_audit.violations), []
+    assert not found, "\n".join(f"{v.kind}: {v.detail}\n  {v.statement}" for v in dict.fromkeys(found))
+
+
+class _EachRequestAlone(httpx.ASGITransport):
+    """As a server does it: what one request notes for itself (its workspace) ends with it."""
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        return await asyncio.create_task(super().handle_async_request(request))
 
 
 @pytest.fixture
@@ -65,7 +87,7 @@ def client_for() -> Callable[..., Any]:
                 if outside is not None:
                     await app.state.http.aclose()
                     app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(outside), follow_redirects=True)
-                self._client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+                self._client = httpx.AsyncClient(transport=_EachRequestAlone(app=app), base_url="http://test")
                 return self._client
 
             async def __aexit__(self, *exc: object) -> None:

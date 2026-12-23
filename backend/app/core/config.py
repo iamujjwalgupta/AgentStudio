@@ -161,10 +161,17 @@ class Settings(BaseSettings):
     # How long the scripted model takes to answer, so runs are mid-flight when a drill stops them.
     staging_drill_delay_seconds: float = 2.0
 
+    # Row-level security audit (app/db/rls_audit.py): every statement is compared with what the
+    # workspace alone could see, and a difference is logged. Nothing is enforced or changed, but
+    # each statement runs twice: for tests, CI and staging, and refused in production.
+    rls_audit: bool = False
+
     @model_validator(mode="after")
     def _no_drills_in_production(self) -> "Settings":
         if self.staging_drills_enabled and self.env == "production":
             raise ValueError("STAGING_DRILLS_ENABLED is refused when ENV is production.")
+        if self.rls_audit and self.env == "production":
+            raise ValueError("RLS_AUDIT is refused when ENV is production: it runs every statement twice.")
         return self
 
     # The built React app (frontend/dist), served by the API itself in production so

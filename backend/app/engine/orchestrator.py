@@ -22,6 +22,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from app.db import tenancy
 from app.deliverables.build import build_run_files
 from app.domain.output import contract_of, missing_parts
 from app.domain.output import instruction as contract_instruction
@@ -798,6 +799,7 @@ class RunRefused(Exception):
     """A run that may not start (its rate limit): nothing was recorded."""
 
 
+@tenancy.starting_a_run
 async def start_run(
     deps: Deps,
     *,
@@ -1016,6 +1018,7 @@ async def _refused_runtime(deps: Deps, run: dict[str, Any], user: dict[str, Any]
     return True
 
 
+@tenancy.driving_a_run
 async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: bool | str = False) -> None:
     """Drives the plan–act–observe loop until the run completes or reaches an
     approval gate. `held_lease`: set by a caller that has already claimed the run
@@ -1749,6 +1752,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
             await _put_down(deps, run_id, usage())
 
 
+@tenancy.driving_a_run
 async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
     """Called once every approval on a paused run has a decision."""
     pending = await deps.one(
@@ -1853,6 +1857,7 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
     await advance(deps, run_id, user, owner)
 
 
+@tenancy.driving_a_run
 async def resume_after_outcome_check(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
     """Called once an outcome check is answered "happened" or "did not happen": the run
     carries on with the turn it stopped in, and the action log answers the call."""
@@ -1874,6 +1879,7 @@ async def resume_after_outcome_check(deps: Deps, run_id: str, user: dict[str, An
     await advance(deps, run_id, user, owner)
 
 
+@tenancy.driving_a_run
 async def stop_at_outcome_check(deps: Deps, run_id: str, user: dict[str, Any], label: str) -> None:
     """Ends a run whose person chose to stop it at an outcome check: cancelled (plan stage 5),
     the action neither repeated nor assumed to have happened."""

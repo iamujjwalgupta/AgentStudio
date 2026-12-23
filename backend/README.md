@@ -158,6 +158,26 @@ agents a database user that may only read: that is the protection that holds.
 A **live evaluation** simulates every action that changes something outside. Its reads are real,
 so it opens only web addresses it was given, and calls no database function that may have effects.
 
+## Workspaces kept apart (row-level audit)
+
+Every query names its workspace itself. `app/db/tenancy.py` says the same a second time, in one
+place: which rows of each table are a workspace's, and which workspace a request or a run works
+for. `app/db/rls_audit.py` compares the two. It reports; it enforces nothing, and changes no
+answer.
+
+- **The statements**: `RLS_AUDIT=1 uv run pytest -q -m "not evals"` (CI's `workspaces` job), or
+  `RLS_AUDIT=true` on staging. Each statement made for a workspace also runs, undone, against that
+  workspace's rows alone. A difference fails the test, or is logged as `tenancy.violation`. Every
+  statement runs twice, so it is refused in production.
+- **The data**: `uv run python -m app.db.rls_audit`, read only, on any database. Every table must
+  have a rule, and no row may refer to another workspace's. Prints counts and ids, never contents;
+  exit code 1 when it finds something.
+
+A new table needs a line in `ROWS` (or in `SHARED`, with the reason). Work that reaches another
+workspace on purpose (offering an agent, answering an invitation, starting a workspace) says so
+where it does it: `with cross_workspace("why"):`. Work for no one workspace (signing in, the
+scheduler, recovery) is not checked, but each run it drives is, against that run's workspace.
+
 ## Checks (what CI runs)
 
 ```bash

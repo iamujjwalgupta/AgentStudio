@@ -46,6 +46,7 @@ from app.api import (
 from app.core.config import Settings, get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
+from app.db.tenancy import cross_workspace
 from app.engine.context import Deps
 from app.engine.outcome_checks import reminders_running
 from app.engine.recovery import recovery_running
@@ -77,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         app.state.settings = settings
         app.state.build = _build_fingerprint()
-        app.state.engine = build_engine(settings.database_url)
+        app.state.engine = build_engine(settings.database_url, rls_audit=settings.rls_audit)
         app.state.sessionmaker = build_sessionmaker(app.state.engine)
         app.state.login_limiter = LoginLimiter(app.state.sessionmaker, settings.auth_secret.get_secret_value())
         app.state.tracing = Tracing(settings)
@@ -93,7 +94,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             drills.install(
                 app.state, settings.storage_root, settings.staging_drill_delay_seconds, httpx.Timeout(30, connect=10)
             )
-        await warn_of_missing_keys(app.state.sessionmaker, settings.secrets)
+        with cross_workspace("every workspace's secrets are checked at start-up"):
+            await warn_of_missing_keys(app.state.sessionmaker, settings.secrets)
         log.info("app.started", env=settings.env, build=app.state.build)
         try:
             # Scheduled agents, fired from here when SCHEDULER_ENABLED is set; interrupted runs

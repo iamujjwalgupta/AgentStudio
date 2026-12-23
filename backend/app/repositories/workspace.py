@@ -7,10 +7,12 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.tenancy import across_workspaces
 from app.domain.security_policy import NEW_WORKSPACE
 from app.repositories.security_policy import save_policy
 
 
+@across_workspaces("a person asks whether they belong to another workspace")
 async def is_member(session: AsyncSession, user_id: str, org_id: str) -> bool:
     row = await session.execute(
         text("select 1 from memberships where user_id = cast(:u as uuid) and org_id = cast(:o as uuid)"),
@@ -26,6 +28,7 @@ async def set_active_org(session: AsyncSession, user_id: str, org_id: str) -> No
     )
 
 
+@across_workspaces("a person starts a new workspace")
 async def create_org(session: AsyncSession, owner_id: str, name: str) -> str:
     """A new workspace owned by this person, who is its admin and now looks at it.
     Runs in the caller's transaction: all of it happens, or none."""

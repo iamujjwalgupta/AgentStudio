@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.tenancy import cross_workspace
 from app.domain.spec import empty_spec
 from app.export.js import or_, stringify
 from app.repositories.identity import write_audit
@@ -52,15 +53,16 @@ async def offer_agent(
 
     # People can belong to several workspaces. The offer goes to the one they are
     # working in (accepting copies into whichever they are viewing at the time).
-    to = await _one(
-        session,
-        """select u.id::text, u.name, u.email, o.id::text as org_id, o.name as org_name
-             from users u
-             left join memberships m on m.user_id = u.id and m.org_id = u.active_org_id
-             join orgs o on o.id = coalesce(m.org_id, u.org_id)
-            where u.email = :e""",
-        e=email.strip().lower(),
-    )
+    with cross_workspace("finding the person an agent is offered to"):
+        to = await _one(
+            session,
+            """select u.id::text, u.name, u.email, o.id::text as org_id, o.name as org_name
+                 from users u
+                 left join memberships m on m.user_id = u.id and m.org_id = u.active_org_id
+                 join orgs o on o.id = coalesce(m.org_id, u.org_id)
+                where u.email = :e""",
+            e=email.strip().lower(),
+        )
     if not to:
         raise ShareRefused(404, "No one with that email address has an account. They need to sign up first.")
     if to["id"] == user_id:
@@ -156,22 +158,24 @@ async def list_shares(session: AsyncSession, user_id: str, org_id: str) -> dict[
             else (t.get("id") if isinstance(t, dict) else None)
             for t in (tools if isinstance(tools, list) else [])
         ]
-    outgoing = [
-        dict(r)
-        for r in (
-            await session.execute(
-                text(
-                    """select s.id::text, s.agent_id::text, s.agent_name, s.note, s.status, s.created_at, s.decided_at,
-                              s.source_version, us.email as to_email, us.name as to_name, o.name as to_org_name
-                         from agent_shares s
-                         join users us on us.id = s.to_user_id
-                         join orgs o on o.id = s.to_org_id
-                        where s.from_org_id = cast(:o as uuid) order by s.created_at desc"""
-                ),
-                {"o": org_id},
-            )
-        ).mappings()
-    ]
+    with cross_workspace("the names of the workspaces agents were offered to"):
+        outgoing = [
+            dict(r)
+            for r in (
+                await session.execute(
+                    text(
+                        """select s.id::text, s.agent_id::text, s.agent_name, s.note, s.status, s.created_at,
+                                  s.decided_at, s.source_version, us.email as to_email, us.name as to_name,
+                                  o.name as to_org_name
+                             from agent_shares s
+                             join users us on us.id = s.to_user_id
+                             join orgs o on o.id = s.to_org_id
+                            where s.from_org_id = cast(:o as uuid) order by s.created_at desc"""
+                    ),
+                    {"o": org_id},
+                )
+            ).mappings()
+        ]
     return {"incoming": incoming, "outgoing": outgoing}
 
 
@@ -207,10 +211,12 @@ async def decide(
             session, org_id, user_id, user_name, "Declined a shared agent", "agent", None,
             {"agent": share["agent_name"], "from": share["from_user_name"]},
         )  # fmt: skip
-        await write_audit(
-            session, share["from_org_id"], user_id, user_name, "Shared agent was declined", "agent", share["agent_id"],
-            {"agent": share["agent_name"], "by": user_email},
-        )  # fmt: skip
+        with cross_workspace("telling the workspace that offered the agent"):
+            await write_audit(
+                session, share["from_org_id"], user_id, user_name, "Shared agent was declined", "agent",
+                share["agent_id"],
+                {"agent": share["agent_name"], "by": user_email},
+            )  # fmt: skip
         return {"ok": True, "status": "declined"}
 
     incoming = share["spec"] if isinstance(share["spec"], dict) else {}
@@ -243,10 +249,11 @@ async def decide(
         session, org_id, user_id, user_name, "Accepted a shared agent", "agent", copy_id,
         {"agent": share["agent_name"], "from": share["from_user_name"], "fromWorkspace": share["from_org_name"]},
     )  # fmt: skip
-    await write_audit(
-        session, share["from_org_id"], user_id, user_name, "Shared agent was accepted", "agent", share["agent_id"],
-        {"agent": share["agent_name"], "by": user_email},
-    )  # fmt: skip
+    with cross_workspace("telling the workspace that offered the agent"):
+        await write_audit(
+            session, share["from_org_id"], user_id, user_name, "Shared agent was accepted", "agent", share["agent_id"],
+            {"agent": share["agent_name"], "by": user_email},
+        )  # fmt: skip
     return {"ok": True, "status": "accepted", "agentId": copy_id}
 
 

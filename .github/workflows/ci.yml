@@ -1,6 +1,8 @@
 # Checks every push and pull request. Nothing is deployed from here.
 #   build     the current Next.js app: clean install, unit tests, production build, type check
 #   backend   the new Python API (backend/): lint, types, migrations on a real Postgres, tests
+#   workspaces  the backend's tests again with the row-level audit on: a query that reaches another
+#             workspace without saying why fails (backend/app/db/rls_audit.py)
 #   evals     the replay gate: every recorded eval case replayed on both runtimes, held to the safety
 #             invariants, and compared classic against ADK (backend/evals/)
 #   frontend  the new React app (frontend/): type check, tests, production build
@@ -109,6 +111,53 @@ jobs:
       - name: Tests (action log on)
         env:
           ACTION_LOG_ENABLED: "1"
+        run: uv run pytest -q -m "not evals"
+
+  # Every statement made for a workspace is also run against that workspace's rows alone, and the
+  # two compared. Nothing is enforced and no answer changes; a difference fails the test.
+  workspaces:
+    name: Workspaces kept apart (row-level audit)
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agent_studio_v2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      ENV: test
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agent_studio_v2
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agent_studio_v2
+      AUTH_SECRET: ci-only-auth-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install (exactly as locked)
+        run: uv sync --locked
+
+      - name: Migrations
+        run: uv run alembic upgrade head
+
+      - name: Every table says whose its rows are
+        run: uv run python -m app.db.rls_audit
+
+      - name: Tests with the audit on
+        env:
+          RLS_AUDIT: "1"
         run: uv run pytest -q -m "not evals"
 
   # Phase 1a WS6 (ADR-003 amendment, ADR-004): each eval case's cassette is replayed strictly,

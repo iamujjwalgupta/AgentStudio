@@ -19,6 +19,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from app.api.deps import Session, optional_user
+from app.db import tenancy
 from app.domain.schedule import to_iso_string
 from app.engine.context import Deps, message_of
 from app.engine.guardrails import dlp_options, mask_pii
@@ -78,6 +79,7 @@ async def resolve_caller(request: Request, session: Session) -> Caller | str:
                 k=key["id"],
             )
         # Runs are started on behalf of the person who created the key, and say which key.
+        tenancy.enter(key["org_id"])
         return Caller("key", key["org_id"], {"id": key["created_by"], "name": f"API key “{key['name']}”"}, key)
     me = await optional_user(request, session)
     if me is None:

@@ -11,6 +11,7 @@ from typing import Annotated, Any
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import tenancy
 from app.db.session import get_session
 from app.domain.security_policy import may_manage
 from app.repositories.identity import memberships_of, user_by_id
@@ -67,6 +68,8 @@ async def optional_user(request: Request, session: Session) -> Me | None:
     active = next((m for m in memberships if m.org_id == user.active_org_id), memberships[0])
     active_row = next(r for r in rows if r.org_id == active.org_id)
     manage = active.is_owner or active.role == "admin"
+    # What this request does from here on, it does for this workspace (app/db/tenancy.py).
+    tenancy.enter(active.org_id, user.id)
     return Me(
         id=user.id,
         email=user.email,

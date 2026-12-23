@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, Session
+from app.db.tenancy import cross_workspace
 from app.notify import notify
 from app.repositories.identity import write_audit
 from app.repositories.sharing import ShareRefused, decide, list_shares, offer_agent, withdraw
@@ -47,29 +48,31 @@ async def share_agent(body: ShareIn, request: Request, user: CurrentUser, sessio
 
     to, agent, note = share["to"], share["agent"], body.note or ""
     # Recorded in the recipient's trail too, so an offer is visible from both sides.
-    await write_audit(
-        session, to["org_id"], user.id, user.name, "Received a shared agent", "agent", agent_id,
-        {"agent": agent["name"], "from": user.email, "fromWorkspace": user.org_name},
-    )  # fmt: skip
+    with cross_workspace("telling the workspace the agent is offered to"):
+        await write_audit(
+            session, to["org_id"], user.id, user.name, "Received a shared agent", "agent", agent_id,
+            {"agent": agent["name"], "from": user.email, "fromWorkspace": user.org_name},
+        )  # fmt: skip
     await session.commit()
 
     # To the recipient's own workspace, since that is where they will accept it.
-    await notify(
-        session,
-        request.app.state.settings.secrets,
-        to["org_id"],
-        http=request.app.state.http,
-        event="share_received",
-        entity_id=share["id"],
-        to=[to["email"]],
-        subject=f"{user.name} shared an agent with you",
-        body=(
-            f'{user.name} ({user.org_name}) sent you the agent "{agent["name"]}".\n\n'
-            + (f"They said: {note}\n\n" if note else "")
-            + "It is waiting under Shares. Accepting copies it into your workspace as a draft; "
-            "its connections and skills are not included, so you grant your own before publishing."
-        ),
-    )
+    with cross_workspace("telling the person the agent is offered to"):
+        await notify(
+            session,
+            request.app.state.settings.secrets,
+            to["org_id"],
+            http=request.app.state.http,
+            event="share_received",
+            entity_id=share["id"],
+            to=[to["email"]],
+            subject=f"{user.name} shared an agent with you",
+            body=(
+                f'{user.name} ({user.org_name}) sent you the agent "{agent["name"]}".\n\n'
+                + (f"They said: {note}\n\n" if note else "")
+                + "It is waiting under Shares. Accepting copies it into your workspace as a draft; "
+                "its connections and skills are not included, so you grant your own before publishing."
+            ),
+        )
     await session.commit()
     return {"ok": True, "id": share["id"], "to": {"name": to["name"], "org": to["org_name"]}}
 
