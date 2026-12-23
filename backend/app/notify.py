@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.security.crypto import Secret, decrypt
+from app.security.ssrf import outside_client
 from app.staging import sink
 
 log = structlog.get_logger()
@@ -205,7 +206,7 @@ async def _send_slack(
             sink.keep("slack", to=where, subject=subject, body=body)
             return await _log(session, org_id, event, "slack", "skipped", DRILL_KEPT, where, subject, entity_id)
         else:
-            async with httpx.AsyncClient(timeout=SLACK_TIMEOUT) as client:
+            async with outside_client(timeout=SLACK_TIMEOUT) as client:
                 res = await client.post(url, json=payload)
         if res.status_code >= 400:
             raise RuntimeError(res.text or f"HTTP {res.status_code}")

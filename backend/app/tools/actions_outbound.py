@@ -64,6 +64,15 @@ def _when(value: Any) -> datetime | None:
     return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
+# Headers that say nothing secret, sent on to another address after a redirect.
+_FOR_ANYONE = frozenset({"accept", "accept-language", "content-type", "user-agent"})
+
+
+def _origin(url: str) -> tuple[str, str, int | None]:
+    p = urlsplit(url)
+    return p.scheme, (p.hostname or "").lower(), p.port or {"http": 80, "https": 443}.get(p.scheme)
+
+
 async def safe_fetch(
     ctx: ToolContext,
     method: str,
@@ -84,7 +93,11 @@ async def safe_fetch(
             )
             location = res.headers.get("location")
             if res.status_code in (301, 302, 303, 307, 308) and location:
-                url = urljoin(url, location)
+                before, url = url, urljoin(url, location)
+                if _origin(before) != _origin(url):
+                    # The connection's credentials are for its own address, not for wherever
+                    # that sends the call on to (fetch drops Authorization the same way).
+                    headers = {k: v for k, v in headers.items() if k.lower() in _FOR_ANYONE}
                 await assert_safe_url(url)
                 if res.status_code == 303 and method != "HEAD" or res.status_code in (301, 302) and method == "POST":
                     method, content = "GET", None

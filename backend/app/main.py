@@ -53,6 +53,7 @@ from app.engine.scheduler import scheduler_running
 from app.observability.langfuse import Tracing
 from app.security.limits import LoginLimiter
 from app.security.rotate import warn_of_missing_keys
+from app.security.ssrf import outside_client
 from app.spa import mount_frontend
 
 log = structlog.get_logger(__name__)
@@ -83,7 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.tracing.start()
         # To outside services: model providers, tools, connection tests. Follows
         # redirects, as fetch does.
-        app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(30, connect=10), follow_redirects=True)
+        app.state.http = outside_client(timeout=httpx.Timeout(30, connect=10), follow_redirects=True)
         app.state.fault = None
         if settings.staging_drills_enabled:  # staging only: refused in production by the settings
             from app.staging import drills
