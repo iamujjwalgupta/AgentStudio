@@ -31,6 +31,7 @@ import { RunsPage } from "@/pages/RunsPage";
 import { SandboxPage } from "@/pages/SandboxPage";
 import { SecurityPage } from "@/pages/SecurityPage";
 import { SharesPage } from "@/pages/SharesPage";
+import { RuntimesPage } from "@/pages/RuntimesPage";
 import { SkillsPage } from "@/pages/SkillsPage";
 import { StatusPage } from "@/pages/StatusPage";
 import { UsagePage } from "@/pages/UsagePage";
@@ -91,6 +92,7 @@ export const routes: RouteObject[] = [
           { path: "/audit", element: <AuditPage /> },
           { path: "/usage", element: <UsagePage /> },
           { path: "/notifications", element: <NotificationsPage /> },
+          { path: "/runtime", element: <RuntimesPage /> },
           { path: "/operations", element: <OperationsPage /> },
           // Spend became Usage & limits; old links and bookmarks land there.
           { path: "/spend", element: <Navigate to="/usage" replace /> },

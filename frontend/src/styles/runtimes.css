@@ -1,0 +1,25 @@
+/* Agent runtime: which runtime each agent runs on, and moving them. */
+
+.rt-cards { max-width: 1040px; }
+.rt-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.rt-scroll { overflow-x: auto; }
+.rt-grid { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13px; }
+.rt-grid thead th { white-space: nowrap; padding: 0 10px 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; }
+.rt-grid tbody th, .rt-grid tbody td { padding: 11px 10px; border-top: 1px solid var(--line-soft); vertical-align: top; text-align: left; }
+.rt-grid th:first-child, .rt-grid td:first-child { width: 30px; padding-left: 0; }
+.rt-grid tbody td { color: var(--muted-2); white-space: nowrap; }
+.rt-grid tbody th { font-weight: 400; overflow-wrap: anywhere; }
+.rt-grid tbody th a { font-size: 13.5px; font-weight: 600; }
+.rt-grid tbody th span { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.rt-grid tbody th .rt-why { color: var(--muted-2); }
+.rt-grid input { width: 16px; height: 16px; accent-color: var(--brand, #00338d); }
+.rt-state { font-weight: 600; color: #00706e; }
+.rt-state.bad { color: #a3243f; }
+@media (max-width: 640px) {
+  .rt-grid { min-width: 0; }
+  .rt-grid tr { display: grid; grid-template-columns: 30px 1fr; border-top: 1px solid var(--line-soft); padding: 11px 0; }
+  .rt-grid thead tr { border-top: 0; padding-top: 0; }
+  .rt-grid thead th:nth-child(n + 3) { display: none; }
+  .rt-grid tbody th, .rt-grid tbody td { border-top: 0; padding: 0 0 2px; }
+  .rt-grid tbody td:nth-child(n + 3) { grid-column: 2; font-size: 12px; }
+}

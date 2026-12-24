@@ -1,7 +1,7 @@
 /**
  * @vitest-environment-options {"url": "http://localhost:5190/"}
  */
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { draftName } from "@/components/builder/NewAgentStart";
 import { fakeApi, renderApp } from "@/test/renderApp";
@@ -80,6 +80,32 @@ test("drafting a brief opens the builder on the drafted agent, on the workspace 
   // A new agent is only written when it is saved or published.
   expect(writes(api.calls)).toEqual(["POST /api/compile"]);
   vi.useRealTimers();
+});
+
+test("a new agent starts on the runtime the server names, Classic when it names none", async () => {
+  const startedOn = async (over: Record<string, unknown>) => {
+    const saved: any[] = [];
+    const { ctx } = start();
+    fakeApi({
+      extra: {
+        "GET /api/agents/start": () => ({ body: start({ ctx: { ...ctx, ...over } }) }),
+        "POST /api/agents": (init) => {
+          saved.push(JSON.parse(String(init?.body)).spec);
+          return { body: { agent: { id: "a-new" } } };
+        },
+      },
+    });
+    renderApp("/agents/new");
+    fireEvent.change(await screen.findByLabelText("What should this agent do?"), { target: { value: "Match receipts." } });
+    fireEvent.click(screen.getAllByRole("link", { name: /Agents/ }).find((a) => a.classList.contains("ab-back"))!);
+    fireEvent.click(await screen.findByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    cleanup();
+    return saved[0].runtime;
+  };
+  expect(await startedOn({ adkEnabled: true, newAgents: "adk" })).toBe("adk");
+  expect(await startedOn({ adkEnabled: true, newAgents: "classic" })).toBeUndefined();
+  expect(await startedOn({})).toBeUndefined();
 });
 
 test("a drafting failure is shown and the brief kept", async () => {

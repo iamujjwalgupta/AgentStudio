@@ -10,6 +10,7 @@ import { OutsideTextWarning } from "@/components/OutsideTextWarning";
 import { ResultSummary } from "@/components/ResultSummary";
 import { RunFiles } from "@/components/RunFiles";
 import { declaredExt } from "@/lib/builder/output";
+import { runtimeOf } from "@/lib/builder/types";
 import {
   AlertIcon,
   BookIcon,
@@ -677,6 +678,8 @@ export function RunPage() {
               <dd>{run.ended_at ? when(run.ended_at) : "—"}</dd>
               <dt>Version</dt>
               <dd>{run.version ? `v${run.version}` : "Draft"}</dd>
+              <dt>Runtime</dt>
+              <dd>{run.spec?.runtimeFallback ? "Classic, because ADK is switched off here" : runtimeOf(run.spec) === "adk" ? "ADK" : "Classic"}</dd>
               <dt>Model</dt>
               <dd>{run.model || "—"}</dd>
               <dt>Tokens</dt>

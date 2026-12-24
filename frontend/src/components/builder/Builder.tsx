@@ -222,7 +222,10 @@ export default function Builder({
   const failing = checks.filter((c) => !c.ok);
 
   const hasChanges = useMemo(
-    () => !publishedSpec || stable({ ...emptySpec(), ...publishedSpec }) !== stable(spec),
+    () =>
+      !publishedSpec ||
+      // An agent that names no runtime runs on Classic, so naming Classic is no change.
+      stable({ ...emptySpec(), ...publishedSpec, runtime: runtimeOf(publishedSpec) }) !== stable({ ...spec, runtime: runtimeOf(spec) }),
     [publishedSpec, spec],
   );
 
@@ -1625,7 +1628,7 @@ export function RuntimePicker({ spec, set, adkEnabled }: { spec: AgentSpec; set:
           role="radio"
           aria-checked={runtime === "classic"}
           className={`seg-opt ${runtime === "classic" ? "on" : ""}`}
-          onClick={() => set({ runtime: undefined })}
+          onClick={() => set({ runtime: "classic" })}
         >
           Classic
         </button>
@@ -1642,13 +1645,13 @@ export function RuntimePicker({ spec, set, adkEnabled }: { spec: AgentSpec; set:
       </div>
       {runtime === "adk" && !adkEnabled ? (
         <span className="ab-field-note warn">
-          <AlertIcon size={12} /> ADK is not enabled here, so this agent can&apos;t be published or run until it is switched back to Classic.
+          <AlertIcon size={12} /> ADK is not enabled here, so this agent can&apos;t be published until it is switched back to Classic. Until then it runs on Classic.
         </span>
       ) : (
         <span className="ab-field-note">
           {runtime === "adk"
             ? "Runs on Google's Agent Development Kit. Approvals, limits, masking and the run record work exactly as on Classic."
-            : "Runs on the platform's own engine. ADK is available as the target runtime; the published version keeps the runtime it was published with."}
+            : "Runs on the platform's own engine. The published version keeps the runtime it was published with."}
         </span>
       )}
     </div>
@@ -1748,6 +1751,7 @@ function Brief({
         guardrails: spec.guardrails,
         swarm: spec.swarm,
         engine: spec.engine,
+        runtime: spec.runtime,
         skills: spec.skills?.length ? spec.skills : data.spec.skills,
         trigger: drafted ? spec.trigger : data.spec.trigger,
       });

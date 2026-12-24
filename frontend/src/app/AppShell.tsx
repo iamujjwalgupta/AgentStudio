@@ -98,6 +98,7 @@ export function AppShell() {
                 <Item to="/members" icon="members" label="Members" />
                 <Item to="/api-keys" icon="key" label="API keys" title="API keys — Let other applications call your agents" />
                 <Item to="/security" icon="security" label="Security" />
+                <Item to="/runtime" icon="runtime" label="Agent runtime" />
                 <Item to="/notifications" icon="notifications" label="Notifications" />
                 {me.is_owner && (
                   <Item to="/identity" icon="identity" label="Company sign-in" />

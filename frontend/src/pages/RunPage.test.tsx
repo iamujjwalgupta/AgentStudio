@@ -382,3 +382,16 @@ test("the trace is named for those the server tells it to, and nobody else", asy
   await screen.findByText("Tools used");
   expect(screen.queryByText("Trace")).toBeNull();
 });
+
+test("a run names the runtime it ran on, and says when Classic stood in for ADK", async () => {
+  const on = async (spec: RunDetail["run"]["spec"]) => {
+    fakeApi({ extra: { "GET /api/runs/r1": () => ({ body: { ...RUN, run: { ...RUN.run, spec } } }) } });
+    renderApp("/runs/r1");
+    const said = (await screen.findByText("Runtime")).nextElementSibling?.textContent;
+    cleanup();
+    return said;
+  };
+  expect(await on({ runtime: "adk" })).toBe("ADK");
+  expect(await on({})).toBe("Classic");
+  expect(await on({ runtime: "classic", runtimeFallback: true })).toBe("Classic, because ADK is switched off here");
+});

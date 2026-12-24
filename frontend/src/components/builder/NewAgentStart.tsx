@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { emptySpec, type AgentSpec } from "@/lib/builder/types";
+import { emptySpec, type AgentSpec, type Runtime } from "@/lib/builder/types";
 import type { SkillUsageRow, TaxonomyRow } from "@/lib/builder/agentList";
 import Builder, { type EngineInfo } from "./Builder";
 import { SaveDraftDialog, useLeaveGuard } from "./LeaveGuard";
@@ -21,6 +21,8 @@ export type BuilderContext = {
   engines: EngineInfo[];
   /** Whether this installation offers ADK as an agent's runtime. */
   adkEnabled?: boolean;
+  /** The runtime a new agent starts on. */
+  newAgents?: Runtime;
 };
 
 const EXAMPLES = [
@@ -50,7 +52,7 @@ export default function NewAgentStart({
   defaultKey?: Pick<AgentSpec, "provider" | "providerConnectionId"> | null;
 }) {
   const navigate = useNavigate();
-  const startSpec = (): AgentSpec => ({ ...emptySpec(), ...(defaultKey ?? {}) });
+  const startSpec = (): AgentSpec => ({ ...emptySpec(), ...(defaultKey ?? {}), ...(ctx.newAgents === "adk" ? { runtime: "adk" } : {}) });
   const [brief, setBrief] = useState("");
   const [busy, setBusy] = useState<"" | "draft">("");
   const [phase, setPhase] = useState("");

@@ -732,6 +732,8 @@ export type RunDetail = {
     cost_usd: string | number;
     /** Set once someone asked the run to stop (ADR-005 §2.7). */
     cancel_requested_at?: string | null;
+    /** What it ran with. runtimeFallback: set to ADK, and run on Classic while ADK was off. */
+    spec?: { runtime?: "classic" | "adk"; runtimeFallback?: boolean } | null;
   };
   steps: RunStep[];
   approvals: RunApproval[];

@@ -106,6 +106,22 @@ test("an edit is saved after a pause", async () => {
   vi.useRealTimers();
 });
 
+test("going to ADK and back to Classic leaves nothing to publish", async () => {
+  fakeApi({
+    extra: {
+      "GET /api/agents/a1/page": () => ({ body: page({ adkEnabled: true }) }),
+      "PATCH /api/agents/a1": () => ({ body: { agent: { id: "a1" } } }),
+    },
+  });
+  renderApp("/agents/a1?tab=build&step=brief");
+  await screen.findByLabelText("Agent name");
+  expect(screen.queryByText("Unpublished changes")).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "ADK" }));
+  expect(await screen.findByText("Unpublished changes")).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: "Classic" }));
+  expect(screen.queryByText("Unpublished changes")).toBeNull();
+});
+
 test("an agent that is not there", async () => {
   fakeApi({ extra: { "GET /api/agents/zz/page": () => ({ status: 404, body: { error: "Not found" } }) } });
   renderApp("/agents/zz");

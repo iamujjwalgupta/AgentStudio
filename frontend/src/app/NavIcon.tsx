@@ -24,6 +24,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M10.7 12.3L21 2M17 6l3 3M14.5 8.5l2.5 2.5" />
     </>
   ),
+  runtime: (
+    <>
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+      <path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+    </>
+  ),
   collapse: <polyline points="15 18 9 12 15 6" />,
   notifications: (
     <>
