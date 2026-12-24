@@ -481,7 +481,7 @@ def _mcp_problems(t: Any, sources: Any, own: dict[str, dict[str, Any]]) -> list[
 async def team_problems(session: AsyncSession, org_id: str, spec: Any, agent_id: str | None = None) -> list[str]:
     """Why the agent's team could not do its work as things stand. On classic a team is not
     checked before it runs, as before; only a member it could never ask is named."""
-    from app.engine.runtime_choice import ADK, runtime_of, team_of
+    from app.engine.runtime_choice import ADK, ON_ADK_ONLY, runtime_of, team_of
 
     team = team_of(spec)
     if team is None:
@@ -489,7 +489,7 @@ async def team_problems(session: AsyncSession, org_id: str, spec: Any, agent_id:
     names = [js_text(w.get("name") or "A team member") for w in team["workers"]]
     outside = [w.get("toolId") for w in team["workers"]]
     if runtime_of(spec) != ADK:
-        return [delegation.ON_ADK_ONLY.format(name=n) for n, t in zip(names, outside, strict=True) if mcp.is_mcp(t)]
+        return [ON_ADK_ONLY.format(name=n) for n, t in zip(names, outside, strict=True) if mcp.is_mcp(t)]
     rows = await mcp_store.tools_by_id(session, org_id, [t for t in outside if isinstance(t, str)])
     agents = {
         r["id"]: r

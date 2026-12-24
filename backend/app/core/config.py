@@ -124,10 +124,13 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = False
     scheduler_interval_seconds: float = 60
 
-    # Agent versions that choose the ADK runtime run only where this is on. Off by default:
-    # ADK being installed puts no agent on it, and turning it off is the kill switch (no new
-    # ADK run starts, no paused one resumes). docs/adr/evidence/phase-1a-plan.md, WS3.
+    # ADK runs only where this is on. Off by default. Turning it off is the kill switch: new runs
+    # of agents on ADK fall back to Classic, and none that began on ADK is carried on
+    # (app/engine/runtime_choice.py).
     adk_runtime_enabled: bool = False
+    # What a new agent starts on where ADK is enabled; "classic" keeps ADK a choice. Agents that
+    # exist stay where they are until they are moved (Agent runtime, or python -m app.runtime_move).
+    default_runtime: Literal["adk", "classic"] = "adk"
 
     # MCP servers (app/tools/mcp_tools.py): tools other systems offer to agents. None is used until
     # an admin adds the server and approves the tool. Off is the kill switch: no server is

@@ -40,7 +40,6 @@ ADDRESS_ONLY = (
     "an outside agent, then choose it in the team."
 )
 #: And the other way round: classic has no gate to hold a member's call at.
-ON_ADK_ONLY = "{name} is an outside agent from Connections, which a team can use only when it runs on ADK."
 NO_TEXT = "Task completed with no output text."
 
 

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.api.deps import CurrentUser, Session
+from app.engine.runtime_choice import started
 from app.export.js import UNDEFINED, or_, slice16, trim, truthy
 from app.export.js import text as js_text
 from app.llm.metering import LimitError
@@ -213,6 +214,7 @@ async def post_promote(request: Request, user: CurrentUser, session: Session) ->
         )
     except Refused as e:
         return _error(400, str(e))
+    draft = started(draft, request.app.state.settings)
     archetype = draft["archetype"]
 
     row = (

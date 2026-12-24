@@ -20,6 +20,7 @@ import httpx
 from app.domain.mcp import is_mcp
 from app.engine import delegation
 from app.engine.context import Deps, message_of
+from app.engine.runtime_choice import ON_ADK_ONLY
 from app.evals import session as evals
 from app.export.js import UNDEFINED, stringify, text, truthy
 from app.llm.access import engine_access
@@ -201,7 +202,7 @@ async def invoke_worker(
         raise RunCancelled(parent_run_id)
 
     if is_mcp(worker.get("toolId")):
-        return {"status": "failed", "error": delegation.ON_ADK_ONLY.format(name=text(worker.get("name")))}
+        return {"status": "failed", "error": ON_ADK_ONLY.format(name=text(worker.get("name")))}
     endpoint = worker.get("endpointUrl")
     evaluation = evals.current()
     if evaluation is not None and (worker.get("type") == "external" or truthy(endpoint)):

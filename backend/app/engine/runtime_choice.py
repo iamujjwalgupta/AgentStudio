@@ -1,19 +1,29 @@
 """Which runtime an agent version runs on, and whether that runtime may run here.
 
 A published spec may say `"runtime": "adk"` (ADR-002 §2.2); absent or "classic" means the
-platform's own engine. ADK runs only where ADK_RUNTIME_ENABLED is set: off by default, so
-installing ADK (Phase 1a) puts no agent on it. The same setting is the kill switch for
-later phases: turned off, no new ADK run starts and no paused one resumes
-(docs/adr/evidence/phase-1a-plan.md, WS3).
+platform's own engine. What a stored spec means never changes: an agent that exists moves to ADK
+only when someone moves it (app/repositories/runtime_move.py).
+
+ADK runs only where ADK_RUNTIME_ENABLED is set, off by default. Where it is on, it is what new
+agents start on (DEFAULT_RUNTIME, starting_runtime). The same setting is the kill switch. Turned off:
+- a new run of an agent set to ADK runs on Classic instead, and says so (`fallen_back`), unless
+  only ADK can run it;
+- a run that had begun on ADK is not carried on: its session is ADK's, so it ends with the reason.
 """
 
 from typing import Any
 
-from app.export.js import truthy
+from app.domain.mcp import is_mcp
+from app.export.js import text, truthy
 
 CLASSIC = "classic"
 ADK = "adk"
 RUNTIMES = (CLASSIC, ADK)
+
+#: What a spec that names no runtime runs on. Never ADK: an agent moves only when its own spec
+#: says so. The tests set it, to run every test on ADK
+#: (TEST_RUNTIME=adk, tests/conftest.py).
+UNNAMED = CLASSIC
 
 ADK_OFF = (
     "This agent is set to run on ADK, which is not enabled here. Publish it again without the ADK runtime to run it."
@@ -23,8 +33,10 @@ ADK_OFF = (
 def runtime_of(spec: Any) -> str:
     """The runtime a spec asks for: "classic" when it names none."""
     value = spec.get("runtime") if isinstance(spec, dict) else None
-    return CLASSIC if value in (None, "", CLASSIC) else str(value)
+    return UNNAMED if value in (None, "") else str(value)
 
+
+ON_ADK_ONLY = "{name} is an outside agent from Connections, which a team can use only when it runs on ADK."
 
 ADK_NOT_HERE = (
     "ADK is not enabled in this installation, so an agent cannot be switched to it here. Keep it on the classic "
@@ -60,6 +72,36 @@ def switch_problem(spec: Any, before: Any, adk_enabled: bool) -> str | None:
     if not adk_enabled and runtime_of(before) != ADK:
         return ADK_NOT_HERE
     return None
+
+
+def classic_problem(spec: Any) -> str | None:
+    """Why Classic cannot run a spec, or None when it can. The one thing only ADK does is ask an
+    outside agent an admin approved as a member of a team."""
+    for w in (team_of(spec) or {}).get("workers") or []:
+        if is_mcp(w.get("toolId")):
+            return ON_ADK_ONLY.format(name=text(w.get("name")))
+    return None
+
+
+def starting_runtime(settings: Any) -> str:
+    """The runtime a new agent starts on: ADK where it is enabled, unless DEFAULT_RUNTIME says
+    otherwise."""
+    return ADK if settings.adk_runtime_enabled and settings.default_runtime == ADK else CLASSIC
+
+
+def started(spec: Any, settings: Any) -> Any:
+    """A new agent's spec, on the runtime new agents start on when it names none."""
+    if starting_runtime(settings) != ADK or not isinstance(spec, dict) or spec.get("runtime"):
+        return spec
+    return {**spec, "runtime": ADK}
+
+
+def fallen_back(spec: dict[str, Any], adk_enabled: bool) -> dict[str, Any]:
+    """What a run starting now works from: its agent's spec, or, for an agent on ADK while ADK is
+    switched off, the same spec on Classic, marked. The run keeps to it to its end."""
+    if adk_enabled or runtime_of(spec) != ADK or classic_problem(spec):
+        return spec
+    return {**spec, "runtime": CLASSIC, "runtimeFallback": True}
 
 
 def runtime_problem(spec: Any, adk_enabled: bool) -> str | None:

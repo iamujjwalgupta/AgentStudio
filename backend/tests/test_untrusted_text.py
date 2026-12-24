@@ -134,7 +134,7 @@ def fetch(url: str) -> httpx.Response:
 
 async def ran(ws, api, spec: dict, outside: Web) -> dict:  # noqa: F811
     agent = await ws["agent"](spec)
-    async with api(outside=outside, adk_runtime_enabled=spec.get("runtime") == "adk") as client:
+    async with api(outside=outside, adk_runtime_enabled=True) as client:
         await client.post("/api/auth/login", json={"email": ws["ann"]["email"], "password": PASSWORD})
         r = await client.post("/api/runs", json={"agentId": agent, "input": f"Read {PAGE} and report."})
         assert r.status_code == 202, r.text

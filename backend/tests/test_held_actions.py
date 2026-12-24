@@ -5,6 +5,7 @@ statement: a person had approved what the platform would never carry out."""
 
 import asyncio
 import json
+import os
 from typing import Any
 
 import httpx
@@ -17,7 +18,8 @@ from app.llm import step
 from tests.conftest import PASSWORD, TEST_DATABASE_URL, needs_db
 from tests.test_figures import call, say
 
-TABLE = "zz_held_action_test"
+# One for each process, so that test files run side by side do not share it.
+TABLE = f"zz_held_action_test_{os.getpid()}"
 PURPOSE = "Hold the records whose bank account differs from the master."
 
 
@@ -108,7 +110,7 @@ async def test_a_reason_with_a_semicolon_is_held_approved_and_carried_out(api, s
         [approval] = held["approvals"]
         # What the person sees first: the change, worked out from the data.
         impact = approval["impact"]
-        assert impact["summary"] == "Set hold on 2 zz held action test"
+        assert impact["summary"] == f"Set hold on 2 {TABLE.replace('_', ' ')}"
         assert (impact["count"], impact["key"], impact["keys"]) == (2, ["id"], [["1"], ["2"]])
         assert impact["changes"] == [
             {"column": "hold", "from": ["No"], "to": ["Yes"]},

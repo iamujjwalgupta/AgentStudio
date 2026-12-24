@@ -645,9 +645,29 @@ async def test_the_page_shows_whom_a_team_waits_for_and_what_its_agents_made(ws,
 # ── switched off ───────────────────────────────────────────────────────────────
 
 
-async def test_with_adk_off_a_team_set_to_adk_does_not_run(ws, team):
+@pytest.mark.parametrize("how", ["sequential", "parallel"])
+async def test_with_adk_off_a_team_set_to_adk_runs_whole_on_classic(ws, team, how):
+    """The kill switch: nothing of it reaches ADK, its teammates neither, and it says so."""
+    model = alpha_beta(lead=[say("All in all: 3.")])
+    mates = [part("alpha", runtime="adk"), part("beta", runtime="adk")]
+    run_id = await team["start"](how, model, *mates, adk_runtime_enabled=False)
+    assert (await ws["row"](run_id))["status"] == "completed"
+    kids = await team["children"](run_id)
+    assert {k: v["status"] for k, v in kids.items()} == {"Alpha": "completed", "Beta": "completed"}
+    ran = [run_id, *(k["id"] for k in kids.values())]
+    rows = await ws["seed"].sql(
+        """select spec->>'runtime', spec->>'runtimeFallback',
+                  (select count(*) from adk_events e where e.session_id = r.id::text)
+             from runs r where r.id::text = any(:ids)""",
+        ids=ran,
+    )
+    assert [tuple(r) for r in rows] == [("classic", "true", 0)] * 3
+
+
+async def test_with_adk_off_a_team_only_adk_can_run_does_not_start(ws, team):
     model = alpha_beta()
-    run_id = await team["start"]("sequential", model, part("alpha"), adk_runtime_enabled=False)
+    outside = {"name": "Rates", "role": "FX", "type": "external", "toolId": "a2a__rates__ask"}
+    run_id = await team["start"]("sequential", model, part("alpha"), outside, adk_runtime_enabled=False)
     r = await ws["row"](run_id)
     assert r["status"] == "failed" and "not enabled here" in r["error"]
-    assert await team["children"](run_id) == {}
+    assert await team["children"](run_id) == {} and model.sent["alpha"] == []

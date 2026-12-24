@@ -13,8 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.core.config import Settings
 from app.db import rls_audit
+from app.engine import runtime_choice
 from app.main import create_app
 from app.security.passwords import hash_password
+from tests.on_adk import why_not
 
 
 # A real database for the tests that need one (CI provides a Postgres service).
@@ -34,6 +36,17 @@ TEST_DATABASE_URL = _test_database_url()
 # Nothing listens here: for tests that must see the database as down.
 UNREACHABLE_DB = "postgresql+asyncpg://nobody:nothing@127.0.0.1:1/none"
 
+ON_ADK = os.environ.get("TEST_RUNTIME") == "adk"
+if ON_ADK:
+    runtime_choice.UNNAMED = runtime_choice.ADK
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    for item in items if ON_ADK else []:
+        if why := why_not(item.nodeid):
+            item.add_marker(pytest.mark.skip(reason=why))
+
+
 needs_db = pytest.mark.skipif(not TEST_DATABASE_URL, reason="set TEST_DATABASE_URL to run database tests")
 
 
@@ -46,6 +59,12 @@ def make_settings(**overrides: Any) -> Settings:
     # RLS_AUDIT=1 runs every test with the row-level audit on (app/db/rls_audit.py).
     # Production refuses it, so those tests run without (and don't read the variable either).
     values["rls_audit"] = bool(os.environ.get("RLS_AUDIT")) and overrides.get("env") != "production"
+    # TEST_RUNTIME=adk runs every agent that names no runtime on ADK, so the tests written for
+    # classic check ADK as well.
+    if ON_ADK:
+        values["adk_runtime_enabled"] = True
+    # New agents start as the tests that name no runtime expect; those about it set their own.
+    values["default_runtime"] = "classic"
     values.update(overrides)
     # _env_file=None: tests never read backend/.env.
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]

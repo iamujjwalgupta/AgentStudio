@@ -38,7 +38,7 @@ from app.engine.guardrails import dlp_options, mask_pii
 from app.engine.protection import protected
 from app.engine.review import review_run
 from app.engine.run_input import effective_gate, raised_by_floor
-from app.engine.runtime_choice import CLASSIC, runtime_of, runtime_problem
+from app.engine.runtime_choice import CLASSIC, fallen_back, runtime_of, runtime_problem
 from app.evals import session as evals
 from app.export.js import UNDEFINED, num_str, slice16, stringify, text, trim, truthy
 from app.export.prompt import build_system_prompt, normalise_inputs
@@ -887,6 +887,7 @@ async def start_run(
         platform = await controls(s, org_id)
     if platform.suspended:
         raise RunRefused(platform.why_suspended)
+    spec = fallen_back(spec, deps.settings.adk_runtime_enabled)
     spec = worker_keys.seal(await protected(deps, org_id, spec), deps.settings.secrets, org_id)
     g = _guardrails(spec)
     limited = truthy(g.get("rateLimitRpm")) or truthy(g.get("rateLimitTpm"))
@@ -945,13 +946,32 @@ async def start_run(
         "Started run",
         "run",
         run_id,
-        {"agentId": agent_id, "input": effective, **({"parentRunId": parent_run_id} if parent_run_id else {})},
+        {
+            "agentId": agent_id,
+            "input": effective,
+            **({"parentRunId": parent_run_id} if parent_run_id else {}),
+            **({"runtime": "Classic, because ADK is switched off"} if spec.get("runtimeFallback") else {}),
+        },
     )
     if wait_for_completion:
         await advance(deps, run_id, user)
     else:
         dispatch(advance(deps, run_id, user), run_id)
     return run_id
+
+
+async def is_follow_up(deps: Deps, run: dict[str, Any]) -> bool:
+    """Whether a run is a later turn of a conversation: it answers the new request, where the first
+    turn does the work."""
+    if not run["chat_id"]:
+        return False
+    r = await deps.one(
+        """select exists(select 1 from runs where chat_id = cast(:c as uuid) and id <> cast(:r as uuid)
+                           and started_at < (select started_at from runs where id = cast(:r as uuid))) as f""",
+        c=run["chat_id"],
+        r=run["id"],
+    )
+    return bool(r and r["f"])
 
 
 def resumable(deps: Deps, spec: dict[str, Any]) -> bool:
@@ -1167,16 +1187,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
         model: str = access.model
         ctx = await load_context(deps, org_id, run["started_by"] or user["id"], spec, run_id, agent_id)
         connection_names = {c["id"]: c["name"] for c in ctx.connections.values()}
-        # A later turn of a conversation answers the new request; the first turn does the work.
-        follow_up = False
-        if run["chat_id"]:
-            r = await deps.one(
-                """select exists(select 1 from runs where chat_id = cast(:c as uuid) and id <> cast(:r as uuid)
-                                   and started_at < (select started_at from runs where id = cast(:r as uuid))) as f""",
-                c=run["chat_id"],
-                r=run_id,
-            )
-            follow_up = bool(r and r["f"])
+        follow_up = await is_follow_up(deps, run)
         asked = await deps.one("select message from runs where id = cast(:r as uuid)", r=run_id)
         view = result_view(spec, text((asked or {}).get("message") or ""))
         ctx.extra["result_view"] = view

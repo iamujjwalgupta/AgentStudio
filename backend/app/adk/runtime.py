@@ -74,6 +74,7 @@ from app.engine.orchestrator import (
     engine_of,
     finish,
     finish_cancelled,
+    is_follow_up,
     load_context,
     result_view,
     resume_after_approvals,
@@ -146,7 +147,8 @@ async def _setup(
     names = {c["id"]: c["name"] for c in ctx.connections.values()}
     system = ""  # a team's own is its supervisor's (Team.system)
     if not team:
-        system = build_system_prompt(spec, names, ctx.skills, present_result=True, follow_up=False, view=view)
+        follow_up = await is_follow_up(deps, run)
+        system = build_system_prompt(spec, names, ctx.skills, present_result=True, follow_up=follow_up, view=view)
         if ctx.extra.get("queries_data"):
             system += FIGURES_RULE
         if untrusted.marks(spec):
@@ -245,7 +247,8 @@ def _restore(r: AdkRun, state: dict[str, Any]) -> Driver:
     return Driver(
         first=text((state.get("messages") or [{}])[0].get("content") or "Begin."),
         nudges=int(kept.get("nudges", 0)),
-        checked=bool(kept.get("checked", False)),
+        # Set from the start for a later message of a conversation (start_run).
+        checked=bool(kept.get("checked", state.get("checked", False))),
         figures_checked=bool(kept.get("figures_checked", False)),
         reminded=bool(kept.get("reminded", False)),
         extra=dict(kept.get("extra") or {}),

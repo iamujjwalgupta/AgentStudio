@@ -20,7 +20,7 @@ from app.domain.spec_diff import diff_specs
 from app.engine.context import Deps
 from app.engine.orchestrator import start_run
 from app.engine.run_start import budget_check
-from app.engine.runtime_choice import switch_problem
+from app.engine.runtime_choice import started, starting_runtime, switch_problem
 from app.export.js import stringify, trim
 from app.llm.drafting import drafting_error
 from app.repositories import agent_detail as detail
@@ -113,6 +113,7 @@ async def start(request: Request, user: CurrentUser, session: Session) -> dict:
     data = await edit.start_data(session, user.org_id, user, deps.keys, adk_enabled=deps.settings.adk_runtime_enabled)
     # The first read of a workspace that never had an AI key records its seed, as in Next.js.
     await session.commit()
+    data["ctx"]["newAgents"] = starting_runtime(deps.settings)
     return _plain(data)
 
 
@@ -121,7 +122,7 @@ async def create(request: Request, user: CurrentUser, session: Session) -> dict 
     """Create an agent from a spec ({spec}), or an empty one."""
     from sqlalchemy import text
 
-    spec = (await _body(request)).get("spec") or empty_spec()
+    spec = started((await _body(request)).get("spec") or empty_spec(), request.app.state.settings)
     refused = switch_problem(
         spec, None, Deps.of(request.app).settings.adk_runtime_enabled
     ) or worker_keys.address_problem(spec)
@@ -238,6 +239,11 @@ async def save(agent_id: str, request: Request, user: CurrentUser, session: Sess
     before = await _agent_row(request, session, user.org_id, agent_id)
     if not before:
         return JSONResponse({"error": "Not found"}, status_code=404)
+    # A page opened before the agent was moved does not know its runtime, and so does not change it.
+    # Choosing Classic says so.
+    kept = before["draft_spec"].get("runtime") if isinstance(before["draft_spec"], dict) else None
+    if "runtime" not in spec and kept:
+        spec["runtime"] = kept
     refused = switch_problem(
         spec, before["draft_spec"], Deps.of(request.app).settings.adk_runtime_enabled
     ) or worker_keys.address_problem(spec, before["draft_spec"])
