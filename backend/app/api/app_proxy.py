@@ -31,6 +31,7 @@ from sqlalchemy import text
 
 from app.api.deps import CurrentUser, Session
 from app.api.sso import COOKIE as SSO_COOKIE
+from app.core.headers import mark_proxied
 from app.repositories.apps import get_app
 from app.security.sessions import COOKIE as SESSION_COOKIE
 from app.security.ssrf import UnsafeUrl, assert_safe_url
@@ -46,9 +47,14 @@ _METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"]
 _DROP_REQUEST = {"host", "connection", "content-length", "transfer-encoding", "accept-encoding"}
 _METADATA = {"metadata-flavor", "x-google-metadata-request", "metadata"}
 # Never passed back: framing and script rules would stop the app loading here, and the
-# body is sent decoded and whole. Cookies are passed back cleaned (see _cookies).
-_DROP_RESPONSE = {"x-frame-options", "content-security-policy", "transfer-encoding", "content-encoding",
-                  "content-length", "set-cookie"}  # fmt: skip
+# body is sent decoded and whole. Cookies are passed back cleaned (see _cookies). Nor what
+# speaks for a whole site, because here that is Agent Studio: a script that may stand in front
+# of all of it (service-worker-allowed), clearing its data, or rules for its later visits.
+_DROP_RESPONSE = {"x-frame-options", "content-security-policy", "content-security-policy-report-only",
+                  "transfer-encoding", "content-encoding", "content-length", "set-cookie",
+                  "service-worker-allowed", "clear-site-data", "strict-transport-security",
+                  "cross-origin-opener-policy", "cross-origin-embedder-policy", "cross-origin-resource-policy",
+                  "permissions-policy", "report-to", "reporting-endpoints", "nel", "alt-svc", "set-login"}  # fmt: skip
 # Our own cookies: kept from the app in both directions.
 _OURS = {SESSION_COOKIE, APP_COOKIE, SSO_COOKIE}
 # The Next.js routes that win over its /api/v1 catch-all; they move with the public API.
@@ -294,6 +300,7 @@ async def app_api(path: str, request: Request, user: CurrentUser, session: Sessi
     """An app's own /api/v1 call, made by root-relative path from a proxied page."""
     if _PUBLIC_API.match(path):
         return _error(404, {"error": "Not found"})
+    mark_proxied(request.scope)
     app = await _context_app(request, session, user.org_id)
     if not app:
         return _error(404, {"error": "Application context not found"})

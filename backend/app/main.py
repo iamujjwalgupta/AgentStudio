@@ -56,6 +56,7 @@ from app.api import (
 )
 from app.api.deps import install_blocked
 from app.core.config import Settings, get_settings
+from app.core.headers import SecurityHeadersMiddleware
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
 from app.db.tenancy import cross_workspace
@@ -151,6 +152,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False},
     )
     app.add_middleware(RequestIdMiddleware)
+    # Added last, so outermost: on every answer, refusals included (not on a crash's bare 500).
+    app.add_middleware(
+        SecurityHeadersMiddleware, docs=settings.dev_routes_enabled, https=settings.env in ("staging", "production")
+    )
     install_blocked(app)
     app.add_exception_handler(platform.PlatformClosed, platform.closed)
     app.add_exception_handler(platform.PlatformRefused, platform.refused)

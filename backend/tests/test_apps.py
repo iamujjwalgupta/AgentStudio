@@ -245,7 +245,10 @@ async def test_proxy_serves_the_page_without_our_sign_in(ws):
     assert "metadata-flavor" not in req.headers
     # The app's own cookie goes to it; Agent Studio's sign-in never does.
     assert req.headers["cookie"] == "sid=abc"
-    assert r.status_code == 200 and "x-frame-options" not in r.headers
+    assert r.status_code == 200
+    # Its own refusal to be framed is replaced: Agent Studio may show it, and no other site.
+    assert r.headers.get_list("x-frame-options") == ["SAMEORIGIN"]
+    assert r.headers.get_list("content-security-policy") == ["frame-ancestors 'self'"]
     body = r.text
     assert f'href="/api/apps/{app_id}/proxy/assets/a.css"' in body
     assert f'src="/api/apps/{app_id}/proxy/assets/a.js"' in body
@@ -289,13 +292,42 @@ async def test_proxy_redirects_files_and_refusals(ws):
     assert inside.status_code == 302
     assert inside.headers["location"] == f"http://test/api/apps/{app_id}/proxy/home?x=1"
     assert away.headers["location"] == "https://elsewhere.example/"
-    assert data.json() == {"ok": 1} and "content-security-policy" not in data.headers
+    assert data.json() == {"ok": 1} and data.headers["content-security-policy"] == "frame-ancestors 'self'"
     assert data.headers["access-control-allow-origin"] == "*"
     # A doubled slash stays on the app's own site.
     assert sneaky.status_code == 200 and "93.184.216.34/elsewhere.example/x" in hosts
     assert not any(h.startswith("elsewhere") for h in hosts)
     assert v1.json() == {"items": [1]}
+    # Passed on as they are, wherever the page asked for them.
+    for r in (inside, data, v1, asset):
+        assert r.headers["x-frame-options"] == "SAMEORIGIN" and "x-content-type-options" not in r.headers
+    assert public_api.headers["x-frame-options"] == "DENY"
     assert (asset.text, asset.headers["cache-control"]) == ("1", "public, max-age=86400, immutable")
     assert public_api.status_code == 404
     assert blocked.status_code == 403
     assert blocked.json()["error"].startswith("Blocked upstream: Access to private/internal IPv4 address")
+
+
+async def test_an_app_cannot_speak_for_the_whole_site(ws):
+    """Its pages come from Agent Studio's own address, so what a site says about itself is not
+    passed on: least of all leave to put a script of its own in front of every page here."""
+    says = {
+        "service-worker-allowed": "/",
+        "clear-site-data": '"*"',
+        "strict-transport-security": "max-age=0",
+        "cross-origin-opener-policy": "unsafe-none",
+        "cross-origin-embedder-policy": "require-corp",
+        "permissions-policy": "camera=()",
+        "report-to": "{}",
+    }
+
+    def outside(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "text/javascript", "x-own": "kept", **says}, text="1")
+
+    async with ws["as"](ws["ann"], outside=outside) as client:
+        app_id = await _app(client)
+        for path in (f"/api/apps/{app_id}/proxy/sw.js", "/api/v1/sw.js", "/assets/sw.js"):
+            r = await client.get(path)
+            assert r.text == "1" and not set(says) & set(r.headers), path
+        kept = await client.get(f"/api/apps/{app_id}/proxy/sw.js")
+    assert kept.headers["x-own"] == "kept"
