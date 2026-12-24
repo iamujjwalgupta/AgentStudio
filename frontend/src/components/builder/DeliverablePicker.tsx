@@ -10,6 +10,7 @@ import {
   ALSO_INFO,
   OUTPUT_TYPES,
   TYPE_INFO,
+  WRITTEN,
   contractOf,
   handBack,
   readAs,
@@ -48,7 +49,7 @@ export function DeliverablePicker({ spec, set, writeFile }: Props) {
       also: c.also.includes(a) ? c.also.filter((x) => x !== a) : [...c.also, a],
     });
   const extras = (["checked_copy", "xlsx_tables"] as Also[]).filter((a) => (a === "checked_copy" ? file : c.type !== "xlsx"));
-  const needsWrite = (c.type === "md" || c.type === "csv" || c.also.includes("checked_copy")) && !writesFiles(spec);
+  const needsWrite = (WRITTEN.includes(c.type) || c.also.includes("checked_copy")) && !writesFiles(spec);
   const files = handBack(c, spec.name);
 
   return (
@@ -108,7 +109,7 @@ export function DeliverablePicker({ spec, set, writeFile }: Props) {
       {needsWrite && writeFile && (
         <div className="ab-hint warn" style={{ marginTop: 10, marginBottom: 0, alignItems: "center" }}>
           <span className="grow">
-            {c.type === "md" || c.type === "csv" ? `A ${TYPE_INFO[c.type].label.toLowerCase()}` : "A checked copy"} is written by the agent
+            {c.type === "json" ? "JSON data" : WRITTEN.includes(c.type) ? `A ${TYPE_INFO[c.type].label.toLowerCase()}` : "A checked copy"} is written by the agent
             with the “{writeFile.label}” action, which is not granted.
           </span>
           <button

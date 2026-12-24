@@ -10,7 +10,7 @@ from pathlib import Path
 import docx
 import pytest
 
-from app.domain.output import contract_of, missing_parts
+from app.domain.output import contract_of, instruction, missing_parts
 from tests import test_figures
 from tests.conftest import needs_db
 from tests.test_figures import _answer_to, _run, _sql, call, say
@@ -58,6 +58,15 @@ def test_what_is_missing():
     assert missing_parts(word, [shown], "") == []
     assert missing_parts(word, [shown], "", built=[]) == ["the Word report"]
     assert missing_parts(word, [shown], "", built=["Agent - 4 Dec 2026.docx"]) == []
+
+
+def test_json_is_chosen_and_never_read_from_free_text():
+    assert contract_of({"output": {"format": "JSON data"}, "tools": [{"id": "write_file"}]}).type == "answer"
+    c = contract_of({"output": {"type": "json"}})
+    wrote = {"kind": "tool", "tool": "write_file", "output": {"file": "Feed.JSON"}}
+    assert (c.label, missing_parts(c, [wrote], "")) == ("JSON data", [])
+    assert missing_parts(c, [], "Done.") == ["the JSON file (.json, with write_file)"]
+    assert "write_file as a .json file" in instruction(c)
 
 
 # ── in a run ──────────────────────────────────────────────────────────────────────
@@ -117,6 +126,27 @@ async def test_a_missing_declared_file_is_asked_for_once_then_marked_for_review(
             "output declares.",
         }
     ]
+
+
+@needs_db
+@pytest.mark.parametrize("declared", ["json", "answer"])
+async def test_declared_json_must_be_json(declared, api, seed, tmp_path, monkeypatch):
+    tools = [{"id": "write_file", "gate": "auto"}]
+    monkeypatch.setattr(test_figures, "SPEC", spec_with({"type": declared, "format": "x"}, tools))
+    replies = [
+        call(("write_file", {"filename": "feed.json", "content": "Here it is: {}"})),
+        call(("write_file", {"filename": "feed.json", "content": '{"status": "matched"}'})),
+        say("Written."),
+        say("Written."),
+    ]
+    body, sent, _ = await _run(api, seed, tmp_path, replies)
+
+    assert body["run"]["status"] == "completed", body["run"]["error"]
+    first = [s["status"] for s in body["steps"] if s["tool"] == "write_file"][0]
+    if declared == "json":
+        assert first == "error" and "That is not valid JSON" in str(_answer_to(sent, 1))
+    else:  # an agent that never declared it writes what it wrote before
+        assert first != "error"
 
 
 @needs_db

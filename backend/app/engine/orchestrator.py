@@ -1018,7 +1018,11 @@ async def load_context(
         agent_id=agent_id,
         # An agent that can query data states only figures its data produced: the
         # dashboard, files it writes and its final answer are checked (app/engine/figures.py).
-        extra={"queries_data": queries_data(spec), "protection": spec.get("protection") or {}},
+        extra={
+            "queries_data": queries_data(spec),
+            "protection": spec.get("protection") or {},
+            "json_output": contract_of(spec).type == "json",
+        },
     )
 
 

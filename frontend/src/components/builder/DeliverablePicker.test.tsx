@@ -18,6 +18,25 @@ const FILE_INPUT = {
 };
 const WRITE = { id: "write_file", gate: "auto" as const };
 
+describe("JSON data", () => {
+  it("is chosen, never read from free text, and is a file the agent writes", () => {
+    expect(contractOf({ output: { format: "JSON data" }, tools: [WRITE] }).type).toBe("answer");
+    const c = contractOf({ output: { format: "JSON data", type: "json" }, tools: [WRITE] });
+    expect(declaredExt(c)).toBe("json");
+    expect(handBack(c, "Feed").map((f) => f.name)).toEqual(["A JSON file (.json)", "Summary card"]);
+  });
+
+  it("offers to grant the action that writes it", () => {
+    function Page() {
+      const [spec, setSpec] = useState<AgentSpec>({ ...emptySpec(), tools: [] });
+      return <DeliverablePicker spec={spec} set={(p) => setSpec({ ...spec, ...p })} writeFile={{ label: "Write a file", risk: "low" }} />;
+    }
+    render(<Page />);
+    fireEvent.click(screen.getByRole("radio", { name: /JSON data/ }));
+    expect(screen.getByText(/JSON data is written by the agent/)).toBeTruthy();
+  });
+});
+
 describe("reading a free-text format as a type", () => {
   it.each([
     ["Markdown findings sheet", true, "md", []],

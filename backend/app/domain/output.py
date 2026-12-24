@@ -18,7 +18,7 @@ from typing import Any
 from app.export.js import text
 from app.export.prompt import normalise_inputs
 
-TYPES = ("answer", "docx", "pdf", "xlsx", "pptx", "dashboard", "csv", "md")
+TYPES = ("answer", "docx", "pdf", "xlsx", "pptx", "dashboard", "csv", "md", "json")
 OFFICE = ("docx", "pdf", "xlsx", "pptx")
 ALSO = ("checked_copy", "xlsx_tables")
 
@@ -31,6 +31,7 @@ LABEL = {
     "dashboard": "Dashboard",
     "csv": "CSV table",
     "md": "Markdown report",
+    "json": "JSON data",
 }
 ALSO_LABEL = {
     "checked_copy": "a checked copy of the uploaded file (CSV)",
@@ -102,6 +103,7 @@ def instruction(c: Contract) -> str:
         "dashboard": "a dashboard: call present_result with the figures, charts and tables",
         "csv": "a CSV file you write with write_file (from a query, never retyped)",
         "md": "a Markdown report you write with write_file as a .md file",
+        "json": "a JSON file you write with write_file as a .json file, valid JSON and nothing else in it",
     }.get(
         c.type,
         f"a {c.label}, which the platform builds from your result: call present_result with a one-sentence "
@@ -135,6 +137,8 @@ def missing_parts(
         missing.append("the Markdown report (.md, with write_file)")
     elif c.type == "csv" and not any(n.endswith(".csv") for n in names):
         missing.append("the CSV file (with write_file)")
+    elif c.type == "json" and not any(n.endswith(".json") for n in names):
+        missing.append("the JSON file (.json, with write_file)")
     elif c.type == "dashboard" and not presented:
         missing.append("the dashboard (present_result)")
     elif c.type == "answer" and not answer.strip():

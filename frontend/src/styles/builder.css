@@ -507,6 +507,7 @@ a.ab-runrow:hover { background: #f7f9fd; }
 .ab-dp-ic.docx, .ab-dp-mini.docx { background: #2b579a; } .ab-dp-ic.pdf, .ab-dp-mini.pdf { background: #c0392b; }
 .ab-dp-ic.xlsx, .ab-dp-mini.xlsx { background: #1e7145; } .ab-dp-ic.pptx, .ab-dp-mini.pptx { background: #c55a11; }
 .ab-dp-ic.csv, .ab-dp-mini.csv { background: #5b6b82; } .ab-dp-ic.md, .ab-dp-mini.md { background: #3b4d6b; }
+.ab-dp-ic.json, .ab-dp-mini.json { background: #0f7173; }
 .ab-dp-tiles + .ab-label, .ab-dp-tiles + * + .ab-label { margin-top: 14px; }
 .ab-dp-also { display: grid; gap: 6px; }
 .ab-dp-chk { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; cursor: pointer; background: #fff; }

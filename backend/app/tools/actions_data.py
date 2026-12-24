@@ -729,6 +729,14 @@ async def write_file(input: dict[str, Any], ctx: ToolContext) -> Any:
             raise RuntimeError(refusal(stated, "This file") + " Then write the file again.")
     if not isinstance(filename, str):
         raise TypeError(f'The "path" argument must be of type string. Received {stringify(filename)}')
+    if ctx.extra.get("json_output") and filename.strip().lower().endswith(".json"):
+        # The agent's declared output, which another system reads.
+        try:
+            json.loads(content if isinstance(content, str) else text(content))
+        except ValueError as e:
+            raise RuntimeError(
+                f"That is not valid JSON ({e}). Nothing was written: correct it and write it again."
+            ) from e
     safe = re.sub(r"[^\w.\- ]+", "_", Path(filename.replace("\\", "/")).name, flags=re.ASCII)
     extras = {
         **({"copiedFrom": source, "rowsDropped": dropped, "rowsKept": kept} if dropped is not None else {}),

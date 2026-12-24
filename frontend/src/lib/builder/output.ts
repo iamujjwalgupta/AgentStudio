@@ -10,7 +10,7 @@
  * and marks it `inferred`, so the builder can show how it was read.
  */
 
-export const OUTPUT_TYPES = ["answer", "docx", "pdf", "xlsx", "pptx", "dashboard", "csv", "md"] as const;
+export const OUTPUT_TYPES = ["answer", "docx", "pdf", "xlsx", "pptx", "dashboard", "csv", "md", "json"] as const;
 export type OutputType = (typeof OUTPUT_TYPES)[number];
 export const OFFICE: OutputType[] = ["docx", "pdf", "xlsx", "pptx"];
 export const ALSO = ["checked_copy", "xlsx_tables"] as const;
@@ -44,6 +44,7 @@ export const TYPE_INFO: Record<OutputType, { label: string; note: string; tag: s
     tag: "CSV",
   },
   md: { label: "Markdown report", note: "Written by the agent", tag: "MD" },
+  json: { label: "JSON data", note: "For another system to read", tag: "JSON" },
 };
 
 export const ALSO_INFO: Record<Also, { label: string; note: string; read: string }> = {
@@ -70,7 +71,10 @@ type SpecLike = {
   tools?: { id: string }[] | null;
 };
 
-/** Whether the agent can write files itself (md, csv, checked copies need it). */
+/** Files the agent writes itself, with write_file; the platform builds the office ones. */
+export const WRITTEN: OutputType[] = ["md", "csv", "json"];
+
+/** Whether the agent can write files itself (those, and checked copies, need it). */
 export const writesFiles = (spec: SpecLike) => (spec.tools ?? []).some((t) => t?.id === "write_file");
 export const takesFile = (spec: SpecLike) => (spec.inputs ?? []).some((i) => i?.type === "file");
 
@@ -157,6 +161,7 @@ export function handBack(c: Contract, agent: string, now = new Date()): { tag: s
       name: "A CSV table (.csv)",
       main: true,
     });
+  else if (c.type === "json") out.push({ tag: "JSON", ext: "json", name: "A JSON file (.json)", main: true });
   else if (c.type === "dashboard") out.push({ tag: "DASH", ext: "dashboard", name: "Dashboard", main: true });
   if (c.also.includes("checked_copy"))
     out.push({
