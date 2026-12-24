@@ -3,6 +3,8 @@
 #   backend   the new Python API (backend/): lint, types, migrations on a real Postgres, tests
 #   workspaces  the backend's tests again with the row-level audit on: a query that reaches another
 #             workspace without saying why fails (backend/app/db/rls_audit.py)
+#   on-adk    the backend's tests again with every agent on ADK (the few that cannot hold there, and
+#             why: backend/tests/on_adk.py)
 #   evals     the replay gate: every recorded eval case replayed on both runtimes, held to the safety
 #             invariants, and compared classic against ADK (backend/evals/)
 #   frontend  the new React app (frontend/): type check, tests, production build
@@ -158,6 +160,51 @@ jobs:
       - name: Tests with the audit on
         env:
           RLS_AUDIT: "1"
+        run: uv run pytest -q -m "not evals"
+
+  # Workstream K: ADK is what new agents start on where it is enabled, so what Classic is held to,
+  # ADK is too. Switched on for these tests only.
+  on-adk:
+    name: Every agent on ADK
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agent_studio_v2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      ENV: test
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agent_studio_v2
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agent_studio_v2
+      AUTH_SECRET: ci-only-auth-secret
+      ACTION_LOG_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install (exactly as locked)
+        run: uv sync --locked
+
+      - name: Migrations
+        run: uv run alembic upgrade head
+
+      - name: Tests with every agent on ADK
+        env:
+          TEST_RUNTIME: adk
         run: uv run pytest -q -m "not evals"
 
   # Phase 1a WS6 (ADR-003 amendment, ADR-004): each eval case's cassette is replayed strictly,

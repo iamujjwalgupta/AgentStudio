@@ -289,7 +289,8 @@ explicit `constraint-dependencies` under `[tool.uv]`, each with its reason. As l
   enforces it.
 - Classic runs never load ADK.
 - ADK runs only where `ADK_RUNTIME_ENABLED` is on. It is off by default, and is the kill
-  switch.
+  switch: agents on ADK then run on Classic. Moving agents to ADK and back:
+  `app/adk/README.md`.
 - **Not allowed without the Tech Architect's approval:**
   - `override-dependencies` to lift ADK's caps;
   - extras or forked resolutions;
