@@ -328,7 +328,7 @@ async def test_a_request_is_traced_by_its_route_never_its_address(api, seed, spa
 
 
 async def test_the_web_frameworks_own_spans_are_off(client_for, monkeypatch):
-    """FastAPI traces whole addresses into the process's tracer when there is one, and Langfuse makes one."""
+    """FastAPI traces whole addresses into the process's tracer when a library makes one."""
     sent = InMemorySpanExporter()
     everyones = TracerProvider()
     everyones.add_span_processor(SimpleSpanProcessor(sent))

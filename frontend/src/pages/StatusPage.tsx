@@ -1,6 +1,5 @@
-import { useState } from "react";
 import type { Permission } from "@/api/client";
-import { useGraphSmoke, useHealth } from "@/api/queries";
+import { useHealth } from "@/api/queries";
 import { useCurrentUser } from "@/app/RequireAuth";
 
 const PERMISSION_LABEL: Record<Permission, string> = {
@@ -12,12 +11,10 @@ const PERMISSION_LABEL: Record<Permission, string> = {
   manage_apps: "Add and change apps",
 };
 
-/** Proves the new stack end to end: React -> FastAPI -> PostgreSQL, sign-in, and a LangGraph run. */
+/** Proves the new stack end to end: React -> FastAPI -> PostgreSQL, and sign-in. */
 export function StatusPage() {
   const me = useCurrentUser();
   const health = useHealth();
-  const smoke = useGraphSmoke();
-  const [message, setMessage] = useState("Reconcile the September bank statement");
 
   return (
     <div className="page">
@@ -76,46 +73,6 @@ export function StatusPage() {
             <dt>Workspaces</dt>
             <dd>{me.memberships.map((m) => m.org_name).join(", ")}</dd>
           </dl>
-        </section>
-
-        <section className="panel" aria-labelledby="graph-h">
-          <h2 id="graph-h">Agent runtime (LangGraph)</h2>
-          <p className="help">Runs a two-step test graph on the server. No model is called. With Langfuse keys set, the run appears as a trace.</p>
-          <form
-            className="row-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              smoke.mutate(message);
-            }}
-          >
-            <input className="input" value={message} onChange={(e) => setMessage(e.target.value)} aria-label="Message for the test graph" />
-            <button className="btn btn-primary" type="submit" disabled={smoke.isPending}>
-              {smoke.isPending ? "Running…" : "Run test graph"}
-            </button>
-          </form>
-          {smoke.isError && (
-            <p className="error" role="alert">
-              The run failed: {smoke.error.message}
-            </p>
-          )}
-          {smoke.data && (
-            <dl className="status-list">
-              <dt>Reply</dt>
-              <dd>{smoke.data.reply}</dd>
-              <dt>Steps</dt>
-              <dd className="mono">{smoke.data.steps.join(" → ")}</dd>
-              <dt>Trace</dt>
-              <dd>
-                {smoke.data.trace_url ? (
-                  <a href={smoke.data.trace_url} target="_blank" rel="noreferrer">Open in Langfuse</a>
-                ) : smoke.data.trace_id ? (
-                  <span className="mono">{smoke.data.trace_id}</span>
-                ) : (
-                  <span className="dim">Tracing is off (no Langfuse keys)</span>
-                )}
-              </dd>
-            </dl>
-          )}
         </section>
       </div>
     </div>

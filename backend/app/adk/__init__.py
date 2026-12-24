@@ -17,7 +17,7 @@ Only this package imports google.adk; ADK runs only where ADK_RUNTIME_ENABLED is
 import os
 
 # ADK makes OpenTelemetry spans of its own and by default puts whole prompts, replies and tool
-# arguments in them. Whatever collects spans in this process (Langfuse does, once its keys are set)
+# arguments in them. Whatever collects spans in this process
 # would send those out, past the workspace's masking. The platform's own traces
 # (app/observability/otel.py) say what is needed, without content. Read by ADK at each call.
 os.environ["ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS"] = "false"

@@ -78,11 +78,6 @@ class Settings(BaseSettings):
     # Runs already started keep what they started with.
     mark_untrusted_output: bool = True
 
-    # LLM tracing (Langfuse Cloud by default). Off unless both keys are set.
-    langfuse_public_key: str | None = None
-    langfuse_secret_key: SecretStr | None = None
-    langfuse_base_url: str = "https://cloud.langfuse.com"
-
     # One OpenTelemetry trace for each run, on either runtime (app/observability/otel.py), with ids,
     # names, counts and times, never what was said or done. none (off), console, file (JSON lines,
     # under the storage folder) or otlp: any collector that takes OTLP over HTTP.
@@ -271,10 +266,6 @@ class Settings(BaseSettings):
         raw = self.otel_headers.get_secret_value() if self.otel_headers else ""
         pairs = (h.split("=", 1) for h in raw.split(",") if "=" in h)
         return {name.strip().lower(): value.strip() for name, value in pairs}
-
-    @property
-    def langfuse_enabled(self) -> bool:
-        return bool(self.langfuse_public_key and self.langfuse_secret_key)
 
     @property
     def dev_routes_enabled(self) -> bool:

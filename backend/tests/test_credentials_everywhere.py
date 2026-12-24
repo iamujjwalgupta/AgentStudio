@@ -35,7 +35,6 @@ LEFT_OUT = {
     "/api/auth/logout": "ends the session the sweep is using",
     "/api/auth/login": "signs in",
     "/api/auth/register": "makes an account",
-    "/api/dev/graph-smoke": "not there in production",
 }
 
 

@@ -1,11 +1,10 @@
 # Agent Studio backend (Python)
 
 The API and agent runtime of the target architecture (`architecture.md`, section 4):
-**FastAPI** (async) · **SQLAlchemy 2 + asyncpg** · **Alembic** · **LangGraph** · **Langfuse** · **PostgreSQL**.
+**FastAPI** (async) · **SQLAlchemy 2 + asyncpg** · **Alembic** · **Google ADK** (off by default) · **PostgreSQL**.
 
-Status: **early**. It serves health, **sign-in / sign-out and `/api/me`** (compatible
-with the Next.js app's session cookie), and a developer-only LangGraph smoke endpoint.
-Features move here from the Next.js app one route at a time.
+It serves the whole of the React app in `frontend/`. Sign-in is compatible with the Next.js
+app's session cookie.
 
 ## Layout
 
@@ -19,13 +18,13 @@ backend/
 │  ├─ api/                  one router per domain, mounted under /api (thin: parse, call, respond)
 │  │  ├─ deps.py            current_user: who is signed in (port of getUser in src/lib/auth.ts)
 │  │  ├─ auth.py            POST /api/auth/login, /api/auth/logout, GET /api/me (+ POST /api/auth, the Next.js shape)
-│  │  ├─ health.py          GET /api/health  {ok, db, build}
-│  │  └─ dev.py             POST /api/dev/graph-smoke (local/test only)
+│  │  └─ health.py          GET /api/health  {ok, db, build}
 │  ├─ security/             session cookie (same JWT as Next.js), bcrypt passwords, login lock-out
 │  ├─ repositories/         SQL per domain; identity.py (users, memberships, audit)
 │  ├─ schemas/              request/response models; identity.py (Me, Permission)
-│  ├─ runtime/graphs/       LangGraph graphs (smoke.py proves the wiring; the run engine comes later)
-│  └─ observability/        Langfuse tracing (off unless keys are set; never blocks a run)
+│  ├─ engine/               Classic: runs, schedules, recovery, alerts
+│  ├─ adk/                  the same agents on Google ADK (only where ADK_RUNTIME_ENABLED is on)
+│  └─ observability/        OpenTelemetry traces (off by default; never block a run)
 ├─ migrations/              Alembic. 0001_baseline = today's schema (sql/0001_baseline.sql)
 ├─ tests/                   pytest (async). Database tests run when TEST_DATABASE_URL is set
 ├─ pyproject.toml, uv.lock  dependencies, pinned by uv
@@ -349,13 +348,6 @@ and `OTEL_HEADERS`. Each run is one trace, on either runtime:
 - **No content, ever**: only the attributes in `ALLOWED` (`app/observability/otel.py`) leave, all
   ids, names, counts and times. A new one has to be added there.
 - ADK makes spans of its own that hold whole prompts by default. `app/adk/__init__.py` turns that
-  off, so that Langfuse does not send them out either.
+  off, so that nothing collecting spans in this process sends them out either.
 - `OTEL_SAMPLE_RATIO` (1.0) traces a share of the runs, each whole or not at all. A collector
   that is down never slows or fails a run; what it missed is lost.
-
-## Langfuse
-
-Create a project at https://cloud.langfuse.com (free tier), put its keys in `.env`,
-restart, then `POST /api/dev/graph-smoke`: the response carries a `trace_id` and,
-once the project has been looked up, a `trace_url`. Tracing is best effort: when
-Langfuse is unreachable, runs still succeed.

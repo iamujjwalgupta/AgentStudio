@@ -1,5 +1,5 @@
-"""ADK makes OpenTelemetry spans of its own. Langfuse collects any library's model spans once its
-keys are set, so none of them may hold what was said (app/adk/__init__.py)."""
+"""ADK makes OpenTelemetry spans of its own. A collector in this process would send them out, so
+none of them may hold what was said (app/adk/__init__.py)."""
 
 import os
 

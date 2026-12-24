@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { ANN, fakeApi, renderApp } from "@/test/renderApp";
 
 test("shows the API and database as up", async () => {
@@ -38,19 +38,4 @@ test("a builder without extra permissions is told what they can do", async () =>
   const panel = (await screen.findByRole("heading", { name: "Your access" })).closest("section")!;
   expect(within(panel).getByText("Acme Finance · builder")).toBeTruthy();
   expect(within(panel).getByText("Build and run agents")).toBeTruthy();
-});
-
-test("runs the test graph and shows its reply and steps", async () => {
-  fakeApi({
-    extra: {
-      "POST /api/dev/graph-smoke": () => ({
-        body: { reply: "Received: hi", steps: ["plan", "respond"], trace_id: null, trace_url: null },
-      }),
-    },
-  });
-  renderApp("/status");
-  fireEvent.click(await screen.findByRole("button", { name: "Run test graph" }));
-  expect(await screen.findByText("Received: hi")).toBeTruthy();
-  expect(screen.getByText("plan → respond")).toBeTruthy();
-  expect(screen.getByText("Tracing is off (no Langfuse keys)")).toBeTruthy();
 });

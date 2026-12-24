@@ -24,7 +24,6 @@ import {
   type ExportRuntime,
   type ExportTarget,
   exportPath,
-  type GraphSmoke,
   type Health,
   type LimitChange,
   type InviteResult,
@@ -121,14 +120,6 @@ export function useHealth() {
     queryKey: ["health"],
     queryFn: () => api<Health>("/health", { acceptStatuses: [503] }),
     refetchInterval: 15_000,
-  });
-}
-
-/** Runs the developer-only LangGraph smoke graph once. */
-export function useGraphSmoke() {
-  return useMutation({
-    mutationFn: (message: string) =>
-      api<GraphSmoke>("/dev/graph-smoke", { method: "POST", body: JSON.stringify({ message }) }),
   });
 }
 

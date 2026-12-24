@@ -35,7 +35,6 @@ export async function api<T>(path: string, init: RequestInit & { acceptStatuses?
 
 export type Health = { ok: boolean; db: boolean; build: string };
 
-export type GraphSmoke = { reply: string; steps: string[]; trace_id: string | null; trace_url: string | null };
 
 export type Permission =
   | "manage_members"

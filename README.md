@@ -15,7 +15,7 @@ app stays, unchanged, until the cutover is complete and it is retired.
 
 | Folder | What | Stack | Start it |
 |---|---|---|---|
-| `backend/` | **API, agent runtime and scheduler** | Python 3.12, FastAPI, SQLAlchemy async, Alembic, LangGraph, Langfuse | see `backend/README.md` → http://localhost:8010 |
+| `backend/` | **API, agent runtime and scheduler** | Python 3.12, FastAPI, SQLAlchemy async, Alembic, Google ADK (off by default) | see `backend/README.md` → http://localhost:8010 |
 | `frontend/` | **Web app** | React 18, Vite, React Router, TanStack Query | see `frontend/README.md` → http://localhost:5190 |
 | `deploy/` | Google Cloud deploy: `4-deploy-stack.sh` for the new stack (`deploy/stack/`), `3-deploy-app.sh` for the Next.js app | Cloud Run, Cloud SQL, Cloud Build | see `deploy/README.md` |
 | `src/`, `db/`, `scripts/` | **The Next.js app**, kept until the cutover is complete | Next.js 14, TypeScript, PostgreSQL | `npm run dev` → http://localhost:3000 |

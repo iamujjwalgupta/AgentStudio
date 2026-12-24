@@ -29,7 +29,6 @@ from app.api import (
     connections,
     cron,
     deliverables,
-    dev,
     documents,
     evals,
     health,
@@ -66,7 +65,6 @@ from app.engine.outcome_checks import reminders_running
 from app.engine.recovery import recovery_running
 from app.engine.scheduler import scheduler_running
 from app.observability import otel
-from app.observability.langfuse import Tracing
 from app.security.limits import LoginLimiter
 from app.security.rotate import warn_of_missing_keys
 from app.security.ssrf import outside_client
@@ -96,8 +94,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engine = build_engine(settings.database_url, rls_audit=settings.rls_audit)
         app.state.sessionmaker = build_sessionmaker(app.state.engine)
         app.state.login_limiter = LoginLimiter(app.state.sessionmaker, settings.auth_secret.get_secret_value())
-        app.state.tracing = Tracing(settings)
-        app.state.tracing.start()
         traces = otel.build(settings)
         otel.install(traces)
         # To outside services: model providers, tools, connection tests. Follows
@@ -131,7 +127,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
                 drills.uninstall()
             await app.state.http.aclose()
-            await app.state.tracing.stop()
             if traces is not None:
                 otel.install(None)
                 await asyncio.to_thread(traces.shutdown)  # sends what is left, over the network
@@ -147,7 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json" if settings.dev_routes_enabled else None,
         # FastAPI would put whole addresses (a sign-in's one-time code among them) and error texts
-        # in the traces of whoever collects them in this process, as Langfuse does. Requests are
+        # in the traces of whatever collects them in this process. Requests are
         # traced without either in app/observability/otel.py.
         telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False},
     )
@@ -193,8 +188,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(deliverables.router, prefix="/api")
     app.include_router(documents.router, prefix="/api")
     app.include_router(public_api.router, prefix="/api")
-    if settings.dev_routes_enabled:
-        app.include_router(dev.router, prefix="/api")
     # Last: its /api/v1/... and /assets/... catch-alls must never shadow a real route.
     app.include_router(app_proxy.router, prefix="/api")
     app.include_router(app_proxy.assets_router)
