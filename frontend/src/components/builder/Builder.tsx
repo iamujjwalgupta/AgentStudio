@@ -3618,7 +3618,7 @@ function Actions({
 
         <details className="ab-try-dlp">
           <summary>Try it on sample text</summary>
-          <textarea className="input mono" rows={2} value={sample} onChange={(e) => setSample(e.target.value)} />
+          <textarea className="input mono" rows={2} aria-label="Sample text" value={sample} onChange={(e) => setSample(e.target.value)} />
           <div className="ab-label" style={{ marginTop: 8 }}>
             What the model sees {masked.hasRedactions ? `· ${masked.detections.length} masked` : g.dlpEnabled ? "· nothing masked" : "· protection is off"}
           </div>

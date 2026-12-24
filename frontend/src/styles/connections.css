@@ -68,7 +68,7 @@
 }
 .cx-ic.sm { width: 30px; height: 30px; border-radius: 8px; }
 
-.cx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.cx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .cx-card {
   display: flex; flex-direction: column; gap: 8px; font: inherit; text-align: left; color: inherit; cursor: pointer;
   padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff;
@@ -171,7 +171,7 @@
 .cx-catalog { width: min(880px, 100%); max-height: 88vh; }
 .cx-catalog-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .cx-catalog-head h2 { margin: 2px 0 4px; font-size: 19px; }
-.cx-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.cx-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
 .cx-type {
   display: flex; align-items: flex-start; gap: 12px; font: inherit; text-align: left; color: inherit; cursor: pointer;
   padding: 13px 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; transition: border-color .15s, box-shadow .15s;

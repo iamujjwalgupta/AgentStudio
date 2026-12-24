@@ -91,7 +91,7 @@
 .icon-act.sk-approved { opacity: 1; color: #007a78; border-color: rgba(0,163,161,.4); background: var(--ok-bg); }
 
 /* ---- cards ------------------------------------------------------------------------ */
-.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; margin-bottom: 14px; }
 .sk-card {
   display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
   padding: 16px 16px 12px; cursor: pointer; outline: none; transition: border-color .15s, box-shadow .15s, transform .15s; min-width: 0;

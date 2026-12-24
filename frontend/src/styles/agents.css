@@ -122,7 +122,7 @@
 @keyframes al-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 /* ---- grid -------------------------------------------------------------------- */
-.al-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.al-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 12px; }
 .al-card {
   display: flex; flex-direction: column; gap: 6px; min-height: 196px; cursor: pointer;
   background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--pc); border-radius: var(--radius);
@@ -186,10 +186,29 @@
   .al-row { grid-template-columns: minmax(220px, 2.4fr) minmax(140px, 1.2fr) 124px 140px 150px; }
   .al-row > :nth-child(3) { display: none; } /* type: still in the quick look and the filters */
 }
-@media (max-width: 860px) {
-  .al-row { grid-template-columns: 1fr auto; row-gap: 6px; }
-  .al-row > :nth-child(2), .al-row > :nth-child(4), .al-row > :nth-child(5) { grid-column: 1; }
-  .al-head { display: none; }
+/* Too narrow for columns: in every table built on this one a row becomes its name with its actions
+   beside it, and the rest on a line below. The first rule allows for the menu being open, which
+   takes 172px more than closed. */
+@media (max-width: 1100px) {
+  .shell:not(.rail-collapsed) .al-table:not(.pf-table) .al-row { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .shell:not(.rail-collapsed) .al-table:not(.pf-table) .al-row > * { order: 3; min-width: 0; }
+  .shell:not(.rail-collapsed) .al-table:not(.pf-table) .al-row > :first-child { order: 0; flex: 1 1 0; }
+  .shell:not(.rail-collapsed) .al-table:not(.pf-table) .al-row > :last-child { order: 1; flex: none; }
+  .shell:not(.rail-collapsed) .al-table:not(.pf-table) .al-row::after { content: ""; order: 2; flex: 0 0 100%; }
+  .shell:not(.rail-collapsed) .al-table:not(.pf-table) .al-head { display: none; }
+}
+@media (max-width: 930px) {
+  .shell .al-table:not(.pf-table) .al-row { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .shell .al-table:not(.pf-table) .al-row > * { order: 3; min-width: 0; }
+  .shell .al-table:not(.pf-table) .al-row > :first-child { order: 0; flex: 1 1 0; }
+  .shell .al-table:not(.pf-table) .al-row > :last-child { order: 1; flex: none; }
+  .shell .al-table:not(.pf-table) .al-row::after { content: ""; order: 2; flex: 0 0 100%; }
+  .shell .al-table:not(.pf-table) .al-head { display: none; }
+}
+.al-toolbar-row .select-sm { max-width: 100%; }
+/* On a phone the buttons would leave no room for the name. */
+@media (max-width: 640px) {
+  .shell .al-table:not(.pf-table) .al-row > .al-actions:last-child { order: 4; margin-left: auto; }
 }
 
 /* A menu item the viewer may not use stays listed, dimmed, with the reason. */

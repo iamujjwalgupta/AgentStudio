@@ -12,6 +12,7 @@
   font: inherit; font-size: 13.5px; border: 0; background: none; padding: 9px 14px; color: var(--muted-2); cursor: pointer;
   border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 7px;
 }
+@media (max-width: 640px) { .apx-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } .apx-tabs button { flex: none; margin-bottom: 0; } }
 .apx-tabs button:hover { color: var(--ink); }
 .apx-tabs button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
 .apx-tabs button span { font-size: 11px; background: #eef1f6; color: var(--muted-2); padding: 0 7px; border-radius: 999px; font-weight: 600; }
@@ -110,7 +111,7 @@
 
 /* ---- skill downloads ---------------------------------------------------------------------- */
 .apx-dl { display: flex; flex-direction: column; gap: 12px; }
-.apx-dl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
+.apx-dl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 12px; }
 .apx-dl-card { background: #fff; border: 1px solid var(--line); border-top: 3px solid #d68910; border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .apx-dl-head { display: flex; gap: 10px; align-items: flex-start; }
 .apx-dl-head .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }

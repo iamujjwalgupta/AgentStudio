@@ -907,7 +907,9 @@ a.icon-act { text-decoration: none; }
   .tr { grid-template-columns: 1fr !important; gap: 6px; }
   .th { display: none; }
   .page { padding: 20px 16px 56px; }
+  .page-head > :last-child .btn { white-space: nowrap; }
 }
+@media (max-width: 720px) { .page-head { flex-wrap: wrap; } }
 /* ── navigation rail: icons, and the collapsed strip ───────────
    Collapsing leaves a thin strip of icons with tooltips. The state is a cookie read
    by the layout, so the server renders the right width and nothing flashes. Below

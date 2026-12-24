@@ -27,7 +27,7 @@
 .sh-skel span { height: 120px; border-radius: 14px; background: linear-gradient(90deg, #edf1f7 25%, #f7f9fc 50%, #edf1f7 75%); background-size: 200% 100%; animation: al-shimmer 1.1s linear infinite; }
 
 /* received, waiting */
-.sh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.sh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 14px; margin-bottom: 18px; }
 .sh-card { background: #fff; border: 1px solid var(--line); border-top: 3px solid #d68910; border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 26px -20px rgba(0,51,141,.4); }
 .sh-from { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted-2); }
 .sh-from .grow { display: flex; flex-direction: column; min-width: 0; }

@@ -19,6 +19,7 @@
 .auth-wait { min-height: 100vh; display: grid; place-items: center; color: var(--muted); }
 
 .perm { margin: 0 6px 6px 0; }
+@media (max-width: 640px) { .tag.perm { white-space: normal; } }
 
 /* Agents */
 .ag-head-actions { display: flex; gap: 8px; align-items: center; }

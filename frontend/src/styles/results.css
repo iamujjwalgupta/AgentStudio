@@ -4,7 +4,7 @@
    only when the agent's output is one, or on request.
    ========================================================================== */
 
-.rf { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 10px; }
+.rf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 10px; }
 .rf-card {
   display: flex; align-items: center; gap: 14px; padding: 12px 14px; min-width: 0;
   background: #fff; border: 1px solid var(--line); border-radius: 14px;
@@ -25,6 +25,7 @@
   color: #284a83; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
 }
 .rf-btns { display: flex; gap: 6px; flex: none; }
+@media (max-width: 640px) { .rf-card { flex-wrap: wrap; } .rf-meta { min-width: 160px; } .rf-btns { flex-wrap: wrap; flex: 0 1 auto; } }
 
 .rs { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; display: grid; gap: 8px; }
 .rs-head { margin: 0 0 2px; font-size: 15px; font-weight: 600; color: var(--ink); line-height: 1.45; }
