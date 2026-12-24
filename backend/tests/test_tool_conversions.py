@@ -586,3 +586,29 @@ async def test_two_attempts_of_a_marked_change_at_once_make_it_once(ws, ledger, 
     outs = await asyncio.gather(*(sql_execute({"sql": MARK, "connection": name}, ctx()) for _ in range(3)))
     assert await scratch() == ONCE
     assert sorted(bool(o.get("alreadyMade")) for o in outs) == [False, True, True]
+
+
+@needs_db
+@pytest.mark.parametrize("error", ["UniqueViolationError", "DuplicateTableError", "DuplicateObjectError"])
+async def test_losing_the_race_to_make_the_marker_table_is_no_failure(ws, ledger, scratch, marks, monkeypatch, error):
+    """Postgres says it in three ways, by how far the other session has got."""
+    import asyncpg
+
+    from app.tools.actions_data import MARKS_TABLE
+
+    real = asyncpg.Connection.execute
+
+    async def beaten_to_it(self, query, *args, **kwargs):
+        done = await real(self, query, *args, **kwargs)
+        if query == MARKS_TABLE:
+            raise getattr(asyncpg, error)("already exists")
+        return done
+
+    model = mark_model()
+    run_id = await held_mark(ws, ledger, model)
+    await mark_changes(ws, ledger)
+    monkeypatch.setattr(asyncpg.Connection, "execute", beaten_to_it)
+    await resume_after_approvals(ws["deps"](model), run_id, ws["user"])
+    r = await ws["row"](run_id)
+    assert (r["status"], r["output"]) == ("completed", "Marked."), r["error"]
+    assert await scratch() == ONCE and await marks() == [("UPDATE", 2)]

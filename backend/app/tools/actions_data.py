@@ -494,8 +494,11 @@ async def _execute_marked(
     it; a repeat racing the first attempt waits on the marker's key and then finds it."""
     conn = await _connect(secret_of(ctx, c), 15)
     try:
-        with contextlib.suppress(asyncpg.UniqueViolationError, asyncpg.DuplicateTableError):
-            await conn.execute(MARKS_TABLE)  # two sessions creating it at once: one wins
+        # Two sessions creating it at once: one wins, and the other is told in one of three ways.
+        with contextlib.suppress(
+            asyncpg.UniqueViolationError, asyncpg.DuplicateTableError, asyncpg.DuplicateObjectError
+        ):
+            await conn.execute(MARKS_TABLE)
         if retry_since() and (done := await _marked(conn, c, key)):
             return done
         t = conn.transaction()
