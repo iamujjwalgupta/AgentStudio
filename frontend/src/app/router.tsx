@@ -23,6 +23,7 @@ import { PlatformShell } from "@/pages/platform/PlatformShell";
 import { PoliciesPage } from "@/pages/platform/PoliciesPage";
 import { WorkspacePage } from "@/pages/platform/WorkspacePage";
 import { WorkspacesPage } from "@/pages/platform/WorkspacesPage";
+import { NotificationsPage } from "@/pages/NotificationsPage";
 import { OperationsPage } from "@/pages/OperationsPage";
 import { RunFormPage } from "@/pages/RunFormPage";
 import { RunPage } from "@/pages/RunPage";
@@ -89,6 +90,7 @@ export const routes: RouteObject[] = [
           { path: "/account", element: <AccountPage /> },
           { path: "/audit", element: <AuditPage /> },
           { path: "/usage", element: <UsagePage /> },
+          { path: "/notifications", element: <NotificationsPage /> },
           { path: "/operations", element: <OperationsPage /> },
           // Spend became Usage & limits; old links and bookmarks land there.
           { path: "/spend", element: <Navigate to="/usage" replace /> },

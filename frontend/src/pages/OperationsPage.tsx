@@ -46,8 +46,13 @@ export function OperationsPage() {
                   {!data.sending
                     ? "Shown here only: this installation does not send alerts."
                     : data.rules.notify
-                      ? "The owner and admins are told once about each, by email and Slack."
-                      : "Shown here only: sending is switched off for this workspace."}
+                      ? "The owner and admins are told once about each."
+                      : "Shown here only: sending is switched off for this workspace."}{" "}
+                  {data.sending && data.rules.notify && data.canManage && (
+                    <Link to="/notifications" className="link">
+                      By email or Slack
+                    </Link>
+                  )}
                 </span>
               </div>
               {data.canManage && (

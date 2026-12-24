@@ -24,6 +24,13 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M10.7 12.3L21 2M17 6l3 3M14.5 8.5l2.5 2.5" />
     </>
   ),
+  collapse: <polyline points="15 18 9 12 15 6" />,
+  notifications: (
+    <>
+      <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9z" />
+      <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+    </>
+  ),
   security: (
     <>
       <path d="M12 3l7 3v5.5c0 4.3-2.9 7.6-7 9.5-4.1-1.9-7-5.2-7-9.5V6l7-3z" />

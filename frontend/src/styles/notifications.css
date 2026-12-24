@@ -1,0 +1,22 @@
+/* Notifications: which messages the workspace sends, and what became of the recent ones. */
+
+.nt-grid { width: 100%; border-collapse: collapse; }
+.nt-grid thead th { padding: 0 8px 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; }
+.nt-grid thead th:first-child { text-align: left; padding-left: 0; }
+.nt-grid tbody th, .nt-grid tbody td { padding: 11px 8px; border-top: 1px solid var(--line-soft); vertical-align: middle; }
+.nt-grid tbody th { padding-left: 0; text-align: left; font-weight: 400; }
+.nt-grid tbody td { width: 76px; text-align: center; }
+.nt-grid th b { display: block; font-size: 13.5px; color: var(--text); }
+.nt-grid th span { font-size: 12px; color: var(--muted); }
+.nt-grid input { width: 18px; height: 18px; accent-color: var(--brand, #00338d); }
+
+.nt-sent { list-style: none; margin: 0; padding: 0; }
+.nt-sent li { display: flex; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
+.nt-sent li:first-child { border-top: 0; padding-top: 0; }
+.nt-sent .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--muted-2); }
+.nt-sent .grow b { display: block; color: var(--text); }
+.nt-sent time { color: var(--muted); white-space: nowrap; }
+.nt-state { flex: none; width: 66px; font-size: 12px; font-weight: 600; color: #00706e; }
+.nt-state.failed { color: #a3243f; }
+.nt-state.skipped { color: var(--muted-2); }
+@media (max-width: 640px) { .nt-sent li { flex-wrap: wrap; } .nt-sent .grow { flex-basis: 100%; order: 3; } }

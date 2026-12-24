@@ -159,3 +159,6 @@
 @media (max-width: 720px) {
   .rl-foot .sign-out { padding: 5px 2px; font-size: 9.5px; line-height: 1.25; white-space: normal; text-align: center; }
 }
+.rl-foot-actions .tour-launch-btn { flex: none; width: 34px; padding: 7px 0; }
+.shell.rail-collapsed .rl-foot .sign-out { padding: 5px 2px; font-size: 9.5px; line-height: 1.25; white-space: normal; text-align: center; }
+@media (max-width: 720px) { .rl-foot-actions .tour-launch-btn { width: 100%; } }

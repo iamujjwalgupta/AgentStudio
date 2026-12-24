@@ -1,5 +1,5 @@
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 // findBy… and waitFor wait up to 5 s (the default is 1 s). With every test file
 // starting its own jsdom in parallel, the first render in a file can take 2-4 s on
@@ -21,6 +21,9 @@ window.matchMedia ??= (query: string) =>
     dispatchEvent: () => false,
   }) as MediaQueryList;
 HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+
+// Someone who has been here before: the welcome is for a first visit (GuidedTour.test.tsx).
+beforeEach(() => localStorage.setItem("agent-studio.tour-completed", "true"));
 
 afterEach(() => {
   cleanup();

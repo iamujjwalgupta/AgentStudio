@@ -1,5 +1,7 @@
+import { useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useLogout, useNavCounts } from "@/api/queries";
+import { GuidedTour, TourLauncher } from "@/components/GuidedTour";
 import { InviteBanner } from "@/components/InviteBanner";
 import { SupportBanner } from "@/components/SupportBanner";
 import { NavIcon } from "./NavIcon";
@@ -15,6 +17,21 @@ const initials = (name: string) =>
     .map((p) => p[0]!.toUpperCase())
     .join("") || "?";
 
+/** A link of the rail. Its title names it when the rail is only icons. */
+function Item({ to, icon, label, title, children }: { to: string; icon: string; label: string; title?: string; children?: ReactNode }) {
+  return (
+    <NavLink to={to} title={title ?? label} className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+      <span className="nav-ico">
+        <NavIcon name={icon} />
+      </span>
+      <span className="nav-label">{label}</span>
+      {children}
+    </NavLink>
+  );
+}
+
+const RAIL = "as_rail"; // "collapsed", or nothing
+
 /** The rail and the page area, in Agent Studio's existing design (styles/rail.css). */
 export function AppShell() {
   const me = useCurrentUser();
@@ -23,20 +40,29 @@ export function AppShell() {
   const navigate = useNavigate();
   const role = me.is_owner ? "Owner" : me.role[0]!.toUpperCase() + me.role.slice(1);
   const c = counts.data;
+  const [narrow, setNarrow] = useState(() => localStorage.getItem(RAIL) === "collapsed");
+  const resize = () => {
+    localStorage.setItem(RAIL, narrow ? "open" : "collapsed");
+    setNarrow(!narrow);
+  };
+  const resizing = narrow ? "Expand menu" : "Collapse menu";
 
   return (
-    <div className="shell">
+    <div className={`shell${narrow ? " rail-collapsed" : ""}`}>
       <aside className="rail">
         <div className="brand rl-brand">
           <div className="rail-top">
-            <span className="rl-home">
+            <Link to="/agents" className="rl-home" aria-label="Agent Studio home">
               <span className="rl-logo" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
                 </svg>
               </span>
               <span className="brand-name">Agent Studio</span>
-            </span>
+            </Link>
+            <button type="button" className="rail-toggle" onClick={resize} aria-label={resizing} aria-expanded={!narrow} title={resizing}>
+              <NavIcon name="collapse" />
+            </button>
           </div>
           <WorkspaceSwitcher me={me} />
         </div>
@@ -44,141 +70,49 @@ export function AppShell() {
         <nav className="nav rl-nav" aria-label="Main">
           <div className="rl-group" role="group" aria-label="Studio">
             <div className="eyebrow nav-head bare">Studio</div>
-            <NavLink to="/agents" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-              <span className="nav-ico">
-                <NavIcon name="agents" />
-              </span>
-              <span className="nav-label">Agents</span>
-            </NavLink>
-            <NavLink to="/skills" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-              <span className="nav-ico">
-                <NavIcon name="skills" />
-              </span>
-              <span className="nav-label">Skills</span>
-            </NavLink>
-            <NavLink to="/connections" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-              <span className="nav-ico">
-                <NavIcon name="connections" />
-              </span>
-              <span className="nav-label">Connections</span>
-            </NavLink>
-            <NavLink to="/sandbox" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-              <span className="nav-ico">
-                <NavIcon name="sandbox" />
-              </span>
-              <span className="nav-label">Sandbox</span>
-            </NavLink>
+            <Item to="/agents" icon="agents" label="Agents" />
+            <Item to="/skills" icon="skills" label="Skills" />
+            <Item to="/connections" icon="connections" label="Connections" />
+            <Item to="/sandbox" icon="sandbox" label="Sandbox" />
           </div>
           <div className="rl-group" role="group" aria-label="Work">
             <div className="eyebrow nav-head bare">Work</div>
-            <NavLink to="/apps" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-              <span className="nav-ico">
-                <NavIcon name="apps" />
-              </span>
-              <span className="nav-label">Apps</span>
-            </NavLink>
-            <NavLink
-              to="/approvals"
-              className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
-              title={c?.approvals ? `Approvals — ${c.approvals} waiting for a decision` : "Approvals"}
-            >
-              <span className="nav-ico">
-                <NavIcon name="approvals" />
-              </span>
-              <span className="nav-label">Approvals</span>
+            <Item to="/apps" icon="apps" label="Apps" />
+            <Item to="/approvals" icon="approvals" label="Approvals" title={c?.approvals ? `Approvals — ${c.approvals} waiting for a decision` : "Approvals"}>
               {c?.approvals ? <span className="nav-badge">{c.approvals}</span> : null}
-            </NavLink>
-            <NavLink
-              to="/runs"
-              className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
-              title={c?.running ? `Runs — ${c.running} running now` : "Runs"}
-            >
-              <span className="nav-ico">
-                <NavIcon name="runs" />
-              </span>
-              <span className="nav-label">Runs</span>
+            </Item>
+            <Item to="/runs" icon="runs" label="Runs" title={c?.running ? `Runs — ${c.running} running now` : "Runs"}>
               {c?.running ? <span className="rl-live" aria-label={`${c.running} running`} /> : null}
-            </NavLink>
+            </Item>
           </div>
           <div className="rl-group" role="group" aria-label="Oversee">
             <div className="eyebrow nav-head bare">Oversee</div>
-            <NavLink to="/operations" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-              <span className="nav-ico">
-                <NavIcon name="operations" />
-              </span>
-              <span className="nav-label">Operations</span>
-            </NavLink>
-            <NavLink to="/usage" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-              <span className="nav-ico">
-                <NavIcon name="spend" />
-              </span>
-              <span className="nav-label">Usage &amp; limits</span>
-            </NavLink>
-            <NavLink to="/audit" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-              <span className="nav-ico">
-                <NavIcon name="audit" />
-              </span>
-              <span className="nav-label">Audit trail</span>
-            </NavLink>
+            <Item to="/operations" icon="operations" label="Operations" />
+            <Item to="/usage" icon="spend" label="Usage & limits" />
+            <Item to="/audit" icon="audit" label="Audit trail" />
           </div>
           <div className="rl-group" role="group" aria-label="Workspace">
             <div className="eyebrow nav-head bare">Workspace</div>
             {me.can_manage_members && (
               <>
-                <NavLink to="/members" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-                  <span className="nav-ico">
-                    <NavIcon name="members" />
-                  </span>
-                  <span className="nav-label">Members</span>
-                </NavLink>
-                <NavLink
-                  to="/api-keys"
-                  className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
-                  title="API keys — Let other applications call your agents"
-                >
-                  <span className="nav-ico">
-                    <NavIcon name="key" />
-                  </span>
-                  <span className="nav-label">API keys</span>
-                </NavLink>
-                <NavLink to="/security" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-                  <span className="nav-ico">
-                    <NavIcon name="security" />
-                  </span>
-                  <span className="nav-label">Security</span>
-                </NavLink>
+                <Item to="/members" icon="members" label="Members" />
+                <Item to="/api-keys" icon="key" label="API keys" title="API keys — Let other applications call your agents" />
+                <Item to="/security" icon="security" label="Security" />
+                <Item to="/notifications" icon="notifications" label="Notifications" />
                 {me.is_owner && (
-                  <NavLink to="/identity" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-                    <span className="nav-ico">
-                      <NavIcon name="identity" />
-                    </span>
-                    <span className="nav-label">Company sign-in</span>
-                  </NavLink>
+                  <Item to="/identity" icon="identity" label="Company sign-in" />
                 )}
               </>
             )}
-            <NavLink
-              to="/shares"
-              className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
-              title={c?.shares ? `Shares — ${c.shares} shared with you` : "Shares"}
-            >
-              <span className="nav-ico">
-                <NavIcon name="shares" />
-              </span>
-              <span className="nav-label">Shares</span>
+            <Item to="/shares" icon="shares" label="Shares" title={c?.shares ? `Shares — ${c.shares} shared with you` : "Shares"}>
               {c?.shares ? <span className="nav-badge">{c.shares}</span> : null}
-            </NavLink>
+            </Item>
           </div>
           <div className="rl-group" role="group" aria-label="Platform">
             <div className="eyebrow nav-head bare">Platform</div>
-            <NavLink to="/status" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-              <span className="nav-ico">
-                <NavIcon name="status" />
-              </span>
-              <span className="nav-label">System status</span>
-            </NavLink>
+            <Item to="/status" icon="status" label="System status" />
             {me.platform_admin && (
-              <Link to="/platform" className="nav-item">
+              <Link to="/platform" className="nav-item" title="Administration">
                 <span className="nav-ico">
                   <NavIcon name="platform" />
                 </span>
@@ -201,6 +135,7 @@ export function AppShell() {
             </span>
           </div>
           <div className="rl-foot-actions">
+            <TourLauncher />
             <Link className="sign-out rl-acct" to="/account">
               Your sign-ins
             </Link>
@@ -219,6 +154,7 @@ export function AppShell() {
         <SupportBanner owner={me.is_owner} />
         <Outlet context={me} />
       </main>
+      <GuidedTour />
     </div>
   );
 }
