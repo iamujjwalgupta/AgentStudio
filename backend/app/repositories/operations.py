@@ -101,9 +101,9 @@ select s.output->>'skill' as skill, count(*)::int as opened, count(distinct s.ru
 
 _FAILURES = f"""
 select left(coalesce(nullif(btrim(r.error), ''), 'No reason was recorded.'), 240) as reason, count(*)::int as runs,
-       (array_agg(r.id::text order by r.started_at desc))[1] as run_id, max(r.started_at) as last_at
+       (array_agg(r.id::text order by r.started_at desc, r.id desc))[1] as run_id, max(r.started_at) as last_at
   {_RUNS} and r.status = 'failed'
- group by 1 order by runs desc, last_at desc limit 6"""
+ group by 1 order by runs desc, last_at desc, reason limit 6"""
 
 _DAILY = f"""
 with mine as (
@@ -253,13 +253,13 @@ _FIND: dict[str, str] = {
           join agents g on g.id = r.agent_id
          where l.org_id = cast(:org as uuid) and l.state = 'uncertain' and r.eval_result_id is null
            and (r.status = 'awaiting_outcome_check' or l.updated_at > now() - interval '7 days')
-         group by r.id, r.agent_id, g.name order by since limit 50""",
+         group by r.id, r.agent_id, g.name order by since, target limit 50""",
     "stuck": """
         select r.id::text as target, r.agent_id::text as agent_id, g.name as agent_name, r.id::text as run_id,
                1 as n, null::float8 as amount, null::float8 as usual, r.started_at as since
           from runs r join agents g on g.id = r.agent_id
          where r.org_id = cast(:org as uuid) and r.eval_result_id is null and {stuck}
-         order by r.started_at limit 50""",
+         order by r.started_at, target limit 50""",
     # Not once it has started again on its schedule.
     "not_started": """
         select g.id::text as target, g.id::text as agent_id, g.name as agent_name, null::text as run_id,
@@ -269,10 +269,11 @@ _FIND: dict[str, str] = {
            and e.at > now() - interval '1 day'
            and not exists (select 1 from runs r where r.agent_id = g.id and r.org_id = e.org_id
                               and r.trigger = 'schedule' and r.started_at > e.at)
-         group by g.id, g.name order by since desc limit 50""",
+         group by g.id, g.name order by since desc, target limit 50""",
     "failing": """
         select g.id::text as target, g.id::text as agent_id, g.name as agent_name,
-               (array_agg(r.id::text order by r.started_at desc) filter (where r.status = 'failed'))[1] as run_id,
+               (array_agg(r.id::text order by r.started_at desc, r.id desc)
+                    filter (where r.status = 'failed'))[1] as run_id,
                count(*) filter (where r.status = 'failed')::int as n,
                (100.0 * count(*) filter (where r.status = 'failed') / count(*))::float8 as amount,
                null::float8 as usual, min(r.started_at) filter (where r.status = 'failed') as since
@@ -282,16 +283,16 @@ _FIND: dict[str, str] = {
          group by g.id, g.name
         having count(*) filter (where r.status = 'failed') >= :failure_runs
            and 100.0 * count(*) filter (where r.status = 'failed') / count(*) >= :failure_percent
-         order by n desc, g.name limit 50""",
+         order by n desc, g.name, target limit 50""",
     "approval_waiting": """
         select g.id::text as target, g.id::text as agent_id, g.name as agent_name,
-               (array_agg(r.id::text order by a.created_at))[1] as run_id, count(*)::int as n,
+               (array_agg(r.id::text order by a.created_at, r.id))[1] as run_id, count(*)::int as n,
                null::float8 as amount, null::float8 as usual, min(a.created_at) as since
           from approvals a join runs r on r.id = a.run_id and r.org_id = a.org_id join agents g on g.id = r.agent_id
          where a.org_id = cast(:org as uuid) and a.status = 'pending' and a.kind = 'action'
            and r.status = 'awaiting_approval' and r.eval_result_id is null
            and a.created_at < now() - make_interval(hours => :approval_hours)
-         group by g.id, g.name order by since limit 50""",
+         group by g.id, g.name order by since, target limit 50""",
     # Against the days it did spend something in the two weeks before, at least three of them: an
     # agent that is new, or runs once a month, has no usual day.
     "cost": """
@@ -309,7 +310,7 @@ _FIND: dict[str, str] = {
                  group by agent_id having count(*) >= 3) usual using (agent_id)
           join agents g on g.id = today.agent_id and g.org_id = cast(:org as uuid)
          where today.days_ago = 0 and today.usd >= :cost_usd and today.usd >= :cost_times * usual.usd
-         order by today.usd desc limit 50""",
+         order by today.usd desc, target limit 50""",
 }
 
 

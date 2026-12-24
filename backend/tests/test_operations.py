@@ -252,6 +252,18 @@ async def test_what_needs_attention_and_when_it_no_longer_does(shop):
 
 
 @needs_db
+async def test_runs_that_started_together_always_name_the_same_one(shop, api):
+    at = datetime.now(UTC) - timedelta(hours=1)
+    ids = [await shop.run(status="failed", error="x", started_at=at) for _ in range(8)]
+    [failing] = await shop.found()
+    assert failing["runId"] == max(ids)
+    async with api() as client:
+        await shop.login(client, shop.ann)
+        [reason] = (await ok(await client.get("/api/operations")))["failures"]
+    assert reason["runId"] == max(ids)
+
+
+@needs_db
 async def test_a_schedule_that_could_not_start_until_it_does(shop):
     await shop.seed.sql(
         """insert into audit_events (org_id, actor_name, action, entity, entity_id, detail, at)
