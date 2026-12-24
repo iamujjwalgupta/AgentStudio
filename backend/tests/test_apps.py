@@ -118,10 +118,13 @@ async def test_editing_removing_and_restoring(ws, seed):
         edited = (await client.put(f"/api/apps/{own['id']}", json={"url": "r2.example", "permissions": "proxy"})).json()
         sample = (await client.put("/api/apps/builtin-grafana-metrics", json={"name": " Our Grafana "})).json()
         removed = await client.delete("/api/apps/builtin-swagger-console")
-        after_remove = [a["id"] for a in (await client.get("/api/apps")).json()["apps"]]
+        listed = (await client.get("/api/apps")).json()
+        after_remove = [a["id"] for a in listed["apps"]]
+        assert listed["removedSamples"] == 1
         gone = await client.get("/api/apps/builtin-swagger-console")
         await client.delete(f"/api/apps/{own['id']}")
         restored = (await client.post("/api/apps/restore")).json()
+        assert (await client.get("/api/apps")).json()["removedSamples"] == 0
 
     assert (edited["app"]["url"], edited["app"]["permissions"], edited["app"]["name"]) == (
         "https://r2.example", "proxy", "Recon"

@@ -18,7 +18,7 @@ export const APPS_KEY = ["apps"] as const;
 
 export function AppsPage() {
   const me = useCurrentUser();
-  const q = useQuery({ queryKey: APPS_KEY, queryFn: () => api<{ apps: EmbeddedApp[] }>("/apps") });
+  const q = useQuery({ queryKey: APPS_KEY, queryFn: () => api<{ apps: EmbeddedApp[]; removedSamples?: number }>("/apps") });
   if (q.isError) {
     return (
       <div className="page ap">
@@ -35,11 +35,13 @@ export function AppsPage() {
       </div>
     );
   }
-  return <AppsHub initialApps={q.data.apps} timezone={me.timezone || "UTC"} mayManage={me.permissions.includes("manage_apps")} />;
+  return <AppsHub initialApps={q.data.apps} removedSamples={q.data.removedSamples ?? 0} timezone={me.timezone || "UTC"} mayManage={me.permissions.includes("manage_apps")} />;
 }
 
 interface AppsHubProps {
   initialApps: EmbeddedApp[];
+  /** How many of the sample apps this workspace has removed. */
+  removedSamples: number;
   timezone?: string;
   /** Whether they may add, change, arrange and remove apps; everyone may open them. */
   mayManage: boolean;
@@ -88,7 +90,7 @@ const CategoryTag = ({ category }: { category: string }) => {
   return <span className="al-tag al-proc ap-cat-tag" style={{ ["--pc" as any]: c.colour }}>{c.short}</span>;
 };
 
-function AppsHub({ initialApps, timezone = "UTC", mayManage }: AppsHubProps) {
+function AppsHub({ initialApps, removedSamples, timezone = "UTC", mayManage }: AppsHubProps) {
   const navigate = useNavigate();
   const [apps, setApps] = useState<EmbeddedApp[]>(initialApps);
   const [view, setView] = useState<View>("list");
@@ -110,7 +112,10 @@ function AppsHub({ initialApps, timezone = "UTC", mayManage }: AppsHubProps) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
 
+  const [gone, setGone] = useState(removedSamples);
+
   useEffect(() => setApps(initialApps), [initialApps]);
+  useEffect(() => setGone(removedSamples), [removedSamples]);
   useEffect(() => {
     try {
       const v = localStorage.getItem(STORE_KEY);
@@ -259,6 +264,18 @@ function AppsHub({ initialApps, timezone = "UTC", mayManage }: AppsHubProps) {
     });
     setNote(editing ? `Saved “${app.name}”.` : `Added “${app.name}”. Open it to check it loads inside Agent Studio.`);
   }
+  async function bringBack() {
+    setSaving(true);
+    try {
+      setApps((await api<{ apps: EmbeddedApp[] }>("/apps/restore", { method: "POST" })).apps);
+      setGone(0);
+      setNote("The sample apps are back.");
+    } catch (e) {
+      setNote((e as Error).message || "The sample apps could not be brought back.");
+    } finally {
+      setSaving(false);
+    }
+  }
   const startEdit = (a: EmbeddedApp) => {
     setMenuFor(null);
     setEditing(a);
@@ -389,6 +406,11 @@ function AppsHub({ initialApps, timezone = "UTC", mayManage }: AppsHubProps) {
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {mayManage && gone > 0 && (
+            <button className="btn" onClick={bringBack} disabled={saving}>
+              Bring back sample apps ({gone})
+            </button>
+          )}
           {mayManage && <button className="btn btn-primary" onClick={() => { setEditing(null); setModalOpen(true); }}>+ Add app</button>}
         </div>
       </header>
@@ -627,6 +649,7 @@ function AppsHub({ initialApps, timezone = "UTC", mayManage }: AppsHubProps) {
             setApps(next);
             persistOrder(next);
             if (peekId === removing.id) setPeekId(null);
+            if (isBuiltin(removing)) setGone(gone + 1);
             setNote(`Removed “${removing.name}” from Apps. The app itself is untouched.`);
             setRemoving(null);
           }}

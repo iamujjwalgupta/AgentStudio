@@ -160,3 +160,23 @@ test("members without the permission open apps, but are not offered to change th
   expect(within(peek).queryByRole("button", { name: "Edit" })).toBeNull();
   expect(within(peek).getByRole("button", { name: "Open" })).toBeTruthy();
 });
+
+test("a removed sample can be brought back, by those who manage apps", async () => {
+  const { handlers, sent } = appsApi();
+  let restored = 0;
+  const extra = { ...handlers, "POST /api/apps/restore": () => ({ body: { success: true, apps: APPS, restored: ++restored } }) };
+  fakeApi({ extra });
+  renderApp("/apps");
+  await screen.findByRole("link", { name: "Gradio AI Assistant Playground" });
+  expect(screen.queryByRole("button", { name: /Bring back sample apps/ })).toBeNull();
+
+  fireEvent.click(within(rowOf("Gradio AI Assistant Playground")).getByRole("button", { name: /More/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Remove/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove app" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Bring back sample apps (1)" }));
+
+  expect(await screen.findByRole("link", { name: "Gradio AI Assistant Playground" })).toBeTruthy();
+  expect(restored).toBe(1);
+  expect(sent.some((x) => x.method === "DELETE")).toBe(true);
+  expect(screen.queryByRole("button", { name: /Bring back sample apps/ })).toBeNull();
+});

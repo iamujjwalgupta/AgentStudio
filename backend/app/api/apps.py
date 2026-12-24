@@ -20,6 +20,7 @@ from app.repositories.apps import (
     delete_app,
     get_app,
     list_apps,
+    removed_samples,
     reorder_apps,
     restore_samples,
     update_app,
@@ -55,7 +56,10 @@ async def _body(request: Request) -> dict[str, Any]:
 @router.get("/apps", operation_id="listApps")
 async def get_apps(user: CurrentUser, session: Session) -> dict:
     """The workspace's apps in the order everyone sees, samples included."""
-    return {"apps": await list_apps(session, user.org_id)}
+    return {
+        "apps": await list_apps(session, user.org_id),
+        "removedSamples": await removed_samples(session, user.org_id),
+    }
 
 
 @router.post("/apps", operation_id="createApp", response_model=None)

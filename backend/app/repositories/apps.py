@@ -364,6 +364,11 @@ async def reorder_apps(session: AsyncSession, org_id: str, app_ids: list[str]) -
             )
 
 
+async def removed_samples(session: AsyncSession, org_id: str) -> int:
+    """How many of the samples the workspace removed."""
+    return len({b["id"] for b in BUILTIN_APPS} & await _hidden(session, org_id))
+
+
 async def restore_samples(session: AsyncSession, org_id: str) -> None:
     """Bring back every sample app the workspace removed."""
     await session.execute(text("delete from workspace_hidden_apps where org_id = cast(:o as uuid)"), {"o": org_id})

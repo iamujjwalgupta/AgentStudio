@@ -16,7 +16,7 @@
 .ap-note .grow { flex: 1; }
 .ap-note button { border: 0; background: none; color: inherit; cursor: pointer; opacity: .7; display: grid; place-items: center; }
 
-.ap-table .al-row { grid-template-columns: minmax(260px, 2.6fr) minmax(170px, 1.4fr) 130px 190px 110px 190px; }
+.ap-table .al-row { grid-template-columns: minmax(200px, 2.6fr) minmax(130px, 1.4fr) 124px 150px 100px 150px; }
 .ap-main { display: flex; align-items: center; gap: 12px; }
 .ap-main-text { min-width: 0; flex: 1; }
 .ap-host-cell { font-family: var(--mono); font-size: 12px; color: var(--muted-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -264,9 +264,10 @@
   .ap-two { grid-template-columns: 1fr; }
 }
 
-/* Same breakpoints as the Agents list, with the app table's own columns. */
-@media (max-width: 1180px) {
-  .ap-table .al-row { grid-template-columns: minmax(240px, 2.4fr) minmax(150px, 1.2fr) 180px 110px 190px; }
+/* The Agents list sits beside a wider menu than its breakpoints allow for; this table makes room sooner. */
+@media (max-width: 1330px) {
+  .ap-table .al-row { grid-template-columns: minmax(190px, 2.4fr) minmax(120px, 1.2fr) 150px 96px 150px; }
+  .ap-table .al-row > :nth-child(3) { display: none; }
 }
 @media (max-width: 860px) {
   .ap-table .al-row { grid-template-columns: 1fr auto; }
