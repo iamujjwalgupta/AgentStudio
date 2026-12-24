@@ -3,10 +3,10 @@ fire, and works out when it next falls due.
 
 A port of src/lib/schedule.ts (parseSchedule, unattendedNotes, describeSchedule,
 nextRun), checked against vectors produced by that file itself
-(tests/fixtures/schedule_vectors.json). The timezone conversion follows the
-TypeScript algorithm step by step rather than Python's own rules for
-non-existent and repeated wall-clock times, so the two agree around daylight
-saving changes too.
+(tests/fixtures/schedule_vectors.json). It differs in one place, on purpose: a
+time that the clocks skip or repeat on the day they change follows one rule in
+every zone (app/domain/timezones.py), where the original ran an hour early in some
+zones and an hour late in others.
 
 The typed sentence stays the human record. This module derives a structured
 schedule from it, and is explicit about the parts it could not honour: a
@@ -17,7 +17,8 @@ cadence is scheduled and the qualifier is reported back as a caveat.
 import re
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
+
+from app.domain.timezones import local_to_utc, zone
 
 Schedule = dict[str, Any]  # {"freq", "time", "weekday"?, "day"?, "workingDay"?}, as stored in agents.schedule
 
@@ -140,24 +141,7 @@ def describe_schedule(s: Schedule, tz: str) -> str:
     return f"Quarterly, on the {_nth(s.get('day', 1))} {kind} of the quarter {at} {tz}"
 
 
-# ── timezone helpers (the TypeScript algorithm) ─────────────────────────────
-
-
-def _offset(at: datetime, tz: ZoneInfo) -> timedelta:
-    """Offset of tz from UTC at the given instant, to the second (as tzOffset)."""
-    off = at.astimezone(tz).utcoffset() or timedelta(0)
-    return timedelta(seconds=int(off.total_seconds()))
-
-
-def _zoned_to_utc(y: int, m: int, d: int, hh: int, mm: int, tz: ZoneInfo) -> datetime:
-    """The instant at which a wall-clock time occurs in tz (as zonedToUtc)."""
-    guess = datetime(y, m, d, hh, mm, tzinfo=UTC)
-    o1 = _offset(guess, tz)
-    ts = guess - o1
-    o2 = _offset(ts, tz)
-    if o2 != o1:
-        ts = guess - o2
-    return ts
+# ── calendar helpers ────────────────────────────────────────────────────────
 
 
 def _is_working_day(day: date) -> bool:
@@ -199,7 +183,7 @@ def to_iso_string(d: datetime) -> str:
 # ── the next occurrence ─────────────────────────────────────────────────────
 
 
-def next_run(s: Schedule, tz_name: str, now: datetime | None = None) -> datetime | None:
+def next_run(s: Schedule, tz_name: str | None, now: datetime | None = None) -> datetime | None:
     """The first firing strictly after `now` (UTC), or None if it can never fire.
     Walks candidate local days forward, so daylight saving and month lengths are
     handled by the calendar rather than by arithmetic."""
@@ -207,8 +191,10 @@ def next_run(s: Schedule, tz_name: str, now: datetime | None = None) -> datetime
         hh, mm = (int(x) for x in str(s.get("time", "")).split(":"))
     except ValueError:
         return None
+    if not (0 <= hh <= 23 and 0 <= mm <= 59):
+        return None
     now = now or datetime.now(UTC)
-    tz = ZoneInfo(tz_name or "UTC")
+    tz = zone(tz_name)
     day = now.astimezone(tz).date()
     freq = s.get("freq")
 
@@ -230,7 +216,7 @@ def next_run(s: Schedule, tz_name: str, now: datetime | None = None) -> datetime
         else:
             return None
         if matches:
-            at = _zoned_to_utc(day.year, day.month, day.day, hh, mm, tz)
+            at = local_to_utc(day, hh, mm, tz)
             if at > now:
                 return at
         day += timedelta(days=1)

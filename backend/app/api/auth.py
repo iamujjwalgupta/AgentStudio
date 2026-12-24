@@ -26,6 +26,7 @@ from app.repositories.identity import memberships_of, user_by_email, write_audit
 from app.repositories.members import ENDED, access_ended, decide_invitation, take_ownership
 from app.repositories.platform import policy as platform_policy
 from app.repositories.security_policy import save_policy
+from app.repositories.workspace_time import for_new_workspace
 from app.schemas.identity import Me, Ok
 from app.security.limits import client_ip
 from app.security.passwords import NO_ACCOUNT_HASH, hash_password, verify_password
@@ -61,6 +62,8 @@ class AuthIn(BaseModel):
     name: Any = None
     org: Any = None
     invite: Any = None
+    # The browser's own, for a workspace started here.
+    timezone: Any = None
 
 
 def _error(status: int, message: str) -> JSONResponse:
@@ -165,13 +168,17 @@ async def _register(body: AuthIn, request: Request, session: Any) -> JSONRespons
             return _error(403, closed)
 
     role = inv["role"] if inv else "admin"
+    timezone = "" if inv else await for_new_workspace(session, body.timezone)
     try:
         if inv:
             org_id = inv["org_id"]
         else:
             workspace = _str(body.org) if body.org else f"{name or addr}'s workspace"
             org_id = (
-                await session.execute(text("insert into orgs (name) values (:n) returning id::text"), {"n": workspace})
+                await session.execute(
+                    text("insert into orgs (name, timezone) values (:n, :tz) returning id::text"),
+                    {"n": workspace, "tz": timezone},
+                )
             ).scalar_one()
             await save_policy(session, org_id, None, NEW_WORKSPACE)
         user_id = (
@@ -216,7 +223,7 @@ async def _register(body: AuthIn, request: Request, session: Any) -> JSONRespons
         "Joined workspace" if inv else "Created workspace",
         "user" if inv else "org",
         user_id if inv else org_id,
-        {"role": role, **({"invitedBy": inv["invited_by_name"]} if inv else {})},
+        {"role": role, **({"invitedBy": inv["invited_by_name"]} if inv else {"timezone": timezone})},
     )
     signed = await open_session(request, session, user_id, method="password")
     await session.commit()

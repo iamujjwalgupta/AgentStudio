@@ -101,7 +101,7 @@ async def download(deliverable_id: str, fmt: str, user: CurrentUser, session: Se
     d = normalize(row["spec"])
     make = {"xlsx": files.to_xlsx, "pdf": files.to_pdf, "pptx": files.to_pptx}[fmt]
     try:
-        body = make(d)
+        body = make(d, user.timezone or "UTC")
     except Exception as e:  # noqa: BLE001 - told, as Next.js told it
         log.exception("deliverable.file_failed", format=fmt)
         return _plain(f"The {label} file could not be made: {e}", 500)

@@ -29,13 +29,13 @@ async def set_active_org(session: AsyncSession, user_id: str, org_id: str) -> No
 
 
 @across_workspaces("a person starts a new workspace")
-async def create_org(session: AsyncSession, owner_id: str, name: str) -> str:
+async def create_org(session: AsyncSession, owner_id: str, name: str, timezone: str) -> str:
     """A new workspace owned by this person, who is its admin and now looks at it.
     Runs in the caller's transaction: all of it happens, or none."""
     org_id = (
         await session.execute(
-            text("insert into orgs (name, owner_id) values (:n, cast(:u as uuid)) returning id::text"),
-            {"n": name, "u": owner_id},
+            text("insert into orgs (name, owner_id, timezone) values (:n, cast(:u as uuid), :tz) returning id::text"),
+            {"n": name, "u": owner_id, "tz": timezone},
         )
     ).scalar_one()
     await session.execute(

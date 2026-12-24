@@ -2,7 +2,8 @@
 
 POST /api/workspace keeps the Next.js app's request shape, so its workspace menu
 can be pointed here unchanged: {"orgId": ...} switches, {"action": "create",
-"name": ...} starts a workspace (admins and owners of the current one only).
+"name": ...} starts a workspace (admins and owners of the current one only), in the time
+zone its creator's browser gives ("timezone"; UTC without one).
 """
 
 import uuid
@@ -15,6 +16,7 @@ from app.db.tenancy import cross_workspace
 from app.repositories.identity import write_audit
 from app.repositories.platform import policy as platform_policy
 from app.repositories.workspace import create_org, is_member, nav_counts, set_active_org
+from app.repositories.workspace_time import for_new_workspace
 
 router = APIRouter(tags=["workspace"])
 
@@ -29,6 +31,7 @@ class WorkspaceIn(BaseModel):
     action: str | None = None
     org_id: str | None = Field(default=None, alias="orgId")
     name: str | None = None
+    timezone: str | None = None
 
 
 class WorkspaceOut(BaseModel):
@@ -63,11 +66,13 @@ async def workspace(body: WorkspaceIn, user: CurrentUser, session: Session) -> W
         name = (body.name or "").strip()[:NAME_MAX]
         if not name:
             raise HTTPException(status_code=400, detail="Give the workspace a name.")
-        org_id = await create_org(session, user.id, name)
+        timezone = await for_new_workspace(session, body.timezone)
+        org_id = await create_org(session, user.id, name, timezone)
         with cross_workspace("the new workspace's own trail"):
             await write_audit(
-                session, org_id, user.id, user.name, "Created workspace", "org", org_id, {"role": "admin", "name": name}
-            )
+                session, org_id, user.id, user.name, "Created workspace", "org", org_id,
+                {"role": "admin", "name": name, "timezone": timezone},
+            )  # fmt: skip
         await session.commit()
         return WorkspaceOut(org_id=org_id, name=name)
 

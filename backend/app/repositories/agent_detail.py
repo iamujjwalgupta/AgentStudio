@@ -202,6 +202,9 @@ async def sync_schedule(session: AsyncSession, agent_id: str, now: datetime | No
     """Keeps an agent's scheduling state in step with its spec. Only a published agent
     is ever due: retiring or unpublishing clears the next firing rather than leaving it armed."""
     clear: dict[str, Any] = {"schedule": None, "caveat": "", "next": None, "description": ""}
+    # The agent's row before the workspace's zone, so a change of zone either sees this firing or
+    # is seen by it (app/repositories/workspace_time.py).
+    await session.execute(text("select 1 from agents where id = cast(:id as uuid) for update"), {"id": agent_id})
     row = (
         (
             await session.execute(

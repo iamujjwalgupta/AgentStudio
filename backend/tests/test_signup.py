@@ -55,8 +55,12 @@ async def test_signing_up_starts_a_workspace(api, seed, acme):
     try:
         async with api() as client:
             r = await client.post(
-                "/api/auth/register", json={"email": email, "password": NEW_PW, "name": "Solo", "org": "Solo Co"}
-            )
+                "/api/auth/register",
+                json={
+                    "email": email, "password": NEW_PW, "name": "Solo", "org": "Solo Co",
+                    "timezone": "Asia/Calcutta",  # the browser's own
+                },
+            )  # fmt: skip
             me = (await client.get("/api/me")).json()
         assert r.json() == {"ok": True} and "as_session=" in r.headers["set-cookie"]
         # Signed in, as the owner and admin of a workspace of their own.
@@ -64,7 +68,8 @@ async def test_signing_up_starts_a_workspace(api, seed, acme):
         [(action, detail)] = await seed.sql(
             "select action, detail from audit_events where org_id = cast(:o as uuid)", o=me["org_id"]
         )
-        assert (action, detail) == ("Created workspace", {"role": "admin"})
+        assert (action, detail) == ("Created workspace", {"role": "admin", "timezone": "Asia/Kolkata"})
+        assert me["timezone"] == "Asia/Kolkata"
     finally:
         await _forget(seed, email)
 

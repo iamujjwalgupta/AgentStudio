@@ -168,7 +168,9 @@ async def named(session: AsyncSession, org_id: str) -> Org:
     return (org_id, r["name"])
 
 
-async def create_workspace(session: AsyncSession, actor: Actor, name: str, owner_email: str) -> dict[str, Any]:
+async def create_workspace(
+    session: AsyncSession, actor: Actor, name: str, owner_email: str, timezone: str
+) -> dict[str, Any]:
     """A workspace for somebody: theirs at once when they have an account, else theirs when they
     accept the invitation whose token is returned."""
     email = owner_email.strip().lower()
@@ -181,8 +183,10 @@ async def create_workspace(session: AsyncSession, actor: Actor, name: str, owner
         raise PlatformRefused(409, "That account is switched off. Switch it on first, or choose another owner.")
     made = await _one(
         session,
-        "insert into orgs (name, owner_id) values (:n, cast(cast(:u as text) as uuid)) returning id::text as id",
+        """insert into orgs (name, owner_id, timezone)
+           values (:n, cast(cast(:u as text) as uuid), :tz) returning id::text as id""",
         n=name,
+        tz=timezone,
         u=owner["id"] if owner else None,
     )
     assert made is not None
@@ -210,7 +214,7 @@ async def create_workspace(session: AsyncSession, actor: Actor, name: str, owner
             n=actor["name"],
             d=INVITE_DAYS,
         )
-    await both(session, actor, org, "Created workspace", "org", {"name": name, "owner": email})
+    await both(session, actor, org, "Created workspace", "org", {"name": name, "owner": email, "timezone": timezone})
     return {"id": org[0], "token": token}
 
 

@@ -33,13 +33,24 @@ def test_parse_keeps_the_same_key_order_as_nextjs():
             assert list(parse_schedule(case["text"])[0]) == list(case["schedule"])
 
 
+# The two cases where the Next.js app is wrong, both on a day the clocks change: it ran a time that
+# is repeated again an hour later (London), and a time that is skipped an hour early (New York).
+# Here: once, and an hour late (app/domain/timezones.py).
+CORRECTED = {
+    ("01:30", "Europe/London", "2026-10-25T00:30:00Z"): "2026-10-26T01:30:00.000Z",
+    ("02:30", "America/New_York", "2026-03-08T06:00:00Z"): "2026-03-08T07:30:00.000Z",
+}
+
+
 def test_every_next_run_matches_nextjs():
     wrong = []
+    corrected = dict(CORRECTED)
     for c in V["next"]:
         got = iso(next_run(c["schedule"], c["tz"], datetime.fromisoformat(c["from"].replace("Z", "+00:00"))))
-        if got != c["next"]:
+        if got != corrected.pop((c["schedule"]["time"], c["tz"], c["from"]), c["next"]):
             wrong.append((c["schedule"], c["tz"], c["from"], c["next"], got))
     assert not wrong, f"{len(wrong)} of {len(V['next'])} differ, e.g. {wrong[:3]}"
+    assert not corrected
 
 
 def test_descriptions_match_nextjs():

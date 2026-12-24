@@ -38,9 +38,8 @@ async def _claim(deps: Deps) -> list[dict[str, Any]]:
                 await s.execute(
                     text(
                         """select a.id::text as id, a.org_id::text as org_id, a.name, a.owner_id::text as owner_id,
-                                  a.published_ver, a.schedule, o.timezone, us.name as owner_name
+                                  a.published_ver, a.schedule, us.name as owner_name
                              from agents a
-                             join orgs o on o.id = a.org_id
                              left join users us on us.id = a.owner_id
                             where a.status = 'published'
                               and a.next_run_at is not null
@@ -58,8 +57,17 @@ async def _claim(deps: Deps) -> list[dict[str, Any]]:
             .mappings()
             .all()
         ]
+        # Read once the agents are held, so a change of zone cannot fall in between
+        # (app/repositories/workspace_time.py).
+        zones = {
+            r.id: r.timezone
+            for r in await s.execute(
+                text("select id::text as id, timezone from orgs where id = any(cast(:o as uuid[]))"),
+                {"o": list({a["org_id"] for a in due})},
+            )
+        }
         for a in due:
-            nxt = next_run(a["schedule"], a["timezone"] or "UTC")
+            nxt = next_run(a["schedule"], zones[a["org_id"]])
             await s.execute(
                 text("update agents set next_run_at = :n, last_run_at = now() where id = cast(:a as uuid)"),
                 {"a": a["id"], "n": nxt},

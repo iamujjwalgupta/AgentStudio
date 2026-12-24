@@ -21,7 +21,7 @@ from app.domain.providers import PROVIDER_IDS, PROVIDER_LABEL
 from app.domain.schedule import to_iso_string
 from app.engine.context import Deps
 from app.engine.orchestrator import request_cancel
-from app.repositories import platform, sessions, support
+from app.repositories import platform, sessions, support, workspace_time
 from app.repositories import platform_admin as store
 from app.repositories.audit import _cell
 from app.repositories.platform_admin import PlatformRefused
@@ -137,15 +137,23 @@ async def list_workspaces(admin: Admin, session: Session, q: str = "", status: s
     return await store.workspaces(session, await platform.policy(session), q, status, max(1, min(page, 100_000)))
 
 
+@router.get("/timezones", operation_id="platformTimezones")
+async def timezones(admin: Admin, session: Session, mine: str = "") -> dict:
+    """{zones, mine}: the zones a workspace may use, and today's name for the browser's own."""
+    return {"zones": await workspace_time.zones(session), "mine": await workspace_time.usable(session, mine)}
+
+
 class WorkspaceIn(BaseModel):
     name: str = ""
     ownerEmail: str = ""
+    timezone: str | None = None
 
 
 @router.post("/workspaces", operation_id="platformCreateWorkspace")
 async def create_workspace(body: WorkspaceIn, request: Request, admin: Admin, session: Session) -> dict:
-    """{name, ownerEmail}: {id, link}. `link` is for an owner who has no account yet, to pass on."""
-    made = await store.create_workspace(session, admin, body.name.strip()[:80], body.ownerEmail)
+    """{name, ownerEmail, timezone}: {id, link}. `link` is for an owner who has no account yet, to pass on."""
+    timezone = await workspace_time.for_new_workspace(session, body.timezone)
+    made = await store.create_workspace(session, admin, body.name.strip()[:80], body.ownerEmail, timezone)
     await session.commit()
     app_url = (request.app.state.settings.app_url or "http://localhost:5190").rstrip("/")
     return {"id": made["id"], "link": f"{app_url}/login?invite={made['token']}" if made["token"] else None}

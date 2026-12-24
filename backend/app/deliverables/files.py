@@ -9,6 +9,7 @@ shows only there: openpyxl writes numbers to 16 significant digits, exceljs to 1
 import io
 import math
 import re
+from datetime import UTC, datetime
 from typing import Any
 
 from openpyxl import Workbook
@@ -16,6 +17,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from app.deliverables.model import (
+    _LONG_MONTHS,
     MS_PER_DAY,
     format_value,
     js_keys,
@@ -24,6 +26,7 @@ from app.deliverables.model import (
     to_number,
     utc_parts,
 )
+from app.domain.timezones import zone
 from app.export.js import UNDEFINED, num_str
 from app.export.js import text as js_text
 from app.sandbox.js import replace as js_replace
@@ -51,13 +54,26 @@ def cell_of(row: Any, key: str) -> Any:
     return UNDEFINED
 
 
-def generated_at(d: dict[str, Any]) -> str:
-    """new Date(d.generatedAt).toLocaleString("en-GB"), in UTC."""
+def _generated(d: dict[str, Any], tz: str) -> datetime | None:
+    """When the result was made, on the clock of `tz`: the workspace's zone. A day given without a
+    time is that day everywhere."""
     t = parse_date(d["generatedAt"])
     if t is None:
+        return None
+    try:
+        at = datetime(*utc_parts(t), tzinfo=UTC)
+        return at.astimezone(zone(tz)) if ":" in d["generatedAt"] else at
+    except (ValueError, OverflowError):  # a year no calendar here goes to
+        return None
+
+
+def generated_at(d: dict[str, Any], tz: str = "UTC") -> str:
+    """ "24/12/2026, 13:30:00 (Asia/Kolkata)". In UTC the zone goes without saying, as it did when
+    these files were always in UTC."""
+    at = _generated(d, tz)
+    if at is None:
         return "Invalid Date"
-    y, mo, day, h, mi, s = utc_parts(t)
-    return f"{day:02d}/{mo:02d}/{y}, {h:02d}:{mi:02d}:{s:02d}"
+    return at.strftime("%d/%m/%Y, %H:%M:%S") + ("" if at.tzinfo is UTC or tz == "UTC" else f" ({tz})")
 
 
 # ── Excel ──────────────────────────────────────────────────────────────────────────
@@ -117,7 +133,7 @@ def _header(ws: Any, r: int, cols: int) -> None:
     ws.row_dimensions[r].height = 20
 
 
-def to_xlsx(d: dict[str, Any]) -> bytes:
+def to_xlsx(d: dict[str, Any], tz: str = "UTC") -> bytes:
     wb = Workbook()
     s = wb.active
     s.title = "Summary"
@@ -138,7 +154,7 @@ def to_xlsx(d: dict[str, Any]) -> bytes:
         s[f"A{r}"].font = Font(italic=True, color=f"FF{MUTED}")
         r += 1
     sources = f" · Sources: {', '.join(d['sources'])}" if d["sources"] else ""
-    s[f"A{r}"].value = f"Generated {generated_at(d)}{sources}"
+    s[f"A{r}"].value = f"Generated {generated_at(d, tz)}{sources}"
     s[f"A{r}"].font = Font(size=9, color=f"FF{MUTED}")
     r += 2
     if d.get("summary"):
@@ -308,7 +324,7 @@ def hex_(c: str) -> str:
     return f"#{c}"
 
 
-def to_pdf(d: dict[str, Any]) -> bytes:
+def to_pdf(d: dict[str, Any], tz: str = "UTC") -> bytes:
     from app.deliverables.model import format_compact
     from app.deliverables.pdf import Document
 
@@ -338,7 +354,7 @@ def to_pdf(d: dict[str, Any]) -> bytes:
     if d.get("subtitle"):
         doc.fill_color("#CFE2FF").font("Helvetica").size(11).text(pdf_text(d["subtitle"]), M, doc.y + 2, width=CW)
     sources = "   ·   " + "   ·   ".join(d["sources"]) if d["sources"] else ""
-    doc.fill_color("#B9CDF0").size(9).text(pdf_text(f"{generated_at(d)}{sources}"), M, 88, width=CW)
+    doc.fill_color("#B9CDF0").size(9).text(pdf_text(f"{generated_at(d, tz)}{sources}"), M, 88, width=CW)
     doc.y = 126
 
     if d.get("summary"):
@@ -838,7 +854,7 @@ def _background(part_element: Any, colour: str) -> None:
     c_sld.insert(0, bg)
 
 
-def to_pptx(d: dict[str, Any]) -> bytes:
+def to_pptx(d: dict[str, Any], tz: str = "UTC") -> bytes:
     from pptx import Presentation
     from pptx.util import Emu
 
@@ -875,14 +891,8 @@ def to_pptx(d: dict[str, Any]) -> bytes:
     cover.text(d["title"], 0.8, 2.3, 11.7, 1.4, fontSize=40, bold=True, color="FFFFFF", fontFace=FONT, valign="top")
     if d.get("subtitle"):
         cover.text(d["subtitle"], 0.8, 3.8, 11.7, 0.6, fontSize=18, color="CFE2FF", fontFace=FONT)
-    t = parse_date(d["generatedAt"])
-    if t is None:
-        when = "Invalid Date"
-    else:
-        year, mo, day, *_ = utc_parts(t)
-        from app.deliverables.model import _LONG_MONTHS
-
-        when = f"{day:02d} {_LONG_MONTHS[mo - 1]} {year}"
+    at = _generated(d, tz)
+    when = f"{at.day:02d} {_LONG_MONTHS[at.month - 1]} {at.year}" if at else "Invalid Date"
     sources = "   ·   " + "   ·   ".join(d["sources"]) if d["sources"] else ""
     cover.text(f"{when}{sources}", 0.8, 5.85, 11.7, 0.4, fontSize=12, color="B9CDF0", fontFace=FONT)
 

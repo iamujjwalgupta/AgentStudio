@@ -13,7 +13,7 @@ import asyncio
 import io
 import re
 import time
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 import docx
@@ -22,6 +22,7 @@ from docx.shared import Pt, RGBColor
 from app.deliverables.files import to_pdf, to_pptx, to_xlsx
 from app.deliverables.model import format_value, normalize
 from app.domain.output import OFFICE, contract_of
+from app.domain.timezones import zone
 from app.export.js import text
 
 NAVY = RGBColor(0x00, 0x33, 0x8D)
@@ -32,7 +33,7 @@ def _plain(s: str) -> str:
     return re.sub(r"[*_`]+", "", s)
 
 
-def to_docx(d: dict[str, Any], answer: str, agent: str) -> bytes:
+def to_docx(d: dict[str, Any], answer: str, agent: str, tz: str = "UTC") -> bytes:
     """A Word report: title, summary, key figures, the agent's narrative, each table,
     findings and next actions."""
     doc = docx.Document()
@@ -42,7 +43,7 @@ def to_docx(d: dict[str, Any], answer: str, agent: str) -> bytes:
     title = doc.add_heading(text(d.get("title") or agent), level=0)
     for r in title.runs:
         r.font.color.rgb = NAVY
-    sub = " · ".join(x for x in [text(d.get("subtitle") or ""), agent, _when(d.get("generatedAt"))] if x)
+    sub = " · ".join(x for x in [text(d.get("subtitle") or ""), agent, _when(d.get("generatedAt"), tz)] if x)
     if sub:
         doc.add_paragraph(sub).runs[0].italic = True
     if d.get("summary"):
@@ -113,10 +114,11 @@ def to_docx(d: dict[str, Any], answer: str, agent: str) -> bytes:
     return out.getvalue()
 
 
-def _when(iso: Any) -> str:
+def _when(iso: Any, tz: str) -> str:
     try:
-        return datetime.fromisoformat(text(iso).replace("Z", "+00:00")).strftime("%d %b %Y")
-    except ValueError:
+        at = datetime.fromisoformat(text(iso).replace("Z", "+00:00"))
+        return (at if at.tzinfo is None else at.astimezone(zone(tz))).strftime("%d %b %Y")
+    except (ValueError, OverflowError):
         return ""
 
 
@@ -125,14 +127,14 @@ def _file_name(agent: str, ext: str, now: datetime) -> str:
     return f"{re.sub(r' +', ' ', base)} - {now.strftime('%d %b %Y')}.{ext}"
 
 
-def _bytes(kind: str, d: dict[str, Any], answer: str, agent: str) -> bytes:
+def _bytes(kind: str, d: dict[str, Any], answer: str, agent: str, tz: str) -> bytes:
     if kind == "docx":
-        return to_docx(d, answer, agent)
+        return to_docx(d, answer, agent, tz)
     if kind == "pdf":
-        return to_pdf(d)
+        return to_pdf(d, tz)
     if kind == "pptx":
-        return to_pptx(d)
-    return to_xlsx(d)
+        return to_pptx(d, tz)
+    return to_xlsx(d, tz)
 
 
 async def build_run_files(deps: Any, run_id: str, spec: dict[str, Any]) -> list[str]:
@@ -145,8 +147,9 @@ async def build_run_files(deps: Any, run_id: str, spec: dict[str, Any]) -> list[
     if not kinds:
         return []
     run = await deps.one(
-        """select r.org_id::text as org_id, r.output, r.started_by::text as started_by, a.name as agent
-             from runs r join agents a on a.id = r.agent_id where r.id = cast(:r as uuid)""",
+        """select r.org_id::text as org_id, r.output, r.started_by::text as started_by, a.name as agent, o.timezone
+             from runs r join agents a on a.id = r.agent_id join orgs o on o.id = r.org_id
+            where r.id = cast(:r as uuid)""",
         r=run_id,
     )
     if not run:
@@ -157,11 +160,13 @@ async def build_run_files(deps: Any, run_id: str, spec: dict[str, Any]) -> list[
     agent = text(run["agent"] or spec.get("name") or "Result")
     answer = text(run["output"] or "")
     d = normalize(row["spec"]) if row else normalize({"title": agent, "summary": answer[:1500]})
-    now = datetime.now(UTC)
+    # Dated by the workspace's clock, as every time in the app is.
+    tz = run["timezone"] or "UTC"
+    now = datetime.now(zone(tz))
     made = []
     folder = deps.storage_root / "artifacts" / run["org_id"]
     for kind in kinds:
-        body = await asyncio.to_thread(_bytes, kind, d, answer, agent)
+        body = await asyncio.to_thread(_bytes, kind, d, answer, agent, tz)
         name = _file_name(agent, kind, now)
         target = folder / f"{int(time.time() * 1000)}-{name}"
 

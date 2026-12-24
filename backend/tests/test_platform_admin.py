@@ -119,7 +119,7 @@ async def test_only_platform_administrators_who_confirmed_their_password(api, d,
         client.cookies.clear()
         client.cookies.update(cookies)
         await seed.sql(
-            "update auth_sessions set platform_until = now() where user_id = cast(:u as uuid)"
+            "update auth_sessions set platform_until = now() - interval '1 second' where user_id = cast(:u as uuid)"
             " and platform_until is not null", u=d.pat["id"],
         )  # fmt: skip
         assert (await client.get("/api/platform/workspaces")).json()["code"] == "platform_closed"
@@ -174,13 +174,15 @@ async def test_a_workspace_for_somebody(api, d, seed):
         await d.enter(client)
         made = await ok(
             await client.post(
-                "/api/platform/workspaces", json={"name": "Tax desk", "ownerEmail": d.bob["email"].upper()}
+                "/api/platform/workspaces",
+                json={"name": "Tax desk", "ownerEmail": d.bob["email"].upper(), "timezone": "Asia/Calcutta"},
             )
         )
         seed.orgs.append(made["id"])
         assert made["link"] is None
         await d.login(client, d.bob, made["id"])
-        assert (await client.get("/api/me")).json()["is_owner"] is True
+        me = (await client.get("/api/me")).json()
+        assert me["is_owner"] is True and me["timezone"] == "Asia/Kolkata"
 
         # Somebody with no account: it is theirs once they accept, and has nobody in it before.
         await d.enter(client)

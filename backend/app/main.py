@@ -52,6 +52,7 @@ from app.api import (
     sso,
     usage,
     workspace,
+    workspace_time,
 )
 from app.api.deps import install_blocked
 from app.core.config import Settings, get_settings
@@ -160,6 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(scim.router, prefix="/api")
     app.include_router(platform.router, prefix="/api")
     app.include_router(workspace.router, prefix="/api")
+    app.include_router(workspace_time.router, prefix="/api")
     app.include_router(agents.router, prefix="/api")
     app.include_router(agent_edit.router, prefix="/api")
     app.include_router(evals.router, prefix="/api")
