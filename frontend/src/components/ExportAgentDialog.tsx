@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { exportPath, type ExportBundle, type ExportFile, type ExportRuntime, type ExportTarget } from "@/api/client";
 import { useAgentExport } from "@/api/queries";
+import { useCurrentUser } from "@/app/RequireAuth";
 import { AlertIcon, CheckIcon, CopyIcon, CrossIcon, ExportIcon, ShieldIcon } from "@/components/icons";
 
 /**
@@ -38,8 +39,13 @@ export function ExportAgentDialog({ agentId, agentName, onClose }: { agentId: st
   const [runtime, setRuntime] = useState<ExportRuntime>("container");
   const q = useAgentExport(agentId, target, runtime);
   const bundle = q.data ?? null;
-  // Escape is handled by the page, which closes the innermost thing open.
   const loading = q.isFetching;
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
 
   const version = bundle
     ? bundle.version
@@ -303,10 +309,13 @@ function PackageTab({
 function CallTab({ agentId, bundle }: { agentId: string; bundle: ExportBundle | null }) {
   const endpoint = `${window.location.origin}/api/v1/agents/${agentId}/invoke`;
   const inputs = bundle?.call.inputs ?? [];
+  const me = useCurrentUser();
   const example = `const res = await fetch("${endpoint}", {
   method: "POST",
-  credentials: "include", // your Agent Studio sign-in
-  headers: { "Content-Type": "application/json" },
+  headers: {
+    Authorization: "Bearer YOUR_API_KEY", // kept on your server, never in a web page
+    "Content-Type": "application/json"
+  },
   body: JSON.stringify({
     input: "What should I look at first?",${inputs.length ? `\n    inputs: { ${inputs.map((i) => `${i.key}: "..."`).join(", ")} },` : ""}
     dryRun: false
@@ -321,12 +330,20 @@ const run = await res.json(); // run.status, run.output, run.runId`;
         published version, with its connections, approvals, usage limits, and a record in Runs.
       </p>
 
-      <div className="ex-callout warn">
-        <AlertIcon size={15} />
+      <div className="ex-callout">
+        <ShieldIcon size={15} />
         <div>
-          <b>Calls need a signed-in Agent Studio session.</b> There are no API keys yet, so this works from a browser or
-          script signed in as you, not from another server. To run the agent from your own systems, download a package
-          instead.
+          <b>Calls need an API key.</b>{" "}
+          {me.can_manage_members ? (
+            <>
+              <Link to="/api-keys" className="link">
+                Create one under API keys
+              </Link>
+              , for this agent alone if you like.
+            </>
+          ) : (
+            "Ask the workspace owner or an admin to create one for this agent."
+          )}
         </div>
       </div>
 
@@ -405,7 +422,7 @@ const run = await res.json(); // run.status, run.output, run.runId`;
         <summary>Example (JavaScript)</summary>
         <div className="ex-code">
           <div className="ex-code-head">
-            <span>From a page or script signed in to Agent Studio</span>
+            <span>From your own server or script</span>
             <CopyButton text={example} />
           </div>
           <pre>{example}</pre>
