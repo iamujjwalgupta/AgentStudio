@@ -84,19 +84,12 @@ check's snapshot: `DATABASE_URL="<TEST_DATABASE_URL>" uv run python -m app.db.mi
 
 The session cookie is the Next.js app's own (`as_session`, an HS256 JWT with the
 user id, 7 days), signed with the same `AUTH_SECRET`; passwords are the same bcrypt
-hashes. Point `DATABASE_URL` at the Next.js app's database and use the same
-`AUTH_SECRET`: signing in to either app signs you in to both. Registration and
-invitations still happen in the Next.js app.
+hashes. With the same `DATABASE_URL` and `AUTH_SECRET`, signing in to either app signs you in to
+both. That is for local development and for moving data across: a deployed platform shares neither
+with the demo app (`docs/DEMO_APP_ISOLATION.md`). Nothing here calls the Next.js app.
 
 `tests/test_compat_with_nextjs.py` checks a token and hashes made by the Next.js
 app's own libraries (`tests/fixtures/make_node_auth.mjs`).
-
-Some requests are still answered by the Next.js app, at `LEGACY_APP_URL`
-(default http://localhost:3000). Deciding an approval is one: it carries out the
-approved action and resumes the run, and the run engine has not moved yet, so
-`POST /api/approvals/{id}` hands the decision to the Next.js route with the
-person's own session and passes its answer back. In production `LEGACY_APP_URL`
-must be reachable from this service.
 
 ## Encryption keys
 
