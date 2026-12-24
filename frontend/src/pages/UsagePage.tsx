@@ -4,6 +4,7 @@ import { PROVIDER_NAME, type LimitChange, type ProviderId, type UsageLimit } fro
 import { useSaveLimit, useUsage } from "@/api/queries";
 import { AlertIcon, CheckIcon, CrossIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import { KindIcon } from "@/components/ConnectorIcons";
+import { formatTime, zoneText } from "@/lib/time";
 
 /**
  * Usage & limits: every model call the workspace makes, per key, against the limits
@@ -25,12 +26,8 @@ export const fmtUsd = (n: number) => {
   if (v < 100) return `$${v.toFixed(2)}`;
   return `$${Math.round(v).toLocaleString("en-US")}`;
 };
-const fmtDate = (iso: string, tz: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "2-digit", month: "short" }).format(new Date(iso));
-const fmtWhen = (iso: string, tz: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(
-    new Date(iso),
-  );
+const fmtDate = (iso: string, tz: string) => formatTime(iso, tz, "day");
+const fmtWhen = (iso: string, tz: string) => formatTime(iso, tz, "short");
 
 const limitText = (l: Pick<UsageLimit, "max_tokens" | "max_usd">) =>
   [l.max_tokens ? `${fmtTokens(l.max_tokens)} tokens` : "", l.max_usd ? fmtUsd(l.max_usd) : ""].filter(Boolean).join(" or ");
@@ -88,7 +85,7 @@ export function UsagePage() {
           <h1>Usage &amp; limits</h1>
           <p className="sub" style={{ maxWidth: "none" }}>
             Every model call the workspace makes on its Gemini key, and the limits that stop it. This month runs from{" "}
-            {fmtDate(data.monthStart, tz)} to {fmtDate(new Date(new Date(data.nextMonth).getTime() - 1).toISOString(), tz)}.
+            {fmtDate(data.monthStart, tz)} to {fmtDate(new Date(new Date(data.nextMonth).getTime() - 1).toISOString(), tz)}, and days start at midnight, in {zoneText(tz)}.
           </p>
         </div>
         <div className="ux-head-actions">

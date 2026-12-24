@@ -34,6 +34,7 @@ import { SharesPage } from "@/pages/SharesPage";
 import { RuntimesPage } from "@/pages/RuntimesPage";
 import { SkillsPage } from "@/pages/SkillsPage";
 import { StatusPage } from "@/pages/StatusPage";
+import { TimeZonePage } from "@/pages/TimeZonePage";
 import { UsagePage } from "@/pages/UsagePage";
 import { AppShell } from "./AppShell";
 import { RequireAuth } from "./RequireAuth";
@@ -93,6 +94,7 @@ export const routes: RouteObject[] = [
           { path: "/usage", element: <UsagePage /> },
           { path: "/notifications", element: <NotificationsPage /> },
           { path: "/runtime", element: <RuntimesPage /> },
+          { path: "/timezone", element: <TimeZonePage /> },
           { path: "/operations", element: <OperationsPage /> },
           // Spend became Usage & limits; old links and bookmarks land there.
           { path: "/spend", element: <Navigate to="/usage" replace /> },

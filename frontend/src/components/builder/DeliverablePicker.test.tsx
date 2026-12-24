@@ -23,7 +23,7 @@ describe("JSON data", () => {
     expect(contractOf({ output: { format: "JSON data" }, tools: [WRITE] }).type).toBe("answer");
     const c = contractOf({ output: { format: "JSON data", type: "json" }, tools: [WRITE] });
     expect(declaredExt(c)).toBe("json");
-    expect(handBack(c, "Feed").map((f) => f.name)).toEqual(["A JSON file (.json)", "Summary card"]);
+    expect(handBack(c, "Feed", "UTC").map((f) => f.name)).toEqual(["A JSON file (.json)", "Summary card"]);
   });
 
   it("offers to grant the action that writes it", () => {
@@ -96,15 +96,15 @@ describe("the main deliverable", () => {
   });
 
   it("is named as the platform names it", () => {
-    expect(builtName("AP Duplicate Invoice Check", "docx", new Date(2026, 9, 7))).toBe("AP Duplicate Invoice Check - 07 Oct 2026.docx");
-    expect(builtName("  ", "pdf", new Date(2026, 8, 1))).toBe("Result - 01 Sep 2026.pdf");
+    expect(builtName("AP Duplicate Invoice Check", "docx", "Asia/Kolkata", new Date("2026-10-06T20:00:00Z"))).toBe("AP Duplicate Invoice Check - 07 Oct 2026.docx");
+    expect(builtName("  ", "pdf", "America/New_York", new Date("2026-09-02T01:00:00Z"))).toBe("Result - 01 Sep 2026.pdf");
   });
 
   it("is listed first in what every run hands back", () => {
     const c = contractOf({
       output: { format: "", type: "docx", also: ["checked_copy"] },
     });
-    expect(handBack(c, "B", new Date(2026, 9, 7)).map((f) => [f.tag, f.main])).toEqual([
+    expect(handBack(c, "B", "UTC", new Date("2026-10-07T09:00:00Z")).map((f) => [f.tag, f.main])).toEqual([
       ["DOCX", true],
       ["CSV", false],
       ["ANS", false],

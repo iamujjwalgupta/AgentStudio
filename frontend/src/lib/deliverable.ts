@@ -9,6 +9,8 @@
  * Pure data and formatting only: imported by the browser as well as the server.
  */
 
+import { formatCalendarDay } from "@/lib/time";
+
 export type Fmt = "currency" | "number" | "integer" | "percent" | "date" | "text";
 export type Tone = "good" | "bad" | "warn" | "neutral";
 
@@ -106,7 +108,7 @@ export function formatValue(v: any, fmt: Fmt | undefined, currency = "INR"): str
     case "date": {
       const d = v instanceof Date ? v : new Date(String(v));
       if (Number.isNaN(d.getTime())) return String(v);
-      return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+      return formatCalendarDay(d);
     }
     default:
       return v instanceof Date ? v.toISOString().slice(0, 10) : String(v);

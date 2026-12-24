@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "@/api/client";
 import { normaliseInputs, runtimeOf, type AgentSpec } from "@/lib/builder/types";
-import { formatDateTime } from "@/lib/builder/format";
+import { formatDateTime } from "@/lib/time";
 import {
   BATCH_STATE, CHANGE, RESULT_STATE, byCase, changeOf, emptyCase, totals,
   type EvalBatch, type EvalCase, type EvalCaseInput, type EvalOverview, type EvalResult,

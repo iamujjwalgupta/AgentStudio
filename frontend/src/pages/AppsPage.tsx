@@ -7,6 +7,7 @@ import { AddAppModal } from "@/components/AddAppModal";
 import { AppTile, CATEGORIES, MODES, categoryOf, hostOf, modeOf, type EmbedMode } from "@/components/apps/AppVisuals";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, CrossIcon, EyeIcon, GridIcon, ListIcon, MoreIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import { Pagination } from "@/components/Pagination";
+import { formatDate } from "@/lib/time";
 
 /**
  * Apps: the team's web apps, dashboards and agent front-ends, opened inside Agent
@@ -148,8 +149,7 @@ function AppsHub({ initialApps, removedSamples, timezone = "UTC", mayManage }: A
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const dateFmt = useMemo(() => new Intl.DateTimeFormat("en-GB", { timeZone: timezone, day: "numeric", month: "short", year: "numeric" }), [timezone]);
-  const day = (iso?: string | null) => (iso ? dateFmt.format(new Date(iso)) : "—");
+  const day = (iso?: string | null) => formatDate(iso, timezone);
   const isBuiltin = (a: EmbeddedApp) => a.is_builtin || a.id.startsWith("builtin-");
 
   // ---- counts ---------------------------------------------------------------------

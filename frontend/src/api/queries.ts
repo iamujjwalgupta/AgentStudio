@@ -47,6 +47,7 @@ import {
   type WorkspaceKeyState,
 } from "./client";
 import { goTo } from "@/lib/goTo";
+import { HERE } from "@/lib/time";
 
 export const ME_KEY = ["me"] as const;
 
@@ -108,7 +109,7 @@ export function useWorkspace() {
     mutationFn: (change: { orgId: string } | { name: string }) =>
       api<{ ok: boolean; orgId?: string; name?: string }>("/workspace", {
         method: "POST",
-        body: JSON.stringify("orgId" in change ? { orgId: change.orgId } : { action: "create", name: change.name }),
+        body: JSON.stringify("orgId" in change ? { orgId: change.orgId } : { action: "create", name: change.name, timezone: HERE }),
       }),
     onSuccess: () => qc.invalidateQueries(),
   });

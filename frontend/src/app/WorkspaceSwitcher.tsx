@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import type { Me, Membership } from "@/api/client";
 import { startSso } from "@/api/identity";
 import { useWorkspace } from "@/api/queries";
+import { HERE, offsetText } from "@/lib/time";
 
 const roleText = (m: Membership) => (m.is_owner ? "Owner" : m.role ? m.role[0]!.toUpperCase() + m.role.slice(1) : "Member");
 const underName = (m: Membership) =>
@@ -136,7 +137,10 @@ export function WorkspaceSwitcher({ me }: { me: Me }) {
                 onChange={(e) => setName(e.target.value)}
                 disabled={busy === "create"}
               />
-              <p>You&apos;ll be its owner and can invite people from Members.</p>
+              <p>
+                You&apos;ll be its owner and can invite people from Members. It starts in your time zone ({offsetText(HERE)}), which you can change
+                under Time zone.
+              </p>
               {err && (
                 <div className="rl-ws-err" role="alert">
                   {err}

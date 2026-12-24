@@ -1,0 +1,23 @@
+/* The workspace's time zone: its page, the label in the menu, and the note beside lists of times. */
+
+.zone-note { font-size: 12px; color: var(--muted); }
+time[title] { cursor: help; }
+
+.rl-zone { display: block; margin: 8px 4px 0; font-size: 11px; line-height: 1.35; color: var(--sky-3); text-decoration: none; overflow-wrap: anywhere; }
+a.rl-zone:hover { color: #fff; text-decoration: underline; }
+.shell.rail-collapsed .rl-zone { display: none; }
+@media (max-width: 720px) { .rl-zone { display: none; } }
+
+.tz-clock { margin: 0 0 10px; font-size: 14px; color: var(--text); }
+.tz-what { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--muted-2); }
+.tz-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tz-pick select { width: 360px; max-width: 100%; }
+.tz-preview { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line-soft); font-size: 13.5px; line-height: 1.55; }
+.tz-preview p { margin: 0 0 10px; }
+.tz-scroll { overflow-x: auto; }
+.tz-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tz-table th, .tz-table td { padding: 9px 12px 9px 0; border-top: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+.tz-table thead th { border-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.tz-table tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.tz-table td .dim { display: block; font-size: 12px; }
+.tz-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

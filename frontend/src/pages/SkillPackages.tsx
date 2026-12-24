@@ -2,6 +2,7 @@ import { type ChangeEvent, type DragEvent, type HTMLAttributes, useEffect, useRe
 import { api } from "@/api/client";
 import { AlertIcon, DocIcon, EyeIcon, RestoreIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import { SkillMarkdown } from "@/components/SkillMarkdown";
+import { Time } from "@/components/Time";
 
 /**
  * Skills as packages (SKILL.md and its files, the open Agent Skills format): bringing one in,
@@ -312,7 +313,7 @@ export function SkillVersions({
                 <b>Version {v.version}</b> {v.version === latest && <span className="sk-pill green">Latest</span>}
                 {v.note && <p>{v.note}</p>}
                 <span className="dim">
-                  {v.author ?? "Agent Studio"} · {new Date(v.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  {v.author ?? "Agent Studio"} · <Time at={v.created_at} />
                   {v.files > 0 && ` · ${v.files} ${v.files === 1 ? "file" : "files"}`}
                 </span>
               </div>

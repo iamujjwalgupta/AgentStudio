@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Invitation, Member } from "@/api/client";
 import { useChangeRole, useInviteMember, useMembers, useRemoveMember, useWithdrawInvitation } from "@/api/queries";
 import { CheckIcon, CopyIcon, CrossIcon, MoreIcon, TrashIcon } from "@/components/icons";
+import { Time } from "@/components/Time";
 
 /**
  * Members: who is in the workspace, their roles, and invitations waiting to be
@@ -38,7 +39,6 @@ const initials = (n: string) =>
     .join("") || "?";
 const COLOURS = ["#00338d", "#0091da", "#6d2077", "#007a78", "#1e49e2", "#b36b00"];
 const colourOf = (k: string) => COLOURS[[...k].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % COLOURS.length];
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 function daysLeft(iso: string) {
   const d = Math.ceil((new Date(iso).getTime() - Date.now()) / 864e5);
   return d <= 0 ? "Expired" : d === 1 ? "Expires tomorrow" : `Expires in ${d} days`;
@@ -252,7 +252,7 @@ export function MembersPage() {
                         </span>
                       )}
                     </div>
-                    <div className="al-small">{day(m.created_at)}</div>
+                    <div className="al-small"><Time at={m.created_at} as="date" /></div>
                     <div className="al-actions">
                       {editable && (
                         <div className="al-menu-wrap">
@@ -317,7 +317,7 @@ export function MembersPage() {
                               {i.email}
                             </span>
                             <div className="al-desc">
-                              Invited by {i.invited_by_name} · {day(i.created_at)}
+                              Invited by {i.invited_by_name} · <Time at={i.created_at} as="date" />
                             </div>
                           </div>
                         </div>

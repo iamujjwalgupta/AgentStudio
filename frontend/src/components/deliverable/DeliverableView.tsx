@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { formatValue, type Deliverable, type Table, type Tone } from "@/lib/deliverable";
 import { ChartView, SERIES_COLOURS } from "./Charts";
+import { Time } from "@/components/Time";
 
 /**
  * An agent's presented result as a dashboard: header with downloads, headline
@@ -21,7 +22,6 @@ export function DeliverableView({
   /** "Open full screen" link, when shown inside another page. */
   fullHref?: string;
 }) {
-  const when = new Date(d.generatedAt);
   return (
     <article className={`dv${compact ? " compact" : ""}`}>
       <header className="dv-head">
@@ -30,7 +30,7 @@ export function DeliverableView({
           <h2>{d.title}</h2>
           {d.subtitle && <p className="dv-sub">{d.subtitle}</p>}
           <div className="dv-meta">
-            {!Number.isNaN(when.getTime()) && <span>{when.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>}
+            {!Number.isNaN(Date.parse(d.generatedAt)) && <span><Time at={d.generatedAt} as="dateTime" /></span>}
             {d.sources.map((s) => (
               <span key={s} className="dv-src">{s}</span>
             ))}

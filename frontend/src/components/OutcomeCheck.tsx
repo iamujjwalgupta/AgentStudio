@@ -3,6 +3,7 @@ import type { ApprovalKind, OutcomeAnswer, OutcomeResult } from "@/api/client";
 import { useAnswerCheck } from "@/api/queries";
 import { ApprovalImpact, type Impact, type OutcomeCheck } from "@/components/ApprovalImpact";
 import { AlertIcon, CheckIcon, CrossIcon, ShieldIcon } from "@/components/icons";
+import { Time } from "@/components/Time";
 
 /**
  * "Did this happen?": a run stopped after it started an action that cannot safely be
@@ -62,9 +63,6 @@ export function decisionLabel(a: {
   return a.status === "approved" ? { label: "Approved", cls: "green" } : { label: "Rejected", cls: "red" };
 }
 
-const when = (iso?: string) =>
-  iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-
 function answeredText(r: OutcomeResult, agent: string, label: string) {
   if (r.resumeError) return `Recorded, but the run could not carry on: ${r.resumeError}`;
   if (r.outcome === "happened") return `Recorded: “${label}” happened. ${agent} carried on without repeating it.`;
@@ -121,7 +119,7 @@ export function OutcomeCheckCard({
       {meta && <div className="apx-meta">{meta}</div>}
 
       <p className="ocx-why">
-        {agent} started this action{check.attemptedAt ? ` at ${when(check.attemptedAt)}` : ""} and stopped before it could
+        {agent} started this action{check.attemptedAt ? <> at <Time at={check.attemptedAt} /></> : ""} and stopped before it could
         record the result, so nobody can tell from here whether it took effect. Nothing is repeated or assumed until someone
         answers.
         {(check.attempt ?? 1) > 1 &&

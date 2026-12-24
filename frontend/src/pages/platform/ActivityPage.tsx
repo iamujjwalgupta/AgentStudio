@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { useDownloadTrail, usePlatformGet, type PlatformEvent } from "@/api/platform";
 import { Problem, Skeleton } from "@/components/bits";
 import { ExportIcon } from "@/components/icons";
-import { formatWhen } from "@/lib/format";
-import { HERE } from "./format";
+import { formatWhen, HERE } from "@/lib/time";
 
 const LABEL: Record<string, string> = {
   why: "reason", runsStopped: "runs stopped", member: "account", reason: "reason", owner: "owner", name: "name", for: "for",

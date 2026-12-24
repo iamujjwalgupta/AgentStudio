@@ -4,6 +4,9 @@ import { usePlatformChange, usePlatformGet, type PlatformWorkspace, type Platfor
 import { CopyLine, Dialog, Field, Problem, Skeleton } from "@/components/bits";
 import { Pagination } from "@/components/Pagination";
 import { usd } from "./format";
+import type { Zones } from "@/api/timezone";
+import { ZoneSelect } from "@/components/ZoneSelect";
+import { HERE } from "@/lib/time";
 
 export function Spend({ w }: { w: Pick<PlatformWorkspace, "spentThisMonth" | "limit"> }) {
   const share = w.limit === null ? 0 : w.limit === 0 ? 1 : w.spentThisMonth / w.limit;
@@ -137,6 +140,9 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
+  const zones = usePlatformGet<Zones>(`/timezones?${new URLSearchParams({ mine: HERE })}`).data;
+  const [zone, setZone] = useState<string | null>(null);
+  const timezone = zone ?? zones?.mine ?? "UTC";
   if (make.data?.link) {
     return (
       <Dialog kicker="New workspace" title={`Send this link to ${ownerEmail.trim()}`} onClose={() => navigate(`/platform/workspaces/${make.data!.id}`)}>
@@ -156,7 +162,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       onSend={() =>
         make.mutate(
-          { method: "POST", path: "/workspaces", body: { name: name.trim(), ownerEmail: ownerEmail.trim() } },
+          { method: "POST", path: "/workspaces", body: { name: name.trim(), ownerEmail: ownerEmail.trim(), timezone } },
           { onSuccess: (made) => !made.link && navigate(`/platform/workspaces/${made.id}`) },
         )
       }
@@ -166,6 +172,9 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       </Field>
       <Field label="Owner's email" hint="Someone with an account gets it at once. Anyone else gets a link to accept. You do not become a member.">
         <input className="input" type="email" value={ownerEmail} maxLength={320} onChange={(e) => setOwnerEmail(e.target.value)} />
+      </Field>
+      <Field label="Time zone" hint="Its times are shown in it, and its schedules run by it. Its owner can change it.">
+        <ZoneSelect zones={zones?.zones ?? ["UTC"]} value={timezone} onChange={setZone} />
       </Field>
     </Dialog>
   );

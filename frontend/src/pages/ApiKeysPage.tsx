@@ -3,23 +3,13 @@ import type { ApiKeyAgent, ApiKeyRow } from "@/api/client";
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from "@/api/queries";
 import { useCurrentUser } from "@/app/RequireAuth";
 import { AlertIcon, CheckIcon, CopyIcon, CrossIcon } from "@/components/icons";
+import { Time } from "@/components/Time";
 
 /**
  * API keys: keys that let another application start this workspace's agents with
  * nobody signed in. The Next.js app's ApiKeysManager; admins only. The examples
  * call the agents' invoke address on this app's own address.
  */
-
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-function ago(iso: string | null) {
-  if (!iso) return "Never";
-  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 2) return "Just now";
-  if (m < 60) return `${m} minutes ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return h === 1 ? "An hour ago" : `${h} hours ago`;
-  return day(iso);
-}
 
 /** Ready-to-run calls, in the three places people most often try one. */
 export function snippets(origin: string, key: string, agentId: string) {
@@ -154,7 +144,7 @@ export function ApiKeysPage() {
                         : `${k.agent_ids.length} agents`}
                   </div>
                   <div className="al-small">
-                    {ago(k.last_used_at)}
+                    <Time at={k.last_used_at} as="ago" none="Never" />
                     {k.runs > 0 && (
                       <div className="dim">
                         {k.runs} {k.runs === 1 ? "run" : "runs"}
@@ -162,12 +152,12 @@ export function ApiKeysPage() {
                     )}
                   </div>
                   <div className="al-small">
-                    {day(k.created_at)}
+                    <Time at={k.created_at} as="date" />
                     <div className="dim">{k.created_by_name}</div>
                   </div>
                   <div className="al-actions">
                     {k.revoked_at ? (
-                      <span className="al-small dim">{day(k.revoked_at)}</span>
+                      <span className="al-small dim"><Time at={k.revoked_at} as="date" /></span>
                     ) : (
                       <button className="btn btn-sm btn-ghost btn-danger" onClick={() => setRevoking(k)}>
                         Revoke

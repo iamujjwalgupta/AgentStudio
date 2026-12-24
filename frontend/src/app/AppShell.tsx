@@ -7,6 +7,7 @@ import { SupportBanner } from "@/components/SupportBanner";
 import { NavIcon } from "./NavIcon";
 import { useCurrentUser } from "./RequireAuth";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+import { zoneText } from "@/lib/time";
 
 const initials = (name: string) =>
   name
@@ -99,6 +100,7 @@ export function AppShell() {
                 <Item to="/api-keys" icon="key" label="API keys" title="API keys — Let other applications call your agents" />
                 <Item to="/security" icon="security" label="Security" />
                 <Item to="/runtime" icon="runtime" label="Agent runtime" />
+                <Item to="/timezone" icon="clock" label="Time zone" />
                 <Item to="/notifications" icon="notifications" label="Notifications" />
                 {me.is_owner && (
                   <Item to="/identity" icon="identity" label="Company sign-in" />
@@ -135,6 +137,13 @@ export function AppShell() {
               </span>
             </span>
           </div>
+          {me.can_manage_members ? (
+            <Link className="rl-zone" to="/timezone" title="Change the workspace's time zone">
+              Times in {zoneText(me.timezone)}
+            </Link>
+          ) : (
+            <span className="rl-zone">Times in {zoneText(me.timezone)}</span>
+          )}
           <div className="rl-foot-actions">
             <TourLauncher />
             <Link className="sign-out rl-acct" to="/account">

@@ -11,6 +11,7 @@ import { CANCEL_CONFIRM } from "@/lib/runs";
 import { AlertIcon, ChatIcon, CheckIcon, CopyIcon, CrossIcon, DocIcon, ShieldIcon, SparkIcon, TrashIcon, WrenchIcon } from "@/components/builder/agent-ui";
 import type { SpecInput } from "@/lib/builder/types";
 import type { Deliverable } from "@/lib/deliverable";
+import { Time } from "@/components/Time";
 
 // The states in which a conversation waits for its last turn before taking another message.
 const BUSY = new Set(["running", "awaiting_approval", "awaiting_outcome_check"]);
@@ -64,15 +65,6 @@ export type ChatTurn = {
 export type Input = SpecInput & { exts: string[] };
 type ChatRow = { id: string; title: string; updated_at: string; last_status: string | null; turns: number };
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-function ago(iso: string) {
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
 function took(from: string, to?: string | null) {
   const s = Math.max(0, Math.round(((to ? new Date(to).getTime() : Date.now()) - new Date(from).getTime()) / 1000));
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
@@ -383,7 +375,7 @@ export default function AgentChat({
                     <span className="ch-list-title">{c.title}</span>
                     <span className="ch-list-meta">
                       {s && <i className={`ch-dot ${s.cls}`} />}
-                      {ago(c.updated_at)} · {c.turns} {c.turns === 1 ? "message" : "messages"}
+                      <Time at={c.updated_at} as="ago" /> · {c.turns} {c.turns === 1 ? "message" : "messages"}
                     </span>
                   </button>
                   <button className="ch-list-del" onClick={() => removeChat(c)} aria-label={`Delete ${c.title}`} title="Delete conversation">
@@ -696,7 +688,7 @@ function Turn({
           <div className="ch-agent-top">
             <b>{agentName}</b>
             <span className={`ch-state ${s.cls}`}><i className={`ch-dot ${s.cls}`} /> {s.label}</span>
-            <span className="ch-time">{clock(t.startedAt)}{t.endedAt || working ? ` · ${took(t.startedAt, t.endedAt)}` : ""}</span>
+            <span className="ch-time"><Time at={t.startedAt} as="clock" />{t.endedAt || working ? ` · ${took(t.startedAt, t.endedAt)}` : ""}</span>
           </div>
 
           {working && (

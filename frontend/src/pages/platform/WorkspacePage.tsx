@@ -10,9 +10,9 @@ import {
   type SupportRunRow,
 } from "@/api/platform";
 import { Dialog, Field, Notice, Problem, Skeleton } from "@/components/bits";
-import { formatWhen } from "@/lib/format";
+import { formatWhen, HERE } from "@/lib/time";
 import { SUPPORT_STATUS } from "@/pages/IdentityPage";
-import { HERE, typedUsd, usd } from "./format";
+import { typedUsd, usd } from "./format";
 import { Spend } from "./WorkspacesPage";
 
 type Asking = "suspend" | "reactivate" | "name" | "limit" | "owner" | "support";

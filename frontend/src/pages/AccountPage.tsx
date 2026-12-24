@@ -4,7 +4,7 @@ import { useEndSessions, useMySessions, type SignInSession } from "@/api/identit
 import { useLogout } from "@/api/queries";
 import { useCurrentUser } from "@/app/RequireAuth";
 import { Dialog, Notice, Problem, Skeleton } from "@/components/bits";
-import { formatWhen } from "@/lib/format";
+import { formatWhen } from "@/lib/time";
 
 /** "Chrome on Windows", as near as the browser's own description says. */
 export function deviceName(agent: string): string {

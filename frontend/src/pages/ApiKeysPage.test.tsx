@@ -55,13 +55,13 @@ test("each key says what it may run, when it was last used and by whom it was ma
   const erp = rowOf("ERP integration");
   expect(erp.textContent).toContain("as_live_AbCd…");
   expect(erp.textContent).toContain("All agents");
-  expect(erp.textContent).toContain("5 minutes ago12 runs");
+  expect(erp.textContent).toContain("5 min ago12 runs");
   expect(erp.textContent).toContain("Ann Lee");
   expect(rowOf("Bank feed").textContent).toContain("Invoice matcher");
   expect(rowOf("Bank feed").textContent).toContain("Never");
   expect(rowOf("Two agents").textContent).toContain("2 agents");
   expect(within(rowOf("Two agents")).getByText("2 agents").getAttribute("title")).toBe("Close checker, A removed agent");
-  expect(rowOf("Two agents").textContent).toContain("3 hours ago1 run");
+  expect(rowOf("Two agents").textContent).toContain("3 h ago1 run");
 
   const old = rowOf("Old script");
   expect(old.classList.contains("ak-revoked")).toBe(true);

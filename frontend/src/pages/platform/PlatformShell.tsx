@@ -5,6 +5,8 @@ import { enterPlatform, PLATFORM_KEY, PlatformContext, usePlatformMe, type Opene
 import { useMe } from "@/api/queries";
 import { NavIcon } from "@/app/NavIcon";
 import { Field, Problem } from "@/components/bits";
+import { TimeZoneProvider } from "@/components/Time";
+import { HERE, zoneText } from "@/lib/time";
 
 const PAGES = [
   { to: "/platform/workspaces", icon: "platform", label: "Workspaces" },
@@ -117,6 +119,7 @@ export function PlatformShell() {
                 <span>Platform administrator</span>
               </span>
             </div>
+            <span className="rl-zone">Times in your own zone, {zoneText(HERE)}</span>
             <div className="rl-foot-actions">
               {admin.data.hasWorkspace && (
                 <Link className="sign-out rl-acct" to="/">
@@ -130,7 +133,10 @@ export function PlatformShell() {
           </div>
         </aside>
         <main className="main">
-          <Outlet />
+          {/* These pages belong to no workspace, so their times are in the reader's own zone. */}
+          <TimeZoneProvider value={HERE}>
+            <Outlet />
+          </TimeZoneProvider>
         </main>
       </div>
     </PlatformContext.Provider>

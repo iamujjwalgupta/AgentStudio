@@ -84,7 +84,7 @@ test("each key shows its usage, its limits and where it is heading", async () =>
   expect(openai.textContent).toContain("No limit on this key");
 
   expect(screen.getByRole("group", { name: "This month" }).textContent).toContain("43Model calls");
-  expect(screen.getByText(/This month runs from 01 Dec to 31 Dec/)).toBeTruthy();
+  expect(screen.getByText(/This month runs from 1 Dec to 31 Dec/)).toBeTruthy();
 });
 
 test("links open agents and runs here, adding a key here; exports come from the new API", async () => {

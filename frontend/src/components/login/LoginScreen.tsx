@@ -1,3 +1,4 @@
+import { HERE } from "@/lib/time";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { startSso, useSignInOptions } from "@/api/identity";
 import AgentConstellation from "./AgentConstellation";
@@ -105,6 +106,8 @@ export default function LoginScreen({ invite: inviteToken, sso = null, ssoError 
           action: mode,
           ...form,
           invite: joining ? invite?.token : undefined,
+          // A workspace started here starts in its creator's time zone.
+          timezone: mode === "register" ? HERE : undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));

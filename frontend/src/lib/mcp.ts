@@ -1,4 +1,5 @@
 import type { McpEffect, McpServer, McpTool } from "@/api/client";
+import { formatDateTime } from "@/lib/time";
 
 /** What the Connections page works out about an MCP server's tools and a person's sign-in to it. */
 
@@ -24,12 +25,12 @@ export const SIGN_IN_RESULT: Record<string, { ok: boolean; text: string }> = {
   other: { ok: false, text: "The answer did not come from the service you were sent to, so it was not used." },
 };
 
-export function signInState(s: McpServer["signIn"]): { ok: boolean; title: string; note: string } {
+export function signInState(s: McpServer["signIn"], tz: string): { ok: boolean; title: string; note: string } {
   if (!s) return { ok: false, title: "Not signed in", note: "Agents you start cannot use this server until you sign in." };
   if (s.ended) return { ok: false, title: "Your sign-in has ended", note: "Sign in again to go on using this server." };
   if (s.wanted_scope)
     return { ok: true, title: "Signed in, with too little permission", note: `An agent needed more: ${s.wanted_scope}. Sign in again to allow it.` };
-  const until = s.expires_at && !s.renews ? `Until ${new Date(s.expires_at).toLocaleString()}` : "Renewed by itself";
+  const until = s.expires_at && !s.renews ? `Until ${formatDateTime(s.expires_at, tz)}` : "Renewed by itself";
   return { ok: true, title: "Signed in", note: s.scope ? `${until} · may use: ${s.scope}` : until };
 }
 

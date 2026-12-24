@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { usePlatformChange, usePlatformGet, type PlatformAdmins } from "@/api/platform";
 import { Dialog, Field, Notice, Problem, Skeleton } from "@/components/bits";
-import { formatWhen } from "@/lib/format";
-import { HERE } from "./format";
+import { formatWhen, HERE } from "@/lib/time";
 
 /** Who runs the platform. A role of its own: no workspace gives it, and it opens no workspace. */
 export function AdminsPage() {

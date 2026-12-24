@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, type AgentListPage, type IncomingShare } from "@/api/client";
 import { useDecideShare, useShareAgent, useShares, useWithdrawShare } from "@/api/queries";
 import { AlertIcon, CheckIcon, CrossIcon, ShareIcon } from "@/components/icons";
+import { Time } from "@/components/Time";
 
 /**
  * Shares: agents sent to you from other workspaces (cards to accept or decline,
@@ -18,17 +19,6 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   declined: { label: "Declined", cls: "grey" },
   revoked: { label: "Withdrawn", cls: "grey" },
 };
-
-const day = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
-
-function ago(iso: string) {
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`;
-  return day(iso);
-}
 
 const initials = (n: string) =>
   n
@@ -187,7 +177,7 @@ export function SharesPage() {
                           <b>{s.from_user_name}</b> sent you an agent
                         </span>
                         <span>
-                          {s.from_org_name} · {ago(s.created_at)}
+                          {s.from_org_name} · <Time at={s.created_at} as="ago" />
                         </span>
                       </span>
                     </div>
@@ -277,7 +267,7 @@ export function SharesPage() {
                         {s.status === "revoked" ? "Withdrawn by sender" : STATUS[s.status]?.label}
                       </span>
                     </div>
-                    <div className="al-small">{day(s.decided_at)}</div>
+                    <div className="al-small"><Time at={s.decided_at} as="date" /></div>
                     <div className="al-actions">
                       {s.status === "accepted" && s.accepted_agent_id && (
                         <Link to={`/agents/${s.accepted_agent_id}`} className="btn sm al-run">
@@ -334,10 +324,10 @@ export function SharesPage() {
                   </span>
                 </span>
               </div>
-              <div className="al-small">{ago(s.created_at)}</div>
+              <div className="al-small"><Time at={s.created_at} as="ago" /></div>
               <div>
                 <span className={`pill ${STATUS[s.status]?.cls}`}>{STATUS[s.status]?.label}</span>
-                {s.decided_at && s.status !== "pending" && <div className="al-small dim">{day(s.decided_at)}</div>}
+                {s.decided_at && s.status !== "pending" && <div className="al-small dim"><Time at={s.decided_at} as="date" /></div>}
               </div>
               <div className="al-actions">
                 {s.status === "pending" && (

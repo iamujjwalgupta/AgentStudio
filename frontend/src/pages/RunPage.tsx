@@ -28,6 +28,7 @@ import SkillFromCorrectionModal, { type CorrectionModalContext } from "@/compone
 import { SkillMarkdown } from "@/components/SkillMarkdown";
 import { normalizeDeliverable } from "@/lib/deliverable";
 import { CANCEL_CONFIRM, duration, money, statusOf, tokensText, TRIGGER, triggerKind } from "@/lib/runs";
+import { Time, ZoneName } from "@/components/Time";
 
 /**
  * One run: what it was asked, each step as it happens, the actions it holds for a
@@ -40,18 +41,6 @@ import { CANCEL_CONFIRM, duration, money, statusOf, tokensText, TRIGGER, trigger
 const OPEN = new Set(["running", "awaiting_approval", "awaiting_outcome_check"]);
 
 const RISK: Record<string, string> = { high: "High risk", medium: "Medium risk", low: "Low risk" };
-const when = (iso?: string | null) =>
-  iso
-    ? new Date(iso).toLocaleString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
-    : "—";
-
 function StepIcon({ s }: { s: RunStep }) {
   if (s.status === "error") return <AlertIcon size={13} />;
   if (s.kind === "model") return <SparkIcon size={13} />;
@@ -259,7 +248,7 @@ export function RunPage() {
               {kind === "manual" && run.started_by_name ? ` · started by ${run.started_by_name}` : ""}
             </span>
             <span>·</span>
-            <span>{when(run.started_at)}</span>
+            <span><Time at={run.started_at} as="exact" /></span>
             {running ? (
               <>
                 <span>·</span>
@@ -673,9 +662,11 @@ export function RunPage() {
               <dt>Status</dt>
               <dd>{s.label}</dd>
               <dt>Started</dt>
-              <dd>{when(run.started_at)}</dd>
+              <dd><Time at={run.started_at} as="exact" /></dd>
               <dt>Finished</dt>
-              <dd>{run.ended_at ? when(run.ended_at) : "—"}</dd>
+              <dd><Time at={run.ended_at} as="exact" /></dd>
+              <dt>Time zone</dt>
+              <dd><ZoneName at={run.started_at} /></dd>
               <dt>Version</dt>
               <dd>{run.version ? `v${run.version}` : "Draft"}</dd>
               <dt>Runtime</dt>
@@ -716,7 +707,7 @@ export function RunPage() {
                       <b>{isOutcomeCheck(d) ? checkTitle(d) : approvalTitle(d)}</b>
                       <span>
                         {d.decided_by_name ? `by ${d.decided_by_name}` : ""}
-                        {d.decided_at ? ` · ${when(d.decided_at)}` : ""}
+                        {d.decided_at ? <> · <Time at={d.decided_at} as="exact" /></> : ""}
                       </span>
                       {d.comment && <em>“{d.comment}”</em>}
                     </div>

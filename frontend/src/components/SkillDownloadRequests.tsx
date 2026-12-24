@@ -2,15 +2,13 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { SkillDownloadRequest } from "@/api/client";
 import { useDecideSkillDownload, useSkillDownloads } from "@/api/queries";
+import { Time } from "@/components/Time";
 
 /**
  * The owner's and admins' queue of skill download requests, on the Approvals page.
  * Approving allows one download of the skill as it is now, within seven days. The
  * Next.js app's SkillDownloadRequests.
  */
-
-const when = (v: string | null) =>
-  v ? new Date(v).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
 const STATUS: Record<SkillDownloadRequest["status"], { label: string; cls: string }> = {
   pending: { label: "Waiting", cls: "amber" },
@@ -72,7 +70,7 @@ export function SkillDownloadRequests() {
                 <div className="grow">
                   <b>{r.skill_label}</b>
                   <span>
-                    Requested by {r.requested_by_name} · {when(r.created_at)}
+                    Requested by {r.requested_by_name} · <Time at={r.created_at} />
                     {r.skill_status === "retired" && " · the skill is retired"}
                   </span>
                 </div>
@@ -137,8 +135,8 @@ export function SkillDownloadRequests() {
                 <div className="al-small">
                   {r.decided_by_name ?? "—"}
                   <div className="dim">
-                    {when(r.decided_at)}
-                    {r.downloaded_at ? ` · downloaded ${when(r.downloaded_at)}` : ""}
+                    <Time at={r.decided_at} />
+                    {r.downloaded_at ? <> · downloaded <Time at={r.downloaded_at} /></> : ""}
                   </div>
                 </div>
                 <div className="al-small apx-note-cell" title={`${r.reason}${r.decision_note ? ` — ${r.decision_note}` : ""}`}>

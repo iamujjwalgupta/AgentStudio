@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { ANN, fakeApi, renderApp } from "@/test/renderApp";
 
@@ -46,12 +47,16 @@ test("an admin starts a new workspace and lands in it", async () => {
   renderApp("/");
   const menu = await openMenu();
   fireEvent.click(within(menu).getByRole("menuitem", { name: /New workspace/ }));
+  // In the time zone of whoever starts it, which it says.
+  expect(screen.getByText(/It starts in your time zone \(UTC-0[45]:00\)/)).toBeTruthy();
   const create = screen.getByRole("button", { name: "Create" }) as HTMLButtonElement;
   expect(create.disabled).toBe(true); // nothing typed yet
   fireEvent.change(screen.getByLabelText("New workspace name"), { target: { value: "New Venture" } });
   fireEvent.click(create);
   await waitFor(() => expect(within(card()).getByText("New Venture")).toBeTruthy());
   expect(within(card()).getByText("Owner · 3 workspaces")).toBeTruthy();
+  const sent = vi.mocked(fetch).mock.calls.find(([, init]) => String(init?.body).includes("New Venture"))!;
+  expect(JSON.parse(String(sent[1]!.body))).toEqual({ action: "create", name: "New Venture", timezone: "America/New_York" });
   expect(calls).toContain("POST /api/workspace");
 });
 

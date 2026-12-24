@@ -67,7 +67,7 @@ test("signing up starts a workspace", async () => {
   fireEvent.click(screen.getByRole("button", { name: /^Sign up$/ }));
   await waitFor(() => expect(app.location()).toBe("/agents"));
   expect(api.posted).toEqual([
-    { action: "register", email: "solo@example.test", password: "long-enough-1", name: "Solo", org: "Solo Co" },
+    { action: "register", email: "solo@example.test", password: "long-enough-1", name: "Solo", org: "Solo Co", timezone: "America/New_York" },
   ]);
 });
 

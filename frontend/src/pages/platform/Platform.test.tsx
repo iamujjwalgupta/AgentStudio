@@ -303,3 +303,28 @@ test("health is counts across the platform, and says which background work is of
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   await waitFor(() => expect(now.textContent).toContain("Runs that stopped responding2"));
 });
+
+test("a workspace is made in the administrator's time zone, or another they choose", async () => {
+  const made: unknown[] = [];
+  platformApi({
+    extra: {
+      "GET /api/platform/timezones": () => ({ body: { zones: ["UTC", "America/New_York", "Asia/Kolkata"], mine: "America/New_York" } }),
+      "POST /api/platform/workspaces": (init) => {
+        made.push(JSON.parse(String(init?.body)));
+        return { body: { id: "w-1", link: null } };
+      },
+    },
+  });
+  renderApp("/platform/workspaces");
+  await unlock();
+  // No workspace's zone here: the reader's own, and it says so.
+  expect(await screen.findByText(/^Times in your own zone, America\/New York/)).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "+ Create workspace" }));
+  fireEvent.change(screen.getByLabelText("Workspace name"), { target: { value: "Tax desk" } });
+  fireEvent.change(screen.getByLabelText(/^Owner's email/), { target: { value: "bo@acme.test" } });
+  const zone = screen.getByLabelText(/^Time zone/) as HTMLSelectElement;
+  await waitFor(() => expect(zone.value).toBe("America/New_York"));
+  fireEvent.change(zone, { target: { value: "Asia/Kolkata" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+  await waitFor(() => expect(made).toEqual([{ name: "Tax desk", ownerEmail: "bo@acme.test", timezone: "Asia/Kolkata" }]));
+});

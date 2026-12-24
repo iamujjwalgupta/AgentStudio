@@ -30,6 +30,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
     </>
   ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  ),
   collapse: <polyline points="15 18 9 12 15 6" />,
   notifications: (
     <>

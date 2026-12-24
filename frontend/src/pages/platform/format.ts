@@ -1,6 +1,3 @@
-/** Times on the platform's pages are in the reader's own time zone: they belong to no workspace. */
-export const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-
 export const usd = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
 

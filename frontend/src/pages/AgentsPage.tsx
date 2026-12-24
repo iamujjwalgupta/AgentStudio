@@ -24,7 +24,7 @@ import { Pagination } from "@/components/Pagination";
 import { canDeleteAgent, deleteDeniedReason } from "@/lib/agentPerms";
 import { cap, RUN_STATE, statusOf } from "@/lib/agents";
 import { DomainTags, pc } from "@/lib/domain";
-import { formatWhen } from "@/lib/format";
+import { formatWhen } from "@/lib/time";
 
 /**
  * The Agents list: the summary bar, search and filters, list / grid / by-cycle views

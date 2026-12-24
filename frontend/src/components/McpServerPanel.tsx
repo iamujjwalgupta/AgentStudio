@@ -3,6 +3,7 @@ import type { Connection, McpEffect, McpServer, McpTool } from "@/api/client";
 import { useFindMcpTools, useMcpServer, useMcpSignIn, useMcpSignOut, useRateMcpTool } from "@/api/queries";
 import { AlertIcon, CheckIcon, SearchIcon } from "@/components/icons";
 import { changesOf, EFFECTS, effectLabel, inputsOf, signInState, STATUS_LABEL } from "@/lib/mcp";
+import { Time, useTimeZone } from "@/components/Time";
 
 /**
  * An MCP server on the Connections page: your own sign-in to it, and the tools it offers. A tool
@@ -49,7 +50,7 @@ export function McpServerPanel({
 function SignIn({ conn, server, result }: { conn: Connection; server: McpServer; result: { ok: boolean; text: string } | null }) {
   const start = useMcpSignIn(conn.id);
   const end = useMcpSignOut(conn.id);
-  const state = signInState(server.signIn);
+  const state = signInState(server.signIn, useTimeZone());
   const busy = start.isPending || start.isSuccess || end.isPending;
   const error = start.error ?? end.error;
   return (
@@ -218,7 +219,7 @@ function Tool({ conn, tool: t, canRate }: { conn: Connection; tool: McpTool; can
           {t.ratedAt && (
             <p className="sub-line" style={{ margin: 0 }}>
               {t.status === "blocked" ? "Blocked" : t.status === "changed" ? "Last approved" : "Approved"} by {t.ratedBy ?? "someone who has left"},{" "}
-              {new Date(t.ratedAt).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })}
+              <Time at={t.ratedAt} as="date" />
             </p>
           )}
           {canRate && (

@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { auditQuery, type AuditEvent, type AuditFilters } from "@/api/client";
 import { useAuditHistory, useAuditTrail } from "@/api/queries";
@@ -19,6 +19,7 @@ import {
   TrashIcon,
   WrenchIcon,
 } from "@/components/icons";
+import { dayKey, formatTime, zoneText } from "@/lib/time";
 
 /**
  * The audit trail: who did what, and when, grouped by day, with back-to-back saves
@@ -215,36 +216,27 @@ export function AuditPage() {
     set({ ...DEFAULTS, days: filters.days });
   };
 
-  const dayKey = useMemo(() => {
-    const f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
-    return (iso: string) => f.format(new Date(iso));
-  }, [tz]);
-  const timeOf = useMemo(() => {
-    const f = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
-    return (iso: string) => f.format(new Date(iso));
-  }, [tz]);
-  const dayTitle = useMemo(() => {
-    const f = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    return (key: string, iso: string) => {
-      const today = dayKey(new Date().toISOString());
-      const yesterday = dayKey(new Date(Date.now() - 864e5).toISOString());
-      const label = f.format(new Date(iso));
-      return key === today ? `Today · ${label}` : key === yesterday ? `Yesterday · ${label}` : label;
-    };
-  }, [tz, dayKey]);
+  const dayOf = useCallback((iso: string) => dayKey(iso, tz), [tz]);
+  const timeOf = (iso: string) => formatTime(iso, tz, "clock");
+  const dayTitle = (key: string, iso: string) => {
+    const today = dayKey(new Date(), tz);
+    const yesterday = new Date(Date.parse(today) - 864e5).toISOString().slice(0, 10);
+    const label = formatTime(iso, tz, "longDate");
+    return key === today ? `Today · ${label}` : key === yesterday ? `Yesterday · ${label}` : label;
+  };
 
   const days = useMemo(() => {
     const groups: { key: string; iso: string; rows: Row[]; count: number; list: AuditEvent[] }[] = [];
     for (const e of events) {
-      const k = dayKey(e.at);
+      const k = dayOf(e.at);
       let g = groups[groups.length - 1];
       if (!g || g.key !== k) groups.push((g = { key: k, iso: e.at, rows: [], count: 0, list: [] }));
       g.count++;
       g.list.push(e);
     }
-    for (const g of groups) g.rows = fold(g.list, dayKey);
+    for (const g of groups) g.rows = fold(g.list, dayOf);
     return groups;
-  }, [events, dayKey]);
+  }, [events, dayOf]);
 
   const periodLabel = PERIODS.find((p) => p.v === filters.days)?.label.toLowerCase() ?? "";
 
@@ -397,7 +389,7 @@ export function AuditPage() {
           ))}
           <div className="au-foot">
             <span className="dim">
-              Showing {events.length.toLocaleString("en-US")} {events.length === 1 ? "event" : "events"} · times in {tz}
+              Showing {events.length.toLocaleString("en-US")} {events.length === 1 ? "event" : "events"} · times in {zoneText(tz)}
             </span>
             {trail.hasNextPage && (
               <button className="btn btn-sm" onClick={() => trail.fetchNextPage()} disabled={trail.isFetchingNextPage}>
@@ -505,7 +497,7 @@ function EventDrawer({
       : historyQuery.data
         ? historyQuery.data.events.filter((x) => !row.events.some((r) => r.id === x.id))
         : null;
-  const historyRows = useMemo(() => (history ? fold(history, (iso) => iso.slice(0, 10)).slice(0, 10) : null), [history]);
+  const historyRows = useMemo(() => (history ? fold(history, (iso) => dayKey(iso, tz)).slice(0, 10) : null), [history, tz]);
   const [copied, setCopied] = useState("");
   const [allTimes, setAllTimes] = useState(false);
 
@@ -515,11 +507,6 @@ function EventDrawer({
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  const full = new Intl.DateTimeFormat("en-GB", {
-    timeZone: tz, weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
-  });
-  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  const short = new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const fields = Object.entries(e.detail || {}).filter(
     ([k, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length) && k !== "name" && k !== "label",
   );
@@ -565,7 +552,7 @@ function EventDrawer({
           <dl className="au-kv">
             <dt>When</dt>
             <dd>
-              {full.format(new Date(e.at))} <span className="dim">({tz})</span>
+              {formatTime(e.at, tz, "exact")} <span className="dim">({zoneText(tz, new Date(e.at))})</span>
               <div className="dim mono au-utc">{e.at.replace("T", " ").replace(/\.\d+Z$/, " UTC")}</div>
             </dd>
             <dt>Who</dt>
@@ -605,7 +592,7 @@ function EventDrawer({
               <ul className="au-times-list">
                 {(allTimes ? row.events : row.events.slice(0, 12)).map((x) => (
                   <li key={x.id} title={actionText(x.action)}>
-                    <span className="mono">{clock.format(new Date(x.at))}</span>
+                    <span className="mono">{formatTime(x.at, tz, "seconds")}</span>
                     {x.action !== "Saved draft" && (
                       <em>{x.action === "Updated Multi-Agent Swarm Configuration" ? "Team setup" : actionText(x.action)}</em>
                     )}
@@ -659,7 +646,7 @@ function EventDrawer({
                       {h.events.length > 1 && <span className="au-times">×{h.events.length}</span>}
                     </b>
                     <span>
-                      {h.first.actor_name} · {short.format(new Date(h.first.at))}
+                      {h.first.actor_name} · {formatTime(h.first.at, tz, "short")}
                     </span>
                   </li>
                 ))}

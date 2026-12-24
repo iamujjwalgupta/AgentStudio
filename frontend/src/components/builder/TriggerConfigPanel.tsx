@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { normaliseInputs, type AgentSpec } from "@/lib/builder/types";
 import { parseSchedule, planFrom, unattendedNotes, type Schedule } from "@/lib/builder/schedule";
-import { formatWhen } from "@/lib/builder/format";
+import { formatWhen } from "@/lib/time";
 import { AlertIcon, CheckIcon, ClockIcon, CopyIcon, FormIcon, PlugIcon, RunIcon } from "./agent-ui";
 
 /**

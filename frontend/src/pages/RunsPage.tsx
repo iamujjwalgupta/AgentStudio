@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { RunListParams } from "@/api/client";
 import { useRunList } from "@/api/queries";
 import { Pagination } from "@/components/Pagination";
-import { ago, duration, money, statusOf, tokensText, TRIGGER } from "@/lib/runs";
+import { duration, money, statusOf, tokensText, TRIGGER } from "@/lib/runs";
+import { Time, ZoneNote } from "@/components/Time";
 
 /**
  * Runs: every time an agent ran, filterable, with status, duration and cost. The
@@ -174,7 +175,7 @@ export function RunsPage() {
           </select>
         </div>
         <div className="al-toolbar-row">
-          <span />
+          <ZoneNote />
           <span className="al-count" aria-live="polite">
             {total} {total === 1 ? "run" : "runs"}
             {totalPages > 1 && <span className="dim"> · page {page} of {totalPages}</span>}
@@ -262,10 +263,10 @@ export function RunsPage() {
                     </Link>
                   )}
                 </div>
-                <div className="al-small" title={new Date(r.started_at).toLocaleString()}>
-                  {ago(r.started_at)}
+                <div className="al-small">
+                  <Time at={r.started_at} as="ago" />
                   <div className="dim">
-                    {new Date(r.started_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                    <Time at={r.started_at} />
                   </div>
                 </div>
                 <div className="al-small">

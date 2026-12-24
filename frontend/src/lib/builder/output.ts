@@ -10,6 +10,8 @@
  * and marks it `inferred`, so the builder can show how it was read.
  */
 
+import { formatDate } from "@/lib/time";
+
 export const OUTPUT_TYPES = ["answer", "docx", "pdf", "xlsx", "pptx", "dashboard", "csv", "md", "json"] as const;
 export type OutputType = (typeof OUTPUT_TYPES)[number];
 export const OFFICE: OutputType[] = ["docx", "pdf", "xlsx", "pptx"];
@@ -122,12 +124,8 @@ export function declaredExt(c: Pick<Contract, "type"> | null | undefined): strin
 }
 
 /** "AP Duplicate Invoice Check - 07 Oct 2026.docx", as app/deliverables/build.py names it. */
-export function builtName(agent: string, ext: string, now = new Date()): string {
-  const day = new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(now);
+export function builtName(agent: string, ext: string, tz: string, now = new Date()): string {
+  const day = formatDate(now, tz);
   const base =
     agent
       .replace(/[^\w.\- ]+/g, " ")
@@ -137,14 +135,14 @@ export function builtName(agent: string, ext: string, now = new Date()): string 
 }
 
 /** What every run will hand back, in order: the main deliverable, the extra files, the summary card. */
-export function handBack(c: Contract, agent: string, now = new Date()): { tag: string; ext: string; name: string; main: boolean }[] {
+export function handBack(c: Contract, agent: string, tz: string, now = new Date()): { tag: string; ext: string; name: string; main: boolean }[] {
   const out: { tag: string; ext: string; name: string; main: boolean }[] = [];
   const info = TYPE_INFO[c.type];
   if (OFFICE.includes(c.type))
     out.push({
       tag: info.tag,
       ext: c.type,
-      name: builtName(agent, c.type, now),
+      name: builtName(agent, c.type, tz, now),
       main: true,
     });
   else if (c.type === "md")
@@ -174,7 +172,7 @@ export function handBack(c: Contract, agent: string, now = new Date()): { tag: s
     out.push({
       tag: "XLSX",
       ext: "xlsx",
-      name: builtName(agent, "xlsx", now),
+      name: builtName(agent, "xlsx", tz, now),
       main: false,
     });
   out.push({

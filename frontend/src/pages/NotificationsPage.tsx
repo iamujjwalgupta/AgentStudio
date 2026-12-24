@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useNotifications, useSetNotification, type NotifyChannel, type NotifyEvent } from "@/api/notifications";
 import { useCurrentUser } from "@/app/RequireAuth";
 import { Notice, Problem, Skeleton } from "@/components/bits";
-import { ago } from "@/lib/runs";
+import { Time } from "@/components/Time";
 
 /**
  * Notifications: which messages the workspace sends, by its own email and Slack connections, and
@@ -121,7 +121,7 @@ export function NotificationsPage() {
                             {d.recipient && ` to ${d.recipient}`}
                             {d.status !== "sent" && d.detail && `. ${d.detail}`}
                           </span>
-                          <time dateTime={d.at}>{ago(d.at)}</time>
+                          <Time at={d.at} as="ago" />
                         </li>
                       ))}
                     </ul>

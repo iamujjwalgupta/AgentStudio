@@ -15,8 +15,9 @@ import { useCurrentUser } from "@/app/RequireAuth";
 import { KindIcon } from "@/components/ConnectorIcons";
 import { AlertIcon, CheckIcon, ClockIcon, CrossIcon, GridIcon, ListIcon, PencilIcon, SearchIcon, TrashIcon } from "@/components/icons";
 import { McpServerPanel } from "@/components/McpServerPanel";
-import { HEALTH_LABEL, type Health, ago, asked, healthOf, problemOf, whereOf } from "@/lib/connections";
+import { HEALTH_LABEL, type Health, asked, healthOf, problemOf, whereOf } from "@/lib/connections";
 import { hasTools, SIGN_IN_RESULT } from "@/lib/mcp";
+import { Time } from "@/components/Time";
 
 /**
  * Connections: the systems agents reach through their actions, and the model keys
@@ -173,7 +174,7 @@ export function ConnectionsPage() {
               "Testing…"
             ) : lt ? (
               <>
-                <ClockIcon size={11} /> {lt.ok ? "Worked" : "Failed"} {ago(lt.at)}
+                <ClockIcon size={11} /> {lt.ok ? "Worked" : "Failed"} <Time at={lt.at} as="ago" />
               </>
             ) : (
               "Never tested"
@@ -346,11 +347,11 @@ export function ConnectionsPage() {
                 </span>
                 <span>{t?.group === "model" ? "—" : c.used_by.length}</span>
                 <span className={lt ? (lt.ok ? "cx-ok" : "cx-bad") : "dim"}>
-                  {lt ? `${lt.ok ? "Worked" : "Failed"} ${ago(lt.at)}` : "Never"}
+                  {lt ? <>{lt.ok ? "Worked" : "Failed"} <Time at={lt.at} as="ago" /></> : "Never"}
                 </span>
                 <span className="dim">
                   {c.created_by_name ? `${c.created_by_name} · ` : ""}
-                  {ago(c.created_at)}
+                  <Time at={c.created_at} as="ago" />
                 </span>
               </button>
             );
@@ -610,7 +611,7 @@ function ConnectionDrawer({
                 {h === "attention"
                   ? problemOf(conn, t)
                   : lt
-                    ? `${lt.ok ? "Worked" : "Failed"} ${ago(lt.at)}${lt.by ? ` · tested by ${lt.by}` : ""}${lt.detail ? ` · ${lt.detail}` : ""}`
+                    ? <>{lt.ok ? "Worked" : "Failed"} <Time at={lt.at} as="ago" />{lt.by ? ` · tested by ${lt.by}` : ""}{lt.detail ? ` · ${lt.detail}` : ""}</>
                     : "Not tested yet."}
               </span>
             </div>
@@ -646,7 +647,7 @@ function ConnectionDrawer({
                 <dt>Added</dt>
                 <dd>
                   {conn.created_by_name ? `${conn.created_by_name}, ` : ""}
-                  {new Date(conn.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })}
+                  <Time at={conn.created_at} as="date" />
                 </dd>
               </div>
             </dl>
@@ -715,7 +716,7 @@ function ConnectionDrawer({
                         .replace(/^Tested failed$/, "Tested · failed")}
                     </b>
                     <span>
-                      {a.actor_name} · {ago(a.at)}
+                      {a.actor_name} · <Time at={a.at} as="ago" />
                     </span>
                   </li>
                 ))}

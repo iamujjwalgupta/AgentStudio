@@ -5,7 +5,7 @@ import type { AgentRow, AlertNumber, AlertRules, Operations } from "@/api/operat
 import { Dialog, Field, Notice, Problem, Skeleton, Toggle } from "@/components/bits";
 import { AttentionList, DailyRuns, Period, PERIOD_NAME, percent, Reasons, Tiles, took } from "@/components/health";
 import { fmtUsd } from "./UsagePage";
-import { ago } from "@/lib/runs";
+import { Time } from "@/components/Time";
 
 /** Operations: what needs attention now, and how every agent in the workspace is doing. */
 export function OperationsPage() {
@@ -125,7 +125,7 @@ function Agents({ rows, days }: { rows: AgentRow[]; days: number }) {
                   <td className="num">{a.failed}</td>
                   <td className="num">{took(a.seconds)}</td>
                   <td className="num">{fmtUsd(a.costUsd)}</td>
-                  <td className="num">{a.lastRunAt ? ago(a.lastRunAt) : "—"}</td>
+                  <td className="num"><Time at={a.lastRunAt} as="ago" /></td>
                 </tr>
               ))}
             </tbody>

@@ -7,7 +7,7 @@ import {
 import { PROVIDERS, providerOf, suggestedModels, type EngineInfo, type ProviderId } from "@/lib/builder/providers";
 import { KindIcon } from "@/components/ConnectorIcons";
 import { kindLabel } from "@/lib/builder/connectionTypes";
-import { formatDate, formatDateTime, formatWhen } from "@/lib/builder/format";
+import { formatDate, formatDateTime, formatWhen } from "@/lib/time";
 import VersionDiff from "./VersionDiff";
 import { DeliverablePicker } from "./DeliverablePicker";
 import { diffSpecs, type Change } from "@/lib/builder/specDiff";

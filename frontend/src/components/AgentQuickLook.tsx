@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { useAgentSummary } from "@/api/queries";
 import { ChatIcon, RunIcon } from "@/components/icons";
 import { cap, RUN_STATE, statusOf } from "@/lib/agents";
-import { formatWhen } from "@/lib/format";
+import { formatWhen } from "@/lib/time";
 
 /**
  * A side panel with what an agent does and how it has been running, without

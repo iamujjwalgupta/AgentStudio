@@ -4,7 +4,8 @@ import type { Attention, Figures, Health, HealthDay } from "@/api/operations";
 import { PERIODS } from "@/api/operations";
 import { fmtUsd } from "@/pages/UsagePage";
 import { AlertIcon, CheckIcon } from "./icons";
-import { ago } from "@/lib/runs";
+import { formatCalendarDay } from "@/lib/time";
+import { Time } from "./Time";
 
 // The parts the Operations page and an agent's Health tab share.
 
@@ -99,10 +100,7 @@ const PARTS = [
   { key: "other", name: "Stopped or still open" },
 ] as const;
 
-const dayName = (iso: string, long = false) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", ...(long ? { weekday: "short" } : {}) }).format(
-    new Date(`${iso}T00:00:00Z`),
-  );
+const dayName = (day: string, long = false) => formatCalendarDay(day, long ? "weekday" : "day");
 
 /** A round number at or above `n`, for the top of the scale. */
 export function roundUp(n: number) {
@@ -240,7 +238,7 @@ export function AttentionList({ items, canManage, busy, onKnown, oneAgent }: {
           )}
         </b>
         <span>
-          {a.detail} <span className="dim">Since {ago(a.since)}.</span>
+          {a.detail} <span className="dim">Since <Time at={a.since} as="ago" />.</span>
           {a.known && <span className="dim"> {a.known.by || "Someone"} knows about it.</span>}
         </span>
       </span>
@@ -307,7 +305,7 @@ export function Reasons({ health }: { health: Health }) {
                   {f.reason}
                 </Link>
                 <span>
-                  {f.runs} {f.runs === 1 ? "run" : "runs"} · {ago(f.lastAt)}
+                  {f.runs} {f.runs === 1 ? "run" : "runs"} · <Time at={f.lastAt} as="ago" />
                 </span>
               </li>
             ))}

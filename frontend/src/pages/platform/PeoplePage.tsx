@@ -2,8 +2,7 @@ import { useState } from "react";
 import { usePlatform, usePlatformChange, usePlatformGet, type PlatformPerson } from "@/api/platform";
 import { Dialog, Notice, Problem, Skeleton } from "@/components/bits";
 import { Pagination } from "@/components/Pagination";
-import { formatWhen } from "@/lib/format";
-import { HERE } from "./format";
+import { formatWhen, HERE } from "@/lib/time";
 
 type People = { people: PlatformPerson[]; total: number; page: number; pageSize: number };
 type Action = "disable" | "enable" | "sign-out";

@@ -6,6 +6,10 @@ import { defineConfig } from "vitest/config";
 // it, so the browser sees one origin, exactly as it will in production.
 const apiTarget = process.env.API_URL ?? "http://127.0.0.1:8010";
 
+// Tests run as if the reader sits in New York, whatever machine they run on. Their workspace is
+// in Kolkata (src/test/renderApp.tsx), so a time shown in the browser's own zone is caught.
+if (process.env.VITEST) process.env.TZ = "America/New_York";
+
 export default defineConfig({
   plugins: [react()],
   resolve: {

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useAgentRuntimes, useMoveAgents, type AgentRuntime, type MoveResult, type RuntimeId } from "@/api/runtimes";
 import { useCurrentUser } from "@/app/RequireAuth";
 import { Notice, Problem, Skeleton } from "@/components/bits";
-import { ago } from "@/lib/runs";
+import { Time } from "@/components/Time";
 
 /**
  * Agent runtime: which runtime each agent runs on, moving them to ADK, and moving them back to
@@ -30,7 +30,7 @@ function Tested({ a }: { a: AgentRuntime }) {
       <span className={`rt-state${all ? "" : " bad"}`}>
         {all ? `Passed ${count(a.tested.cases, "case")}` : `${a.tested.cases - a.tested.passed} of ${count(a.tested.cases, "case")} failed`}
       </span>{" "}
-      {ago(a.tested.ended_at)}
+      <Time at={a.tested.ended_at} as="ago" />
     </Link>
   );
 }

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation, useOutletContext } from "react-router-dom";
 import type { Me } from "@/api/client";
 import { useMe } from "@/api/queries";
+import { TimeZoneProvider } from "@/components/Time";
 import { BlockedScreen, blockedBy } from "./BlockedScreen";
 
 /** Renders the signed-in part of the app, or sends the visitor to sign in first. */
@@ -33,7 +34,11 @@ export function RequireAuth() {
   if (!me.data) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
-  return <Outlet context={me.data} />;
+  return (
+    <TimeZoneProvider value={me.data.timezone}>
+      <Outlet context={me.data} />
+    </TimeZoneProvider>
+  );
 }
 
 /** The signed-in person, for any page inside RequireAuth. */

@@ -10,6 +10,8 @@ import { OutsideTextWarning } from "@/components/OutsideTextWarning";
 import { Pagination } from "@/components/Pagination";
 import SkillFromCorrectionModal, { type CorrectionModalContext } from "@/components/SkillFromCorrectionModal";
 import { SkillDownloadRequests } from "@/components/SkillDownloadRequests";
+import { Time, ZoneNote } from "@/components/Time";
+import { elapsed } from "@/lib/time";
 
 /**
  * Approvals: actions agents have paused on until a person decides, what each would
@@ -26,17 +28,6 @@ const RISK: Record<string, { label: string; cls: string }> = {
   medium: { label: "Medium risk", cls: "medium" },
   low: { label: "Low risk", cls: "low" },
 };
-
-function ago(iso: string) {
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h`;
-  return `${Math.floor(s / 86400)} d`;
-}
-
-const when = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
 type Tab = "pending" | "decided" | "downloads";
 type Notice = { text: string; href?: string; link?: string };
@@ -138,7 +129,7 @@ export function ApprovalsPage() {
     ...(checks.length
       ? [{ key: "pending" as Tab, label: "Need a check", value: checks.length, tone: "warn", hint: "a run stopped mid-action" }]
       : []),
-    { key: "pending", label: "Waiting longest", value: oldest ? ago(oldest.created_at) : "—" },
+    { key: "pending", label: "Waiting longest", value: oldest ? elapsed(oldest.created_at) : "—" },
     { key: "decided", label: "Decided in the last 7 days", value: decidedWeek.length },
     { key: "decided", label: "Rejected in the last 7 days", value: decidedWeek.filter((a) => a.status === "rejected").length },
     ...(me.can_publish
@@ -156,7 +147,7 @@ export function ApprovalsPage() {
           <h1>Approvals</h1>
           <p className="sub" style={{ maxWidth: 820 }}>
             Actions agents have paused on until a person decides. You see exactly what would be sent or changed; approve to
-            let it happen, or reject to have the agent carry on without it.
+            let it happen, or reject to have the agent carry on without it. <ZoneNote />.
           </p>
         </div>
       </header>
@@ -244,7 +235,7 @@ export function ApprovalsPage() {
                     </span>
                     {isOutcomeCheck(a) && <span className="apx-kind">Check</span>}
                     <span className="apx-age">
-                      <ClockIcon size={11} /> {ago(a.created_at)}
+                      <ClockIcon size={11} /> <Time at={a.created_at} as="elapsed" />
                     </span>
                     {!a.canDecide && (
                       <span className="apx-cant" title={a.blocked ?? ""}>
@@ -274,7 +265,7 @@ export function ApprovalsPage() {
                         </>
                       )}
                       <span>·</span>
-                      <span>waiting {ago(current.created_at)}</span>
+                      <span>waiting <Time at={current.created_at} as="elapsed" /></span>
                     </>
                   }
                   onAnswered={(text) => {
@@ -291,7 +282,7 @@ export function ApprovalsPage() {
                     <div className="apx-kicker">
                       <span className={`apx-risk ${current.tool_risk}`}>{RISK[current.tool_risk]?.label}</span>
                       <span>
-                        waiting {ago(current.created_at)} · since {when(current.created_at)}
+                        waiting <Time at={current.created_at} as="elapsed" /> · since <Time at={current.created_at} />
                       </span>
                     </div>
                     <h2>{approvalTitle(current)}</h2>
@@ -446,7 +437,7 @@ export function ApprovalsPage() {
                     {a.self_approved && <div className="al-small dim">self-approved</div>}
                   </div>
                   <div className="al-small">{a.decided_by_name || "—"}</div>
-                  <div className="al-small">{when(a.decided_at || a.created_at)}</div>
+                  <div className="al-small"><Time at={a.decided_at || a.created_at} /></div>
                   <div className="al-small apx-note-cell" title={a.comment || undefined}>
                     {a.comment || <span className="dim">—</span>}
                   </div>

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ActionPreview } from "@/components/ActionPreview";
+import { useTimeZone } from "@/components/Time";
+import { formatCalendarDay, formatDateTime, offsetText } from "@/lib/time";
 
 /**
  * What approving a held action would do, as the person deciding needs to see it: the
@@ -52,14 +54,12 @@ export const humanize = (s: string) => s.replace(/_/g, " ").replace(/^./, (c) =>
 export const approvalTitle = (a: { impact?: Impact | null; label?: string; tool_label?: string; tool?: string }) =>
   a.impact?.summary ?? a.tool_label ?? a.label ?? a.tool ?? "Action";
 
-function shown(v: unknown): string {
+function shown(v: unknown, tz: string): string {
   if (v === true) return "Yes";
   if (v === false) return "No";
   if (v === null || v === undefined || v === "") return "—";
   if (typeof v === "string" && ISO.test(v))
-    return MIDNIGHT.test(v)
-      ? new Date(v).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "UTC" })
-      : new Date(v).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    return MIDNIGHT.test(v) ? formatCalendarDay(v) : `${formatDateTime(v, tz)} (${offsetText(tz, new Date(v))})`;
   return typeof v === "object" ? JSON.stringify(v) : String(v);
 }
 
@@ -99,6 +99,7 @@ export function ApprovalImpact({
   toolLabel: string;
 }) {
   const [all, setAll] = useState(false);
+  const tz = useTimeZone();
   const impact = changeOf(given);
   const purpose = payload && typeof payload === "object" ? (payload as Record<string, unknown>).purpose : undefined;
   const why = typeof purpose === "string" && purpose.trim() ? (
@@ -168,18 +169,18 @@ export function ApprovalImpact({
               <tr key={i}>
                 {impact.identify.map((f) => (
                   <td key={f} className={MONEY.test(f) ? "aim-num" : undefined}>
-                    {MONEY.test(f) && !empty(r.fields[f]) ? amount(String(r.fields[f])) : shown(r.fields[f])}
+                    {MONEY.test(f) && !empty(r.fields[f]) ? amount(String(r.fields[f])) : shown(r.fields[f], tz)}
                   </td>
                 ))}
                 {changed.map((f) => (
                   <td key={f} className="aim-change">
                     {!empty(r.before?.[f]) && (
                       <>
-                        <span className="aim-before">{shown(r.before?.[f])}</span>
+                        <span className="aim-before">{shown(r.before?.[f], tz)}</span>
                         <span className="aim-arrow"> → </span>
                       </>
                     )}
-                    <span className="aim-after">{shown(r.after?.[f])}</span>
+                    <span className="aim-after">{shown(r.after?.[f], tz)}</span>
                   </td>
                 ))}
               </tr>

@@ -16,7 +16,7 @@ import {
 } from "@/api/identity";
 import { useCurrentUser } from "@/app/RequireAuth";
 import { Choices, CopyLine, Dialog, Field, Notice, Problem, Skeleton, Toggle, domainList, lineList } from "@/components/bits";
-import { formatWhen } from "@/lib/format";
+import { formatWhen } from "@/lib/time";
 
 /**
  * Company sign-in: the workspace's identity provider, who may come in through it, the directory

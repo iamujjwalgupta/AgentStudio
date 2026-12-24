@@ -19,6 +19,7 @@ import {
   type Also,
   type Contract,
 } from "@/lib/builder/output";
+import { useTimeZone } from "@/components/Time";
 
 type Props = {
   spec: AgentSpec;
@@ -50,7 +51,7 @@ export function DeliverablePicker({ spec, set, writeFile }: Props) {
     });
   const extras = (["checked_copy", "xlsx_tables"] as Also[]).filter((a) => (a === "checked_copy" ? file : c.type !== "xlsx"));
   const needsWrite = (WRITTEN.includes(c.type) || c.also.includes("checked_copy")) && !writesFiles(spec);
-  const files = handBack(c, spec.name);
+  const files = handBack(c, spec.name, useTimeZone());
 
   return (
     <div className="ab-dp">

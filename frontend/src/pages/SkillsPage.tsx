@@ -19,6 +19,8 @@ import { Pagination } from "@/components/Pagination";
 import { SkillMarkdown } from "@/components/SkillMarkdown";
 import { downloadSkillMarkdown } from "@/lib/skillExport";
 import { ImportSkill, type SkillFile, SkillFiles, type SkillVersion, SkillVersions, packageUrl } from "@/pages/SkillPackages";
+import { Time, useTimeZone } from "@/components/Time";
+import { formatDate } from "@/lib/time";
 
 /**
  * Skills: how the team does a piece of work, written once and attached to any agent
@@ -94,8 +96,6 @@ function SkillTile({ s, size = 36 }: { s: Pick<Skill, "label" | "name">; size?: 
   );
 }
 
-const fmtDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric" }) : "—";
 const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 const tokensOf = (s: string) => Math.ceil(s.length / 4);
 
@@ -118,6 +118,7 @@ const noCopy = {
 };
 
 export function SkillsPage() {
+  const tz = useTimeZone();
   const [skills, setSkills] = useState<Skill[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -235,7 +236,7 @@ export function SkillsPage() {
     if (canEdit) return s.files ? "Download as a package (.zip)" : "Download as Markdown";
     const r = s.myRequest;
     if (r?.status === "pending") return "Download requested — waiting for an admin";
-    if (r?.status === "approved") return `Approved by ${r.decided_by_name ?? "an admin"} — download once${r.expires_at ? `, by ${fmtDate(r.expires_at)}` : ""}`;
+    if (r?.status === "approved") return `Approved by ${r.decided_by_name ?? "an admin"} — download once${r.expires_at ? `, by ${formatDate(r.expires_at, tz)}` : ""}`;
     const previous =
       r?.status === "rejected" ? ` (last request not approved${r.decision_note ? `: ${r.decision_note}` : ""})`
       : r?.status === "expired" ? " (last approval expired)"
@@ -422,7 +423,7 @@ export function SkillsPage() {
               </span>
               <span>{usedPill(s)}</span>
               <span className="sk-meta">
-                {fmtDate(s.updated_at)}
+                <Time at={s.updated_at} as="date" />
                 {s.author && <em>{s.author}</em>}
               </span>
               <span className="sk-actions">{actions(s, true)}</span>
@@ -449,7 +450,7 @@ export function SkillsPage() {
               <p className={`sk-card-desc ${s.description ? "" : "missing"}`}>{s.description || "No summary — an agent has nothing to judge on."}</p>
               <div className="sk-card-foot">
                 <span className="sk-meta-inline">
-                  {words(s.instructions).toLocaleString("en-US")} words · updated {fmtDate(s.updated_at)}
+                  {words(s.instructions).toLocaleString("en-US")} words · updated <Time at={s.updated_at} as="date" />
                 </span>
                 <span className="sk-actions">{actions(s, true)}</span>
               </div>
@@ -619,7 +620,7 @@ function SkillDrawer({
         <div className="sk-drawer-facts">
           <div><span>Used by</span><b>{s.used_by} {s.used_by === 1 ? "agent" : "agents"}</b></div>
           <div><span>Length</span><b>{words(s.instructions).toLocaleString("en-US")} words</b><em>≈{tokensOf(s.instructions).toLocaleString("en-US")} tokens when loaded</em></div>
-          <div><span>Updated</span><b>{fmtDate(s.updated_at)}</b><em>{s.author ? `written by ${s.author}` : ""}</em></div>
+          <div><span>Updated</span><b><Time at={s.updated_at} as="date" /></b><em>{s.author ? `written by ${s.author}` : ""}</em></div>
         </div>
 
         <div className="sk-tabs" role="tablist">
@@ -695,7 +696,7 @@ function SkillDrawer({
                 {history.map((h: any) => (
                   <li key={h.id} className={h.destructive ? "bad" : ""}>
                     <b>{h.action}</b>
-                    <span>{h.actor_name} · {new Date(h.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                    <span>{h.actor_name} · <Time at={h.at} /></span>
                     {h.detail?.renamedFrom && <em>Renamed from {h.detail.renamedFrom}</em>}
                     {h.detail?.reason && <em>“{h.detail.reason}”</em>}
                   </li>

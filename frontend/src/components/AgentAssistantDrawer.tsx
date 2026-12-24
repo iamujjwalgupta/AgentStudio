@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import type { AgentOption } from "@/api/client";
 import { AlertIcon, CheckIcon, CrossIcon, SparkIcon } from "@/components/icons";
 import type { BridgeEnvelope, RequestApprovalPayload } from "@/lib/agentBridge";
+import { Time } from "@/components/Time";
 
 /** One line of the conversation. Agent lines follow a real run until it ends. */
 export type AssistantMessage = {
@@ -33,8 +34,6 @@ interface AgentAssistantDrawerProps {
   onSendMessage: (text: string) => void;
   isExecuting?: boolean;
 }
-
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export function AgentAssistantDrawer({
   isOpen, onClose, availableAgents, activeAgentId, onSelectAgent, messages, bridgeEvents, pendingApprovals,
@@ -119,7 +118,7 @@ export function AgentAssistantDrawer({
               <div key={m.id} className={`cv-msg ${m.from} ${m.status ?? ""}`}>
                 <span className="cv-msg-who">
                   {m.from === "you" ? "You" : m.from === "app" ? appName : m.agentName ?? "Agent"}
-                  <em>{time(m.at)}</em>
+                  <em><Time at={m.at} as="clock" /></em>
                 </span>
                 <div className="cv-msg-text">
                   {m.status === "running" && <span className="cv-spin" />}
@@ -173,7 +172,7 @@ export function AgentAssistantDrawer({
             <ul className="cv-log">
               {bridgeEvents.map((ev, i) => (
                 <li key={i}>
-                  <span className="cv-log-top"><code className={`cv-tag ${ev.action}`}>{ev.action}</code><em>{new Date(ev.timestamp).toLocaleTimeString()}</em></span>
+                  <span className="cv-log-top"><code className={`cv-tag ${ev.action}`}>{ev.action}</code><em><Time at={ev.timestamp} as="seconds" /></em></span>
                   <pre>{JSON.stringify(ev.payload, null, 2)}</pre>
                 </li>
               ))}

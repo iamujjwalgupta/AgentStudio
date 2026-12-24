@@ -9,6 +9,8 @@
  * rather than silently ignored.
  */
 
+import { offsetOf, partsIn } from "@/lib/time";
+
 export type Freq = "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
 
 export type Schedule = {
@@ -150,48 +152,20 @@ export function describeSchedule(s: Schedule, tz: string): string {
 
 /* ── timezone helpers ─────────────────────────────────────── */
 
-/** Offset of `tz` from UTC, in ms, at the given instant. */
-function tzOffset(at: Date, tz: string): number {
-  const dtf = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    hour12: false,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-  const p: Record<string, string> = {};
-  for (const part of dtf.formatToParts(at)) if (part.type !== "literal") p[part.type] = part.value;
-  const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
-  return asUTC - at.getTime();
-}
-
-/** The instant at which the given wall-clock time occurs in `tz`. */
-function zonedToUtc(y: number, m: number, d: number, hh: number, mm: number, tz: string): Date {
-  const guess = Date.UTC(y, m - 1, d, hh, mm, 0);
-  const o1 = tzOffset(new Date(guess), tz);
-  let ts = guess - o1;
-  const o2 = tzOffset(new Date(ts), tz);
-  if (o2 !== o1) ts = guess - o2;
-  return new Date(ts);
-}
-
-/** Calendar parts of an instant, as seen in `tz`. */
-function partsIn(at: Date, tz: string) {
-  const dtf = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    hour12: false,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-  });
-  const p: Record<string, string> = {};
-  for (const part of dtf.formatToParts(at)) if (part.type !== "literal") p[part.type] = part.value;
-  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday);
-  return { y: +p.year, m: +p.month, d: +p.day, wd };
+/**
+ * The instant at which a clock in `tz` shows this time on this day. When the clocks go forward past
+ * it, that much later (02:30 becomes 03:30); when they go back over it, the first of the two. The
+ * same rule as local_to_utc in backend/app/domain/timezones.py, which is what fires the run.
+ */
+export function localToUtc(y: number, m: number, d: number, hh: number, mm: number, tz: string): Date {
+  const wall = Date.UTC(y, m - 1, d, hh, mm);
+  // What the zone was at the day before, and is the day after: the same but around a change.
+  const before = offsetOf(new Date(wall - 864e5), tz);
+  const after = offsetOf(new Date(wall + 864e5), tz);
+  const first = new Date(wall - before);
+  if (before === after || offsetOf(first, tz) === before) return first;
+  const second = new Date(wall - after);
+  return offsetOf(second, tz) === after ? second : first;
 }
 
 const isWorkingDay = (y: number, m: number, d: number) => {
@@ -231,8 +205,7 @@ export function nextRun(s: Schedule, tz: string, from: Date = new Date()): Date 
   const [hh, mm] = s.time.split(":").map(Number);
   if (Number.isNaN(hh) || Number.isNaN(mm)) return null;
 
-  const start = partsIn(from, tz);
-  let { y, m, d } = start;
+  let { y, m, d } = partsIn(from, tz);
 
   for (let i = 0; i < 800; i++) {
     const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -257,7 +230,7 @@ export function nextRun(s: Schedule, tz: string, from: Date = new Date()): Date 
     }
 
     if (matches) {
-      const at = zonedToUtc(y, m, d, hh, mm, tz);
+      const at = localToUtc(y, m, d, hh, mm, tz);
       if (at.getTime() > from.getTime()) return at;
     }
 
