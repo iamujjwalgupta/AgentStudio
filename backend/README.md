@@ -314,6 +314,44 @@ explicit `constraint-dependencies` under `[tool.uv]`, each with its reason. As l
 Routine upgrades of other packages (`uv lock --upgrade`) carry on as usual. The holds stop
 them lifting the held packages, and `test_dependency_holds.py` fails if anything drifts.
 
+## Operations: health, alerts and traces
+
+**Operations** in the app (and **Health** on an agent) shows, for 7, 30 or 90 days: runs, success
+rate, spend, working time, approvals, which actions fail or are slow, and what needs attention.
+It is worked out from the runs themselves, so nothing has to be switched on. Tests, dry runs and
+evaluations are left out. The code: `app/repositories/operations.py`.
+
+- **Success rate** is the runs that completed with nothing for a person to review, out of those
+  that completed or failed. **Working time** leaves out the time a run waited for a person.
+- **What needs attention**: an action that may or may not have happened; a run that stopped
+  making progress; a schedule that could not start; an agent that keeps failing; approvals that
+  waited too long; spending far above an agent's usual. The owner and admins set the limits, and
+  can say they know about something.
+- **Alerts**: with `ALERTS_ENABLED=true` the app looks every `ALERTS_INTERVAL_SECONDS` (300) and
+  tells the owner and admins once about each new thing, through the workspace's own email and
+  Slack. Off by default. Several instances may have it on.
+- **Platform administrators** see counts across all workspaces at `/platform/health`, never
+  whose.
+
+**Traces** (OpenTelemetry), off by default. `OTEL_EXPORTER=console`, `file` (JSON lines under the
+storage folder) or `otlp` with `OTEL_ENDPOINT` (any collector's OTLP/HTTP address, path included)
+and `OTEL_HEADERS`. Each run is one trace, on either runtime:
+
+    run
+      invoke_agent            each stretch of work, from a start or an answer to the next stop
+        chat <model>          each model call, with its tokens
+        execute_tool <tool>   each action
+      wait_for_person         each approval, from asked to answered
+
+- The trace id comes from the run's, so a run carried on elsewhere stays in one trace. The run
+  page shows it to the owner and admins.
+- **No content, ever**: only the attributes in `ALLOWED` (`app/observability/otel.py`) leave, all
+  ids, names, counts and times. A new one has to be added there.
+- ADK makes spans of its own that hold whole prompts by default. `app/adk/__init__.py` turns that
+  off, so that Langfuse does not send them out either.
+- `OTEL_SAMPLE_RATIO` (1.0) traces a share of the runs, each whole or not at all. A collector
+  that is down never slows or fails a run; what it missed is lost.
+
 ## Langfuse
 
 Create a project at https://cloud.langfuse.com (free tier), put its keys in `.env`,

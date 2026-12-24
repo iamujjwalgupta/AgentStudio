@@ -81,6 +81,8 @@ Risk drives the default gate. Low risk runs automatically; medium and high canno
 
 **Company sign-in** (new app): a workspace's owner can let people sign in with the company's own accounts (OpenID Connect), and let its directory add and remove them (SCIM). **Platform administrators** manage all workspaces, spending limits and policies at `/platform`, without seeing what is inside a workspace. Settings: `backend/README.md`, "Company sign-in and the directory" and "Platform administrators".
 
+**Operations** (new app): how the workspace's agents are doing, what needs attention, and alerts by the workspace's own email and Slack. Each agent has its own **Health** tab. Settings and the traces for technical teams: `backend/README.md`, "Operations: health, alerts and traces".
+
 
 ## Skills
 
