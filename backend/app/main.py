@@ -36,6 +36,7 @@ from app.api import (
     identity,
     mcp,
     members,
+    operations,
     platform,
     public_api,
     runs,
@@ -55,6 +56,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import build_engine, build_sessionmaker
 from app.db.tenancy import cross_workspace
+from app.engine.alerts import alerts_running
 from app.engine.context import Deps
 from app.engine.outcome_checks import reminders_running
 from app.engine.recovery import recovery_running
@@ -116,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 scheduler_running(Deps.of(app), settings.scheduler_enabled, settings.scheduler_interval_seconds),
                 recovery_running(Deps.of(app)),
                 reminders_running(Deps.of(app)),
+                alerts_running(Deps.of(app)),
             ):
                 yield
         finally:
@@ -158,6 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(agents.router, prefix="/api")
     app.include_router(agent_edit.router, prefix="/api")
     app.include_router(evals.router, prefix="/api")
+    app.include_router(operations.router, prefix="/api")
     app.include_router(shares.router, prefix="/api")
     app.include_router(approvals.router, prefix="/api")
     app.include_router(runs.router, prefix="/api")

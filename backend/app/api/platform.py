@@ -25,6 +25,8 @@ from app.repositories import platform, sessions, support
 from app.repositories import platform_admin as store
 from app.repositories.audit import _cell
 from app.repositories.platform_admin import PlatformRefused
+from app.repositories.platform_health import platform_health
+from app.repositories.runs import recovers
 from app.security.limits import client_ip
 from app.security.passwords import verify_password
 
@@ -335,6 +337,24 @@ async def remove_admin(user_id: str, admin: Admin, session: Session) -> dict:
 
 
 # ── the trail ──────────────────────────────────────────────────────────────────
+
+
+@router.get("/health", operation_id="platformHealth")
+async def get_health(request: Request, admin: Admin, session: Session) -> dict:
+    """Whether work is moving across the platform, in counts, and which background workers this
+    installation runs."""
+    s = request.app.state.settings
+    return {
+        **await platform_health(session, recovering=recovers(s)),
+        "workers": {
+            "schedules": s.scheduler_enabled,
+            "recovery": recovers(s),
+            "reminders": s.outcome_checks_enabled,
+            "alerts": s.alerts_enabled,
+            "tracing": s.otel_exporter != "none",
+        },
+        "build": request.app.state.build,
+    }
 
 
 @router.get("/audit", operation_id="platformAudit", response_model=None)

@@ -33,6 +33,7 @@ Event = Literal[
     "share_received",
     "invitation",
     "spend_cap",
+    "needs_attention",
     "skill_download_requested",
     "skill_download_decided",
 ]
@@ -45,6 +46,7 @@ DEFAULTS: dict[str, list[Channel]] = {
     "share_received": ["email"],
     "invitation": ["email"],
     "spend_cap": ["email", "slack"],
+    "needs_attention": ["email", "slack"],
     "skill_download_requested": ["email", "slack"],
     "skill_download_decided": ["email"],
 }

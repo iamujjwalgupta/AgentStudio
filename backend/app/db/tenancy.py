@@ -115,13 +115,13 @@ def _of(column: str, parent: str, key: str = "id") -> str:
 ROWS: dict[str, str] = {
     **dict.fromkeys(
         (
-            "action_log", "agent_eval_runs", "agent_eval_suites", "agents", "api_keys", "approvals", "apps",
-            "audit_events", "chats", "connections", "deliverables", "documents", "eval_batches", "eval_cases",
-            "invitations", "mcp_tools", "memberships", "notifications", "oauth_clients", "oauth_states",
-            "oauth_tokens", "org_controls", "runs", "scim_groups", "scim_tokens", "scim_users", "security_policies",
-            "skill_blobs", "skill_download_requests", "skill_versions", "skills", "sso_identities",
-            "support_access", "usage_alerts", "usage_events", "usage_limits", "workspace_hidden_apps",
-            "workspace_identity",
+            "action_log", "agent_eval_runs", "agent_eval_suites", "agents", "alert_rules", "api_keys", "approvals",
+            "apps", "audit_events", "chats", "connections", "deliverables", "documents", "eval_batches",
+            "eval_cases", "health_alerts", "invitations", "mcp_tools", "memberships", "notifications",
+            "oauth_clients", "oauth_states", "oauth_tokens", "org_controls", "runs", "scim_groups", "scim_tokens",
+            "scim_users", "security_policies", "skill_blobs", "skill_download_requests", "skill_versions", "skills",
+            "sso_identities", "support_access", "usage_alerts", "usage_events", "usage_limits",
+            "workspace_hidden_apps", "workspace_identity",
         ),
         _OWN,
     ),
