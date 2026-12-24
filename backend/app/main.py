@@ -41,6 +41,7 @@ from app.api import (
     platform,
     public_api,
     runs,
+    runtimes,
     sandbox,
     scim,
     security_settings,
@@ -164,6 +165,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(evals.router, prefix="/api")
     app.include_router(operations.router, prefix="/api")
     app.include_router(notifications.router, prefix="/api")
+    app.include_router(runtimes.router, prefix="/api")
     app.include_router(shares.router, prefix="/api")
     app.include_router(approvals.router, prefix="/api")
     app.include_router(runs.router, prefix="/api")
