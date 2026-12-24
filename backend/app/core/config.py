@@ -83,6 +83,22 @@ class Settings(BaseSettings):
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
 
+    # One OpenTelemetry trace for each run, on either runtime (app/observability/otel.py), with ids,
+    # names, counts and times, never what was said or done. none (off), console, file (JSON lines,
+    # under the storage folder) or otlp: any collector that takes OTLP over HTTP.
+    otel_exporter: Literal["none", "console", "file", "otlp"] = "none"
+    # For otlp: the whole address, path included, and its headers (name=value, separated by commas).
+    otel_endpoint: str = ""
+    otel_headers: SecretStr | None = None
+    otel_file: str = "traces/spans.jsonl"
+    # The share of runs and requests traced, 0 to 1. A run is traced whole or not at all.
+    otel_sample_ratio: float = Field(default=1.0, ge=0, le=1)
+
+    # Tells a workspace's owner and admins when something needs attention (app/engine/alerts.py),
+    # through its own email and Slack. Off by default; the Operations page shows it either way.
+    alerts_enabled: bool = False
+    alerts_interval_seconds: float = 300
+
     # Where people open this app (the React frontend), for links in emails. Empty: the
     # emails go without a link, as the Next.js app's do when its APP_URL is unset.
     app_url: str = ""
@@ -200,6 +216,8 @@ class Settings(BaseSettings):
     def _no_drills_in_production(self) -> "Settings":
         if self.staging_drills_enabled and self.env == "production":
             raise ValueError("STAGING_DRILLS_ENABLED is refused when ENV is production.")
+        if self.otel_exporter == "otlp" and not self.otel_endpoint.startswith(("https://", "http://")):
+            raise ValueError("OTEL_ENDPOINT must be the collector's web address when OTEL_EXPORTER is otlp.")
         if self.rls_audit and self.env == "production":
             raise ValueError("RLS_AUDIT is refused when ENV is production: it runs every statement twice.")
         return self
@@ -244,6 +262,12 @@ class Settings(BaseSettings):
     def server_gemini_key(self) -> str:
         """GEMINI_API_KEY, or "" when it is not set."""
         return self.gemini_api_key.get_secret_value() if self.gemini_api_key else ""
+
+    @property
+    def otel_header_map(self) -> dict[str, str]:
+        raw = self.otel_headers.get_secret_value() if self.otel_headers else ""
+        pairs = (h.split("=", 1) for h in raw.split(",") if "=" in h)
+        return {name.strip().lower(): value.strip() for name, value in pairs}
 
     @property
     def langfuse_enabled(self) -> bool:

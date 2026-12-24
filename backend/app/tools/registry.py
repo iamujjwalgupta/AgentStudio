@@ -15,6 +15,7 @@ from typing import Any
 
 from app.engine.context import ToolContext
 from app.evals import session as evals
+from app.observability import otel
 from app.tools import scope
 from app.tools.catalog import TOOLS
 from app.tools.classes import class_of
@@ -43,6 +44,17 @@ class ToolDef:
     preflight: Runner | None = None
 
     async def run(self, input: Any, ctx: ToolContext) -> Any:
+        """Carries the action out. Both runtimes do it here, so it is traced here."""
+        about = {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": self.id,
+            "agent_studio.tool.risk": self.risk,
+            "agent_studio.tool.idempotency_key": ctx.extra.get("action_key"),
+        }
+        with otel.span(f"execute_tool {self.id}", about):
+            return await self._run(input, ctx)
+
+    async def _run(self, input: Any, ctx: ToolContext) -> Any:
         _load()
         runner = self.runner or _RUNNERS.get(self.id)
         if runner is None:

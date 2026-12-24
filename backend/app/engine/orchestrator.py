@@ -22,6 +22,8 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+import structlog
+
 from app.db import tenancy
 from app.deliverables.build import build_run_files
 from app.domain.output import contract_of, missing_parts
@@ -45,6 +47,7 @@ from app.llm.access import engine_access
 from app.llm.metering import LimitError, Meter, assert_within_limits, record_usage
 from app.llm.step import model_step
 from app.notify import approver_emails, notify
+from app.observability import otel
 from app.repositories.platform import controls
 from app.repositories.skills import skills_for, spec_skill_ids
 from app.sandbox.js import len16, rx
@@ -55,6 +58,7 @@ from app.tools.registry import model_tools, tool_by_id
 from app.tools.scope import with_own_tools
 
 log = logging.getLogger(__name__)
+events = structlog.get_logger(__name__)
 
 # How long a worker may hold a run before another may take it over.
 LEASE = "5 minutes"
@@ -425,10 +429,48 @@ async def finish_cancelled(
     return True
 
 
+async def _say_ended(deps: Deps, run_id: str) -> None:
+    """One log line for each run that ends, and its span (app/observability/otel.py): how it went,
+    never what it was about."""
+    try:
+        r = await deps.one(
+            """select id::text, org_id::text, agent_id::text, version, coalesce(spec->>'runtime', 'classic') as runtime,
+                      chat_id::text, parent_run_id::text, trigger, status, coalesce(dry_run, false) as dry_run,
+                      recovery_attempts, cost_usd, started_at, ended_at
+                 from runs where id = cast(:r as uuid)""",
+            r=run_id,
+        )
+        if r is None or r["ended_at"] is None:
+            return
+        events.info(
+            "run.ended",
+            run_id=run_id,
+            org_id=r["org_id"],
+            agent_id=r["agent_id"],
+            runtime=r["runtime"],
+            status=r["status"],
+            trigger=r["trigger"],
+            seconds=round((r["ended_at"] - r["started_at"]).total_seconds(), 1),
+            cost_usd=float(r["cost_usd"] or 0),
+            takeovers=r["recovery_attempts"],
+        )
+        if otel.enabled():
+            waits = await deps.q(
+                """select kind, tool, status, created_at, decided_at from approvals
+                    where run_id = cast(:r as uuid) and decided_at is not null order by created_at""",
+                r=run_id,
+            )
+            otel.ended(r, waits)
+    except Exception:  # noqa: BLE001 - the run has ended, whether or not this could be said
+        events.warning("run.end_not_logged", run_id=run_id)
+
+
 async def _ended(deps: Deps, run_id: str) -> None:
-    """A run has ended: one that waited for it goes on. Should this fail, recovery does it."""
+    """A run has ended: its trace is completed, and one that waited for it goes on. Should this
+    fail, recovery does it."""
     from app.engine.delegation import carry_on_parent
 
+    await _say_ended(deps, run_id)
     try:
         await carry_on_parent(deps, run_id)
     except Exception:  # noqa: BLE001 - this run has ended, whatever becomes of the other
@@ -1043,6 +1085,7 @@ async def _refused_runtime(deps: Deps, run: dict[str, Any], user: dict[str, Any]
 
 
 @tenancy.driving_a_run
+@otel.working_on_a_run
 @with_own_tools
 async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: bool | str = False) -> None:
     """Drives the plan–act–observe loop until the run completes or reaches an
@@ -1779,6 +1822,7 @@ async def advance(deps: Deps, run_id: str, user: dict[str, Any], held_lease: boo
 
 
 @tenancy.driving_a_run
+@otel.working_on_a_run
 @with_own_tools
 async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
     """Called once every approval on a paused run has a decision."""
@@ -1885,6 +1929,7 @@ async def resume_after_approvals(deps: Deps, run_id: str, user: dict[str, Any]) 
 
 
 @tenancy.driving_a_run
+@otel.working_on_a_run
 @with_own_tools
 async def resume_after_outcome_check(deps: Deps, run_id: str, user: dict[str, Any]) -> None:
     """Called once an outcome check is answered "happened" or "did not happen": the run

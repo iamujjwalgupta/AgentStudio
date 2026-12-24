@@ -19,6 +19,7 @@ from app.export.js import slice16, stringify, truthy
 from app.llm import transport
 from app.llm.access import Access
 from app.llm.calls import ModelCallError, StepOut, Usage, _as_text, anthropic_once, new_call_id, openai_once
+from app.observability import otel
 
 RETRY_NOTE = (
     "Your last reply could not be used: it was empty, or its tool call was malformed. Carry on with the work: make "
@@ -279,8 +280,27 @@ async def model_step(
     """One reply from the provider the access names. `tools` are definitions in the
     form {name, description, input_schema}."""
     t = tools or []
-    # Record/replay sits directly below (ADR-004); in the default live mode it is the call itself.
-    return await transport.through(a, system, messages, t, lambda: _live(http, a, system, messages, max_tokens, t))
+    asked = {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": a.engine,
+        "gen_ai.request.model": a.model,
+    }
+    with otel.span(f"chat {a.model}", asked, client=True) as mark:
+        # Record/replay sits directly below (ADR-004); in the default live mode it is the call itself.
+        out = await transport.through(a, system, messages, t, lambda: _live(http, a, system, messages, max_tokens, t))
+        u = out.usage
+        mark.set(
+            {
+                "gen_ai.response.model": out.model or a.model,
+                # As the conventions count them: what was read from the cache is input too.
+                "gen_ai.usage.input_tokens": u.input + u.cache_read + u.cache_write,
+                "gen_ai.usage.output_tokens": u.output,
+                "gen_ai.usage.cache_read.input_tokens": u.cache_read,
+                "gen_ai.usage.cache_creation.input_tokens": u.cache_write,
+                "agent_studio.model.replayed": out.replayed,
+            }
+        )
+        return out
 
 
 async def _live(

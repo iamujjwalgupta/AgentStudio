@@ -22,6 +22,7 @@ from app.engine.orchestrator import OPEN, RunRefused, add_step, request_cancel
 from app.engine.run_start import Refused, is_uuid, start_agent_run
 from app.export.js import stringify
 from app.export.prompt import normalise_inputs
+from app.observability import otel
 from app.repositories.approvals import CANNOT_DECIDE, can_decide, other_approver_count, own_run_reason
 from app.repositories.mcp import tools_named
 from app.repositories.run_outputs import run_outputs
@@ -206,6 +207,8 @@ async def get_run(run_id: str, request: Request, user: CurrentUser, session: Ses
         "outputs": files.get(run_id, []),
         # What the run was to hand back (app/domain/output.py): its main deliverable is shown first.
         "contract": contract_of(run["spec"] if isinstance(run["spec"], dict) else {}).as_json(),
+        # Where to look it up in the traces, for those who look after the workspace's agents.
+        **({"traceId": otel.trace_id_of(run_id)} if otel.enabled() and user.can_publish else {}),
     }
 
 

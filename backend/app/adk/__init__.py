@@ -13,3 +13,12 @@ Only this package imports google.adk; ADK runs only where ADK_RUNTIME_ENABLED is
     runtime.py   execute/resume: drives a claimed run from its stored session, with classic's
                  end-of-turn checks, lease, cancel and recovery
 """
+
+import os
+
+# ADK makes OpenTelemetry spans of its own and by default puts whole prompts, replies and tool
+# arguments in them. Whatever collects spans in this process (Langfuse does, once its keys are set)
+# would send those out, past the workspace's masking. The platform's own traces
+# (app/observability/otel.py) say what is needed, without content. Read by ADK at each call.
+os.environ["ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS"] = "false"
+os.environ["OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT"] = "NO_CONTENT"
