@@ -4,6 +4,12 @@ import type { ReactNode } from "react";
 // 24-unit grid, stroke 1.8, drawn in the current text colour.
 const PATHS: Record<string, ReactNode> = {
   status: <path d="M3 12h4l3-8 4 16 3-8h4" />,
+  operations: (
+    <>
+      <path d="m12 14 4-4" />
+      <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+    </>
+  ),
   members: (
     <>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />

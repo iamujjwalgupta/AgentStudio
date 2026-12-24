@@ -273,3 +273,33 @@ test("details and amounts are read as they were meant", () => {
   expect(detailText(null)).toBe("");
   expect([typedUsd(""), typedUsd("0"), typedUsd("99.5"), typedUsd("-1"), typedUsd("1e3"), typedUsd("ten")]).toEqual([null, 0, 99.5, undefined, undefined, undefined]);
 });
+
+test("health is counts across the platform, and says which background work is off", async () => {
+  let stuck = 0;
+  platformApi({
+    extra: {
+      "GET /api/platform/health": () => ({
+        body: {
+          now: { running: 3, stuck, interrupted: 1, awaitingApproval: 2, awaitingCheck: 0, lateSchedules: 0, openAlerts: 4 },
+          lastDay: { started: 1200, completed: 1100, failed: 8, failedIn: 1, workspaces: 9, notDelivered: 0 },
+          workers: { schedules: true, recovery: false, reminders: false, alerts: false, tracing: true },
+          build: "abc123",
+        },
+      }),
+    },
+  });
+  renderApp("/platform/health");
+  await unlock();
+  const now = await screen.findByRole("region", { name: "Now" });
+  expect(now.textContent).toContain("Recovery is off, so nothing carries them on.1");
+  expect(now.textContent).toContain("Runs that stopped responding0");
+  const day = screen.getByRole("region", { name: "Last 24 hours" });
+  expect(day.textContent).toContain("Runs startedIn 9 workspaces1,200");
+  expect(day.textContent).toContain("FailedIn 1 workspace8");
+  const work = screen.getByRole("region", { name: "Background work" });
+  expect(within(work).getAllByText("On")).toHaveLength(2);
+  expect(within(work).getAllByText("Off")).toHaveLength(3);
+  stuck = 2;
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+  await waitFor(() => expect(now.textContent).toContain("Runs that stopped responding2"));
+});

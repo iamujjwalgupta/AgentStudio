@@ -102,6 +102,12 @@ export function AppShell() {
           </div>
           <div className="rl-group" role="group" aria-label="Oversee">
             <div className="eyebrow nav-head bare">Oversee</div>
+            <NavLink to="/operations" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+              <span className="nav-ico">
+                <NavIcon name="operations" />
+              </span>
+              <span className="nav-label">Operations</span>
+            </NavLink>
             <NavLink to="/usage" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
               <span className="nav-ico">
                 <NavIcon name="spend" />

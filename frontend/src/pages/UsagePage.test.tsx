@@ -191,5 +191,5 @@ test("the old Spend address opens Usage, and the rail has it", async () => {
   await screen.findByRole("region", { name: "Google Gemini" });
   expect(location()).toBe("/usage");
   const group = screen.getByRole("group", { name: "Oversee" });
-  expect(within(group).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/usage", "/audit"]);
+  expect(within(group).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/operations", "/usage", "/audit"]);
 });

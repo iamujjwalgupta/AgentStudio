@@ -689,6 +689,14 @@ export function RunPage() {
               <dd>{money(Number(run.cost_usd))}</dd>
               <dt>Tools used</dt>
               <dd>{toolsUsed.length ? toolsUsed.join(", ") : "None"}</dd>
+              {q.data.traceId && (
+                <>
+                  <dt>Trace</dt>
+                  <dd>
+                    <code style={{ overflowWrap: "anywhere" }}>{q.data.traceId}</code>
+                  </dd>
+                </>
+              )}
             </dl>
           </section>
 

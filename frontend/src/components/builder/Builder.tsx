@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AgentHealth } from "@/components/AgentHealth";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ARCHETYPES, FILE_KINDS, INPUT_TYPES, acceptedExtensions, emptySpec, inputKey, normaliseInputs, runtimeOf, specSkillIds, type AgentSpec, type SpecInput,
@@ -57,7 +58,7 @@ export type AgentMeta = {
   runStats: { completed: number; failed: number; awaiting: number; running: number; costUsd: number; avgMs: number | null };
 };
 
-type Tab = "overview" | "build" | "evals" | "runs" | "versions";
+type Tab = "overview" | "build" | "evals" | "runs" | "health" | "versions";
 
 const STEPS = ["Brief", "Instructions", "Data & inputs", "Actions & safety", "Schedule", "Review & publish"];
 /** The same steps as they appear in ?step= links. */
@@ -233,6 +234,7 @@ export default function Builder({
     // A new agent has nothing stored to evaluate until it is saved.
     ...(agentId ? [{ id: "evals" as Tab, label: "Evals" }] : []),
     ...(meta.runCount > 0 ? [{ id: "runs" as Tab, label: "Runs", n: meta.runCount }] : []),
+    ...(agentId && meta.runCount > 0 ? [{ id: "health" as Tab, label: "Health" }] : []),
     ...(versions.length > 0 ? [{ id: "versions" as Tab, label: "Versions", n: versions.length }] : []),
   ] as { id: Tab; label: string; n?: number }[];
   const [tab, setTab] = useState<Tab>(() => {
@@ -825,6 +827,8 @@ export default function Builder({
       )}
 
       {tab === "runs" && <Runs runs={runs} meta={meta} timezone={timezone} />}
+
+      {tab === "health" && agentId && <AgentHealth agentId={agentId} />}
 
       {tab === "versions" && agentId && <Versions agentId={agentId} versions={versions} publishedVer={publishedVer} timezone={timezone} />}
 

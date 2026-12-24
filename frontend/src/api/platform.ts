@@ -84,6 +84,14 @@ export type PlatformEvent = {
   detail: Record<string, unknown> | null;
 };
 
+/** Counts across every workspace, never whose. */
+export type PlatformHealth = {
+  now: Record<"running" | "stuck" | "interrupted" | "awaitingApproval" | "awaitingCheck" | "lateSchedules" | "openAlerts", number>;
+  lastDay: Record<"started" | "completed" | "failed" | "failedIn" | "workspaces" | "notDelivered", number>;
+  workers: Record<"schedules" | "recovery" | "reminders" | "alerts" | "tracing", boolean>;
+  build: string;
+};
+
 export type SupportRunRow = {
   id: string;
   agent: string;

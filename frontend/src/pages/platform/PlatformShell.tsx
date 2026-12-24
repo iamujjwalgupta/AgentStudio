@@ -12,6 +12,7 @@ const PAGES = [
   { to: "/platform/policies", icon: "security", label: "Policies" },
   { to: "/platform/admins", icon: "key", label: "Administrators" },
   { to: "/platform/activity", icon: "audit", label: "Activity" },
+  { to: "/platform/health", icon: "status", label: "Health" },
 ];
 
 /**

@@ -2,7 +2,7 @@
  * @vitest-environment-options {"url": "http://localhost:5190/"}
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter, useRoutes } from "react-router-dom";
 import { vi } from "vitest";
@@ -110,4 +110,26 @@ test("an agent that is not there", async () => {
   fakeApi({ extra: { "GET /api/agents/zz/page": () => ({ status: 404, body: { error: "Not found" } }) } });
   renderApp("/agents/zz");
   expect(await screen.findByText("Agent not found")).toBeTruthy();
+});
+
+test("Health shows this agent's own figures, and is not offered before it has run", async () => {
+  const none = { asked: 0, approved: 0, rejected: 0, waiting: 0, waitSeconds: null };
+  const figures = { runs: 4, succeeded: 3, review: 0, failed: 1, stopped: 0, open: 0, successRate: 0.75, costUsd: 0.2, seconds: 20, secondsP95: 30, lastRunAt: null, approvals: none };
+  const asked: string[] = [];
+  const health = {
+    "GET /api/agents/a1/health": (_i: RequestInit | undefined, url: URL) => {
+      asked.push(url.search);
+      return { body: { days: 30, since: "2026-11-24T00:00:00Z", now: figures, before: { ...figures, runs: 0, successRate: null }, daily: [], tools: [], skills: [], failures: [], unknownOutcomes: { open: 0, settled: 0 }, attention: [] } };
+    },
+  };
+  fakeApi({ extra: { "GET /api/agents/a1/page": () => ({ body: page() }), ...health } });
+  renderApp("/agents/a1?tab=health");
+  expect((await screen.findByRole("group", { name: "At a glance" })).textContent).toContain("Success rate75%");
+  expect(screen.getByRole("button", { name: "Health" }).getAttribute("aria-current")).toBe("true");
+  expect(asked).toEqual(["?days=30"]);
+  cleanup();
+  fakeApi({ extra: { "GET /api/agents/a1/page": () => ({ body: page({ runs: [], meta: { ...page().meta, runCount: 0 } }) }) } });
+  renderApp("/agents/a1");
+  await screen.findByRole("button", { name: /Build/ });
+  expect(screen.queryByRole("button", { name: "Health" })).toBeNull();
 });

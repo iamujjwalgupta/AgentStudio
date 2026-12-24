@@ -17,11 +17,13 @@ import { MembersPage } from "@/pages/MembersPage";
 import { NotFound } from "@/pages/NotFound";
 import { ActivityPage } from "@/pages/platform/ActivityPage";
 import { AdminsPage } from "@/pages/platform/AdminsPage";
+import { HealthPage } from "@/pages/platform/HealthPage";
 import { PeoplePage } from "@/pages/platform/PeoplePage";
 import { PlatformShell } from "@/pages/platform/PlatformShell";
 import { PoliciesPage } from "@/pages/platform/PoliciesPage";
 import { WorkspacePage } from "@/pages/platform/WorkspacePage";
 import { WorkspacesPage } from "@/pages/platform/WorkspacesPage";
+import { OperationsPage } from "@/pages/OperationsPage";
 import { RunFormPage } from "@/pages/RunFormPage";
 import { RunPage } from "@/pages/RunPage";
 import { RunsPage } from "@/pages/RunsPage";
@@ -48,6 +50,7 @@ export const routes: RouteObject[] = [
       { path: "policies", element: <PoliciesPage /> },
       { path: "admins", element: <AdminsPage /> },
       { path: "activity", element: <ActivityPage /> },
+      { path: "health", element: <HealthPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },
@@ -86,6 +89,7 @@ export const routes: RouteObject[] = [
           { path: "/account", element: <AccountPage /> },
           { path: "/audit", element: <AuditPage /> },
           { path: "/usage", element: <UsagePage /> },
+          { path: "/operations", element: <OperationsPage /> },
           // Spend became Usage & limits; old links and bookmarks land there.
           { path: "/spend", element: <Navigate to="/usage" replace /> },
           { path: "/shares", element: <SharesPage /> },

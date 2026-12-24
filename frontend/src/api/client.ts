@@ -703,6 +703,8 @@ export type RunApproval = {
 };
 
 export type RunDetail = {
+  /** For the owner and admins, where the installation keeps traces. */
+  traceId?: string;
   run: {
     id: string;
     agent_id: string;

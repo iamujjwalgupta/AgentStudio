@@ -1,0 +1,77 @@
+/* Operations and an agent's Health tab. Cards and segments are the Usage page's (usage.css). */
+
+.op-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.op-tile { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 15px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.op-tile span { font-size: 12px; color: var(--muted); }
+.op-tile b { font-size: 22px; font-weight: 600; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
+.op-tile small { font-size: 12px; color: var(--muted); }
+.op-tile small.good { color: #00706e; }
+.op-tile small.bad { color: #a3243f; }
+
+.op-none { margin: 0; }
+.op-none + .op-none, .op-reasons + .op-none { margin-top: 10px; }
+.op-fine { display: flex; align-items: center; gap: 8px; margin: 0; color: #00706e; font-size: 13.5px; }
+.op-attention, .op-reasons { list-style: none; margin: 0; padding: 0; }
+.op-attention > li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line-soft); }
+.op-attention > li:first-child, .op-reasons > li:first-child { border-top: 0; padding-top: 0; }
+.op-attention .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.op-attention b { display: block; font-size: 13.5px; color: var(--text); }
+.op-attention .grow > span { font-size: 13px; color: var(--muted-2); }
+.op-mark { display: inline-flex; padding: 7px; border-radius: 9px; background: #fdecef; color: #a3243f; }
+.op-attention .known .op-mark { background: #eef1f6; color: var(--muted-2); }
+.op-do { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.op-known { margin-top: 10px; font-size: 13px; }
+.op-known summary { cursor: pointer; color: var(--muted-2); }
+.op-reasons > li { display: flex; gap: 14px; justify-content: space-between; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
+.op-reasons .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.op-reasons > li > span:last-child { color: var(--muted); white-space: nowrap; }
+
+/* Colours by outcome, checked for colour blindness; the table view has the same numbers. */
+.op-stack i.succeeded, .op-legend i.succeeded, .op-tip i.succeeded { background: #008f8c; }
+.op-stack i.review, .op-legend i.review, .op-tip i.review { background: #d98e04; }
+.op-stack i.failed, .op-legend i.failed, .op-tip i.failed { background: #c42b52; }
+.op-stack i.other, .op-legend i.other, .op-tip i.other { background: #8f9bb0; }
+
+.op-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.op-scale { height: 180px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.op-scale span { line-height: 0; }
+.op-days { position: relative; display: flex; height: 180px; margin-bottom: 24px; border-bottom: 1px solid var(--line); background: linear-gradient(var(--line-soft), var(--line-soft)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line-soft), var(--line-soft)) 0 50% / 100% 1px no-repeat; }
+.op-day { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; outline: none; }
+.op-day:hover, .op-day:focus-visible { background: rgba(0, 51, 141, .05); }
+.op-day:focus-visible { box-shadow: inset 0 0 0 2px var(--sky); border-radius: 4px; }
+.op-stack { width: 70%; max-width: 24px; display: flex; flex-direction: column-reverse; gap: 2px; }
+.op-stack i { display: block; flex: 1 1 0; min-height: 2px; }
+.op-stack i:last-child { border-radius: 4px 4px 0 0; }
+.op-day em { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); font-style: normal; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.op-tip { display: none; position: absolute; z-index: 5; bottom: 12px; left: calc(50% + 14px); width: max-content; max-width: 220px; padding: 9px 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 31, 92, .16); font-size: 12px; color: var(--muted-2); pointer-events: none; }
+.op-day.late .op-tip { left: auto; right: calc(50% + 14px); }
+.op-day:hover .op-tip, .op-day:focus-visible .op-tip { display: grid; gap: 3px; }
+.op-tip b { color: var(--text); }
+.op-tip strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.op-tip span i, .op-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.op-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted-2); }
+
+.op-scroll { overflow-x: auto; }
+.op-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.op-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 10px 8px; white-space: nowrap; }
+.op-table td { padding: 9px 10px; border-top: 1px solid var(--line-soft); min-width: 60px; }
+.op-table td:first-child { min-width: 170px; }
+.op-table th:first-child, .op-table td:first-child { padding-left: 0; }
+.op-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.op-was { font-size: 12px; }
+
+.op-kinds { border: 0; margin: 16px 0 14px; padding: 0; display: grid; gap: 7px; font-size: 13px; }
+.op-kinds legend { padding: 0; margin-bottom: 6px; }
+.op-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.op-numbers > :first-child { grid-column: 1 / -1; }
+.op-agent-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; }
+
+@media (max-width: 1000px) { .op-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .op-attention > li { flex-wrap: wrap; }
+  .op-attention .grow { flex-basis: calc(100% - 50px); }
+  .op-do { width: 100%; justify-content: flex-start; }
+  .op-numbers { grid-template-columns: minmax(0, 1fr); }
+  .op-day em.odd { display: none; }
+  .op-reasons > li { flex-direction: column; gap: 2px; }
+}

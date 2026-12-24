@@ -370,3 +370,15 @@ test("a step that brought in text trying to instruct the agent says so", async (
   renderApp("/runs/r1");
   expect(await screen.findByText("Reads like instructions to the agent: contains hidden characters. It was treated as data.")).toBeTruthy();
 });
+
+test("the trace is named for those the server tells it to, and nobody else", async () => {
+  let detail: RunDetail = { ...RUN, traceId: "5307a2a113b6e921661752363aa8513e" };
+  fakeApi({ extra: { "GET /api/runs/r1": () => ({ body: detail }) } });
+  renderApp("/runs/r1");
+  expect((await screen.findByText("Trace")).nextElementSibling?.textContent).toBe("5307a2a113b6e921661752363aa8513e");
+  cleanup();
+  detail = RUN;
+  renderApp("/runs/r1");
+  await screen.findByText("Tools used");
+  expect(screen.queryByText("Trace")).toBeNull();
+});
